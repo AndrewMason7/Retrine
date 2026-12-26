@@ -77,6 +77,50 @@ static void checkSearchStreams(void) {
     line = streamLine(host, @"1,234,567,890");
     expect([line.text hasSuffix:@"Taylor Swift"] && !CGRectIntersectsRect(line.frame, save.frame) &&
            !streamLine(host, @"4,205,605,123"), @"filtered song updates a reused Search row and keeps Save clear");
+    UIView *column = [[UIView alloc] initWithFrame:host.bounds];
+    [host addSubview:column];
+    [column addSubview:title];
+    [column addSubview:credit];
+    column.alpha = 0;
+    title.text = @"Vai no Trem";
+    title.textColor = UIColor.greenColor;
+    credit.text = @"Música · Michele Andrade, Banda Grafith";
+    UILabel *largeTitle = [[UILabel alloc] initWithFrame:CGRectMake(92, 9, 200, 23)];
+    UILabel *subtitle = [[UILabel alloc] initWithFrame:CGRectMake(92, 32, 200, 19)];
+    largeTitle.text = title.text;
+    NSTextAttachment *explicitBadge = [NSTextAttachment textAttachmentWithImage:[UIImage systemImageNamed:@"e.square.fill"]];
+    NSMutableAttributedString *rich = [[NSAttributedString attributedStringWithAttachment:explicitBadge] mutableCopy];
+    [rich appendAttributedString:[[NSAttributedString alloc] initWithString:[@" " stringByAppendingString:credit.text]]];
+    subtitle.attributedText = rich;
+    subtitle.font = [UIFont systemFontOfSize:14];
+    subtitle.textColor = UIColor.lightGrayColor;
+    [host addSubview:largeTitle];
+    [host addSubview:subtitle];
+    SGShowStreams(SGSearchStreamRow(cell), @"948.316");
+    subtitle.textColor = UIColor.grayColor;
+    SGShowStreams(SGSearchStreamRow(cell), @"948.317");
+    line = streamLine(host, @"948.317");
+    NSRange badgeRange = [line.text rangeOfString:@"\uFFFC"];
+    expect(badgeRange.location == @"▶︎ 948.317 · ".length &&
+           [line.attributedText attribute:NSAttachmentAttributeName atIndex:badgeRange.location effectiveRange:NULL] == explicitBadge &&
+           [line.text hasSuffix:@" Música · Michele Andrade, Banda Grafith"] &&
+           [line.font isEqual:subtitle.font] && [line.textColor isEqual:UIColor.grayColor] &&
+           line.textAlignment == NSTextAlignmentLeft && line.lineBreakMode == NSLineBreakByTruncatingTail,
+           @"the explicit card badge follows the count and retains subtitle styling on refresh");
+    subtitle.attributedText = [[NSAttributedString alloc] initWithString:credit.text];
+    SGShowStreams(SGSearchStreamRow(cell), @"948.317");
+    line = streamLine(host, @"948.317");
+    expect([line.text isEqual:@"▶︎ 948.317 · Música · Michele Andrade, Banda Grafith"] &&
+           ![line.attributedText attribute:NSAttachmentAttributeName atIndex:badgeRange.location effectiveRange:NULL] &&
+           !CGRectIntersectsRect(line.frame, largeTitle.frame) && largeTitle.alpha && !subtitle.alpha,
+           @"playing top result keeps the count on the visible card credit, clear of the title");
+    [largeTitle removeFromSuperview];
+    [subtitle removeFromSuperview];
+    column.alpha = 1;
+    SGShowStreams(swipe, @"948.317");
+    line = streamLine(host, @"948.317");
+    expect(line && !credit.alpha && subtitle.alpha && title.alpha && [title.textColor isEqual:UIColor.greenColor],
+           @"releasing the top card returns the count to the native credit without changing playback ink");
     SGShowStreams(swipe, nil);
     expect(credit.alpha == 1 && !line.superview, @"Search detachment restores the original credit");
     swipe.accessibilityIdentifier = @"Components.UI.TrackRowSearchOffline";
