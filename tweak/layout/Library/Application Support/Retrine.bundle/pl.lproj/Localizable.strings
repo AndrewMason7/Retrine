@@ -5201,7 +5201,13 @@ Przeniesione z niego na stronę Premium, reklamy i prywatność: Ukryj reklamy (
 "updater.enterprise" = "Enterprise";
 "updater.expired" = "Certyfikat podpisujący lub profil wygasł.";
 "updater.files" = "Wybierz plik .p12 i odpowiadający mu .mobileprovision";
-"updater.import_error" = "Sprawdź hasło .p12 i wybierz pasujący, ważny profil.";
+"updater.import_access" = "Aplikacja nie ma dostępu do swojej prywatnej grupy w pęku kluczy. Sprawdź uprawnienia nadane przy podpisywaniu aplikacji.";
+"updater.import_certificate" = "Wybierz plik .p12 z jednym ważnym certyfikatem podpisu pasującym do tego profilu.";
+"updater.import_file" = "Nie można odczytać pliku. Pobierz go w aplikacji Pliki i wybierz ponownie.";
+"updater.import_keychain" = "Nie udało się zapisać w pęku kluczy. Ustaw kod urządzenia, odblokuj je i spróbuj ponownie.";
+"updater.import_p12" = "Sprawdź hasło do pliku .p12 lub ponownie wyeksportuj certyfikat podpisu z kluczem prywatnym.";
+"updater.import_profile" = "Wybierz ważny profil aprowizacji iOS podpisany przez Apple, który nie wygasł.";
+"updater.import_trust" = "Nie można zweryfikować łańcucha certyfikatów. Połącz się z internetem lub dodaj pośredni certyfikat Apple WWDR do pliku .p12.";
 "updater.importing" = "Sprawdzanie certyfikatu…";
 "updater.inspect" = "Sprawdzanie Spotify…";
 "updater.install" = "Przesuń, aby zainstalować";

@@ -5366,7 +5366,13 @@ Portado de él, en la página Premium, anuncios y privacidad: Ocultar anuncios (
 "updater.enterprise" = "Enterprise";
 "updater.expired" = "El certificado de firma o el perfil ha caducado.";
 "updater.files" = "Elige un archivo .p12 y su .mobileprovision";
-"updater.import_error" = "Comprueba la contraseña del .p12 y elige un perfil válido que coincida.";
+"updater.import_access" = "La app no puede acceder a su grupo privado del llavero. Comprueba los permisos de firma de la app.";
+"updater.import_certificate" = "Elige un .p12 con un único certificado de firma válido que coincida con este perfil.";
+"updater.import_file" = "No se pudo leer el archivo. Descárgalo en Archivos y vuelve a seleccionarlo.";
+"updater.import_keychain" = "No se pudo guardar en el llavero. Configura un código, desbloquea el dispositivo e inténtalo de nuevo.";
+"updater.import_p12" = "Comprueba la contraseña del .p12 o vuelve a exportar el certificado de firma con su clave privada.";
+"updater.import_profile" = "Elige un perfil de aprovisionamiento de iOS válido, firmado por Apple y sin caducar.";
+"updater.import_trust" = "No se pudo verificar la cadena de certificados. Conéctate a internet o incluye el certificado intermedio Apple WWDR en el .p12.";
 "updater.importing" = "Comprobando certificado…";
 "updater.inspect" = "Comprobando Spotify…";
 "updater.install" = "Desliza para instalar";

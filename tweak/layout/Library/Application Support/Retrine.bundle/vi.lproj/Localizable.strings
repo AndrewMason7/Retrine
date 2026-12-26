@@ -5288,7 +5288,13 @@
 "updater.enterprise" = "Enterprise";
 "updater.expired" = "Chứng chỉ ký hoặc hồ sơ đã hết hạn.";
 "updater.files" = "Chọn tệp .p12 và tệp .mobileprovision tương ứng";
-"updater.import_error" = "Kiểm tra mật khẩu .p12 và chọn hồ sơ hợp lệ phù hợp.";
+"updater.import_access" = "Ứng dụng không thể truy cập nhóm Chuỗi khóa riêng. Hãy kiểm tra các quyền được cấp khi ký ứng dụng.";
+"updater.import_certificate" = "Chọn tệp .p12 có đúng một chứng chỉ ký hợp lệ khớp với hồ sơ này.";
+"updater.import_file" = "Không thể đọc tệp. Hãy tải tệp xuống trong ứng dụng Tệp rồi chọn lại.";
+"updater.import_keychain" = "Không thể lưu vào Chuỗi khóa. Hãy đặt mật mã, mở khóa thiết bị rồi thử lại.";
+"updater.import_p12" = "Kiểm tra mật khẩu .p12 hoặc xuất lại chứng chỉ ký kèm theo khóa riêng.";
+"updater.import_profile" = "Chọn hồ sơ cấp phép iOS hợp lệ, chưa hết hạn và có chữ ký của Apple.";
+"updater.import_trust" = "Không thể xác minh chuỗi chứng chỉ. Hãy kết nối internet hoặc thêm chứng chỉ trung gian Apple WWDR vào tệp .p12.";
 "updater.importing" = "Đang kiểm tra chứng chỉ…";
 "updater.inspect" = "Đang kiểm tra Spotify…";
 "updater.install" = "Trượt để cài đặt";

@@ -5366,7 +5366,13 @@
 "updater.enterprise" = "Enterprise";
 "updater.expired" = "签名证书或描述文件已过期。";
 "updater.files" = "选择 .p12 及其对应的 .mobileprovision 文件";
-"updater.import_error" = "请检查 .p12 密码，并选择匹配且有效的描述文件。";
+"updater.import_access" = "此 App 无法访问其专用钥匙串访问组。请检查 App 签名时授予的权限。";
+"updater.import_certificate" = "请选择仅含一个与此描述文件匹配的有效签名证书的 .p12 文件。";
+"updater.import_file" = "无法读取文件。请在“文件”App 中下载后重新选择。";
+"updater.import_keychain" = "无法存入钥匙串。请设置设备密码，解锁设备后重试。";
+"updater.import_p12" = "请检查 .p12 密码，或重新导出包含私钥的签名证书。";
+"updater.import_profile" = "请选择由 Apple 签名且未过期的有效 iOS 描述文件。";
+"updater.import_trust" = "无法验证证书链。请连接互联网，或将 Apple WWDR 中间证书加入 .p12 文件。";
 "updater.importing" = "正在检查证书…";
 "updater.inspect" = "正在检查 Spotify…";
 "updater.install" = "滑动以安装";

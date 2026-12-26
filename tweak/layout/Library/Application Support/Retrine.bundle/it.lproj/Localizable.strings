@@ -5686,7 +5686,19 @@
 
 "updater.files" = "Scegli un file .p12 e il relativo .mobileprovision";
 
-"updater.import_error" = "Controlla la password del .p12 e scegli un profilo valido e corrispondente.";
+"updater.import_access" = "L’app non può accedere al proprio gruppo privato del portachiavi. Controlla le autorizzazioni di firma dell’app.";
+
+"updater.import_certificate" = "Scegli un file .p12 con un solo certificato di firma valido corrispondente a questo profilo.";
+
+"updater.import_file" = "Impossibile leggere il file. Scaricalo nell’app File e selezionalo di nuovo.";
+
+"updater.import_keychain" = "Impossibile salvare nel portachiavi. Imposta un codice, sblocca il dispositivo e riprova.";
+
+"updater.import_p12" = "Controlla la password del file .p12 o esporta di nuovo il certificato di firma con la chiave privata.";
+
+"updater.import_profile" = "Scegli un profilo di provisioning iOS valido, firmato da Apple e non scaduto.";
+
+"updater.import_trust" = "Impossibile verificare la catena di certificati. Connettiti a internet o includi il certificato intermedio Apple WWDR nel file .p12.";
 
 "updater.importing" = "Verifica certificato…";
 

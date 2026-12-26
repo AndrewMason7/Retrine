@@ -5738,7 +5738,19 @@
 
 "updater.files" = "Choose a .p12 and its .mobileprovision file";
 
-"updater.import_error" = "Check the .p12 password and choose a matching, valid profile.";
+"updater.import_access" = "This app cannot access its private Keychain group. Check the app’s signing entitlements.";
+
+"updater.import_certificate" = "Choose a .p12 with one valid signing certificate that matches this profile.";
+
+"updater.import_file" = "Could not read the file. Download it in Files and select it again.";
+
+"updater.import_keychain" = "Could not save to Keychain. Set a device passcode, unlock the device and try again.";
+
+"updater.import_p12" = "Check the .p12 password or export the signing identity again with its private key.";
+
+"updater.import_profile" = "Choose a valid, unexpired iOS provisioning profile signed by Apple.";
+
+"updater.import_trust" = "Could not verify the certificate chain. Connect to the internet or include the Apple WWDR intermediate in the .p12.";
 
 "updater.importing" = "Checking certificate…";
 

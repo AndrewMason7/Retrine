@@ -5428,7 +5428,13 @@ Copyright (c) GD Studio (README neuvádí rok)
 "updater.enterprise" = "Enterprise";
 "updater.expired" = "Platnost podpisového certifikátu nebo profilu vypršela.";
 "updater.files" = "Vyberte soubor .p12 a odpovídající .mobileprovision";
-"updater.import_error" = "Zkontrolujte heslo k .p12 a vyberte odpovídající platný profil.";
+"updater.import_access" = "Aplikace nemá přístup ke své soukromé skupině v Klíčence. Zkontrolujte oprávnění v podpisu aplikace.";
+"updater.import_certificate" = "Vyberte soubor .p12 s jediným platným podpisovým certifikátem odpovídajícím tomuto profilu.";
+"updater.import_file" = "Soubor nelze přečíst. Stáhněte ho v aplikaci Soubory a vyberte ho znovu.";
+"updater.import_keychain" = "Uložení do Klíčenky se nezdařilo. Nastavte kód zařízení, odemkněte ho a zkuste to znovu.";
+"updater.import_p12" = "Zkontrolujte heslo k .p12 nebo znovu exportujte podpisový certifikát i se soukromým klíčem.";
+"updater.import_profile" = "Vyberte platný zřizovací profil iOS podepsaný společností Apple, jehož platnost nevypršela.";
+"updater.import_trust" = "Řetězec certifikátů nelze ověřit. Připojte se k internetu nebo do .p12 zahrňte mezilehlý certifikát Apple WWDR.";
 "updater.importing" = "Kontrola certifikátu…";
 "updater.inspect" = "Kontrola Spotify…";
 "updater.install" = "Posunutím nainstalujte";
