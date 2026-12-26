@@ -14,7 +14,7 @@
 #import "Headers/SPTPlayer.h"
 #import "Shared/Player/PlayerState.h"
 #import "Shared/ArtistBlock/ArtistBlock.h"
-#import "Shared/Player/SongMenuHeader.h"
+#import "Shared/Player/SongMenuSheet.h"
 #import "Shared/Player/PlayerSettings.h"
 #import "Shared/Lyrics/Lyrics.h"
 #import "Shared/LyricsSources/LyricsSources.h"
@@ -105,7 +105,7 @@ UIColor *SGRInkPlainColor(UIView *view, CGFloat floorAlpha, CGFloat add) { retur
 - (NSString *)UID { return self.mockUID; }
 - (NSString *)artistName { return @"Artist"; }
 - (NSString *)trackTitle { return @"Player title"; }
-- (NSDictionary *)metadata { return @{@"album_title": @"Record"}; }
+- (NSDictionary *)metadata { return @{@"album_title": @"Record", @"artist_name": @"Artist", @"artist_name:1": @"Guest"}; }
 @end
 
 @interface MockState : SPTPlayerState
@@ -154,7 +154,6 @@ static BOOL playerSheet, classified;
 BOOL SGPlayerMenuIsPlayers(UIViewController *menu) { classified = YES; return playerSheet; }
 BOOL SGLocalFileIs(NSString *uri) { return NO; }
 NSDictionary *SGLocalFileInfo(NSString *uri) { return nil; }
-@interface SGSongMenuModel : NSObject @end
 @implementation SGSongMenuModel
 + (id)model:(id)sheet { return [sheet respondsToSelector:@selector(uri)] ? sheet : nil; }
 @end
@@ -1395,14 +1394,49 @@ static void checkExpandedTrackSheet(void) {
     [sheet viewDidLayoutSubviews];
     [sheet viewDidLayoutSubviews];
     check([artist.text isEqual:@"A • B • Record"], @"album is visible before blocking");
+    SGRMenuSession *session = [SGRMenuSession new];
+    session.presented = sheet;
+    sheet.artist = SGSongMenuArtists(@{@"artist_name":@"A • B"}, @[@"A • B", @{@"name":@"Guest"}]);
+    check([session.menu.title isEqual:@"A • B, Guest • Record"] && [artist.text isEqual:session.menu.title],
+          @"presenter credits enrich both the deferred system menu and the native label");
+    NSString *originalURI = sheet.uri;
+    sheet.uri = @"spotify:album:0123456789012345678901";
+    check(!session.menu.title.length && [artist.text isEqual:@"A • B"], @"reused album sheet drops the track header");
+    NSDictionary *savedCatalog = catalog;
+    sheet.artist = @"Bladee";
+    sheet.album = @"AvP";
+    for (NSNumber *withAlbum in @[@NO, @YES]) {
+        sheet.uri = withAlbum.boolValue ? @"spotify:track:0123456789012345678911" : @"spotify:track:0123456789012345678910";
+        artist.text = @"Bladee";
+        NSArray *credits = @[msg(4, @[SGPBString(2, @"Bladee")]), msg(4, @[SGPBString(2, @"Thaiboy Digital")])];
+        catalog = @{sheet.uri:withAlbum.boolValue ? [credits arrayByAddingObject:msg(3, @[SGPBString(2, @"Catalog album")])] : credits};
+        NSUInteger before = releaseRequests;
+        check([session.menu.title isEqual:@"Bladee • AvP"], @"known album displays while full credits load");
+        [sheet viewDidLayoutSubviews];
+        HARNESS_AWAIT([session.menu.title isEqual:@"Bladee, Thaiboy Digital • AvP"]);
+        [sheet viewDidLayoutSubviews];
+        check([artist.text isEqual:@"Bladee, Thaiboy Digital • AvP"], @"native sheet preserves presenter album with catalog credits");
+        [sheet viewDidDisappear:NO];
+        if (withAlbum.boolValue) {
+            [sheet viewDidAppear:NO];
+            check([artist.text isEqual:@"Bladee, Thaiboy Digital • AvP"] && [session.menu.title isEqual:artist.text],
+                  @"cached credits enrich both menus immediately without replacing the known album");
+            [sheet viewDidDisappear:NO];
+        }
+        check(releaseRequests == before + 1, @"repeated layouts and cache hits do not refetch track credits");
+    }
+    catalog = savedCatalog;
+    sheet.uri = originalURI;
+    sheet.album = @"Record";
+    sheet.artist = nil;
     [sheet viewDidDisappear:NO];
     artist.text = @"A • B • Record";
     [sheet viewDidAppear:NO];
     [sheet viewDidLayoutSubviews];
     check([artist.text isEqual:@"A • B • Record"], @"a reused sheet shows the album only once");
     SGSetEnabled(SGKeySongMenuAlbum, NO);
+    check(!session.menu.title.length, @"disabled sheet does not expose a song header");
     sheet.album = nil;
-    NSDictionary *savedCatalog = catalog;
     catalog = @{sheet.uri:@[SGPBString(2, @"Catalog title"), msg(4, @[SGPBString(2, @"A • B")])]};
     cell = [table.dataSource tableView:table cellForRowAtIndexPath:first];
     block = (id)SGFirstView(cell, ^BOOL(UIView *v) { return [v.accessibilityIdentifier isEqual:@"blockSong"]; });
@@ -1844,7 +1878,7 @@ static void runChecks(UIWindowScene *scene) {
     gTrack.mockURI = @"spotify:playlist:37i9dQZF1F5p3rmiWPIYgZ?track=spotify:track:0VjIjW4GlUZAMYd2vXMi3b";
     check(!buildMenuForMoreButton(moreBtn).title.length, @"track inside playlist query is not a song menu");
     gTrack.mockURI = @"spotify:track:0VjIjW4GlUZAMYd2vXMi3b?context=spotify:playlist:37i9dQZF1F5p3rmiWPIYgZ&rowId=abc";
-    check([buildMenuForMoreButton(moreBtn).title isEqual:@"Artist • Record"], @"song menu shows artist and album");
+    check([buildMenuForMoreButton(moreBtn).title isEqual:@"Artist, Guest • Record"], @"song menu shows all artists and album");
     UIWindow *wide = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 852, 393)];
     landscapeWindow = wide;
     playerView = npv.view;
@@ -1855,7 +1889,7 @@ static void runChecks(UIWindowScene *scene) {
     landscapeWindow = nil;
     playerView = nil;
     invokeAction(findAction(buildMenuForMoreButton(moreBtn).children, @"blockSong"));
-    check([SGBlockedSongs()[@"spotify:track:0VjIjW4GlUZAMYd2vXMi3b"] isEqual:@[@"Player title", @"Artist"]],
+    check([SGBlockedSongs()[@"spotify:track:0VjIjW4GlUZAMYd2vXMi3b"] isEqual:@[@"Player title", @"Artist, Guest"]],
           @"player blocks the track, not its decorated menu title");
     SGSetSongBlocked(gTrack.mockURI, nil, nil, NO);
     check(findAction(buildMenuForMoreButton(moreBtn).children, @"trackReleases") != nil, @"player offers releases for a track with context");

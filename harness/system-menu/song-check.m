@@ -13,13 +13,7 @@ dispatch_block_t SGSpotifyMetadataRequest(NSString *path, NSData *body, SGSpotif
     return ^{ cancelled = YES; };
 }
 
-static NSData *reply(NSString *uri) {
-    NSData *album = SGPBSerialize(@[SGPBString(2, @"Record")]);
-    NSData *track = SGPBSerialize(@[SGPBBytes(3, album)]);
-    NSData *any = SGPBSerialize(@[SGPBString(1, @"type.googleapis.com/spotify.metadata.Track"), SGPBBytes(2, track)]);
-    NSData *entry = SGPBSerialize(@[SGPBBytes(1, SGPBSerialize(@[SGPBVarint(1, 200)])), SGPBString(2, uri), SGPBBytes(3, any)]);
-    return SGPBSerialize(@[SGPBBytes(2, SGPBSerialize(@[SGPBVarint(2, 10), SGPBBytes(3, entry)]))]);
-}
+#import "song-reply.h"
 
 static void check(BOOL ok, NSString *message) {
     if (!ok) {
@@ -47,27 +41,29 @@ int main(void) {
         check(!SGSongMenuSubtitle(@"A", nil) && !SGSongMenuSubtitle(@"A", @"  "), @"no blank suffix");
         SGSongMenuAlbum *lookup = [SGSongMenuAlbum new];
         __block NSMutableArray *shown = [NSMutableArray array];
-        void (^show)(NSString *) = ^(NSString *album) { [shown addObject:album]; };
+        void (^show)(NSString *, NSString *) = ^(NSString *album, NSString *artist) {
+            [shown addObject:SGSongMenuSubtitle(artist, album)];
+        };
         [lookup load:one completion:show];
         check(respond != nil, @"missing lookup");
-        respond(reply(one), 200, nil);
+        respond(songReply(one), 200, nil);
         [lookup load:two completion:show];
         check(cancelled, @"reuse cancels old request");
         cancelled = NO;
-        respond(reply(two), 200, nil);
+        respond(songReply(two), 200, nil);
         [lookup cancel];
         check(cancelled, @"dismissal cancels transfer");
         [lookup load:one completion:show];
-        respond(reply(two), 200, nil);
+        respond(songReply(two), 200, nil);
         dispatch_async(dispatch_get_main_queue(), ^{
             check(!shown.count, @"dismissed, stale or wrong-track response was shown");
             [lookup load:contextual completion:show];
             check([requestedURI isEqual:one], @"TRACK_V4 receives only the bare catalog URI");
-            respond(reply(one), 200, nil);
+            respond(songReply(one), 200, nil);
             dispatch_async(dispatch_get_main_queue(), ^{
-                check([shown isEqual:@[@"Record"]], @"matching TRACK_V4 album");
+                check([shown isEqual:@[@"A, B • Record"]], @"matching TRACK_V4 album and all artists");
                 [lookup load:one completion:show];
-                check([shown isEqual:@[@"Record", @"Record"]], @"bare track shares contextual lookup cache");
+                check([shown isEqual:@[@"A, B • Record", @"A, B • Record"]], @"bare track shares contextual lookup cache");
                 puts("song menu album: passed");
                 exit(0);
             });

@@ -15,7 +15,7 @@ sdk=$(xcrun --sdk macosx --show-sdk-path)
 target="$(uname -m)-apple-ios17.0-macabi"
 xcrun swiftc -target "$target" -sdk "$sdk" -parse-as-library -emit-object -wmo -module-name LibraryFields \
     -Fsystem "$sdk/System/iOSSupport/System/Library/Frameworks" -I "$sdk/System/iOSSupport/usr/lib/swift" \
-    -import-objc-header "$src/Shared/SGSwiftBridge.h" "$src/Shared/Player/SongMenuModel.swift" \
+    -Xcc -I"$src" -import-objc-header "$src/Shared/SGSwiftBridge.h" "$src/Shared/Player/SongMenuModel.swift" \
     "$src/Shared/ContextMenu/SGFolderSubject.swift" "$src/Shared/AlbumQueue/AlbumPage.swift" \
     "$src/Shared/ArtworkManager/LibraryItem.swift" "$here/liked.swift" "$here/folders.swift" -o "$out/fields.o"
 xcrun clang -target "$target" -isysroot "$sdk" -iframework "$sdk/System/iOSSupport/System/Library/Frameworks" \

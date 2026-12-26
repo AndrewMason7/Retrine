@@ -31,6 +31,8 @@ void (*SGRThemeStyle)(UIView *, UIColor *, UIColor *);
 #import "Redesigned/Album/Album.h"
 #import "Core/SGViewTree.h"
 #import "Headers/SPTPlayer.h"
+#import "Core/SGPrefs.h"
+#import "Shared/Player/SongMenu.h"
 #import "Shared/LyricsSources/LyricsSources.h"
 #import "../harness-fail.h"
 #import "../background-work.h"
@@ -239,10 +241,17 @@ dispatch_block_t SGRPlayerBackgroundPresentation(UIView *anchor, BOOL (^current)
 @property (nonatomic, readwrite) id URI;
 @end
 @implementation SPTPlayerTrack
+- (NSString *)artistName { return @"Leader"; }
+- (NSString *)trackTitle { return @"Track"; }
+- (NSDictionary *)metadata { return @{@"album_title":@"Player", @"artist_name":@"Leader", @"artist_name:1":@"Guest"}; }
 @end
-@interface SGSongMenuModel : NSObject @end
+BOOL SGLocalFileIs(NSString *uri) { return NO; }
+NSDictionary *SGLocalFileInfo(NSString *uri) { return nil; }
+@interface SGSongMenuModel : NSObject
+@property (nonatomic, copy) NSString *uri;
+@end
 @implementation SGSongMenuModel
-+ (id)model:(id)sheet { return nil; }
++ (id)model:(id)sheet { return [sheet respondsToSelector:@selector(uri)] && [sheet uri] ? sheet : nil; }
 @end
 @interface SPTPlayerState ()
 @property (nonatomic, readwrite) SPTPlayerTrack *track;
@@ -296,8 +305,8 @@ UIAction *SGRLyricsSearchAction(NSString *trackID) { return nil; }
 void SGRShareSongCard(UIView *source) {}
 void SGShowTrackReleases(NSString *track, UIViewController *menu) {}
 NSDictionary<NSString *, UIAction *> *SGSongMenuActions(UIViewController *sheet, NSString *uri) {
-    HARNESS_FAIL(@"the mock sheet has no track URI");
-    return nil;
+    if (![uri isEqual:[[SGSongMenuModel model:sheet] uri]]) HARNESS_FAIL(@"track actions require the current sheet's URI");
+    return @{};
 }
 NSString *SGLyricsPiPMenuTitle(void) { return @"Open lyrics Picture in Picture"; }
 void SGLyricsPiPToggle(UIView *from) { NSLog(@"[harness] lyrics PiP"); }
@@ -432,6 +441,7 @@ static NSTimeInterval sg_rowsAfter;
 static SGHarnessPlayer *sg_player;
 
 @interface _TtC24ContextMenu_InternalImpl25ContextMenuViewController : UIViewController <UITableViewDataSource>
+@property (nonatomic, copy) NSString *uri, *artist, *album;
 @property (nonatomic, strong) UITableView *table;
 @property (nonatomic) BOOL loaded, sleepOptions, laidOutInWindow;
 - (void)giveRows;
@@ -1023,6 +1033,10 @@ static void pick(NSString *title) {
     UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:[_TtC24ContextMenu_InternalImpl25ContextMenuViewController new]];
     self.sheet = navigation;
     if (is(@"songs") || is(@"songcredits")) {
+        BOOL search = [self.song.superview.accessibilityIdentifier isEqual:@"Components.UI.TrackRowSearch"];
+        self.mockSheet.uri = search ? @"spotify:track:0000000000000000000002" : @"spotify:track:0000000000000000000001";
+        self.mockSheet.artist = search ? @"A" : @"A, B";
+        self.mockSheet.album = search ? nil : @"Playlist";
         navigation.modalPresentationStyle = UIModalPresentationCustom;
         self.transition = [_TtC22NavigationUI_SheetImpl20TransitionController new];
         self.transition.more = self.song;
@@ -1378,6 +1392,7 @@ static BOOL noIcons(UIMenuElement *item) {
 }
 
 - (void)runSongs:(dispatch_block_t)finish {
+    SGSetEnabled(SGKeySongMenuAlbum, is(@"songs"));
     NSMutableArray<UIButton *> *buttons = [NSMutableArray array];
     for (NSInteger i = 0; i < 3; i++) {
         UIView *row = i == 0 ? [_TtCE16Encore_LayoutKitO16EncoreFoundation6Encore7ListRow new] : [UIView new];
@@ -1437,6 +1452,7 @@ static BOOL noIcons(UIMenuElement *item) {
         [self.mockSheet giveRows];
         if (is(@"songcredits")) {
             HarnessWhen(@"Credits available in song menu", ^BOOL { return menuShows(@"Credits"); }, ^{
+                check(!menuShows(@"A, B • Playlist"), @"disabled album option leaves the track menu untitled");
                 // A deliberate pick outside the opening double-tap interval.
                 after(0.6, ^{
                     pick(@"Credits");
@@ -1461,17 +1477,22 @@ static BOOL noIcons(UIMenuElement *item) {
             });
             return;
         }
-        HarnessWhen(@"Spotify's live song rows", ^BOOL { return menuShows(@"Go to album"); }, ^{
+        HarnessWhen(@"Spotify's live song rows and credits", ^BOOL { return menuShows(@"Go to album") && menuShows(@"A, B • Playlist"); }, ^{
             check(lit(one) && !self.sheetShown, @"first row stays lit under the menu");
             for (UIView *v in one.subviews) if ([v isKindOfClass:UIButton.class]) [((UIButton *)v).contextMenuInteraction dismissMenu];
             HarnessWhen(@"first song closed", ^BOOL { return !openMenu() && self.sheetGone && !lit(one) && !self.presentedViewController; }, ^{
                 [self touch:two];
                 HarnessWhen(@"cached search menu with a pending sheet", ^BOOL {
-                    return self.song == two && self.sheetWindow && !self.mockSheet.loaded && menuShows(@"Go to album");
+                    return self.song == two && self.sheetWindow && !self.mockSheet.loaded && menuShows(@"Go to album") && giveSong;
                 }, ^{
                     check(lit(two) && !lit(one), @"the Search row has its own highlight");
-                    // A deliberate selection outside the double-tap interval, before Spotify supplies the new rows.
-                    after(0.6, ^{
+                    check(!menuShows(@"A, B • Playlist"), @"cached rows never carry the previous track's header");
+                    giveSong();
+                    giveSong = nil;
+                    CFTimeInterval opened = CACurrentMediaTime();
+                    HarnessWhen(@"async Search credits before selection outside the double-tap interval", ^BOOL {
+                        return menuShows(@"A, B • Record") && CACurrentMediaTime() - opened > 0.5;
+                    }, ^{
                         pick(@"Go to album");
                         HarnessWhen(@"closed while the song's rows are outstanding", ^BOOL { return !openMenu(); }, ^{
                             check(!sg_selected && !lit(two), @"a cached pick waits for the live sheet");
@@ -1542,6 +1563,20 @@ static BOOL noIcons(UIMenuElement *item) {
     void (^finish)(void) = ^{
         dispatch_async(dispatch_get_main_queue(), ^{ [self finishScenario]; });
     };
+    if (is(@"songplayer")) {
+        SGSetEnabled(SGKeySongMenuAlbum, YES);
+        sg_state = [SPTPlayerState new];
+        sg_state.track = [SPTPlayerTrack new];
+        sg_state.track.URI = @"spotify:track:0000000000000000000003";
+        [self touch:self.front];
+        HarnessWhen(@"player menu keeps all artists after live rows", ^BOOL {
+            return self.mockSheet.loaded && [visibleMenu(self.front).title isEqual:@"Leader, Guest • Player"];
+        }, ^{
+            [self.front.contextMenuInteraction dismissMenu];
+            HarnessWhen(@"player menu dismissed", ^BOOL { return !openMenu() && self.sheetGone; }, finish);
+        });
+        return;
+    }
     if (is(@"songs") || is(@"songcredits") || is(@"songnever") || is(@"songreuse")) {
         [self runSongs:finish];
         return;
@@ -2850,6 +2885,7 @@ static void resetMenuPrefs(void) {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     [defaults setBool:YES forKey:@"spotifyglass.redesign"];
     [defaults removeObjectForKey:SGRKeyMenuIcons];
+    [defaults removeObjectForKey:SGKeySongMenuAlbum];
     [defaults removeObjectForKey:SGRKeyPlayerMenuLayout];
     for (NSString *key in defaults.dictionaryRepresentation.allKeys) {
         if ([key hasPrefix:@"spotifyglass.redesign.player.menuRows"]) [defaults removeObjectForKey:key];
