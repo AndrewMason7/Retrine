@@ -342,7 +342,7 @@ static NSString *sg_noClip;   // the track whose walk found no clip, until anoth
 BOOL SGRPlayerTrackHasNoClip(void) {
     return sg_noClip && [sg_noClip isEqualToString:SGURIString(SGPlayerState().track.URI)];
 }
-static NSString *sg_stillOf;   // the identity of the cover sg_motion shows as a still; nil while it is a clip or none
+static NSString *sg_stillOf;   // the verified cover identity, never a placeholder or clip
 // The clip sg_motion plays and its poster, for the Player page's showcase (SGRPlayerMotionPreview).
 static NSURL *sg_motionFile;
 static UIImage *sg_motionPoster;
@@ -473,7 +473,11 @@ static void setCoverShown(BOOL shown, SGRCoverMaskUpdate update) {
         });
         return;
     }
-    if ((ours && covers == sg_maskedCovers && mask.opacity == 0) || (mask && !ours)) return;
+    if (ours && covers == sg_maskedCovers && mask.opacity == 0) {
+        if (update == SGRCoverImmediate) [mask removeAnimationForKey:@"opacity"];
+        return;
+    }
+    if (mask && !ours) return;
     if (sg_maskedCovers != covers && sg_coverMask && sg_maskedCovers.mask == sg_coverMask)
         sg_maskedCovers.mask = nil;
     if (!mask) {
@@ -492,6 +496,17 @@ static BOOL consumerVisible(void);
 // The Visualizer's Poster or Cut is showing a line, whose type then owns the cover's place (PlayerVisualiser.m).
 static BOOL sg_stageTakesCover;
 static BOOL sg_coverClaimSuspended;
+static BOOL sg_preparingStill;
+static __weak SGRPlayerMotionView *sg_resumePlaceholder;
+
+static BOOL stillVisible(void) {
+    if (!sg_preparingStill) return consumerVisible();
+#if SG_CLOVER
+    SGShaderPortCoverage coverage = SGShaderPortFieldCoverage(SGRPlayerField());
+    if (coverage == SGShaderPortFieldAndCover || coverage == SGShaderPortFieldOnly) return NO;
+#endif
+    return SGRPlayerIsVisible() && !SGRPlayerLandscapeCovers(SGRPlayerField().window);
+}
 
 static BOOL coverWanted(void) {
     if (sg_motion || sg_stageTakesCover) return NO;
@@ -834,6 +849,7 @@ static BOOL showStill(void) {
     NSString *uri = nil, *identity = nil;
     UIImage *picture = SGRNowPlayingArtwork(&uri, &identity);
     BOOL showing = sg_stillOf && [sg_shown isEqualToString:sg_track];
+    BOOL placeholder = sg_motion && sg_motion == sg_resumePlaceholder && [sg_shown isEqual:sg_track];
     BOOL artworkValid = [uri isEqualToString:sg_track] && picture.CGImage;
     // AutoMix may have the full-size still before the Kit publishes it. A repeated miss isn't a withdrawal.
     if (showing && !artworkValid && SGRPlayerWantsStill()) {
@@ -841,6 +857,10 @@ static BOOL showStill(void) {
         if ([sg_stillOf isEqual:SGRPlayerTrackCoverURL(current, SGTrackAlbumURI(current), NO).absoluteString]) return YES;
     }
     if (!SGRPlayerWantsStill() || !artworkValid) {
+        if (placeholder) {
+            if (SGRPlayerWantsStill()) return YES;
+            clear(NO);
+        }
         // Revoke immediately if the still mode turned off or the current track's artwork became invalid/removed;
         // never discard another track's outgoing still during handover.
         // The artwork observer can publish the next track before the motion follower sees the skip.
@@ -848,13 +868,14 @@ static BOOL showStill(void) {
             [sg_track isEqualToString:SGURIString(SGPlayerState().track.URI)]))) clear(NO);
         return NO;
     }
-    if (!consumerVisible()) return NO;
+    if (!stillVisible()) return NO;
     sg_coverClaimSuspended = NO;
     if (sg_motionFile && [sg_shown isEqual:sg_track] && motionAllowed() && ![sg_noClip isEqual:sg_track]) return NO;
-    if (showing) {
+    if (showing || placeholder) {
         sg_shownUID = SGTrackUID(SGPlayerState().track);
-        if (![identity isEqualToString:sg_stillOf]) {
+        if (placeholder || ![identity isEqualToString:sg_stillOf]) {
             [sg_motion showStill:picture];
+            sg_resumePlaceholder = nil;
             sg_stillOf = identity;
         }
         return YES;
@@ -1169,9 +1190,27 @@ void SGPlayerMenuSetAnimatedArtwork(BOOL on) {
 
 static void lifecycleChanged(NSNotificationName name) {
     static BOOL reconciledVisible;
+    if ([name isEqual:SGRNowPlayingArtworkWillResumeNotification]) {
+        if (sg_inactive) {
+            sg_preparingStill = YES;
+            if (SGRPlayerWantsStill() && stillVisible()) {
+                if (!showStill() && !sg_motion && !sg_mix && [sg_track isEqual:SGURIString(SGPlayerState().track.URI)]) {
+                    showBehind(sg_track, @"foreground placeholder", ^(SGRPlayerMotionView *motion) {
+                        sg_resumePlaceholder = motion;
+                        [motion showStill:SGPlaceholderArtwork(UIColor.systemBlueColor)];
+                    });
+                }
+                if (sg_motion) setCoverShown(NO, SGRCoverImmediate);
+            }
+        }
+        return;
+    }
     BOOL background = [name isEqualToString:UIApplicationDidEnterBackgroundNotification];
-    if (background || [name isEqualToString:UIApplicationWillResignActiveNotification]) sg_inactive = YES;
-    else if ([name isEqualToString:UIApplicationDidBecomeActiveNotification]) sg_inactive = NO;
+    BOOL active = [name isEqualToString:UIApplicationDidBecomeActiveNotification];
+    if (background || [name isEqualToString:UIApplicationWillResignActiveNotification] || active) {
+        sg_inactive = !active;
+        sg_preparingStill = NO;
+    }
     BOOL visible = consumerVisible();
 #if SG_CLOVER
     if ([name isEqual:SGShaderPortMotionChanged]) {
@@ -1185,6 +1224,7 @@ static void lifecycleChanged(NSNotificationName name) {
     reconciledVisible = visible && !memoryWarning;
     sg_begun++;
     if (memoryWarning) {
+        sg_preparingStill = NO;
         sg_coverClaimSuspended = YES;
         [sg_follower suspend];
         sg_ahead = nil;
@@ -1289,6 +1329,7 @@ static void lifecycleChanged(NSNotificationName name) {
     }
     if (SGRPlayerBackground() == SGRPlayerBackgroundAnimated) startFollower();
     for (NSNotificationName name in @[UIApplicationWillResignActiveNotification, UIApplicationDidBecomeActiveNotification,
+                                      SGRNowPlayingArtworkWillResumeNotification,
                                       UIApplicationDidEnterBackgroundNotification, UIApplicationDidReceiveMemoryWarningNotification,
                                       UISceneDidEnterBackgroundNotification, UISceneWillEnterForegroundNotification, UISceneDidActivateNotification,
 #if SG_CLOVER

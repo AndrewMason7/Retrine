@@ -14,6 +14,7 @@
 #import "Core/SGPrefs.h"
 #import "Core/SGPowerMode.h"
 #import "harness-wait.h"
+#import "../shared/placeholder-artwork.m"
 
 NSString *const SGPlayerTransitionEndedNotification = @"spotifyglass.playerTransitionEnded";
 static UIApplicationState harnessAppState = UIApplicationStateActive;
@@ -173,6 +174,7 @@ static NSDictionary *sg_shownChoice;
 #define SGAlbumCoverChoice(uri, error) nil
 static NSUInteger sg_begun;
 static BOOL sg_inactive;
+NSNotificationName const SGRNowPlayingArtworkWillResumeNotification = @"artworkWillResume";
 static FollowerDouble *sg_follower;
 
 static int clears, rebuilds, posterReads;
@@ -1232,6 +1234,9 @@ static void stillSurvivesBackgroundAndHandover(void) {
     post(UIApplicationDidEnterBackgroundNotification);
     HARNESS_CHECK(sg_motion == stillA && [sg_stillOf isEqualToString:@"id-bg-a"] && clears == 0
                   && !sg_follower.lookup && SGRPlayerCoverHidden());
+    fixtureSleeve.layer.mask = nil;
+    post(SGRNowPlayingArtworkWillResumeNotification);
+    HARNESS_CHECK(sg_motion == stillA && sg_motion.stillImage == coverA && !sleeveShown && !sg_follower.lookup);
     harnessAppState = UIApplicationStateActive;
     post(UIApplicationDidBecomeActiveNotification);
     HARNESS_CHECK(sg_motion == stillA && [sg_stillOf isEqualToString:@"id-bg-a"] && clears == 0 && sg_follower.lookup);
@@ -1346,6 +1351,51 @@ static void stillSurvivesBackgroundAndHandover(void) {
     harnessArtwork = nil;
     harnessArtworkURI = harnessArtworkIdentity = nil;
     HARNESS_CHECK(!showStill() && !sg_motion && !sg_stillOf && !lastClearAnimated);
+
+    harnessArtwork = coverC;
+    harnessArtworkURI = trackC;
+    harnessArtworkIdentity = @"id-bg-c";
+    HARNESS_CHECK(showStill());
+    post(UIApplicationWillResignActiveNotification);
+    harnessAppState = UIApplicationStateBackground;
+    post(UIApplicationDidEnterBackgroundNotification);
+    harnessPlayingURI = kTrack;
+    HARNESS_CHECK(!beginTrack(kTrack) && !sg_motion);
+    harnessArtwork = nil;
+    harnessArtworkURI = harnessArtworkIdentity = nil;
+    post(SGRNowPlayingArtworkWillResumeNotification);
+    SGRPlayerMotionCoverLaidOut();
+    HARNESS_CHECK(sg_motion && sg_motion.stillImage && sg_motion.stillImage != coverC && !sg_stillOf &&
+                  sg_field.covered && !sleeveShown && !sg_follower.lookup);
+    harnessArtwork = coverA;
+    harnessArtworkURI = kTrack;
+    harnessArtworkIdentity = @"id-bg-a";
+    HARNESS_CHECK(showStill() && sg_motion.stillImage == coverA && !sleeveShown && sg_field.covered && !sg_follower.lookup);
+    harnessAppState = UIApplicationStateActive;
+    post(UIApplicationDidBecomeActiveNotification);
+    HARNESS_CHECK(sg_motion.stillImage == coverA && !sleeveShown && sg_field.covered && sg_follower.lookup);
+
+    post(UIApplicationWillResignActiveNotification);
+    harnessAppState = UIApplicationStateBackground;
+    post(UIApplicationDidEnterBackgroundNotification);
+    post(UIApplicationDidReceiveMemoryWarningNotification);
+    harnessArtwork = nil;
+    harnessArtworkURI = harnessArtworkIdentity = nil;
+    post(SGRNowPlayingArtworkWillResumeNotification);
+    HARNESS_CHECK(sg_motion.stillImage && !sg_stillOf && !sleeveShown && !sg_follower.lookup);
+    post(UIApplicationDidReceiveMemoryWarningNotification);
+    HARNESS_CHECK(!sg_motion && !sg_field.covered && sleeveShown);
+    post(SGRNowPlayingArtworkWillResumeNotification);
+    harnessAppState = UIApplicationStateActive;
+    post(UIApplicationDidBecomeActiveNotification);
+    HARNESS_CHECK(sg_motion.stillImage && !sg_stillOf && !sleeveShown && sg_field.covered && sg_follower.lookup);
+    motion_found(kTrack, nil);
+    HARNESS_CHECK(sg_motion.stillImage && !sg_stillOf && !sleeveShown);
+    harnessArtwork = coverB;
+    harnessArtworkURI = kTrack;
+    harnessArtworkIdentity = @"id-bg-b";
+    HARNESS_CHECK(showStill() && sg_motion.stillImage == coverB && [sg_stillOf isEqual:@"id-bg-b"] &&
+                  !sleeveShown && sg_field.covered);
 
     sg_follower.walks = NO;
     stillOn = NO;

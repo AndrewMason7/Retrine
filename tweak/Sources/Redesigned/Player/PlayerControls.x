@@ -912,7 +912,7 @@ static void colorBar(UISlider *slider);
 @property (nonatomic) SGRSliderModel920 sample;
 @property (nonatomic) uint64_t inputGeneration;
 @property (nonatomic, copy) NSString *sampleURI, *samplePlaybackID;
-@property (nonatomic) BOOL visibleForTail, appBackground, sceneBackground, finalSample;
+@property (nonatomic) BOOL visibleForTail, appBackground, enteringForeground, sceneBackground, finalSample;
 @property (nonatomic, strong) CADisplayLink *tailLink;
 - (void)stopTail;
 @property (nonatomic) CGFloat paintedScale;
@@ -969,12 +969,15 @@ static BOOL tailAppActive(SGRBarRail *rail) {
     if (_modelOffset) _sceneBackground = self.window.windowScene.activationState == UISceneActivationStateBackground;
 }
 - (void)tailVisibility:(NSNotification *)note {
-    if ([note.name isEqual:UIApplicationWillResignActiveNotification] || [note.name isEqual:UIApplicationDidEnterBackgroundNotification]) _appBackground = YES;
-    else if ([note.name isEqual:UIApplicationDidBecomeActiveNotification]) {
-        _appBackground = NO;
+    if ([note.name isEqual:UIApplicationWillResignActiveNotification] || [note.name isEqual:UIApplicationDidEnterBackgroundNotification]) {
+        _appBackground = YES;
+        _enteringForeground = NO;
+    } else if ([note.name isEqual:UIApplicationDidBecomeActiveNotification] || [note.name isEqual:UIApplicationWillEnterForegroundNotification]) {
+        _enteringForeground = [note.name isEqual:UIApplicationWillEnterForegroundNotification];
+        _appBackground = _enteringForeground;
         UISlider *slider = (UISlider *)self.superview;
         if (!self.hidden && !objc_getAssociatedObject(slider, &kHeldKey) && mountedRail(slider, self)) {
-            if (_tailScrolls) [self bindTailScrolls];
+            if (!_enteringForeground && _tailScrolls) [self bindTailScrolls];
             placeRestingRail(slider, self);
         }
         return;
@@ -1062,6 +1065,7 @@ static void bindSliderModel(UISlider *slider, SGRBarRail *rail) {
     rail.inputGeneration = atomic_load(&sg_seekGeneration);
     rail.appBackground = !controlsActive();
     for (NSString *event in @[UIApplicationWillResignActiveNotification, UIApplicationDidEnterBackgroundNotification, UIApplicationDidBecomeActiveNotification,
+                              UIApplicationWillEnterForegroundNotification,
                               UISceneDidEnterBackgroundNotification, UISceneWillEnterForegroundNotification, SGRPlayerVisibilityDidChangeNotification, SGRSeekGenerationChanged])
         [NSNotificationCenter.defaultCenter addObserver:rail selector:@selector(tailVisibility:) name:event object:nil];
     __weak SGRBarRail *weak = rail;
@@ -1174,6 +1178,7 @@ static void tailVisibilityChanged(SGRBarRail *rail) {
 
 static SGRRailSplit restingShare(UISlider *slider, SGRBarRail *rail) {
     SGRRailSplit split = {sliderShare(slider), SGRNativeSplit, rail.mount};
+    if (rail.enteringForeground) return split;
     if (objc_getAssociatedObject(slider, &kHeldKey)) split.source = SGRReleaseSplit;
     else if (slider == sg_scrubSlider || (slider == sg_seekSlider && sg_seekHeldUntil > CACurrentMediaTime()))
         split.source = SGRInputSplit;
@@ -1248,7 +1253,7 @@ static void shapeRestingRail(SGRBarRail *rail, CGSize size, BOOL wave) {
 }
 
 static void placeRestingRail(UISlider *slider, SGRBarRail *rail) {
-    if (rail.modelOffset && !tailAppActive(rail)) return;
+    if (rail.modelOffset && !rail.enteringForeground && !tailAppActive(rail)) return;
     if (rail.modelOffset) retireTailAfterSeek(slider, rail);
     if (rail.modelUpdate == SGRApplyingModel) return;
     CGRect track = [slider trackRectForBounds:slider.bounds];
@@ -1317,7 +1322,10 @@ static void scheduleRestingRail(UISlider *slider) {
         if (rail.mount != mount) return;
         rail.pending = NO;
         if (rail.modelUpdate == SGRApplyingModel) rail.modelUpdate = SGRRestingModel;
-        if (!tailAppActive(rail)) { rail.sampleTime = NAN; return; }
+        if (!tailAppActive(rail)) {
+            rail.sampleTime = NAN;
+            if (!rail.enteringForeground) return;
+        }
         if (!rail.hidden && objc_getAssociatedObject(slider, &kBarKey) == rail && mountedRail(slider, rail))
             placeRestingRail(slider, rail);
     });
