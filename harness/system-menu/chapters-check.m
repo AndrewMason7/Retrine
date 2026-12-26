@@ -241,6 +241,7 @@ NSArray<UIMenuElement *> *SGRAlbumCoverMenuItems(UIViewController *sheet) { retu
 @implementation _TtC20NowPlaying_ModesImpl20FloatingElementsUnit @end
 
 @interface SGRMenuSession : NSObject
+@property (nonatomic, copy) NSString *song, *kind;
 @property (nonatomic, copy) NSString *pageLayoutKey;
 @property (nonatomic, copy) NSString *pageURI;
 @property (nonatomic) BOOL direct;
@@ -474,6 +475,16 @@ static void checkSpotifyOptions(void) {
     check([[page.tableView.dataSource tableView:page.tableView titleForFooterInSection:1] containsString:@"⋯"]
           && [editorTitles(page, 0) containsObject:@"Spotify options"], @"empty editor explains song menu discovery");
     NSArray *original = SGRMenuLayoutForKey(SGRKeyPlayerMenuLayout)[@"main"];
+    NSArray *titles = editorTitles(page, 0);
+    check([titles.lastObject isEqual:@"Lyrics Line"], @"the player editor lists Lyrics Line in its default trailing slot");
+    NSIndexPath *firstMore = [NSIndexPath indexPathForRow:0 inSection:1];
+    [page.tableView.dataSource tableView:page.tableView moveRowAtIndexPath:[NSIndexPath indexPathForRow:titles.count - 1 inSection:0]
+                             toIndexPath:firstMore];
+    check([editorTitles(editor(), 1) isEqual:@[@"Lyrics Line"]], @"Lyrics Line reopens in More");
+    [page.tableView.dataSource tableView:page.tableView moveRowAtIndexPath:firstMore toIndexPath:[NSIndexPath indexPathForRow:0 inSection:2]];
+    check([editorTitles(editor(), 2) isEqual:@[@"Lyrics Line"]] &&
+          SGRMenuLayoutValid(SGRKeyPlayerMenuLayout, [prefs dictionaryForKey:SGRKeyPlayerMenuLayout]),
+          @"hidden Lyrics Line persists as a valid player layout");
     [prefs setObject:@{@"main": original, @"more": @[@"spotify.id:99", @"spotify.title:Concerts"]}
               forKey:SGRKeyPlayerMenuLayout];
     check(!SGRMenuLayoutIsDefault(SGRKeyPlayerMenuLayout, SGRMenuLayoutForKey(SGRKeyPlayerMenuLayout)) &&
@@ -1221,6 +1232,52 @@ static void checkPlayerRefresh(SGRMenuAnchor *front, UIView *title, UIControl *h
 }
 @end
 
+static void checkTrackDropdown(void) {
+    NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
+    NSString *cache = SGRKeyPlayerMenuRows @".row.search";
+    NSArray *keys = @[SGKeyTrackMenuLayout, SGKeyTrackMenuCatalog, cache];
+    for (NSString *key in keys) [prefs removeObjectForKey:key];
+    SGRMenuSession *session = [SGRMenuSession new];
+    session.direct = YES;
+    session.song = @"Search result";
+    session.kind = @"row.search";
+    NSArray *rows = @[@[liveRow(@"Add to queue", @"11"), liveRow(@"Share", @"9")], @[liveRow(@"Credits", @"39")]];
+    [session setValue:rows forKey:@"groups"];
+    [session storeRows];
+    UITableViewController *page = (id)SGRMenuSettingsPage(SGKeyTrackMenuLayout, @"Track menu");
+    [page loadViewIfNeeded];
+    check([editorTitles(page, 0).firstObject isEqual:@"Add to queue"], @"row menus discover even player quick actions in the track editor");
+    [page.tableView.dataSource tableView:page.tableView moveRowAtIndexPath:[NSIndexPath indexPathForRow:2 inSection:0]
+                             toIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]];
+    [page.tableView.dataSource tableView:page.tableView moveRowAtIndexPath:[NSIndexPath indexPathForRow:2 inSection:0]
+                             toIndexPath:[NSIndexPath indexPathForRow:0 inSection:1]];
+    [session setValue:nil forKey:@"groups"];
+    UIMenu *cached = [session menu];
+    check([actionTitles(cached.children) isEqual:@[@"Credits", @"Add to queue"]], @"cached dropdown follows drag and hide before the next sheet arrives");
+    __auto_type sheet = [_TtC24ContextMenu_InternalImpl25ContextMenuViewController new];
+    sheet.uri = @"spotify:track:0123456789012345678901";
+    session.presented = sheet;
+    [session setValue:@[rows[0], @[liveRow(@"Credits", @"39"), liveRow(@"New", nil)]] forKey:@"groups"];
+    [session storeRows];
+    UIMenu *live = [session visibleMenu:cached withRows:[session rowElements]];
+    check([actionTitles(live.children) isEqual:@[@"Credits", @"Add to queue", @"New", @"Song text colors", @"View Track Releases", @"Block This Song"]],
+          @"live track refresh keeps placements, new Spotify rows and track actions");
+    [prefs setObject:@{@"main":@[SGMenuTrackReleases, @"spotify"], @"more":@[],
+                       @"hidden":@[@"spotify.id:11", @"spotify.id:9", @"spotify.id:39", @"spotify.title:New",
+                                   SGMenuTrackColors, SGMenuBlockSong]} forKey:SGKeyTrackMenuLayout];
+    SGRMenuSession *next = [SGRMenuSession new];
+    next.direct = YES;
+    next.song = @"Next search result";
+    next.kind = session.kind;
+    check([next menu] == nil, @"a fully hidden warm cache declines presentation until the live track actions arrive");
+    next.presented = sheet;
+    [next setValue:rows forKey:@"groups"];
+    [next storeRows];
+    check([actionTitles([next menu].children) isEqual:@[@"View Track Releases"]],
+          @"the delayed live menu offers only the configured track action");
+    for (NSString *key in keys) [prefs removeObjectForKey:key];
+}
+
 static NSUInteger visibleActionRows(UITableView *table, NSString *identifier) {
     NSUInteger count = 0;
     for (UITableViewCell *cell in table.visibleCells) {
@@ -1541,6 +1598,7 @@ static void runChecks(UIWindowScene *scene) {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     checkSheet();
     checkExpandedTrackSheet();
+    checkTrackDropdown();
     checkAbandonedPage();
     checkSpotifyOptions();
     checkSpotifyIDShift();

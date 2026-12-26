@@ -1,5 +1,6 @@
 #import <objc/runtime.h>
 #import "Core/SGCore.h"
+#import "Settings/SGPageStyle.h"
 #import "Shared/ArtistBlock/ArtistBlock.h"
 #import "Shared/LocalFiles/LocalFiles.h"
 #import "Shared/ContextMenu/MenuLayout.h"
@@ -69,30 +70,30 @@ static BOOL needsDiscovery(UIViewController *sheet, UITableView *table) {
         (SGNativeUI() || !SGPlayerMenuIsPlayers(sheet));
 }
 
-static void discoverRows(UIViewController *sheet, UITableView *table, SGSongMenuModel *model) {
-    NSString *key = sheetKey(model.uri);
-    if (!key) return;
+NSDictionary<NSString *, UIAction *> *SGSongMenuActions(UIViewController *sheet, NSString *uri) {
     NSMutableDictionary<NSString *, UIAction *> *actions = [NSMutableDictionary dictionary];
     __weak UIViewController *weakSheet = sheet;
-    NSString *subject = SGTrackColorSubject(model.uri);
+    NSString *subject = SGTrackColorSubject(uri);
     if (subject && SGTrackColorMenuEnabled()) {
         actions[SGMenuTrackColors] = [UIAction actionWithTitle:SGTrackColorsTitle() image:[UIImage systemImageNamed:@"paintpalette"]
             identifier:SGMenuTrackColors handler:^(UIAction *action) {
             UIViewController *live = weakSheet;
             UIViewController *presenter = live.presentingViewController;
             if (!presenter || live.isBeingDismissed || ![subject isEqual:[SGSongMenuModel model:live].uri]) return;
-            [presenter dismissViewControllerAnimated:YES completion:^{
-                SGShowTrackColors(presenter, subject);
+            BOOL replaced = SGPlayerMenuReplaced(live);
+            [presenter dismissViewControllerAnimated:!replaced completion:^{
+                SGShowTrackColors(replaced ? SGTopController() : presenter, subject);
             }];
         }];
     }
-    NSString *uri = model.uri;
     if (SGSpotifyValidURI(uri, @"track")) {
         actions[SGMenuTrackReleases] = [UIAction actionWithTitle:SGL(@"menu.releases", @"View Track Releases") image:[UIImage systemImageNamed:@"square.stack"]
             identifier:SGMenuTrackReleases handler:^(UIAction *action) {
             UIViewController *live = weakSheet;
-            if (live.viewIfLoaded.window && !live.isBeingDismissed && [[SGSongMenuModel model:live].uri isEqual:uri])
-                SGShowTrackReleases(uri, live);
+            if (!live.viewIfLoaded.window || live.isBeingDismissed || ![[SGSongMenuModel model:live].uri isEqual:uri]) return;
+            if (SGPlayerMenuReplaced(live))
+                [live dismissViewControllerAnimated:NO completion:^{ SGShowTrackReleases(uri, nil); }];
+            else SGShowTrackReleases(uri, live);
         }];
         BOOL blocked = SGSongBlocked(uri);
         actions[SGMenuBlockSong] = [UIAction actionWithTitle:blocked ? SGL(@"settings.songblock.unblock", @"Unblock This Song") : SGL(@"settings.songblock.block", @"Block This Song")
@@ -125,7 +126,12 @@ static void discoverRows(UIViewController *sheet, UITableView *table, SGSongMenu
             [live dismissViewControllerAnimated:YES completion:nil];
         }];
     }
-    SGSheetMenuUpdate(table, key, actions);
+    return actions;
+}
+
+static void discoverRows(UIViewController *sheet, UITableView *table, SGSongMenuModel *model) {
+    NSString *key = sheetKey(model.uri);
+    if (key) SGSheetMenuUpdate(table, key, SGSongMenuActions(sheet, model.uri));
 }
 
 static void update(UIViewController *sheet) {

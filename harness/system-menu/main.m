@@ -295,6 +295,10 @@ UIAction *SGRLyricsSearchAction(NSString *trackID) { return nil; }
 // ShareCards.m is not built; with no track playing, the menu offers no song card.
 void SGRShareSongCard(UIView *source) {}
 void SGShowTrackReleases(NSString *track, UIViewController *menu) {}
+NSDictionary<NSString *, UIAction *> *SGSongMenuActions(UIViewController *sheet, NSString *uri) {
+    HARNESS_FAIL(@"the mock sheet has no track URI");
+    return nil;
+}
 NSString *SGLyricsPiPMenuTitle(void) { return @"Open lyrics Picture in Picture"; }
 void SGLyricsPiPToggle(UIView *from) { NSLog(@"[harness] lyrics PiP"); }
 // LyricsStyle.m and PlayerQueue.m are not built. Playing Next presents a real navigation panel, after the
@@ -2396,16 +2400,26 @@ static BOOL noIcons(UIMenuElement *item) {
             pick(@"Lyrics Line");
             [self gone:@"hide" selected:@"Lyrics • On" from:CACurrentMediaTime() finish:^{
                 check(lyricsOff && sg_selectionCount == 1, @"hide fires once");
+                [NSUserDefaults.standardUserDefaults setObject:@{@"main":@[SGRMenuLyricsSwitch, @"spotify"], @"more":@[]}
+                                                        forKey:SGRKeyPlayerMenuLayout];
                 sg_rowsHeld = NO;
                 [self tap:^(CFTimeInterval took) {
                     HarnessWhen(@"lyrics off", ^BOOL {
                         return menuShows(@"Lyrics Line") && [sg_elements[@"Lyrics Line"].subtitle isEqual:@"Off"];
                     }, ^{
                         check(!menuShows(@"Lyrics • Off"), @"no duplicate native switch");
+                        check(inOrder(shownOrder(self.front), @[@"Lyrics Line", @"Go to album"]), @"Lyrics Line moves before Spotify rows");
                         pick(@"Lyrics Line");
                         [self gone:@"show" selected:@"Lyrics • Off" from:CACurrentMediaTime() finish:^{
                             check(!lyricsOff && sg_selectionCount == 2, @"show fires once");
-                            finish();
+                            [NSUserDefaults.standardUserDefaults setObject:@{@"main":@[@"spotify"], @"more":@[], @"hidden":@[SGRMenuLyricsSwitch]}
+                                                                    forKey:SGRKeyPlayerMenuLayout];
+                            [self tap:^(CFTimeInterval took) {
+                                HarnessWhen(@"hidden switch with live rows", ^BOOL { return self.mockSheet.loaded && menuShows(@"Go to album"); }, ^{
+                                    check(!menuShowsAny(@[@"Lyrics Line", @"Lyrics • On"]), @"hiding Lyrics Line also suppresses the source toggle");
+                                    finish();
+                                });
+                            }];
                         }];
                     });
                 }];
@@ -2764,14 +2778,14 @@ static BOOL noIcons(UIMenuElement *item) {
     if (is(@"normalize")) {
         NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
         NSArray *all = @[@"save", @"hide", @"chapters", @"spotify", @"sound", @"audioEffects", @"songCard", @"trackReleases", @"blockSong",
-                         @"lyricsPiP", @"queue", @"lyricsSearch", @"lyricsStyle", @"customVideo", @"background", @"lyricsSource", @"trackColors"];
+                         @"lyricsPiP", @"queue", @"lyricsSearch", @"lyricsStyle", @"customVideo", @"background", @"lyricsSource", @"trackColors", SGRMenuLyricsSwitch];
         for (id corrupt in @[@"not a dictionary", @{@"main": @1, @"more": @{}}]) {
             [defaults setObject:corrupt forKey:SGRKeyPlayerMenuLayout];
             check([SGRMenuLayoutForKey(SGRKeyPlayerMenuLayout) isEqual:@{@"main":all, @"more":@[], @"hidden":@[]}], @"malformed layout restores default order");
         }
         [defaults setObject:@{@"main":@[@"queue", @17, @"invalid", @"queue"], @"more":@[@"queue", @"sound", @"sound", @{}]} forKey:SGRKeyPlayerMenuLayout];
         check([SGRMenuLayoutForKey(SGRKeyPlayerMenuLayout) isEqual:@{@"main":@[@"queue", @"save", @"hide", @"chapters", @"spotify", @"audioEffects", @"songCard", @"trackReleases", @"blockSong",
-             @"lyricsPiP", @"lyricsSearch", @"lyricsStyle", @"customVideo", @"background", @"lyricsSource", @"trackColors"], @"more":@[@"sound"], @"hidden":@[]}], @"main wins duplicates and missing known items return in default order");
+             @"lyricsPiP", @"lyricsSearch", @"lyricsStyle", @"customVideo", @"background", @"lyricsSource", @"trackColors", SGRMenuLyricsSwitch], @"more":@[@"sound"], @"hidden":@[]}], @"main wins duplicates and missing known items return in default order");
         exit(0);
     }
     if (is(@"lyrics-hold")) {
