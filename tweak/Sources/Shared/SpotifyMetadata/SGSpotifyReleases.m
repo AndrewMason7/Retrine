@@ -4,6 +4,7 @@
 
 static const NSUInteger artistBatchSize = 4;
 static const NSUInteger followingArtistTransfers = 2;
+static const NSUInteger discographyAlbumTransfers = 6;
 
 @implementation SGSpotifyCredit
 - (void)readArtists:(NSArray *)fields {
@@ -268,6 +269,7 @@ BOOL SGSpotifySplitReleaseBatch(NSMutableArray *pending, NSArray *batch, NSError
 }
 - (void)advance:(NSUInteger)kind {
     NSUInteger capacity = !_rows && kind == SGSpotifyArtistV4 ? followingArtistTransfers : 1;
+    if (_full && kind == SGSpotifyAlbumV4) capacity = discographyAlbumTransfers;
     while (_batches.count && _transfers.count < capacity) {
         NSArray *batch = _batches.firstObject;
         [_batches removeObjectAtIndex:0];
@@ -346,7 +348,7 @@ BOOL SGSpotifySplitReleaseBatch(NSMutableArray *pending, NSArray *batch, NSError
         NSMutableArray *releases = [NSMutableArray array];
         NSMutableSet *available = [NSMutableSet set];
         for (SGSpotifyRelease *item in _items) {
-            if (!item.kind || !item.title.length) continue;
+            if ((!item.kind && !item.featured) || !item.title.length) continue;
             [releases addObject:item];
             [available unionSet:item.editions];
         }

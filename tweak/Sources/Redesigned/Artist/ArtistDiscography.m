@@ -369,17 +369,38 @@ static void presentEditor(UIAlertController *sheet, UIView *anchor) {
     ReleaseKind _filter;
     UIButton *_hiddenButton;
 }
+// A recognized strip with no selection means Show all, not an unknown filter.
+NSNumber *SGRArtistReleaseFilter(UIView *chips) {
+    Class chipClass = NSClassFromString(SGRReleaseChipClass);
+    __block NSNumber *filter = nil;
+    SGFirstView(chips, ^BOOL(UIView *chip) {
+        if (![chip isKindOfClass:chipClass]) return NO;
+        NSString *identifier = chip.accessibilityIdentifier;
+        ReleaseKind kind;
+        if ([identifier isEqual:@"album"]) kind = Albums;
+        else if ([identifier isEqual:@"single"]) kind = Singles;
+        else if ([identifier isEqual:@"compilation"]) kind = Compilations;
+        else if ([identifier isEqual:@"featured"]) kind = Appearances;
+        else return NO;
+        BOOL selected = (chip.accessibilityTraits & UIAccessibilityTraitSelected) != 0;
+        filter = selected ? @(kind) : @0;
+        return selected;
+    });
+    return filter;
+}
+
 + (void)layoutReleases:(UICollectionView *)list controller:(UIViewController *)controller {
     static char key;
     SGRArtistDiscography *view = objc_getAssociatedObject(controller, &key);
     NSString *artist = list ? originArtist(SGRArtistReleasesOrigin(controller), NULL) : nil;
-    NSDictionary *rows = artist ? [NSClassFromString(@"SGRArtistReleaseRow") rowsIn:list controller:controller] : nil;
+    NSDictionary *rows = artist ? [NSClassFromString(@"SGRArtistReleaseRow") rowsIn:nil controller:controller] : nil;
     NSMutableOrderedSet *albums = [NSMutableOrderedSet orderedSet];
     NSString *firstRelease = nil;
     NSMutableSet *laterGroups = [NSMutableSet set];
     NSUInteger headings = 0;
     for (NSIndexPath *path in [rows.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
         if (rows[path] == NSNull.null) { headings++; continue; }
+        if (![rows[path] hasPrefix:@"spotify:album:"]) continue;
         if (!SGSpotifyValidURI(rows[path], @"album")) {
             [albums removeAllObjects];
             break;
@@ -401,7 +422,6 @@ static void presentEditor(UIAlertController *sheet, UIView *anchor) {
         view = nil;
     }
     if (!artist || !list.superview) return;
-    if (!required.count && !rows) return;
     if (!required.count) {
         if (view.superview) {
             list.hidden = NO;
@@ -434,16 +454,19 @@ static void presentEditor(UIAlertController *sheet, UIView *anchor) {
         }];
     }
     if (!view->_fullList) return;
+    static char chipsKey;
+    UIView *chips = SGRFindByIdentifier(controller.viewIfLoaded, SGRReleaseChipsID, &chipsKey);
+    NSNumber *selection = SGRArtistReleaseFilter(chips);
     NSString *latest = nil;
-    ReleaseKind filter = 0;
-    if (firstRelease && laterGroups.count) {
+    ReleaseKind filter = selection.unsignedIntegerValue;
+    if (!filter && firstRelease && laterGroups.count) {
         for (SGSpotifyRelease *record in view->_records)
             if ([record.editions containsObject:firstRelease] && [record.editions intersectsSet:laterGroups]) {
                 latest = firstRelease;
                 break;
             }
     }
-    if (!latest && ![view->_unfilteredRows isSubsetOfSet:required]) {
+    if (!selection && !latest && ![view->_unfilteredRows isSubsetOfSet:required]) {
         for (SGSpotifyRelease *record in view->_records) {
             if (![required intersectsSet:record.editions]) continue;
             ReleaseKind group = record.featured ? Appearances : (ReleaseKind)record.kind;
@@ -465,8 +488,6 @@ static void presentEditor(UIAlertController *sheet, UIView *anchor) {
     UIEdgeInsets insets = list.adjustedContentInset;
     insets.top = MAX(insets.top, list.safeAreaInsets.top);
     insets.bottom = MAX(insets.bottom, list.safeAreaInsets.bottom);
-    static char chipsKey;
-    UIView *chips = SGRFindByIdentifier(controller.viewIfLoaded, @"Components.UI.FilterChips", &chipsKey);
     if (chips && !chips.hidden && ![chips isDescendantOfView:list]) {
         CGRect strip = [chips convertRect:chips.bounds toView:list.superview];
         if (CGRectIntersectsRect(strip, list.frame))

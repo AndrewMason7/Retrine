@@ -1,8 +1,11 @@
 #import <UIKit/UIKit.h>
 
 #define SGRKeyFeaturedReleases @"spotifyglass.redesign.artist.featuredReleases"
+#define SGRReleaseChipsID @"Components.UI.FilterChips"
+#define SGRReleaseChipClass @"EncoreConsumerMobile_BaseKit.FilterChipView"
 
 UIView *SGRArtistReleasesOrigin(UIViewController *controller);
+NSNumber *SGRArtistReleaseFilter(UIView *chips);
 
 @interface SGRArtistReleaseRow : NSObject
 + (id)rowOf:(UIView *)content;
