@@ -1,10 +1,11 @@
-#import <Foundation/Foundation.h>
+#import "../SGUpdaterPKCS12.m"
 #import <Security/Security.h>
 #include <openssl/cms.h>
 #include <openssl/pkcs12.h>
 #include <openssl/x509v3.h>
 
 #define CHECK(test) do { if (!(test)) { fprintf(stderr, "signing fixture failed at %d: %s\n", __LINE__, #test); exit(1); } } while (0)
+#import "../updater-cert/P12Fixture.h"
 
 // Limit the test anchor to these ephemeral SecTrust objects, never the system trust store.
 static SecCertificateRef anchor, issuer;
@@ -139,14 +140,7 @@ int main(int argc, char **argv) {
         PKCS12 *container = PKCS12_create(password.UTF8String, NULL, key, certificate, NULL,
             NID_pbe_WithSHA1And3_Key_TripleDES_CBC, NID_pbe_WithSHA1And3_Key_TripleDES_CBC, 0, 0, 0);
         CHECK(container);
-        unsigned char *bytes = NULL;
-        int length = i2d_PKCS12(container, &bytes);
-        CHECK(length > 0);
-        NSData *p12 = [NSData dataWithBytes:bytes length:length];
-        OPENSSL_clear_free(bytes, length);
-        PKCS12_free(container);
-        X509_free(certificate);
-        EVP_PKEY_free(key);
+        NSData *p12 = exportP12(container);
         CHECK(!SGUpdaterSign(app, p12, password, profile, identifier, YES));
         anchor = SecCertificateCreateWithData(NULL, (__bridge CFDataRef)certificateData(root));
         CHECK(anchor);
@@ -169,8 +163,19 @@ int main(int argc, char **argv) {
         CHECK(!SGUpdaterSign(app, p12, password, groupLess, identifier, YES));
         NSURL *existingSeal = [app URLByAppendingPathComponent:@"Frameworks/Library.framework/_CodeSignature/CodeResources"];
         CHECK([[NSString stringWithContentsOfURL:existingSeal encoding:NSUTF8StringEncoding error:nil] isEqual:@"stale\n"]);
+        for (OmittedParameters omit = CertificatePRF; omit <= BothPRFs; omit++) {
+            NSData *variant = exportP12(omittedP12(key, certificate, password, omit, EVP_sha256()));
+            NSURL *work = [SGUpdaterWorkRoot() URLByAppendingPathComponent:NSUUID.UUID.UUIDString];
+            NSURL *payload = [work URLByAppendingPathComponent:@"Payload"];
+            NSURL *copy = [payload URLByAppendingPathComponent:@"Spotify.app"];
+            CHECK([NSFileManager.defaultManager createDirectoryAtURL:payload withIntermediateDirectories:YES attributes:nil error:nil]);
+            CHECK([NSFileManager.defaultManager copyItemAtURL:plain toURL:copy error:nil]);
+            CHECK(SGUpdaterSign(copy, variant, password, groupLess, identifier, YES));
+        }
+        X509_free(certificate);
+        EVP_PKEY_free(key);
         CHECK(SGUpdaterSign(app, p12, password, profile, identifier, YES));
-        CHECK(SGUpdaterSign(plain, p12, password, groupLess, identifier, YES));
+        CHECK(SGUpdaterSign(plain, berP12(p12), password, groupLess, identifier, YES));
         CHECK([profile isEqual:[NSData dataWithContentsOfURL:[ext URLByAppendingPathComponent:@"embedded.mobileprovision"]]]);
         CFRelease(anchor);
         CFRelease(issuer);

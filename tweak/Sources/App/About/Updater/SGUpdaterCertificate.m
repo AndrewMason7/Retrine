@@ -89,15 +89,7 @@ NSDictionary *SGUpdaterValidateIdentity(NSData *p12, NSString *password, NSData 
 
     if (error) *error = SGUpdaterImportP12;
     if (![p12 isKindOfClass:NSData.class] || !p12.length || ![password isKindOfClass:NSString.class]) return nil;
-    NSMutableDictionary *options = [@{(__bridge id)kSecImportExportPassphrase: password} mutableCopy];
-#if TARGET_OS_OSX
-    if (@available(macOS 15, *)) options[(__bridge id)kSecImportToMemoryOnly] = @YES;
-    else return nil;
-#endif
-    CFArrayRef imported = NULL;
-    OSStatus status = SecPKCS12Import((__bridge CFDataRef)p12, (__bridge CFDictionaryRef)options, &imported);
-    __attribute__((objc_precise_lifetime)) NSArray *items = CFBridgingRelease(imported);
-    if (status != errSecSuccess) return nil;
+    __attribute__((objc_precise_lifetime)) NSArray *items = SGUpdaterImportIdentities(p12, password);
     SecIdentityRef identity = NULL;
     NSArray *chain = nil;
     SGUpdaterImportError failure = SGUpdaterImportP12;

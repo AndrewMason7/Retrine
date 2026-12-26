@@ -1,10 +1,11 @@
-#import <Foundation/Foundation.h>
+#import "App/About/Updater/SGUpdaterPKCS12.m"
 #import <Security/Security.h>
 #import "Core/SGLog.h"
 #include <openssl/cms.h>
 #include <openssl/pkcs12.h>
 
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "updater-cert: failed at %d\n", __LINE__); exit(1); } } while (0)
+#import "P12Fixture.h"
 
 static NSDictionary *stored;
 static NSString *const accessGroup = @"TEAM012345.app.grizzly7460.jackfruit4345";
@@ -60,13 +61,15 @@ static OSStatus erase(CFDictionaryRef attributes) {
 }
 
 static SecCertificateRef anchor;
+static id secondAnchor;
 static BOOL evaluate(SecTrustRef trust, CFErrorRef *error) {
     [cancelDuringValidation cancel];
     if (anchor) {
         SecPolicyRef policy = SecPolicyCreateBasicX509();
         CHECK(SecTrustSetPolicies(trust, policy) == errSecSuccess);
         CFRelease(policy);
-        CHECK(SecTrustSetAnchorCertificates(trust, (__bridge CFArrayRef)@[(__bridge id)anchor]) == errSecSuccess);
+        NSArray *anchors = secondAnchor ? @[(__bridge id)anchor, secondAnchor] : @[(__bridge id)anchor];
+        CHECK(SecTrustSetAnchorCertificates(trust, (__bridge CFArrayRef)anchors) == errSecSuccess);
     }
     return SecTrustEvaluateWithError(trust, error);
 }
@@ -103,16 +106,6 @@ static EVP_PKEY *key;
 static X509 *cert;
 static NSData *pfx, *leaf;
 static NSString *pass;
-
-static NSData *exportP12(PKCS12 *container) {
-    unsigned char *bytes = NULL;
-    int length = i2d_PKCS12(container, &bytes);
-    CHECK(length > 0);
-    NSData *data = [NSData dataWithBytes:bytes length:length];
-    OPENSSL_clear_free(bytes, length);
-    PKCS12_free(container);
-    return data;
-}
 
 static NSData *multipleIdentities(NSData *other) {
     const unsigned char *bytes = other.bytes;
@@ -179,6 +172,58 @@ static void rejects(NSData *data, NSString *password, NSData *profile, SGUpdater
     CHECK(failure == expected && !stored);
 }
 
+static void checkRoundTrip(NSData *data, NSString *password, NSData *profile) {
+    SGUpdaterCertificate *item = [SGUpdaterCertificate importP12:data password:password profile:profile progress:nil error:NULL];
+    CHECK([item withCredentials:^BOOL(NSData *raw, NSString *secret, NSData *cms) {
+        return [raw isEqual:data] && [secret isEqual:password] && [cms isEqual:profile];
+    }]);
+    CHECK([item remove]);
+}
+
+static void checkOmittedParameters(NSData *profile) {
+    NSString *password = [pass stringByAppendingString:@"한"];
+    const EVP_MD *digests[] = {EVP_sha1(), EVP_sha224(), EVP_sha256(), EVP_sha384(), EVP_sha512()};
+    OmittedParameters variants[] = {CertificatePRF, KeyPRF, BothPRFs, BothPRFs, BothPRFs};
+    for (size_t i = 0; i < sizeof(digests) / sizeof(*digests); i++) {
+        NSData *data = exportP12(omittedP12(key, cert, password, variants[i], digests[i]));
+        checkRoundTrip(data, password, profile);
+    }
+
+    PKCS12 *container = omittedP12(key, cert, password, BothPRFs, EVP_sha256());
+    const ASN1_OCTET_STRING *mac;
+    const ASN1_INTEGER *iterations;
+    const X509_ALGOR *algorithm;
+    PKCS12_get0_mac(&mac, &algorithm, NULL, &iterations, container);
+    CHECK(mac && iterations && algorithm);
+    NSData *digest = [NSData dataWithBytes:mac->data length:mac->length];
+    NSData *data = exportP12(container);
+    rejects(data, pass, profile, SGUpdaterImportP12);
+    rejects([data subdataWithRange:NSMakeRange(0, data.length - 1)], password, profile, SGUpdaterImportP12);
+    NSMutableData *damaged = [data mutableCopy];
+    NSRange range = [data rangeOfData:digest options:NSDataSearchBackwards range:NSMakeRange(0, data.length)];
+    CHECK(range.location != NSNotFound);
+    ((uint8_t *)damaged.mutableBytes)[range.location] ^= 1;
+    rejects(damaged, password, profile, SGUpdaterImportP12);
+    damaged = [data mutableCopy];
+    ((uint8_t *)damaged.mutableBytes)[1] = 0xff;
+    rejects(damaged, password, profile, SGUpdaterImportP12);
+    container = omittedP12(key, cert, password, KeyPRF, EVP_sha256());
+    STACK_OF(PKCS7) *safes = PKCS12_unpack_authsafes(container);
+    CHECK(safes);
+    sk_PKCS7_value(safes, 0)->d.encrypted->enc_data->enc_data->data[0] ^= 1;
+    CHECK(PKCS12_pack_authsafes(container, safes));
+    sk_PKCS7_pop_free(safes, PKCS7_free);
+    rejects(exportP12(container), password, profile, SGUpdaterImportP12);
+    container = omittedP12(key, cert, password, BothPRFs, EVP_sha256());
+    // A valid MAC just over the fallback limit avoids requesting INT_MAX rounds from Security.
+    CHECK(PKCS12_set_mac(container, password.UTF8String, -1, NULL, 0, 1000001, EVP_sha256()));
+    rejects(exportP12(container), password, profile, SGUpdaterImportP12);
+    container = omittedP12(key, cert, password, BothPRFs, EVP_sha256());
+    PKCS12_get0_mac(NULL, &algorithm, NULL, NULL, container);
+    CHECK(X509_ALGOR_set0((X509_ALGOR *)algorithm, OBJ_nid2obj(NID_md5), V_ASN1_NULL, NULL));
+    rejects(exportP12(container), password, profile, SGUpdaterImportP12);
+}
+
 int main(void) {
     @autoreleasepool {
         NSDictionary *defaults = NSUserDefaults.standardUserDefaults.dictionaryRepresentation;
@@ -210,6 +255,8 @@ int main(void) {
         rejects(pfx, pass, profile, SGUpdaterImportProfile);
         anchor = SecCertificateCreateWithData(NULL, (__bridge CFDataRef)leaf);
         CHECK(anchor);
+        checkRoundTrip(berP12(pfx), pass, profile);
+        checkOmittedParameters(profile);
         BOOL (^unexpectedIdentity)(NSDictionary *, SecIdentityRef, NSArray *) =
             ^BOOL(NSDictionary *verified, SecIdentityRef ref, NSArray *chain) { exit(1); };
         info[@"DeveloperCertificates"] = @[untrustedLeaf];
@@ -225,6 +272,11 @@ int main(void) {
         SGUpdaterCertificate *withExtra = [SGUpdaterCertificate importP12:exportP12(modern) password:pass profile:profile progress:nil error:NULL];
         CHECK([withExtra remove]);
         NSData *multi = multipleIdentities(untrusted);
+        secondAnchor = CFBridgingRelease(SecCertificateCreateWithData(NULL, (__bridge CFDataRef)untrustedLeaf));
+        info[@"DeveloperCertificates"] = @[leaf, untrustedLeaf];
+        rejects(multi, pass, signedProfile(info), SGUpdaterImportCertificate);
+        secondAnchor = nil;
+        info[@"DeveloperCertificates"] = @[leaf];
         NSDictionary *metadata = SGUpdaterValidateIdentity(multi, pass, profile, NULL, ^BOOL(NSDictionary *verified, SecIdentityRef ref, NSArray *chain) {
             SecCertificateRef actual = NULL;
             CHECK(SecIdentityCopyCertificate(ref, &actual) == errSecSuccess);
