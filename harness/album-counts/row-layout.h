@@ -24,6 +24,7 @@
 
 @interface _TtCE16Encore_LayoutKitO16EncoreFoundation6Encore7ListRow : UIView @end
 @implementation _TtCE16Encore_LayoutKitO16EncoreFoundation6Encore7ListRow
+- (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, 56); }
 - (void)layoutSubviews { [super layoutSubviews]; }
 @end
 
@@ -293,7 +294,51 @@ static void checkRowLayout(UIView *page, BOOL rtl) {
                [cell preferredLayoutAttributesFittingAttributes:natural].size.height == height,
                @"FYBR count and full credits fit the settled height");
     }
+    content.autoresizingMask = row.autoresizingMask = UIViewAutoresizingFlexibleHeight;
+    NSArray *edges = @[
+        [row.topAnchor constraintEqualToAnchor:content.topAnchor],
+        [row.bottomAnchor constraintEqualToAnchor:content.bottomAnchor],
+        [row.leadingAnchor constraintEqualToAnchor:content.leadingAnchor],
+        [row.trailingAnchor constraintEqualToAnchor:content.trailingAnchor],
+    ];
+    UICollectionViewLayoutAttributes *returning = [natural copy];
+    returning.size = cell.bounds.size;
+    CGFloat settled = 0;
+    for (int pass = 0; pass < 3; pass++) {
+        [cell prepareForReuse];
+        if (pass == 1) {
+            row.translatesAutoresizingMaskIntoConstraints = NO;
+            [NSLayoutConstraint activateConstraints:edges];
+        }
+        title.text = @"LUCKY LUKE (feat. Thaiboy Digital & Yung Lean)";
+        artist.text = @"Bladee";
+        cell.bounds = (CGRect){CGPointZero, returning.size};
+        content.frame = cell.bounds;
+        [cell setNeedsLayout];
+        [cell layoutIfNeeded];
+        returning = [cell preferredLayoutAttributesFittingAttributes:returning];
+        cell.bounds = (CGRect){CGPointZero, returning.size};
+        [cell setNeedsLayout];
+        [cell layoutIfNeeded];
+        CGRect heading = [title convertRect:title.bounds toView:cell];
+        CGRect credit = [artist convertRect:artist.bounds toView:cell];
+        CGRect plays = [count convertRect:count.bounds toView:cell];
+        expect(title.numberOfLines == 0 && returning.size.height <= 140 && (!pass || returning.size.height == settled),
+               [NSString stringWithFormat:@"returning wrapped title stays compact (pass %d height %.1f previous %.1f heading %@ row %@)",
+                pass, returning.size.height, settled, NSStringFromCGRect(heading), NSStringFromCGRect(row.frame)]);
+        expect(showsSpotifyCount(row) && CGRectContainsRect(cell.bounds, plays) &&
+               CGRectGetMinY(credit) >= CGRectGetMaxY(heading) && CGRectGetMinY(credit) - CGRectGetMaxY(heading) <= 4 &&
+               CGRectGetMinY(plays) - CGRectGetMaxY(credit) == 9 && CGRectGetMaxY(plays) == returning.size.height - 8 &&
+               fabs(CGRectGetMidY([stack convertRect:stack.bounds toView:cell]) - returning.size.height / 2) <= .5,
+               [NSString stringWithFormat:@"wrapped title, artist and count stay together with controls centered (%@ %@ %@ height %.1f)",
+                NSStringFromCGRect(heading), NSStringFromCGRect(credit), NSStringFromCGRect(plays), returning.size.height]);
+        settled = returning.size.height;
+    }
     [cell prepareForReuse];
+    [NSLayoutConstraint deactivateConstraints:edges];
+    row.translatesAutoresizingMaskIntoConstraints = YES;
+    content.autoresizingMask = row.autoresizingMask = UIViewAutoresizingNone;
+    content.frame = row.frame = (CGRect){CGPointZero, natural.size};
     [page addSubview:cell];
     [host removeFromSuperview];
     cell.bounds = (CGRect){CGPointZero, natural.size};

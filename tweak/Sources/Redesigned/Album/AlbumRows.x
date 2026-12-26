@@ -1627,6 +1627,26 @@ static UICollectionView *trackList(UICollectionViewCell *cell) {
     return list;
 }
 
+static UICollectionView *prepareTrackLayout(UICollectionViewCell *cell, UIView *row) {
+    UICollectionView *list = trackList(cell);
+    if (!list || objc_getAssociatedObject(cell, &kTrackFitKey)) return list;
+    if (!cell.contentView.translatesAutoresizingMaskIntoConstraints ||
+        !CGRectEqualToRect([row convertRect:row.bounds toView:cell], cell.bounds)) return nil;
+
+    // A returning cell can already have the last wrapped height. Measure Encore's
+    // single-line stack before wrapping, not the collection's restored allocation.
+    CGFloat width = cell.bounds.size.width;
+    CGFloat height = row.translatesAutoresizingMaskIntoConstraints && !SGRRowPadded(row) ? row.intrinsicContentSize.height :
+        [row systemLayoutSizeFittingSize:CGSizeMake(width, UILayoutFittingCompressedSize.height)
+           withHorizontalFittingPriority:UILayoutPriorityRequired
+                 verticalFittingPriority:UILayoutPriorityFittingSizeLevel].height;
+    if (height > 0 && height != cell.bounds.size.height) {
+        placeTrack(cell, startTrackFit(cell, CGSizeMake(width, height)));
+        [cell.contentView layoutIfNeeded];
+    }
+    return list;
+}
+
 static CGFloat fitTrack(UICollectionViewCell *cell, UIView *row, SGRCreditChange *credit, UILabel *title,
                         UILabel *artist, NSArray<UIView *> *line, UIView *indicator, SGRAlbumFrames *frames,
                         UICollectionView *list, UILabel *below) {
@@ -1770,6 +1790,7 @@ static void applyRow(UIView *cell, UIView *page) {
             label.numberOfLines = 1;
     }
     [((UICollectionViewCell *)cell).contentView layoutIfNeeded];
+    UICollectionView *list = local ? nil : prepareTrackLayout((id)cell, row);
     UIView *container = subtitleOf(row);
     UIView *subtitle = [container.accessibilityIdentifier isEqual:@"EncoreConsumerMobile.View.Granular.Subtitle"] ? container
         : SGRFindByIdentifier(container ?: row, @"RetrievalRowElementUI.Subtitle.Label", &kSubtitleLabelKey);
@@ -1815,10 +1836,6 @@ static void applyRow(UIView *cell, UIView *page) {
     UILabel *artist = onlyLabel(subtitle);
     NSString *albumArtist = hidesCredits() ? objc_getAssociatedObject(page, &kArtistKey) : nil;
     BOOL hideArtist = title && albumArtist && artist && SGRCreditRepeatsAlbum(albumArtist, artist.text, title.text);
-    UICollectionView *list = trackList((id)cell);
-    if (list && !objc_getAssociatedObject(cell, &kTrackFitKey) &&
-        (!((UICollectionViewCell *)cell).contentView.translatesAutoresizingMaskIntoConstraints ||
-         !CGRectEqualToRect([row convertRect:row.bounds toView:cell], cell.bounds))) list = nil;
     UILabel *below = nil;
     UIView *obstacle = inRow ? applyCount(cell, row, page, line, title, hideArtist ? artist : nil, frames, checks, list ? &below : NULL) : nil;
     applyCredit(cell, row, hideArtist, container, subtitle, title, wrapper, frames);
