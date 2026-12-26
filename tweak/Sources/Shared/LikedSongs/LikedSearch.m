@@ -429,6 +429,7 @@ static const CGFloat minimumFieldHeight = 36;
     NSArray *parts = self.metadata[uri];
     if (self.selection.selecting) {
         cell.accessoryView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 44, 44)];
+        cell.accessoryView.userInteractionEnabled = NO;
     } else if (self.albumMenu) {
         __weak typeof(self) weak = self;
         UIButton *more = [UIButton buttonWithType:UIButtonTypeSystem];
