@@ -283,7 +283,7 @@ static UIViewController *modSettingsPage(void) {
         SGL(@"settings.main.optimized.detail", @"Reduce visual effects when your device warms up or enters Low Power Mode. Music and synced lyrics keep playing."),
         SGKeyOptimizeLowPower);
     power.changed = ^(BOOL on) { refreshOptimizedMode(); };
-    SGWithTile(power, @"battery.75percent", UIColor.systemYellowColor);
+    SGWithTile(power, @"battery.75percent", look);
     [sections addObject:SGNotedSection(SGL(@"settings.main.look.header", @"Look & navigation"), @[
         SGRedesignedUIRow(),
         foundBy(layout, SGRKeyHomeLayout, [layouts componentsJoinedByString:@" "]),
