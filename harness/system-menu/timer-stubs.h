@@ -20,7 +20,7 @@ dispatch_block_t SGSpotifyMetadataRequest(NSString *path, NSData *body, SGSpotif
     NSArray *entity = SGPBParse(SGPBFirst(SGPBParse(body), 2).payload);
     NSString *uri = SGPBText(SGPBFirst(entity, 1));
     if ([uri hasPrefix:@"spotify:track:"]) {
-        giveSong = ^{ done(songReply(uri), 200, nil); };
+        giveSong = ^{ done(songReply(uri, [uri isEqual:SGPlayerState().track.URI] ? @"Leader" : @"A"), 200, nil); };
         return ^{ giveSong = nil; };
     }
     check([path isEqual:SGSpotifyExtendedMetadataPath] && [SGPBText(SGPBFirst(entity, 1)) isEqual:SGPlayerState().track.URI],

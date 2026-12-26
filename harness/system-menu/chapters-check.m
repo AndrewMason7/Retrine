@@ -1409,7 +1409,9 @@ static void checkExpandedTrackSheet(void) {
         sheet.uri = withAlbum.boolValue ? @"spotify:track:0123456789012345678911" : @"spotify:track:0123456789012345678910";
         artist.text = @"Bladee";
         NSArray *credits = @[msg(4, @[SGPBString(2, @"Bladee")]), msg(4, @[SGPBString(2, @"Thaiboy Digital")])];
-        catalog = @{sheet.uri:withAlbum.boolValue ? [credits arrayByAddingObject:msg(3, @[SGPBString(2, @"Catalog album")])] : credits};
+        NSArray *joint = @[SGPBString(2, @"Catalog album"), msg(3, @[SGPBString(2, @"Bladee")]),
+                           msg(3, @[SGPBString(2, @"Thaiboy Digital")])];
+        catalog = @{sheet.uri:withAlbum.boolValue ? @[msg(3, joint), credits.firstObject] : credits};
         NSUInteger before = releaseRequests;
         check([session.menu.title isEqual:@"Bladee • AvP"], @"known album displays while full credits load");
         [sheet viewDidLayoutSubviews];
@@ -1425,6 +1427,55 @@ static void checkExpandedTrackSheet(void) {
         }
         check(releaseRequests == before + 1, @"repeated layouts and cache hits do not refetch track credits");
     }
+    sheet.artist = artist.text = @"ROSÉ, Bruno Mars";
+    sheet.album = @"rosie";
+    NSArray *apt = @[SGPBString(2, @"APT."), msg(4, @[SGPBString(2, @"ROSÉ")]), msg(4, @[SGPBString(2, @"Bruno Mars")])];
+    NSArray *solo = @[SGPBString(2, @"rosie"), msg(3, @[SGPBString(2, @"ROSÉ")])];
+    for (NSNumber *embedded in @[@YES, @NO]) {
+        sheet.uri = embedded.boolValue ? @"spotify:track:0123456789012345678912" : @"spotify:track:0123456789012345678913";
+        NSArray *album = embedded.boolValue ? solo : @[gid(5), SGPBString(2, @"rosie"), msg(3, @[SGPBString(2, @" ")])];
+        catalog = @{sheet.uri:[apt arrayByAddingObject:msg(3, album)], @"spotify:album:0000000000000000000005":solo};
+        [sheet viewDidAppear:NO];
+        HARNESS_AWAIT([session.menu.title isEqual:@"ROSÉ • rosie"]);
+        [sheet viewDidLayoutSubviews];
+        check([artist.text isEqual:@"ROSÉ • rosie"], @"native label and presenter cannot add track guests to album credits");
+        check([SGSongMenuSheetArtist(sheet, sheet.uri, artist) isEqual:@"ROSÉ, Bruno Mars"], @"blocking retains the track credit");
+        SGSetEnabled(SGKeySongMenuAlbum, NO);
+        [sheet viewDidLayoutSubviews];
+        check([artist.text isEqual:@"ROSÉ, Bruno Mars"] && !session.menu.title.length, @"disabling restores the native credit");
+        SGSetEnabled(SGKeySongMenuAlbum, YES);
+    }
+    sheet.uri = @"spotify:track:0123456789012345678915";
+    sheet.trackTitle = @"APT.";
+    sheet.artist = artist.text = @"ROSÉ";
+    sheet.album = nil;
+    heldAlbumURI = @"spotify:album:0000000000000000000005";
+    catalog = @{sheet.uri:[apt arrayByAddingObject:msg(3, @[gid(5), SGPBString(2, @"rosie")])], heldAlbumURI:solo};
+    SGSetSongBlocked(sheet.uri, nil, nil, NO);
+    [sheet viewDidAppear:NO];
+    HARNESS_AWAIT(deliverAlbum != nil);
+    check([session.menu.title isEqual:@"ROSÉ, Bruno Mars • rosie"], @"track credits and album arrive before album lookup finishes");
+    invokeAction(SGSongMenuActions(sheet, sheet.uri)[SGMenuBlockSong]);
+    check([SGBlockedSongs()[sheet.uri] isEqual:@[@"APT.", @"ROSÉ, Bruno Mars"]], @"blocking during album lookup keeps the guest");
+    [sheet viewDidDisappear:NO];
+    deliverAlbum();
+    deliverAlbum = nil;
+    [sheet viewDidAppear:NO];
+    check(deliverAlbum && [session.menu.title isEqual:@"ROSÉ, Bruno Mars • rosie"], @"cached track credit is available during album retry");
+    deliverAlbum();
+    deliverAlbum = nil;
+    heldAlbumURI = nil;
+    HARNESS_AWAIT([session.menu.title isEqual:@"ROSÉ • rosie"]);
+    check([SGBlockedSongs()[sheet.uri] isEqual:@[@"APT.", @"ROSÉ, Bruno Mars"]], @"dismissal and album upgrade preserve the blocked track");
+    SGSetSongBlocked(sheet.uri, nil, nil, NO);
+    sheet.trackTitle = nil;
+    [sheet viewDidDisappear:NO];
+    sheet.uri = @"spotify:track:0123456789012345678914";
+    sheet.album = @"Compilation";
+    catalog = @{sheet.uri:[apt arrayByAddingObject:msg(3, @[SGPBString(2, @"Compilation"), msg(3, @[SGPBString(2, @"Various Artists")])])]};
+    sheet.artist = artist.text = @"ROSÉ";
+    [sheet viewDidAppear:NO];
+    HARNESS_AWAIT([session.menu.title isEqual:@"ROSÉ, Bruno Mars • Compilation"]);
     catalog = savedCatalog;
     sheet.uri = originalURI;
     sheet.album = @"Record";

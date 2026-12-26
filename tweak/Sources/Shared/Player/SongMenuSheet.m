@@ -6,7 +6,8 @@
 #import "SongMenuAlbum.h"
 
 @interface SGSongHeader : NSObject
-@property(nonatomic, copy) NSString *uri, *album, *artist, *original, *subtitle;
+@property(nonatomic, copy) NSString *uri, *original, *subtitle;
+@property(nonatomic, strong) SGSongMenuRecord *record;
 @property(nonatomic, weak) UIView *root;
 @property(nonatomic, weak) UILabel *label;
 @property(nonatomic, strong) SGSongMenuAlbum *lookup;
@@ -26,7 +27,7 @@ void SGSongMenuDetach(UIViewController *sheet) {
 
 NSString *SGSongMenuSheetArtist(UIViewController *sheet, NSString *uri, UILabel *label) {
     SGSongHeader *header = objc_getAssociatedObject(sheet, &kSheetHeader);
-    return header.label == label && [header.uri isEqual:uri] ? header.artist ?: header.original : label.text;
+    return header.label == label && [header.uri isEqual:uri] ? header.record.trackArtist ?: header.original : label.text;
 }
 
 NSString *SGSongMenuSheetSubtitle(UIViewController *sheet, SGSongMenuModel *model, SPTPlayerTrack *player) {
@@ -59,29 +60,28 @@ NSString *SGSongMenuSheetSubtitle(UIViewController *sheet, SGSongMenuModel *mode
     NSDictionary *metadata = player.metadata;
     NSString *album = SGSongMenuText(local[@"album"]) ?: SGSongMenuText(model.album);
     if (!album && [metadata isKindOfClass:NSDictionary.class]) album = SGSongMenuText(metadata[@"album_title"]);
-    // A flattened presenter or label cannot establish that the lead is the only credit.
-    NSString *numbered = SGTrackArtists(nil, metadata);
-    if (active && !active.lookup && (!album || !numbered) && !SGLocalFileIs(uri)) {
+    if (active && !active.lookup && !SGLocalFileIs(uri)) {
         active.lookup = [SGSongMenuAlbum new];
         __weak UIViewController *weakSheet = sheet;
         __weak SGSongHeader *weakHeader = active;
-        [active.lookup load:uri completion:^(NSString *name, NSString *credit) {
+        [active.lookup load:uri completion:^(SGSongMenuRecord *record) {
             UIViewController *live = weakSheet;
             SGSongHeader *header = weakHeader;
             if (!live || !header || objc_getAssociatedObject(live, &kSheetHeader) != header) return;
-            header.album = name;
-            header.artist = credit;
+            header.record = record;
             [live.viewIfLoaded setNeedsLayout];
         }];
     }
-    album = album ?: active.album;
+    album = album ?: active.record.album;
     NSString *artist = SGSongMenuCredit(SGSongMenuText(model.artist),
-        numbered ?: SGSongMenuText(player.artistName) ?: SGSongMenuMetadataArtists(metadata));
-    artist = SGSongMenuText(local[@"artist"]) ?: SGSongMenuCredit(active.artist, artist);
+        SGTrackArtists(nil, metadata) ?: SGSongMenuText(player.artistName) ?: SGSongMenuMetadataArtists(metadata));
+    artist = SGSongMenuText(local[@"artist"]) ?: SGSongMenuCredit(active.record.trackArtist, artist);
     NSString *original = SGSongMenuText(active.original);
     if (album && [original hasSuffix:[@" • " stringByAppendingString:album]])
         original = [original substringToIndex:original.length - album.length - @" • ".length];
     artist = SGSongMenuCredit(artist, original);
+    NSString *albumArtist = active.record.albumArtist;
+    if (albumArtist && (!artist.length || ![albumArtist isEqual:@"Various Artists"])) artist = albumArtist;
     NSString *subtitle = SGSongMenuSubtitle(artist, album);
     active.subtitle = subtitle;
     if (label.text.length) SGSongMenuSetSubtitle(root, label, subtitle);

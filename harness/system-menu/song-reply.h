@@ -1,5 +1,5 @@
-static NSData *songReply(NSString *uri) {
-    NSData *album = SGPBSerialize(@[SGPBString(2, @"Record")]);
+static NSData *songReply(NSString *uri, NSString *albumArtist) {
+    NSData *album = SGPBSerialize(@[SGPBString(2, @"Record"), SGPBBytes(3, SGPBSerialize(@[SGPBString(2, albumArtist)]))]);
     NSData *track = SGPBSerialize(@[SGPBBytes(3, album),
         SGPBBytes(4, SGPBSerialize(@[SGPBString(2, @"A")])),
         SGPBBytes(4, SGPBSerialize(@[SGPBString(2, @"B")]))]);

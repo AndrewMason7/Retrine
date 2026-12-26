@@ -1491,7 +1491,7 @@ static BOOL noIcons(UIMenuElement *item) {
                     giveSong = nil;
                     CFTimeInterval opened = CACurrentMediaTime();
                     HarnessWhen(@"async Search credits before selection outside the double-tap interval", ^BOOL {
-                        return menuShows(@"A, B • Record") && CACurrentMediaTime() - opened > 0.5;
+                        return menuShows(@"A • Record") && CACurrentMediaTime() - opened > 0.5;
                     }, ^{
                         pick(@"Go to album");
                         HarnessWhen(@"closed while the song's rows are outstanding", ^BOOL { return !openMenu(); }, ^{
@@ -1569,11 +1569,17 @@ static BOOL noIcons(UIMenuElement *item) {
         sg_state.track = [SPTPlayerTrack new];
         sg_state.track.URI = @"spotify:track:0000000000000000000003";
         [self touch:self.front];
-        HarnessWhen(@"player menu keeps all artists after live rows", ^BOOL {
-            return self.mockSheet.loaded && [visibleMenu(self.front).title isEqual:@"Leader, Guest • Player"];
+        HarnessWhen(@"player menu falls back to track credits while loading", ^BOOL {
+            return self.mockSheet.loaded && giveSong && [visibleMenu(self.front).title isEqual:@"Leader, Guest • Player"];
         }, ^{
-            [self.front.contextMenuInteraction dismissMenu];
-            HarnessWhen(@"player menu dismissed", ^BOOL { return !openMenu() && self.sheetGone; }, finish);
+            giveSong();
+            giveSong = nil;
+            HarnessWhen(@"player menu drops the track-only guest", ^BOOL {
+                return [visibleMenu(self.front).title isEqual:@"Leader • Player"];
+            }, ^{
+                [self.front.contextMenuInteraction dismissMenu];
+                HarnessWhen(@"player menu dismissed", ^BOOL { return !openMenu() && self.sheetGone; }, finish);
+            });
         });
         return;
     }

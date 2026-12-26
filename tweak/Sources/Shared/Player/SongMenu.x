@@ -93,8 +93,8 @@ NSDictionary<NSString *, UIAction *> *SGSongMenuActions(UIViewController *sheet,
             SGSetSongBlocked(uri, name ?: title.text, credit, !blocked);
             if (resolve) {
                 NSArray *previous = SGBlockedSongs()[uri];
-                [SGSongMenuAlbum loadTrack:uri completion:^(NSString *album, NSString *title, NSString *artist) {
-                    if (title.length || artist.length) SGUpdateBlockedSongCredit(uri, previous, title, artist);
+                [SGSongMenuAlbum loadTrack:uri completion:^(SGSongMenuRecord *record) {
+                    if (record.title || record.trackArtist) SGUpdateBlockedSongCredit(uri, previous, record.title, record.trackArtist);
                 }];
             }
             [live dismissViewControllerAnimated:YES completion:nil];

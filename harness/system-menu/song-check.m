@@ -41,29 +41,32 @@ int main(void) {
         check(!SGSongMenuSubtitle(@"A", nil) && !SGSongMenuSubtitle(@"A", @"  "), @"no blank suffix");
         SGSongMenuAlbum *lookup = [SGSongMenuAlbum new];
         __block NSMutableArray *shown = [NSMutableArray array];
-        void (^show)(NSString *, NSString *) = ^(NSString *album, NSString *artist) {
-            [shown addObject:SGSongMenuSubtitle(artist, album)];
+        void (^show)(SGSongMenuRecord *) = ^(SGSongMenuRecord *record) {
+            [shown addObject:SGSongMenuSubtitle(record.albumArtist, record.album)];
         };
         [lookup load:one completion:show];
         check(respond != nil, @"missing lookup");
-        respond(songReply(one), 200, nil);
+        respond(songReply(one, @"A"), 200, nil);
         [lookup load:two completion:show];
         check(cancelled, @"reuse cancels old request");
         cancelled = NO;
-        respond(songReply(two), 200, nil);
+        respond(songReply(two, @"A"), 200, nil);
         [lookup cancel];
         check(cancelled, @"dismissal cancels transfer");
         [lookup load:one completion:show];
-        respond(songReply(two), 200, nil);
+        respond(songReply(two, @"A"), 200, nil);
         dispatch_async(dispatch_get_main_queue(), ^{
             check(!shown.count, @"dismissed, stale or wrong-track response was shown");
             [lookup load:contextual completion:show];
             check([requestedURI isEqual:one], @"TRACK_V4 receives only the bare catalog URI");
-            respond(songReply(one), 200, nil);
+            respond(songReply(one, @"A"), 200, nil);
             dispatch_async(dispatch_get_main_queue(), ^{
-                check([shown isEqual:@[@"A, B • Record"]], @"matching TRACK_V4 album and all artists");
+                check([shown isEqual:@[@"A • Record"]], @"matching TRACK_V4 album excludes track guests");
                 [lookup load:one completion:show];
-                check([shown isEqual:@[@"A, B • Record", @"A, B • Record"]], @"bare track shares contextual lookup cache");
+                check([shown isEqual:@[@"A • Record", @"A • Record"]], @"bare track shares contextual lookup cache");
+                [SGSongMenuAlbum loadTrack:one completion:^(SGSongMenuRecord *record) {
+                    check([record.trackArtist isEqual:@"A, B"], @"cached track credit keeps the guest for blocking");
+                }];
                 puts("song menu album: passed");
                 exit(0);
             });
