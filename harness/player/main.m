@@ -920,6 +920,8 @@ static void configureMixBitmap(UICollectionViewCell *cell, NSInteger index) {
 
 @interface _TtC22Lyrics_NPVContainerKit19LyricsContainerView : UIView @end
 @implementation _TtC22Lyrics_NPVContainerKit19LyricsContainerView @end
+@interface _TtC25Lyrics_NPVElementsKitImpl24LyricsElementWrapperView : UIView @end
+@implementation _TtC25Lyrics_NPVElementsKitImpl24LyricsElementWrapperView @end
 
 // The progress bar's slider (01.txt:224), tracking without a touch so the harness can scrub it in code.
 @interface _TtCO17NowPlaying_ECMKit11ProgressBar6Slider : UISlider {
@@ -1300,6 +1302,73 @@ static void loadLyrics(void) {
     return [self buildPlayer];
 }
 
+static void checkStablePicture(UIView *host, UIView *tilt, UIImageView *bitmap, CGFloat side) {
+    CGRect slot = SGRPlayerCoverFrameIn(host);
+    HARNESS_CHECK(slot.origin.x == 24 && slot.size.width == side && slot.size.height == side);
+    UIView *plate = firstOfClass(tilt, @"SGRShadowPlate");
+    HARNESS_CHECK(plate && CGRectEqualToRect([host convertRect:plate.bounds fromView:plate], slot));
+    NSMutableArray<UIView *> *parts = [NSMutableArray arrayWithObjects:plate, tilt, nil];
+    for (UIView *part = bitmap; part != tilt; part = part.superview) {
+        HARNESS_CHECK(part && CGRectEqualToRect([host convertRect:part.bounds fromView:part], slot));
+        [parts addObject:part];
+    }
+    for (UIView *part in parts) {
+        for (NSString *key in part.layer.animationKeys) {
+            CAPropertyAnimation *animation = (id)[part.layer animationForKey:key];
+            if (![animation isKindOfClass:CAPropertyAnimation.class]) continue;
+            HARNESS_CHECK(![animation.keyPath hasPrefix:@"bounds"] && ![animation.keyPath hasPrefix:@"position"]);
+        }
+    }
+}
+
+static void checkPreviewFade(UIView *host, UIView *tilt, UIImageView *bitmap) {
+    UIView *wrapper = box(tilt.superview, _TtC25Lyrics_NPVElementsKitImpl24LyricsElementWrapperView.class, CGRectZero, nil);
+    wrapper.hidden = YES;
+    wrapper.alpha = 0;
+    CGRect full = tilt.frame;
+    HARNESS_CHECK(full.size.width == 345);
+    UIView *sleeve = bitmap.superview.superview.superview;
+    void (^enter)(void) = ^{
+        [UIView animateWithDuration:0.25 animations:^{
+            wrapper.hidden = NO;
+            wrapper.frame = CGRectMake(0, 259, 345, 83);
+            // The phone's 342 pt column loses 45 2/3 pt on each side.
+            CGFloat inset = 137.0 / 3;
+            CGFloat small = full.size.width - 2 * inset;
+            tilt.frame = CGRectMake(inset, 0, small, small);
+            sleeve.frame = tilt.bounds;
+            [wrapper layoutIfNeeded];
+            [tilt layoutIfNeeded];
+        }];
+        HARNESS_CHECK(!wrapper.hidden && wrapper.alpha == 0 && wrapper.layer.mask);
+        checkStablePicture(host, tilt, bitmap, 345);
+        wrapper.alpha = 1;
+        [tilt layoutIfNeeded];
+        HARNESS_CHECK(wrapper.layer.mask && wrapper.accessibilityElementsHidden);
+        checkStablePicture(host, tilt, bitmap, 345);
+    };
+    enter();
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    [center postNotificationName:UIApplicationWillResignActiveNotification object:nil];
+    [UIView animateWithDuration:0.25 animations:^{
+        wrapper.hidden = YES;
+        wrapper.alpha = 0;
+        wrapper.frame = CGRectZero;
+        tilt.bounds = (CGRect){CGPointZero, full.size};
+        [center postNotificationName:SGRNowPlayingArtworkWillResumeNotification object:nil];
+        checkStablePicture(host, tilt, bitmap, 345);
+        tilt.center = CGPointMake(CGRectGetMidX(full), CGRectGetMidY(full));
+        bitmap.superview.frame = CGRectMake(0, 0, 251, 251);
+        bitmap.frame = bitmap.superview.bounds;
+        [center postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
+    }];
+    checkStablePicture(host, tilt, bitmap, 345);
+    enter();
+    [wrapper removeFromSuperview];
+    tilt.frame = full;
+    [tilt layoutIfNeeded];
+}
+
 - (BOOL)buildPlayer {
     if ([scenario() isEqual:@"offline-lyrics-toggle"]) {
         SGSetEnabled(SGKeyLyricsOffline,YES);
@@ -1397,13 +1466,13 @@ static void loadLyrics(void) {
     BOOL stripPreview = [scenario() isEqual:@"cover-strip-preview"];
     BOOL placeholder = [scenario() hasPrefix:@"lyrics-placeholder"];
     BOOL progressLine = [scenario() isEqual:@"lyric-line-progress"];
-    if (placeholder || progressLine || [scenario() isEqual:@"background-sheet"] || [scenario() isEqual:@"immersive"] ||
+    if (placeholder || progressLine || stripPreview || [scenario() isEqual:@"background-sheet"] || [scenario() isEqual:@"immersive"] ||
         [scenario() isEqual:@"controls"] || [scenario() isEqual:@"lyrics-open"] || [scenario() isEqual:@"artwork"] ||
         [scenario() isEqual:@"styled"] || [scenario() isEqual:@"landscape"]) self.window.traitOverrides.displayScale = 3;
     BOOL emptyLine = [scenario() isEqual:@"lyric-line-empty-strip"];
     BOOL stripCheck = stripPreview || emptyLine || [scenario() isEqual:@"cover-empty-strip"];
     BOOL ownerChip = stripCheck || [scenario() isEqual:@"lyric-line-owner"] || [scenario() isEqual:@"lyric-line-owner-clip"];
-    if (ownerChip || placeholder || [scenario() isEqual:@"lyric-line-compact"]) { W = 393; H = 852; }
+    if (ownerChip || placeholder || progressLine || [scenario() isEqual:@"lyric-line-compact"]) { W = 393; H = 852; }
     // A quarter-page offset must land on a whole pixel even at 3x.
     if ([scenario() isEqual:@"artwork"]) W = 400;
     if ([scenario() isEqualToString:@"adaptive"] || [scenario() isEqualToString:@"lyrics-wide-offline"]) {
@@ -1514,7 +1583,7 @@ static void loadLyrics(void) {
     if (!mix) cover.image = picture;
     _cover = cover;
     cover.contentMode = UIViewContentModeScaleAspectFill;
-    if (padPanel || stripCheck || placeholder || [@[@"lyric-line-compact", @"lyric-line-ownership", @"artwork-unowned", @"artwork", @"still", @"motion", @"cd", @"lyrics-open-offline", @"lyrics-wide-offline", @"renderer"] containsObject:scenario()]) {
+    if (padPanel || stripCheck || placeholder || progressLine || [@[@"lyric-line-compact", @"lyric-line-ownership", @"artwork-unowned", @"artwork", @"still", @"motion", @"cd", @"lyrics-open-offline", @"lyrics-wide-offline", @"renderer"] containsObject:scenario()]) {
         UIView *proxy = box(coverElement, NSClassFromString(@"_TtC22NowPlaying_ElementsKitP33_1D6A1393FEB35D7207F503DA17E7748E14ImageViewProxy"), coverElement.bounds, nil);
         CGRect imageFrame = padPanel ? CGRectMake(0, 0, 183, 183) : proxy.bounds;
         UIView *image = box(proxy, NSClassFromString(@"_TtCE15Encore_MediaKitO16EncoreFoundation6Encore9ImageView"), imageFrame, @"Encore.ImageView");
@@ -2166,6 +2235,12 @@ static void loadLyrics(void) {
             cover.frame = CGRectMake(0,0,319,319);
             HARNESS_CHECK(cover.bounds.size.width == 345);
             if (stripPreview) {
+                unitSpace(NO);
+                tilt.frame = nativeTilt;
+                [self layOut];
+                checkPreviewFade(host, tilt, cover);
+                unitSpace(YES);
+                [self layOut];
                 // With lyric-line OFF and the floating strip empty, Spotify's inline lyric preview is
                 // hidden and the cover reclaims its full 345 pt square; a visible non-lyric floating
                 // control appearing beside it still prevents expanding over the control.
@@ -2174,6 +2249,17 @@ static void loadLyrics(void) {
                 [tilt layoutIfNeeded];
                 HARNESS_CHECK(previewShell.layer.mask != nil && CGRectIsEmpty(previewShell.layer.mask.bounds) &&
                               previewShell.accessibilityElementsHidden && SGRPlayerCoverFrameIn(host).size.width == 345);
+                checkStablePicture(host, tilt, cover, 345);
+                NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+                [center postNotificationName:UIApplicationWillResignActiveNotification object:nil];
+                CGRect native = coverElement.frame;
+                native.origin.x = 0;
+                coverElement.frame = native;
+                [UIView animateWithDuration:0.3 animations:^{
+                    [center postNotificationName:SGRNowPlayingArtworkWillResumeNotification object:nil];
+                    [center postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
+                }];
+                checkStablePicture(host, tilt, cover, 345);
                 previewShell.hidden = YES;
                 dispatch_async(dispatch_get_main_queue(), ^{
                     [tilt layoutIfNeeded];
@@ -2329,6 +2415,18 @@ static void loadLyrics(void) {
                 UIView *artist = SGRFindByIdentifier(host, @"now-playing-subtitle-label", NULL);
                 HARNESS_CHECK(CGRectGetMinY(frame) > CGRectGetMaxY([artist convertRect:artist.bounds toView:host]));
                 HARNESS_CHECK(CGRectGetMaxY(frame) < CGRectGetMinY([track convertRect:track.bounds toView:host]));
+                checkPreviewFade(host, tilt, cover);
+                [UIView animateWithDuration:0.45 animations:^{
+                    CGFloat small = coverSide - 72;
+                    tilt.frame = CGRectMake(36, 0, small, small);
+                    coverElement.frame = tilt.bounds;
+                    cover.frame = tilt.bounds;
+                    previewShell.frame = CGRectMake(0, small + 8, coverSide, 64);
+                    [tilt layoutIfNeeded];
+                    [previewShell layoutIfNeeded];
+                }];
+                HARNESS_CHECK(previewShell.layer.mask && line().window);
+                checkStablePicture(host, tilt, cover, coverSide);
                 [store setBool:NO forKey:@"lyricsButtonNPVEnabled"];
             }],
             @[PLAYER_GATE(!line() && CGRectIsNull(SGRPlayerLyricLineIn(host))), ^{
@@ -9697,6 +9795,7 @@ __attribute__((constructor(101))) static void sgr_harnessDefaults(void) {
     [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyPlayerStyle];
     [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyPlayerCoverSize];
     [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyPlayerCoverShape];
+    if ([scenario() isEqual:@"cover-strip-preview"] || [scenario() isEqual:@"lyric-line-progress"]) harnessMotion = allowMotion;
     if ([scenario() isEqual:@"adaptive"] && getenv("HARNESS_NO_LYRICS")) harnessMotion = allowMotion;
     if ([scenario() hasPrefix:@"cold-"] || [scenario() isEqual:@"background-sheet"] || [scenario() hasPrefix:@"sheet-photo"]) {
         harnessMotion = allowMotion;

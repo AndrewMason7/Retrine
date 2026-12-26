@@ -81,7 +81,7 @@ void SGRPlayerEmptyStripIn(UIView *host) {}
 UIView *SGRPlayerShowingCover(void) { return nil; }
 UIView *SGRPlayerCoverList(void) { return nil; }
 CGRect SGRPlayerNormalCover(UIView *host, UIView *tilt, CGFloat maxSide) { return CGRectNull; }
-void SGRPlayerReserveCover(UIView *tilt, CGFloat reserve) {}
+void SGRPlayerReserveCover(UIView *tilt, CGFloat reserve, BOOL animated) {}
 BOOL SGRPlayerReservingCover(void) { return NO; }
 void SGRPlayerToggleLyrics(void) {}
 void SGRPlayerLyricsChanged(void) {}

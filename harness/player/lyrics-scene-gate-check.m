@@ -300,7 +300,7 @@ UIView *SGRPlayerCoverList(void) { return nil; }
 CGRect SGRPlayerNormalCover(UIView *host, UIView *tilt, CGFloat maxSide) {
     return host && tilt && [tilt isDescendantOfView:host] ? CGRectMake(24, 95, maxSide, maxSide) : CGRectNull;
 }
-void SGRPlayerReserveCover(UIView *tilt, CGFloat reserve) { g_reserveCoverCalls++; }
+void SGRPlayerReserveCover(UIView *tilt, CGFloat reserve, BOOL animated) { g_reserveCoverCalls++; }
 BOOL SGRPlayerReservingCover(void) { return NO; }
 void SGRPlayerToggleLyrics(void) {}
 void SGRPlayerLyricsChanged(void) { g_lyricsChangedCalls++; }
