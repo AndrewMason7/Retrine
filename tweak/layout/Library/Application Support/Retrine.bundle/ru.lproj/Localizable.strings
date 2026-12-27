@@ -480,7 +480,7 @@
 "settings.player.device_name.subtitle" = "Под кнопкой устройств: наушники, колонка или другое устройство. В альбомной ориентации показывается всегда.";
 "settings.player.device_name.title" = "Название устройства";
 "settings.player.landscape.rotate" = "Кнопка перехода в альбомный режим";
-"settings.player.landscape.rotate.subtitle" = "Рядом с настройками текста песни. Если скрыть кнопку, автоповорот экрана не изменится.";
+"settings.player.landscape.rotate.subtitle" = "На экране текста песни и в плеере в альбомной ориентации. Если скрыть кнопку, автоповорот экрана не изменится.";
 "settings.player.landscape.rotate.keywords" = "Развернуть на весь экран повернуть текст песни";
 "settings.player.dislike_button" = "Кнопка «Не нравится»";
 "settings.player.like_dislike.note" = "Выключено и заблокировано, пока кнопка звезды переключает обложку и текст";

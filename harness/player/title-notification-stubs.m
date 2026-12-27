@@ -185,7 +185,7 @@ BOOL SGRAppTurns(void) { return getenv("LANDSCAPE_DEVICE") && !strcmp(getenv("LA
 BOOL SGRSideways(UIView *view) { return NO; }
 CGFloat SGRSidewaysHeaderHeight(void) { return 0; }
 void SGRTabBarTurned(void) {}
-BOOL SGHidden(NSString *key) { return NO; }
+BOOL SGHidden(NSString *key) { return [NSUserDefaults.standardUserDefaults boolForKey:key]; }
 BOOL SGRSystemMenuHolds(UIViewController *sheet) { return NO; }
 BOOL SGOpenSpotifyURI(NSURL *uri) { return NO; }
 BOOL SGRPlayerVolumeOn(void) { return YES; }

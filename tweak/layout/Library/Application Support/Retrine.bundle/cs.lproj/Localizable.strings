@@ -4059,7 +4059,7 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.player.cards" = "Karty pod přehrávačem";
 "settings.player.chat_button" = "Tlačítko AI chatu";
 "settings.player.landscape.rotate" = "Tlačítko pro otočení na šířku";
-"settings.player.landscape.rotate.subtitle" = "Vedle možností textu skladby. Skrytí tlačítka nemá vliv na automatické otáčení.";
+"settings.player.landscape.rotate.subtitle" = "Zobrazuje se u textu skladby a v přehrávači na šířku. Skrytí tlačítka nemá vliv na automatické otáčení.";
 "settings.player.landscape.rotate.keywords" = "Rozbalit celá obrazovka otočit text skladby";
 "settings.player.cover.rounded" = "Zaoblený";
 "settings.player.cover.shape" = "Tvar obalu";

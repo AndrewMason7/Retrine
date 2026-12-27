@@ -4332,7 +4332,7 @@
 "settings.player.cards" = "Schede sotto il lettore";
 "settings.player.chat_button" = "Pulsante Chat AI";
 "settings.player.landscape.rotate" = "Pulsante per la modalità orizzontale";
-"settings.player.landscape.rotate.subtitle" = "Accanto alle opzioni del testo. Nasconderlo non influisce sulla rotazione automatica.";
+"settings.player.landscape.rotate.subtitle" = "Compare nella schermata del testo e nel lettore in orizzontale. Nasconderlo non influisce sulla rotazione automatica.";
 "settings.player.landscape.rotate.keywords" = "Espandi schermo intero ruota testo";
 "settings.player.connect_bottom_sheet.title" = "Connetti come foglio inferiore";
 "settings.player.connect_sheet_switcher.title" = "Foglio Connetti dal selettore video";

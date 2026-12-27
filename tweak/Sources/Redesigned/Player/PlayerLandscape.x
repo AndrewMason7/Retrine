@@ -485,6 +485,10 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     [self showRoute];
     [self showLyrics];
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone) {
+        [center addObserver:self selector:@selector(rotationButtonChanged) name:SGRKeyPlayerHideLyricsRotate object:nil];
+        [self rotationButtonChanged];
+    }
     [center addObserver:self selector:@selector(artworkChanged) name:SGRNowPlayingArtworkDidChangeNotification object:nil];
     [center addObserver:self selector:@selector(holdField) name:SGRPlayerMotionDidChangeNotification object:nil];
     [center addObserver:self selector:@selector(voiceChanged:) name:SGPlayerVoiceDidChangeNotification object:nil];
@@ -1253,6 +1257,10 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
         case SGRLandscapeRepeat: SGPlayerAdvanceRepeat(SGPlayer(), SGPlayerState().options); break;
         case SGRLandscapeNone: break;
     }
+}
+
+- (void)rotationButtonChanged {
+    _close.hidden = SGHidden(SGRKeyPlayerHideLyricsRotate);
 }
 
 - (void)turnBack {

@@ -3929,7 +3929,7 @@ Przeniesione z niego na stronę Premium, reklamy i prywatność: Ukryj reklamy (
 "settings.player.cards" = "Karty pod odtwarzaczem";
 "settings.player.chat_button" = "Przycisk czatu AI";
 "settings.player.landscape.rotate" = "Przycisk trybu poziomego";
-"settings.player.landscape.rotate.subtitle" = "Obok opcji tekstu utworu. Ukrycie przycisku nie wpływa na automatyczne obracanie ekranu.";
+"settings.player.landscape.rotate.subtitle" = "Widoczny na ekranie tekstu utworu i w odtwarzaczu w trybie poziomym. Ukrycie przycisku nie wpływa na automatyczne obracanie ekranu.";
 "settings.player.landscape.rotate.keywords" = "Rozwiń pełny ekran obróć tekst utworu";
 "settings.player.cover.rounded" = "Zaokrąglona";
 "settings.player.cover.shape" = "Kształt okładki";

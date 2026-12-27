@@ -480,7 +480,7 @@
 "settings.player.device_name.subtitle" = "Debajo del botón de dispositivo, con auriculares, un altavoz u otro dispositivo. En horizontal se muestra siempre.";
 "settings.player.device_name.title" = "Nombre del dispositivo";
 "settings.player.landscape.rotate" = "Botón de modo horizontal";
-"settings.player.landscape.rotate.subtitle" = "Junto a las opciones de la letra. Ocultarlo no afecta al giro automático.";
+"settings.player.landscape.rotate.subtitle" = "Aparece en la letra y en el reproductor en horizontal. Ocultarlo no afecta al giro automático.";
 "settings.player.landscape.rotate.keywords" = "Ampliar pantalla completa girar letra";
 "settings.player.dislike_button" = "Botón de no me gusta";
 "settings.player.like_dislike.note" = "Desactivado y bloqueado mientras el botón de estrella alterna carátula y letra";

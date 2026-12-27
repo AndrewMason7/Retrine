@@ -480,7 +480,7 @@
 "settings.player.device_name.subtitle" = "使用耳机、音箱或其他设备时显示在设备按钮下方。横屏时始终显示。";
 "settings.player.device_name.title" = "设备名称";
 "settings.player.landscape.rotate" = "横屏按钮";
-"settings.player.landscape.rotate.subtitle" = "位于歌词选项旁。隐藏此按钮不会影响自动旋转。";
+"settings.player.landscape.rotate.subtitle" = "在歌词界面和横屏播放器中显示。隐藏此按钮不会影响自动旋转。";
 "settings.player.landscape.rotate.keywords" = "展开 全屏 旋转 歌词";
 "settings.player.dislike_button" = "不喜欢按钮";
 "settings.player.like_dislike.note" = "当星标按钮切换封面与歌词时关闭并锁定";

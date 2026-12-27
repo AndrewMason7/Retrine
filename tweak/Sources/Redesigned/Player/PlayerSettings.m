@@ -1721,7 +1721,7 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
         ])]];
     if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone) {
         SGModRow *rotate = SGShownRow(SGL(@"settings.player.landscape.rotate", @"Landscape button"),
-            SGL(@"settings.player.landscape.rotate.subtitle", @"Next to the lyrics options. Hiding it won’t change automatic rotation."),
+            SGL(@"settings.player.landscape.rotate.subtitle", @"Shown in lyrics and the landscape player. Hiding it won’t change automatic rotation."),
             SGRKeyPlayerHideLyricsRotate);
         SGSearchKeywords(rotate, SGL(@"settings.player.landscape.rotate.keywords", @"Expand full screen rotate lyrics"));
         rotate.changed = ^(BOOL on) {

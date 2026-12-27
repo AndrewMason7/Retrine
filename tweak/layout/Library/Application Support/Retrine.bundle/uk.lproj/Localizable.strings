@@ -4016,7 +4016,7 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.player.cards" = "Картки під плеєром";
 "settings.player.chat_button" = "Кнопка ШІ-чату";
 "settings.player.landscape.rotate" = "Кнопка переходу в альбомний режим";
-"settings.player.landscape.rotate.subtitle" = "Поруч із параметрами тексту пісні. Приховування кнопки не впливає на автоматичне обертання екрана.";
+"settings.player.landscape.rotate.subtitle" = "На екрані тексту пісні та в програвачі в альбомній орієнтації. Приховування кнопки не впливає на автоматичне обертання екрана.";
 "settings.player.landscape.rotate.keywords" = "Розгорнути на весь екран повернути текст пісні";
 "settings.player.cover.rounded" = "Заокруглена";
 "settings.player.cover.shape" = "Форма обкладинки";

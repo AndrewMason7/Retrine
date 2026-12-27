@@ -4424,7 +4424,7 @@
 "settings.player.landscape.right" = "右側";
 "settings.player.landscape.rotate" = "橫向按鈕";
 "settings.player.landscape.rotate.keywords" = "展開 全螢幕 旋轉 歌詞";
-"settings.player.landscape.rotate.subtitle" = "位於歌詞選項旁。隱藏此按鈕不會影響自動旋轉。";
+"settings.player.landscape.rotate.subtitle" = "在歌詞畫面和橫向播放器中顯示。隱藏此按鈕不會影響自動旋轉。";
 "settings.player.landscape.side" = "並排模式下的封面位置";
 "settings.player.landscape.split" = "並排";
 "settings.player.landscape.tap" = "僅在輕點時隱藏控制項";

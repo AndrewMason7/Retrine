@@ -350,7 +350,7 @@
 "settings.player.device_name.subtitle" = "헤드폰, 스피커 또는 다른 기기를 쓸 때 기기 버튼 아래에 표시해요. 가로 화면에서는 항상 표시돼요.";
 "settings.player.device_name.title" = "기기 이름";
 "settings.player.landscape.rotate" = "가로 모드 버튼";
-"settings.player.landscape.rotate.subtitle" = "가사 옵션 옆에 표시돼요. 버튼을 숨겨도 자동 회전 설정은 그대로예요.";
+"settings.player.landscape.rotate.subtitle" = "가사 화면과 가로 모드 플레이어에 표시돼요. 버튼을 숨겨도 자동 회전 설정은 그대로예요.";
 "settings.player.landscape.rotate.keywords" = "확대 전체 화면 회전 가사";
 "settings.player.dislike_button" = "싫어요 버튼";
 "settings.player.like_dislike.note" = "별 버튼이 아트워크와 가사를 전환하는 동안 꺼지고 잠깁니다";
