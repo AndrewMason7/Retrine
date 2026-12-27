@@ -1278,6 +1278,7 @@
 "settings.dj.retrine.eleven_key" = "Klucz API ElevenLabs";
 "settings.dj.retrine.empty" = "Retrine DJ nie znalazł żadnych utworów. Spróbuj ponownie.";
 "settings.dj.retrine.every_set" = "Przy każdym secie";
+"settings.dj.retrine.fairly_well_known_songs" = "Dość znane utwory";
 "settings.dj.retrine.finding" = "Szukanie utworów";
 "settings.dj.retrine.footer" = "Retrine DJ odtwarza krótkie sety utworów na ekranie DJ w Spotify. Sety przeplatają znane Ci utwory, nowości, Twoje miksy i listy przebojów, faworyzując miksy, które rzadziej pomijasz. Ma własny wiersz w Twojej Bibliotece, a przycisk DJ w odtwarzaczu uruchamia kolejny set lub przyjmuje prośby. Poproś o wykonawcę, utwór, nastrój, gatunek lub dekadę, o utwory podobne do innego albo o to, czego nie grać. Dotknij DJ na górze odtwarzacza, aby było więcej lub mniej tego, co gra, albo wrócić o jeden set. Na iPhonie z Apple Intelligence telefon sam rozumie, o co Ci chodzi. Zamiast tego utwory może wybierać AI: otrzymuje słowa Twojej prośby, na Twoim własnym kluczu z Kluczy API. Jego głos to jeden z wbudowanych głosów iPhone'a. Aby uzyskać lepszy, otwórz aplikację Ustawienia, następnie Dostępność, potem Czytanie i mowa lub Treść mówiona, następnie Głosy i pobierz głos Rozszerzony lub Premium dla tego języka.";
 "settings.dj.retrine.gemini" = "Google otrzymuje tekst utworu, gdy tłumaczysz go przez Gemini, oraz Twoją prośbę, gdy Retrine DJ pyta Gemini. Użyj własnego klucza z Google AI Studio. Pozostaje on na tym iPhonie.";
@@ -1288,8 +1289,9 @@
 "settings.dj.retrine.incompatible" = "Retrine DJ nie działa z tą wersją Spotify.";
 "settings.dj.retrine.keys" = "Klucze API";
 "settings.dj.retrine.keys_intro" = "Twoje własne klucze do tekstów utworów i Retrine DJ. Pozostają w pęku kluczy tego iPhone'a, a kopia zapasowa ustawień ich nie zawiera.";
-"settings.dj.retrine.learning_detail" = "DJ uczy się na podstawie utworów, które kończysz, pomijasz, lubisz, ukrywasz lub dodajesz do playlist. Wszystko zostaje na Twoim iPhonie, chyba że wybierzesz folder kopii zapasowej. Wyłączenie uczenia zachowuje dotychczasowe preferencje.";
+"settings.dj.retrine.learning_detail" = "DJ uczy się na podstawie utworów, które kończysz, pomijasz, lubisz, ukrywasz lub dodajesz do playlist, w tym ich wykonawców, gatunków, nastrojów, tempa, lat, języków i popularności. Prowadzi też listę wszystkich odtwarzanych utworów z informacją, kiedy i jak każdy się skończył. Wszystko zostaje na Twoim iPhonie, chyba że wybierzesz folder kopii zapasowej. Wyłączenie uczenia zachowuje dotychczasowe preferencje.";
 "settings.dj.retrine.less" = "Mniej takich";
+"settings.dj.retrine.little_known_songs" = "Mało znane utwory";
 "settings.dj.retrine.more" = "Więcej takich";
 "settings.dj.retrine.more_detail" = "Następne sety pójdą w tym kierunku";
 "settings.dj.retrine.need_music" = "Odtwórz najpierw utwór, aby otrzymać propozycję.";
@@ -1320,6 +1322,10 @@
 "settings.dj.retrine.restore_failed" = "Nie udało się przywrócić. Wybierz kopię Retrine DJ dla tego konta Spotify.";
 "settings.dj.retrine.restored" = "Scalono kopię zapasową z tym, czego DJ nauczył się tutaj.";
 "settings.dj.retrine.sometimes" = "Od czasu do czasu";
+"settings.dj.retrine.song_language" = "Język utworów: {language}";
+"settings.dj.retrine.songs_at_about_bpm" = "Utwory o tempie około {slow} lub {fast} uderzeń na minutę";
+"settings.dj.retrine.songs_from_around_year" = "Utwory z okolic roku {year}";
+"settings.dj.retrine.songs_without_words" = "Utwory bez słów";
 "settings.dj.retrine.start" = "Uruchom Retrine DJ";
 "settings.dj.retrine.stop_backup" = "Zatrzymaj automatyczne kopie";
 "settings.dj.retrine.subtitle" = "DJ tworzony na Twoim telefonie, zamiast DJ-a Spotify";
@@ -1330,6 +1336,7 @@
 "settings.dj.retrine.title" = "Retrine DJ";
 "settings.dj.retrine.try_artist" = "Spróbuj podać wykonawcę, utwór, nastrój lub gatunek.";
 "settings.dj.retrine.until" = "Do %@";
+"settings.dj.retrine.very_well_known_songs" = "Bardzo znane utwory";
 "settings.dj.retrine.voice" = "Głos DJ-a";
 "settings.dj.retrine.voice_detail" = "DJ zapowiada każdy set i jego pierwszy utwór";
 "settings.dj.retrine.voice_error" = "Sprawdź klucz ElevenLabs oraz uprawnienia głosu, subskrypcji i mowy.";
@@ -1454,6 +1461,8 @@
 "settings.edit_info.cover.new_picture" = "Nowy obraz";
 "settings.edit_info.cover.remove" = "Usuń okładkę";
 "settings.edit_info.cover.your_picture" = "Twój obraz";
+"settings.edit_info.cover_save_failed.message" = "Zwolnij miejsce na tym urządzeniu i spróbuj ponownie.";
+"settings.edit_info.cover_save_failed.title" = "Nie udało się zapisać okładki";
 "settings.edit_info.discard_changes" = "Odrzuć zmiany";
 "settings.edit_info.field.album" = "Album";
 "settings.edit_info.field.artist" = "Wykonawca";
@@ -2299,6 +2308,9 @@
 "settings.lyrics.japanese_reading.hiragana" = "Hiragana";
 "settings.lyrics.japanese_reading.romaji" = "Romaji";
 "settings.lyrics.japanese_reading.title" = "Japońskie czytanie";
+"settings.lyrics.join_pair.info" = "Gdy przychodzi kolej na jedno z tych dwóch źródeł, pytane są oba, a tekst z NetEase pokazuje słowo z Musixmatch tam, gdzie się różnią. Pomaga to tylko przy utworach, dla których NetEase ma synchronizację słowo po słowie; pozostałe się nie zmieniają. Oba muszą być włączone w źródłach tekstów, a źródła nad nimi nadal mają pierwszeństwo. Słowa zasłonięte gwiazdkami zostają dla opcji „Uzupełniaj ocenzurowane słowa”.";
+"settings.lyrics.join_pair.subtitle" = "Poprawia źle usłyszane słowa w tekstach z NetEase";
+"settings.lyrics.join_pair.title" = "Słowa z Musixmatch, synchronizacja z NetEase";
 "settings.lyrics.keep_awake.subtitle" = "Gdy tekst jest widoczny, a utwór gra";
 "settings.lyrics.keep_awake.title" = "Nie wygaszaj ekranu";
 "settings.lyrics.keep_mic.subtitle" = "Mikrofon Sing zostaje, gdy kontrolki są ukryte. Wyłączone ukrywa go razem z nimi, jak w Apple Music, i zostaje tylko przy włączonym Sing.";
@@ -2430,7 +2442,7 @@
 "settings.lyrics.translation_ai.options" = "Opcje i pamięć";
 "settings.lyrics.translation_ai.services.header" = "Usługi";
 "settings.lyrics.translation_ai.title" = "Tłumaczenie i AI";
-"settings.lyrics.translation_language.footer" = "Wybór języka dodaje tłumaczenia społeczności Musixmatch do tekstów, które ich nie mają, co wysyła do Musixmatch identyfikator każdego utworu. „Dowolny” pokazuje pierwsze tłumaczenie dołączone do tekstu. Na ten język tłumaczy też menu tłumaczenia tekstu, dostępne tylko dla utworów w innym języku; przy „Dowolny” jest to język iPhone'a.";
+"settings.lyrics.translation_language.footer" = "Wybór języka dodaje tłumaczenia społeczności Musixmatch do tekstów, które ich nie mają, co wysyła do Musixmatch identyfikator każdego utworu. „Dowolny” pokazuje tłumaczenie dołączone do tekstu, jeśli jest w jednym z języków iPhone'a. Na ten język tłumaczy też menu tłumaczenia tekstu, dostępne tylko dla utworów w innym języku; przy „Dowolny” jest to język iPhone'a.";
 "settings.lyrics.translation_language.title" = "Język tłumaczenia";
 "settings.lyrics.types.any" = "Dowolne";
 "settings.lyrics.types.synced" = "Tylko zsynchronizowane";
@@ -2488,7 +2500,7 @@
 "settings.lyricslook.wave.title" = "Fala";
 "settings.lyricssources.alsong.subtitle" = "Synchronizacja wersów, może zawierać wymowę i koreańskie tłumaczenie";
 "settings.lyricssources.amll.subtitle" = "Synchronizacja słów od społeczności, ograniczony katalog";
-"settings.lyricssources.binilyrics.subtitle" = "Synchronizacja słów z Apple Music";
+"settings.lyricssources.binilyrics.subtitle" = "Synchronizacja z Apple Music, słowa lub wersy";
 "settings.lyricssources.bugs.subtitle" = "Synchronizacja wersów, katalog koreański";
 "settings.lyricssources.deezer.action.cancel" = "Anuluj";
 "settings.lyricssources.deezer.action.remove" = "Usuń";
@@ -2512,14 +2524,17 @@
 "settings.lyricssources.importedlrc.title" = "Zaimportowany tekst";
 "settings.lyricssources.intro" = "Przeciągnij, aby ustawić priorytet źródeł. Wybierz sposób odpytywania w Trybie zapytań i typach tekstu. W trybie Wszystko naraz wygrywa pierwsza odpowiedź z synchronizacją słów, niezależnie od kolejności. Deezer używa Twojego ciasteczka logowania, gdy je dodasz.";
 "settings.lyricssources.kugou.subtitle" = "Synchronizacja słów, chiński katalog";
-"settings.lyricssources.lrclib.subtitle" = "Synchronizacja wersów, otwarte źródło zapasowe";
+"settings.lyricssources.lrclib.subtitle" = "Głównie synchronizacja wersów, czasem słów lub bez synchronizacji";
 "settings.lyricssources.lyricsplus.subtitle" = "Synchronizacja słów i wersów, wiele katalogów";
 "settings.lyricssources.musixmatch.subtitle" = "Licencjonowany katalog Spotify";
 "settings.lyricssources.netease.subtitle" = "Synchronizacja słów, ocenzurowana";
+"settings.lyricssources.offers.another_song" = "Tekst innej piosenki";
 "settings.lyricssources.offers.empty" = "Żadne źródło nie ma tekstu";
+"settings.lyricssources.offers.explicit" = "Tekst wersji wulgarnej";
 "settings.lyricssources.offers.loading" = "Pytanie…";
+"settings.lyricssources.offers.unanswered" = "Obecnie nie odpowiada";
 "settings.lyricssources.openlyrics.subtitle" = "Synchronizacja słów i wersów, w tym Apple Music";
-"settings.lyricssources.petitlyrics.subtitle" = "Synchronizacja słów i wersów, katalog japoński";
+"settings.lyricssources.petitlyrics.subtitle" = "Synchronizacja słów, wersów lub bez niej, japoński katalog";
 "settings.lyricssources.pick.automatic" = "Automatycznie";
 "settings.lyricssources.pick.menu" = "Źródło tekstu";
 "settings.lyricssources.pick.order" = "Zgodnie z kolejnością";
@@ -2536,7 +2551,7 @@
 "settings.lyricssources.spicy.row.title" = "Klucz Spicy Lyrics";
 "settings.lyricssources.spicy.status.needs_key" = "Wymaga klucza";
 "settings.lyricssources.spicy.status.rejected" = "Odrzucony";
-"settings.lyricssources.spicylyrics.subtitle" = "Synchronizacja słów od społeczności, Twój własny klucz";
+"settings.lyricssources.spicylyrics.subtitle" = "Synchronizacja słów, wersów lub bez niej, Twój własny klucz";
 "settings.lyricssources.timing.lines" = "Wers po wersie";
 "settings.lyricssources.timing.none" = "Niezsynchronizowane";
 "settings.lyricssources.timing.words" = "Słowo po słowie";
@@ -2735,6 +2750,7 @@
 "settings.mod.keychain.failed.title" = "Nie wyczyszczono Pęku kluczy";
 "settings.mod.keychain.title" = "Wyczyść pęk kluczy";
 "settings.mod.language.chinese" = "简体中文";
+"settings.mod.language.chinese_traditional" = "繁體中文";
 "settings.mod.language.czech" = "Čeština";
 "settings.mod.language.english" = "English";
 "settings.mod.language.italian" = "Italiano";

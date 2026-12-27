@@ -144,8 +144,10 @@
 "settings.dj.retrine.daily" = "일일 한도";
 "settings.dj.retrine.eleven" = "ElevenLabs";
 "settings.dj.retrine.eleven_key" = "ElevenLabs API 키";
+"settings.dj.retrine.fairly_well_known_songs" = "어느 정도 알려진 곡";
 "settings.dj.retrine.guest_short" = "아침까지 학습 안 함";
-"settings.dj.retrine.learning_detail" = "DJ는 끝까지 들은 곡, 건너뛴 곡, 좋아요, 숨김, 플레이리스트에 추가한 곡을 통해 학습합니다. 백업 폴더를 선택하지 않는 한 이 정보는 iPhone에만 저장됩니다. 학습을 꺼도 기존 취향은 유지됩니다.";
+"settings.dj.retrine.learning_detail" = "DJ는 끝까지 들은 곡, 건너뛴 곡, 좋아요, 숨김, 플레이리스트에 추가한 곡과 해당 곡의 아티스트, 장르, 분위기, 템포, 연도, 언어, 인기도를 통해 학습합니다. 또한 재생한 모든 곡의 목록과 각 곡이 언제 어떻게 끝났는지도 기록합니다. 백업 폴더를 선택하지 않는 한 이 정보는 iPhone에만 저장됩니다. 학습을 꺼도 기존 취향은 유지됩니다.";
+"settings.dj.retrine.little_known_songs" = "잘 알려지지 않은 곡";
 "settings.dj.retrine.need_music" = "추천을 받으려면 먼저 곡을 재생하세요.";
 "settings.dj.retrine.no_preview" = "미리 듣기를 사용할 수 없습니다. 크레딧, 일일 한도 및 연결 상태를 확인해 주세요.";
 "settings.dj.retrine.phone" = "iPhone";
@@ -155,10 +157,15 @@
 "settings.dj.retrine.restore" = "복원 및 병합";
 "settings.dj.retrine.restore_failed" = "복원할 수 없습니다. 이 Spotify 계정의 Retrine DJ 백업을 선택해 주세요.";
 "settings.dj.retrine.restored" = "백업을 여기에서 DJ가 학습한 내용과 병합했습니다.";
+"settings.dj.retrine.song_language" = "곡의 언어: {language}";
+"settings.dj.retrine.songs_at_about_bpm" = "분당 약 {slow}박 또는 {fast}박의 곡";
+"settings.dj.retrine.songs_from_around_year" = "{year}년 전후의 곡";
+"settings.dj.retrine.songs_without_words" = "가사 없는 곡";
 "settings.dj.retrine.stop_backup" = "자동 백업 중지";
 "settings.dj.retrine.suggestions" = "추천만 받기";
 "settings.dj.retrine.suggestions_detail" = "플레이리스트를 유지합니다. DJ를 시작하면 세트 대신 다음에 재생할 한 곡을 제안합니다.";
 "settings.dj.retrine.summary" = "내가 아는 곡, 새로운 곡, 믹스 및 차트로 구성된 짧은 세트를 재생합니다. 내 라이브러리나 플레이어의 DJ 버튼에서 시작하세요.";
+"settings.dj.retrine.very_well_known_songs" = "아주 잘 알려진 곡";
 "settings.dj.retrine.voice_error" = "ElevenLabs 키와 음성, 구독 및 음성 합성 권한을 확인해 주세요.";
 "settings.dj.retrine.voice_privacy" = "ElevenLabs는 소개 멘트와 미리 듣기를 수신하며 크레딧이 차감될 수 있습니다. 인사말은 iPhone에만 머무릅니다. 한도에 도달하거나 요청에 실패하면 대신 iPhone이 말합니다.";
 "settings.dj.retrine.voice_settings_error" = "음성 설정을 저장할 수 없습니다.";
@@ -219,6 +226,9 @@
 "settings.look.night" = "광택 밤";
 "settings.look.pixel" = "픽셀 밤";
 "settings.look.title" = "앱 모습";
+"settings.lyrics.join_pair.info" = "이 두 출처 중 하나를 쓸 차례가 되면 둘 다 확인하고, NetEase 가사에서 서로 다른 단어를 Musixmatch의 단어로 바꿔 보여 줘요. NetEase에 단어별 타이밍이 있는 곡에만 도움이 되고, 다른 곡은 그대로예요. 가사 출처에서 둘 다 켜져 있어야 하며, 위에 있는 출처가 여전히 먼저예요. 별표로 가려진 단어는 '검열된 단어 채우기'에서 처리해요.";
+"settings.lyrics.join_pair.subtitle" = "NetEase 가사에서 잘못 들은 단어를 바로잡아요";
+"settings.lyrics.join_pair.title" = "Musixmatch 가사를 NetEase 타이밍으로";
 "settings.lyrics.load_failed" = "가사를 불러오지 못했어요 · 다시 시도";
 "settings.lyrics.prefer_words.note" = "순서대로 요청할 때, 전체 줄로 대체하기 전에 각 소스에서 단어별 타이밍을 먼저 시도합니다.";
 "settings.lyrics.retry" = "다시 시도";
@@ -1079,6 +1089,7 @@
 "settings.artist.logo.image_error" = "이미지를 열지 못했습니다. 다시 시도하거나 다른 이미지를 선택하세요.";
 "settings.artist.logo.no_subject" = "피사체를 분리하지 못했습니다. 원본 로고를 유지합니다.";
 "settings.artist.logo.stale" = "저장된 선택 사항이 변경되었습니다. 이 화면을 닫고 다시 선택하세요.";
+"settings.mod.language.chinese_traditional" = "繁體中文";
 "settings.mod.storage.logos" = "사용자 지정 아티스트 로고";
 "settings.mod.storage.logos.usage" = "아티스트 %lu명 · %@";
 "settings.mod.storage.logos.confirm" = "사용자 지정 아티스트 로고를 모두 지울까요? 아티스트의 자동 로고나 이름이 다시 표시됩니다.";
@@ -1430,6 +1441,8 @@
 "settings.edit_info.cover.new_picture" = "새 사진";
 "settings.edit_info.cover.remove" = "커버 제거";
 "settings.edit_info.cover.your_picture" = "회원님의 사진";
+"settings.edit_info.cover_save_failed.message" = "이 기기의 저장 공간을 확보한 후 다시 시도하세요.";
+"settings.edit_info.cover_save_failed.title" = "커버를 저장할 수 없어요";
 "settings.edit_info.discard_changes" = "변경 사항 삭제";
 "settings.edit_info.field.album" = "앨범";
 "settings.edit_info.field.artist" = "아티스트";
@@ -2325,7 +2338,7 @@
 "settings.lyrics.files.header" = "오프라인 및 가져온 가사";
 "settings.lyrics.translation_ai.services.header" = "서비스";
 "settings.lyrics.translation_ai.title" = "번역 및 AI";
-"settings.lyrics.translation_language.footer" = "특정 언어를 선택하면 번역이 없는 가사에 Musixmatch 커뮤니티 번역이 적용되며, 이 과정에서 Musixmatch로 각 노래의 ID가 전송됩니다. '모두'는 가사와 함께 제공되는 첫 번째 번역을 표시합니다. 또한 가사의 번역 메뉴에서 번역할 대상 언어가 되며, 다른 언어로 된 노래에만 제공됩니다. '모두'로 설정하면 iPhone의 기본 언어로 번역됩니다.";
+"settings.lyrics.translation_language.footer" = "언어를 고르면 번역이 없는 가사에 Musixmatch 커뮤니티 번역이 붙고, 이때 각 곡의 ID가 Musixmatch로 전송돼요. 모두를 고르면 가사에 딸린 번역이 iPhone에 설정된 언어일 때 표시돼요. 가사의 번역 메뉴도 이 언어로 번역하며 다른 언어의 곡에만 나타나요. 모두일 때는 iPhone 언어를 써요.";
 "settings.lyrics.translation_language.title" = "번역 언어";
 "settings.lyrics.types.any" = "모두";
 "settings.lyrics.types.synced" = "줄 단위 싱크 이상";
@@ -2400,7 +2413,7 @@
 
 "settings.lyricssources.alsong.subtitle" = "줄 단위 싱크, 발음·한국어 번역 포함 가능";
 "settings.lyricssources.amll.subtitle" = "커뮤니티 제작 단어 단위 싱크 · 일부 곡만 지원";
-"settings.lyricssources.binilyrics.subtitle" = "Apple Music 단어 단위 싱크";
+"settings.lyricssources.binilyrics.subtitle" = "Apple Music 단어 또는 줄 싱크";
 "settings.lyricssources.bugs.subtitle" = "줄 단위 싱크, 국내 음원";
 "settings.lyricssources.deezer.action.cancel" = "취소";
 "settings.lyricssources.deezer.action.remove" = "제거";
@@ -2424,8 +2437,11 @@
 "settings.lyricssources.importedlrc.title" = "가져온 가사";
 "settings.lyricssources.intro" = "드래그하여 소스 우선순위를 정하세요. 요청 방식 및 가사 유형에서 소스 요청 방식을 선택할 수 있습니다. 모두 동시에 모드에서는 순서와 관계없이 단어 단위 싱크가 있는 첫 응답을 사용합니다. Deezer는 직접 추가한 로그인 쿠키를 사용합니다.";
 "settings.lyricssources.kugou.subtitle" = "단어 단위 싱크, 중국 카탈로그";
-"settings.lyricssources.lrclib.subtitle" = "줄 단위 싱크, 공개 대체 소스";
-"settings.lyricssources.petitlyrics.subtitle" = "단어 및 줄 단위 싱크, 일본 카탈로그";
+"settings.lyricssources.lrclib.subtitle" = "대부분 줄 싱크, 일부는 단어 싱크 또는 싱크 없음";
+"settings.lyricssources.offers.another_song" = "다른 곡의 가사";
+"settings.lyricssources.offers.explicit" = "노골적인 버전의 가사";
+"settings.lyricssources.offers.unanswered" = "지금은 응답하지 않아요";
+"settings.lyricssources.petitlyrics.subtitle" = "단어 싱크, 줄 싱크 또는 싱크 없음, 일본 카탈로그";
 "settings.lyricssources.lyricsplus.subtitle" = "단어 단위 싱크 및 줄 단위 싱크, 여러 음원";
 "settings.lyricssources.reset" = "기본값으로 재설정";
 "settings.lyricssources.reset.subtitle" = "추천 소스와 순서로 복원하고 서버 재시도 대기를 해제합니다.";
@@ -2447,7 +2463,7 @@
 "settings.lyricssources.spicy.row.title" = "Spicy Lyrics 키";
 "settings.lyricssources.spicy.status.needs_key" = "키 필요";
 "settings.lyricssources.spicy.status.rejected" = "거부됨";
-"settings.lyricssources.spicylyrics.subtitle" = "커뮤니티 단어 단위 싱크, 직접 발급한 키";
+"settings.lyricssources.spicylyrics.subtitle" = "단어 싱크, 줄 싱크 또는 싱크 없음, 내 키 사용";
 "settings.lyricssources.timing.lines" = "줄 단위 싱크";
 "settings.lyricssources.timing.none" = "싱크 없음";
 "settings.lyricssources.timing.words" = "단어 단위 싱크";

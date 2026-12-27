@@ -1503,6 +1503,7 @@
 "settings.dj.retrine.empty" = "Retrine DJ non ha trovato brani. Riprova.";
 "settings.dj.retrine.energetic_songs" = "Brani energici";
 "settings.dj.retrine.every_set" = "Ogni set";
+"settings.dj.retrine.fairly_well_known_songs" = "Brani abbastanza conosciuti";
 "settings.dj.retrine.fast_songs" = "Brani veloci";
 "settings.dj.retrine.finding" = "Ricerca brani";
 "settings.dj.retrine.finding_out_what_you_re_in_the_mood_for" = "Sto capendo cosa ti va di ascoltare";
@@ -1543,7 +1544,7 @@
 "settings.dj.retrine.keys_intro" = "Le tue chiavi personali, per i testi e Retrine DJ. Restano nel Portachiavi di questo iPhone e un backup delle impostazioni le esclude.";
 "settings.dj.retrine.latin_songs" = "Brani latini";
 "settings.dj.retrine.learn_from_what_i_play" = "Impara da ciò che riproduco";
-"settings.dj.retrine.learning_detail" = "Il DJ impara dai brani che completi, salti, apprezzi, nascondi o aggiungi alle playlist. Tutto resta sul tuo iPhone a meno che tu non scelga una cartella di backup. Disattivando l'apprendimento le preferenze attuali restano salvate.";
+"settings.dj.retrine.learning_detail" = "Il DJ impara dai brani che completi, salti, apprezzi, nascondi o aggiungi alle playlist, inclusi artisti, generi, atmosfere, tempi, anni, lingue e popolarità. Tiene anche un elenco di tutti i brani che ascolti, con quando e come è finito ognuno. Tutto resta sul tuo iPhone a meno che tu non scelga una cartella di backup. Disattivando l'apprendimento le preferenze attuali restano salvate.";
 "settings.dj.retrine.leave_it_empty_and_the_dj_uses_no_name" = "Lascia vuoto e il DJ non userà alcun nome.";
 "settings.dj.retrine.leave_out" = "Escludi";
 "settings.dj.retrine.less" = "Meno così";
@@ -1557,6 +1558,7 @@
 "settings.dj.retrine.let_the_dj_decide" = "Lascia decidere al DJ";
 "settings.dj.retrine.let_the_dj_pick_it_again" = "Lascia che il DJ lo scelga di nuovo";
 "settings.dj.retrine.liked_songs" = "Brani che ti piacciono";
+"settings.dj.retrine.little_known_songs" = "Brani poco conosciuti";
 "settings.dj.retrine.more" = "Più così";
 "settings.dj.retrine.more_detail" = "I prossimi set si orienteranno verso questo";
 "settings.dj.retrine.more_often" = "Più spesso";
@@ -1607,10 +1609,14 @@
 "settings.dj.retrine.since_you_liked_seed_try_these" = "Visto che ti è piaciuto {seed}, prova questi.";
 "settings.dj.retrine.slow_songs" = "Brani lenti";
 "settings.dj.retrine.sometimes" = "Ogni tanto";
+"settings.dj.retrine.song_language" = "Lingua dei brani: {language}";
 "settings.dj.retrine.songs_at_a_medium_tempo" = "Brani a tempo medio";
+"settings.dj.retrine.songs_at_about_bpm" = "Brani a circa {slow} o {fast} battiti al minuto";
+"settings.dj.retrine.songs_from_around_year" = "Brani intorno al {year}";
 "settings.dj.retrine.songs_liked_or_added_to_a_playlist_lu" = "Brani apprezzati o aggiunti a una playlist: %lu";
 "settings.dj.retrine.songs_played_lu_skipped_lu" = "Brani riprodotti: %lu, saltati: %lu";
 "settings.dj.retrine.songs_the_dj_no_longer_picks" = "Brani che il DJ non sceglie più";
+"settings.dj.retrine.songs_without_words" = "Brani senza parole";
 "settings.dj.retrine.songs_you_used_to_play_a_lot" = "Brani che ascoltavi molto";
 "settings.dj.retrine.songs_you_ve_heard_before" = "Brani che hai già sentito";
 "settings.dj.retrine.spotify_did_not_make_the_playlist" = "Spotify non ha creato la playlist";
@@ -1645,6 +1651,7 @@
 "settings.dj.retrine.try_artist" = "Prova un artista, un brano, uno stato d'animo o un genere.";
 "settings.dj.retrine.unknown_song" = "Brano sconosciuto";
 "settings.dj.retrine.until" = "Fino a %@";
+"settings.dj.retrine.very_well_known_songs" = "Brani molto conosciuti";
 "settings.dj.retrine.voice" = "Voce del DJ";
 "settings.dj.retrine.voice_detail" = "Il DJ presenta ogni set e il suo primo brano";
 "settings.dj.retrine.voice_error" = "Controlla la tua chiave ElevenLabs e i relativi permessi per voce, abbonamento e sintesi vocale.";
@@ -1789,6 +1796,8 @@
 "settings.edit_info.cover.new_picture" = "Nuova immagine";
 "settings.edit_info.cover.remove" = "Rimuovi copertina";
 "settings.edit_info.cover.your_picture" = "La tua immagine";
+"settings.edit_info.cover_save_failed.message" = "Libera spazio su questo dispositivo e riprova.";
+"settings.edit_info.cover_save_failed.title" = "Impossibile salvare la copertina";
 "settings.edit_info.discard_changes" = "Annulla modifiche";
 "settings.edit_info.field.album" = "Album";
 "settings.edit_info.field.artist" = "Artista";
@@ -2668,6 +2677,9 @@
 "settings.lyrics.japanese_reading.hiragana" = "Hiragana";
 "settings.lyrics.japanese_reading.romaji" = "Romaji";
 "settings.lyrics.japanese_reading.title" = "Lettura giapponese";
+"settings.lyrics.join_pair.info" = "Quando toccherebbe a una di queste due fonti, vengono interrogate entrambe e il testo di NetEase mostra la parola di Musixmatch dove differiscono. Serve solo per i brani di cui NetEase ha la sincronizzazione parola per parola; gli altri restano come sono. Entrambe devono essere attive nelle fonti dei testi, e le fonti sopra di loro hanno ancora la precedenza. Delle parole coperte da asterischi si occupa «Completa le parole censurate».";
+"settings.lyrics.join_pair.subtitle" = "Corregge le parole capite male nei testi di NetEase";
+"settings.lyrics.join_pair.title" = "Parole di Musixmatch con i tempi di NetEase";
 "settings.lyrics.keep_awake.subtitle" = "Mentre il testo è mostrato e il brano suona";
 "settings.lyrics.keep_awake.title" = "Mantieni schermo acceso";
 "settings.lyrics.keep_mic.subtitle" = "Il microfono di Canta resta quando i controlli sono nascosti. Disattivo, si nasconde con essi, come in Apple Music, e resta solo mentre Canta è attivo.";
@@ -2799,7 +2811,7 @@
 "settings.lyrics.translation_ai.options" = "Opzioni e archiviazione";
 "settings.lyrics.translation_ai.services.header" = "Servizi";
 "settings.lyrics.translation_ai.title" = "Traduzione e IA";
-"settings.lyrics.translation_language.footer" = "Una lingua porta le traduzioni della community di Musixmatch ai testi che non ne hanno, inviando a Musixmatch l'ID di ogni brano. Qualsiasi mostra la prima traduzione inclusa nel testo. È anche la lingua in cui traduce il menu di traduzione del testo, proposto solo per brani in un'altra lingua; con Qualsiasi, la lingua dell'iPhone.";
+"settings.lyrics.translation_language.footer" = "Una lingua porta le traduzioni della comunità di Musixmatch ai testi che non ne hanno, inviando a Musixmatch l'ID di ogni brano. Qualsiasi mostra la traduzione inclusa nel testo se è in una delle lingue dell'iPhone. È anche la lingua in cui traduce il menu di traduzione del testo, offerto solo per i brani in un'altra lingua; con Qualsiasi, quella dell'iPhone.";
 "settings.lyrics.translation_language.title" = "Lingua di traduzione";
 "settings.lyrics.types.any" = "Qualsiasi";
 "settings.lyrics.types.synced" = "Solo sincronizzati";
@@ -2859,7 +2871,7 @@
 
 "settings.lyricssources.alsong.subtitle" = "Sincronia per riga, può includere pronuncia e traduzione coreana";
 "settings.lyricssources.amll.subtitle" = "Sincronia per parola della community, catalogo limitato";
-"settings.lyricssources.binilyrics.subtitle" = "Sincronia per parola di Apple Music";
+"settings.lyricssources.binilyrics.subtitle" = "Tempi di Apple Music, per parola o per riga";
 "settings.lyricssources.bugs.subtitle" = "Sincronia per riga, catalogo coreano";
 "settings.lyricssources.deezer.action.cancel" = "Annulla";
 "settings.lyricssources.deezer.action.remove" = "Rimuovi";
@@ -2883,14 +2895,17 @@
 "settings.lyricssources.importedlrc.title" = "Testi importati";
 "settings.lyricssources.intro" = "Trascina per impostare la priorità delle fonti. Scegli come interrogare le fonti in Modalità richiesta e tipi di testo. In modalità Tutte insieme vince la prima risposta sincronizzata per parola, indipendentemente dall'ordine. Deezer usa il tuo cookie di accesso quando lo aggiungi.";
 "settings.lyricssources.kugou.subtitle" = "Sincronia per parola, catalogo cinese";
-"settings.lyricssources.lrclib.subtitle" = "Sincronia per riga, alternativa aperta";
+"settings.lyricssources.lrclib.subtitle" = "Per lo più riga per riga, a volte parola per parola o senza tempi";
 "settings.lyricssources.lyricsplus.subtitle" = "Sincronia per parola e riga, più cataloghi";
 "settings.lyricssources.musixmatch.subtitle" = "Catalogo su licenza di Spotify";
 "settings.lyricssources.netease.subtitle" = "Sincronia per parola, censurato";
+"settings.lyricssources.offers.another_song" = "Testo di un'altra canzone";
 "settings.lyricssources.offers.empty" = "Nessuna fonte ha il testo";
+"settings.lyricssources.offers.explicit" = "Testo della versione esplicita";
 "settings.lyricssources.offers.loading" = "Richiesta…";
+"settings.lyricssources.offers.unanswered" = "Al momento non risponde";
 "settings.lyricssources.openlyrics.subtitle" = "Sincronia per parola e riga, incluso Apple Music";
-"settings.lyricssources.petitlyrics.subtitle" = "Sincronia per parola e riga, catalogo giapponese";
+"settings.lyricssources.petitlyrics.subtitle" = "Per parola, per riga o senza tempi, catalogo giapponese";
 "settings.lyricssources.pick.automatic" = "Automatico";
 "settings.lyricssources.pick.menu" = "Fonte testo";
 "settings.lyricssources.pick.order" = "Come scelto dall'ordine";
@@ -2907,7 +2922,7 @@
 "settings.lyricssources.spicy.row.title" = "Chiave Spicy Lyrics";
 "settings.lyricssources.spicy.status.needs_key" = "Richiede una chiave";
 "settings.lyricssources.spicy.status.rejected" = "Rifiutata";
-"settings.lyricssources.spicylyrics.subtitle" = "Sincronie per parola della community, la tua chiave";
+"settings.lyricssources.spicylyrics.subtitle" = "Per parola, per riga o senza tempi, con la tua chiave";
 "settings.lyricssources.timing.lines" = "Riga per riga";
 "settings.lyricssources.timing.none" = "Non sincronizzato";
 "settings.lyricssources.timing.words" = "Parola per parola";
@@ -3111,6 +3126,7 @@
 "settings.mod.keychain.failed.title" = "Portachiavi non svuotato";
 "settings.mod.keychain.title" = "Svuota Portachiavi";
 "settings.mod.language.chinese" = "简体中文";
+"settings.mod.language.chinese_traditional" = "繁體中文";
 "settings.mod.language.czech" = "Čeština";
 "settings.mod.language.english" = "English";
 "settings.mod.language.italian" = "Italiano";

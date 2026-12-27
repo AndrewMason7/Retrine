@@ -203,6 +203,8 @@ SGLyricsProvider *SGLyricsProviderFor(NSString *key) { return nil; }
 NSString *SGLyricsCreditFor(NSString *trackID) { return nil; }
 NSString *SGLyricsChosenSource(NSString *trackID) { return nil; }
 NSDictionary<NSString *, SGLyricsResult *> *SGLyricsOffersSoFar(NSString *trackID, NSArray<NSString *> **asking) { return @{}; }
+NSDictionary<NSString *, NSString *> *SGLyricsOffersUnanswered(NSString *trackID) { return @{}; }
+BOOL SGLyricsIsAnotherSong(NSString *trackID, SGLyricsResult *result) { return NO; }
 void SGLyricsChooseSource(NSString *trackID, NSString *key) {}
 void SGLyricsChooseAutomatic(NSString *trackID) {}
 void SGLyricsAskOffers(NSString *trackID) {}

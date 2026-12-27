@@ -273,8 +273,10 @@
 "settings.dj.retrine.daily" = "Límite diario";
 "settings.dj.retrine.eleven" = "ElevenLabs";
 "settings.dj.retrine.eleven_key" = "Clave API de ElevenLabs";
+"settings.dj.retrine.fairly_well_known_songs" = "Canciones bastante conocidas";
 "settings.dj.retrine.guest_short" = "Sin aprendizaje hasta la mañana";
-"settings.dj.retrine.learning_detail" = "El DJ aprende de las canciones que terminas, saltas, te gustan, ocultas o añades a playlists. Todo se queda en tu iPhone salvo que elijas una carpeta de copia. Al desactivar el aprendizaje se conservan las preferencias actuales.";
+"settings.dj.retrine.learning_detail" = "El DJ aprende de las canciones que terminas, saltas, te gustan, ocultas o añades a playlists, incluidos sus artistas, géneros, estados de ánimo, tempos, años, idiomas y popularidad. También guarda una lista de todas las canciones que pones, con cuándo y cómo terminó cada una. Todo se queda en tu iPhone salvo que elijas una carpeta de copia. Al desactivar el aprendizaje se conservan las preferencias actuales.";
+"settings.dj.retrine.little_known_songs" = "Canciones poco conocidas";
 "settings.dj.retrine.need_music" = "Reproduce una canción primero para obtener una sugerencia.";
 "settings.dj.retrine.no_preview" = "Vista previa no disponible. Comprueba tus créditos, el límite diario y la conexión.";
 "settings.dj.retrine.phone" = "iPhone";
@@ -284,10 +286,15 @@
 "settings.dj.retrine.restore" = "Restaurar y fusionar";
 "settings.dj.retrine.restore_failed" = "No se pudo restaurar. Elige una copia de seguridad de Retrine DJ para esta cuenta de Spotify.";
 "settings.dj.retrine.restored" = "Se fusionó la copia de seguridad con lo que el DJ aprendió aquí.";
+"settings.dj.retrine.song_language" = "Idioma de las canciones: {language}";
+"settings.dj.retrine.songs_at_about_bpm" = "Canciones de unas {slow} o {fast} pulsaciones por minuto";
+"settings.dj.retrine.songs_from_around_year" = "Canciones de alrededor de {year}";
+"settings.dj.retrine.songs_without_words" = "Canciones sin letra";
 "settings.dj.retrine.stop_backup" = "Detener copias automáticas";
 "settings.dj.retrine.suggestions" = "Solo sugerencias";
 "settings.dj.retrine.suggestions_detail" = "Mantén tu playlist. Al iniciar el DJ se ofrece una canción para reproducir a continuación en lugar de una sesión.";
 "settings.dj.retrine.summary" = "Reproduce sesiones cortas de canciones que conoces, novedades, tus mezclas y las listas. Inícialo desde Tu biblioteca o el botón DJ del reproductor.";
+"settings.dj.retrine.very_well_known_songs" = "Canciones muy conocidas";
 "settings.dj.retrine.voice_error" = "Comprueba tu clave de ElevenLabs y sus permisos de voz, suscripción y habla.";
 "settings.dj.retrine.voice_privacy" = "ElevenLabs recibe introducciones y pruebas y puede descontar créditos. Los saludos se quedan en el iPhone. Si se alcanza el límite o falla una solicitud, hablará tu iPhone.";
 "settings.dj.retrine.voice_settings_error" = "No se pudieron guardar los ajustes de voz.";
@@ -348,6 +355,9 @@
 "settings.look.night" = "Brillante noche";
 "settings.look.pixel" = "Píxeles noche";
 "settings.look.title" = "Aspecto de la app";
+"settings.lyrics.join_pair.info" = "Cuando tocaría usar una de estas dos fuentes, se consultan ambas y la letra de NetEase se muestra con la palabra de Musixmatch donde difieren. Solo sirve para canciones con sincronización por palabra en NetEase; las demás quedan como están. Ambas deben estar activadas en las fuentes de letras, y las fuentes por encima siguen teniendo prioridad. De las palabras ocultas con asteriscos se encarga «Completar palabras censuradas».";
+"settings.lyrics.join_pair.subtitle" = "Corrige palabras mal oídas en las letras de NetEase";
+"settings.lyrics.join_pair.title" = "Palabras de Musixmatch con los tiempos de NetEase";
 "settings.lyrics.prefer_words.note" = "Al consultar en orden, prueba cada fuente para sincronización por palabra antes de conformarse con líneas completas.";
 "settings.lyrics.sources.page" = "Fuentes de letras";
 "settings.lyrics.while_open" = "Mientras la letra está abierta";
@@ -1668,6 +1678,8 @@
 "settings.edit_info.cover.new_picture" = "Imagen nueva";
 "settings.edit_info.cover.remove" = "Quitar portada";
 "settings.edit_info.cover.your_picture" = "Tu imagen";
+"settings.edit_info.cover_save_failed.message" = "Libera espacio en este dispositivo e inténtalo de nuevo.";
+"settings.edit_info.cover_save_failed.title" = "No se pudo guardar la portada";
 "settings.edit_info.discard_changes" = "Descartar cambios";
 "settings.edit_info.field.album" = "Álbum";
 "settings.edit_info.field.artist" = "Artista";
@@ -2587,7 +2599,7 @@
 "settings.lyrics.translation_ai.options" = "Opciones y almacenamiento";
 "settings.lyrics.translation_ai.services.header" = "Servicios";
 "settings.lyrics.translation_ai.title" = "Traducción e IA";
-"settings.lyrics.translation_language.footer" = "Un idioma aporta traducciones de la comunidad de Musixmatch a letras que no tienen, enviando a Musixmatch el ID de cada canción. Cualquiera muestra la primera traducción que traiga la letra. También es el idioma al que traduce el menú de letras, disponible solo para canciones en otro idioma; con Cualquiera, el idioma del iPhone.";
+"settings.lyrics.translation_language.footer" = "Un idioma trae las traducciones de la comunidad de Musixmatch a las letras que no tienen, lo que envía a Musixmatch el ID de cada canción. Cualquiera muestra la traducción que traiga la letra si está en uno de los idiomas del iPhone. También es el idioma al que traduce el menú de traducción de la letra, que solo aparece en canciones en otro idioma; con Cualquiera, el del iPhone.";
 "settings.lyrics.translation_language.title" = "Idioma de traducción";
 "settings.lyrics.types.any" = "Cualquiera";
 "settings.lyrics.types.synced" = "Solo sincronizadas";
@@ -2662,7 +2674,7 @@
 
 "settings.lyricssources.alsong.subtitle" = "Por línea, puede incluir pronunciación y traducción al coreano";
 "settings.lyricssources.amll.subtitle" = "Sincronización por palabra de la comunidad, catálogo limitado";
-"settings.lyricssources.binilyrics.subtitle" = "Sincronización por palabra de Apple Music";
+"settings.lyricssources.binilyrics.subtitle" = "Sincronización de Apple Music, por palabra o por línea";
 "settings.lyricssources.bugs.subtitle" = "Por línea, catálogo coreano";
 "settings.lyricssources.deezer.action.cancel" = "Cancelar";
 "settings.lyricssources.deezer.action.remove" = "Quitar";
@@ -2686,8 +2698,11 @@
 "settings.lyricssources.importedlrc.title" = "Letras importadas";
 "settings.lyricssources.intro" = "Arrastra para establecer la prioridad de fuentes. Elige cómo se consultan en Modo de solicitud y tipos de letra. En modo Todas a la vez, gana la primera respuesta por palabra sin importar el orden. Deezer usa tu cookie de sesión si la añades.";
 "settings.lyricssources.kugou.subtitle" = "Por palabra, catálogo chino";
-"settings.lyricssources.lrclib.subtitle" = "Por línea, alternativa abierta";
+"settings.lyricssources.lrclib.subtitle" = "Casi siempre línea por línea, a veces por palabra o sin sincronizar";
 "settings.lyricssources.lyricsplus.subtitle" = "Por palabra y línea, varios catálogos";
+"settings.lyricssources.offers.another_song" = "Letra de otra canción";
+"settings.lyricssources.offers.explicit" = "Letra de la versión explícita";
+"settings.lyricssources.offers.unanswered" = "No responde en este momento";
 "settings.lyricssources.reset" = "Restablecer valores predeterminados";
 "settings.lyricssources.reset.subtitle" = "Restaura las fuentes y el orden recomendados y cancela las pausas de los servidores.";
 "settings.lyricssources.musixmatch.subtitle" = "Catálogo con licencia de Spotify";
@@ -2695,7 +2710,7 @@
 "settings.lyricssources.offers.empty" = "Ninguna fuente tiene letra";
 "settings.lyricssources.offers.loading" = "Consultando…";
 "settings.lyricssources.openlyrics.subtitle" = "Por palabra y línea, incluido Apple Music";
-"settings.lyricssources.petitlyrics.subtitle" = "Por palabra y línea, catálogo japonés";
+"settings.lyricssources.petitlyrics.subtitle" = "Por palabra, por línea o sin sincronizar, catálogo japonés";
 "settings.lyricssources.pick.automatic" = "Automática";
 "settings.lyricssources.pick.menu" = "Fuente de letras";
 "settings.lyricssources.pick.order" = "Según el orden elegido";
@@ -2710,7 +2725,7 @@
 "settings.lyricssources.spicy.row.title" = "Clave de Spicy Lyrics";
 "settings.lyricssources.spicy.status.needs_key" = "Requiere clave";
 "settings.lyricssources.spicy.status.rejected" = "Rechazada";
-"settings.lyricssources.spicylyrics.subtitle" = "Sincronizaciones por palabra de la comunidad, tu clave";
+"settings.lyricssources.spicylyrics.subtitle" = "Por palabra, por línea o sin sincronizar, con tu propia clave";
 "settings.lyricssources.timing.lines" = "Línea por línea";
 "settings.lyricssources.timing.none" = "Sin sincronizar";
 "settings.lyricssources.timing.words" = "Palabra por palabra";
@@ -2900,6 +2915,7 @@
 "settings.mod.keychain.failed.title" = "No se vació el Llavero";
 "settings.mod.keychain.title" = "Vaciar Llavero";
 "settings.mod.language.chinese" = "简体中文";
+"settings.mod.language.chinese_traditional" = "繁體中文";
 "settings.mod.language.czech" = "Čeština";
 
 "settings.mod.language.english" = "English";

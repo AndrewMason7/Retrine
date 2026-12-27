@@ -1296,8 +1296,10 @@
 "settings.dj.retrine.daily" = "Denní limit";
 "settings.dj.retrine.eleven" = "ElevenLabs";
 "settings.dj.retrine.eleven_key" = "Klíč API ElevenLabs";
+"settings.dj.retrine.fairly_well_known_songs" = "Poměrně známé skladby";
 "settings.dj.retrine.guest_short" = "Žádné učení do rána";
-"settings.dj.retrine.learning_detail" = "DJ se učí ze skladeb, které dohrajete, přeskočíte, označíte jako oblíbené, skryjete nebo přidáte do playlistů. Vše zůstává na vašem iPhonu, dokud nevyberete složku zálohy. Vypnutí učení zachová stávající předvolby.";
+"settings.dj.retrine.learning_detail" = "DJ se učí ze skladeb, které dohrajete, přeskočíte, označíte jako oblíbené, skryjete nebo přidáte do playlistů, včetně jejich interpretů, žánrů, nálad, tempa, roků, jazyků a popularity. Vede si také seznam všech skladeb, které přehrajete, včetně toho, kdy a jak každá skončila. Vše zůstává na vašem iPhonu, dokud nevyberete složku zálohy. Vypnutí učení zachová stávající předvolby.";
+"settings.dj.retrine.little_known_songs" = "Málo známé skladby";
 "settings.dj.retrine.need_music" = "Nejprve si pusťte skladbu, abyste dostali návrh.";
 "settings.dj.retrine.no_preview" = "Náhled není k dispozici. Zkontrolujte kredity, denní limit a připojení.";
 "settings.dj.retrine.phone" = "iPhone";
@@ -1307,10 +1309,15 @@
 "settings.dj.retrine.restore" = "Obnovit a sloučit";
 "settings.dj.retrine.restore_failed" = "Obnovení se nezdařilo. Vyberte zálohu Retrine DJ pro tento účet Spotify.";
 "settings.dj.retrine.restored" = "Záloha byla sloučena s tím, co se DJ naučil zde.";
+"settings.dj.retrine.song_language" = "Jazyk skladeb: {language}";
+"settings.dj.retrine.songs_at_about_bpm" = "Skladby s tempem kolem {slow} nebo {fast} úderů za minutu";
+"settings.dj.retrine.songs_from_around_year" = "Skladby z doby kolem roku {year}";
+"settings.dj.retrine.songs_without_words" = "Skladby beze slov";
 "settings.dj.retrine.stop_backup" = "Zastavit automatické zálohy";
 "settings.dj.retrine.suggestions" = "Pouze návrhy";
 "settings.dj.retrine.suggestions_detail" = "Zachová váš playlist. Spuštění DJ nabídne jednu skladbu k přehrání jako další místo celého setu.";
 "settings.dj.retrine.summary" = "Přehrává krátké sady skladeb, které znáte, novinek, vašich mixů a žebříčků. Spusťte ho z Vaší knihovny nebo tlačítkem DJ v přehrávači.";
+"settings.dj.retrine.very_well_known_songs" = "Velmi známé skladby";
 "settings.dj.retrine.voice_error" = "Zkontrolujte klíč ElevenLabs a jeho oprávnění pro hlas, předplatné a řeč.";
 "settings.dj.retrine.voice_privacy" = "ElevenLabs přijímá úvody a ukázky a může účtovat kredity. Pozdravy zůstávají na iPhonu. Při dosažení limitu nebo chybě požadavku mluví místo toho váš iPhone.";
 "settings.dj.retrine.voice_settings_error" = "Nastavení hlasu se nepodařilo uložit.";
@@ -1550,6 +1557,8 @@
 "settings.edit_info.cover.new_picture" = "Nový obrázek";
 "settings.edit_info.cover.remove" = "Odebrat obal";
 "settings.edit_info.cover.your_picture" = "Tvůj obrázek";
+"settings.edit_info.cover_save_failed.message" = "Uvolněte na tomto zařízení trochu místa a zkuste to znovu.";
+"settings.edit_info.cover_save_failed.title" = "Obal se nepodařilo uložit";
 "settings.edit_info.discard_changes" = "Zahodit změny";
 "settings.edit_info.field.album" = "Album";
 "settings.edit_info.field.artist" = "Interpret";
@@ -2413,6 +2422,9 @@
 "settings.lyrics.japanese_reading.hiragana" = "Hiragana";
 "settings.lyrics.japanese_reading.romaji" = "Romaji";
 "settings.lyrics.japanese_reading.title" = "Čtení japonštiny";
+"settings.lyrics.join_pair.info" = "Když má přijít na řadu jeden z těchto dvou zdrojů, dotážou se oba a v textu z NetEase se na místech, kde se slova liší, zobrazí slovo z Musixmatch. Pomáhá to jen u skladeb, pro které má NetEase časování po slovech; ostatní zůstávají beze změny. Oba zdroje musí být zapnuté v nabídce Zdroje textů a zdroje nad nimi mají stále přednost. Slova zakrytá hvězdičkami řeší volba „Doplnit cenzurovaná slova“.";
+"settings.lyrics.join_pair.subtitle" = "Opravuje přeslechnutá slova v textech z NetEase";
+"settings.lyrics.join_pair.title" = "Slova z Musixmatch s časováním NetEase";
 "settings.lyrics.keep_awake.subtitle" = "Když je zobrazený text a skladba hraje";
 "settings.lyrics.keep_awake.title" = "Nechat obrazovku zapnutou";
 "settings.lyrics.keep_mic.subtitle" = "Mikrofon funkce Sing zůstane, i když se ovládání skryje. Když je vypnuto, skryje se s ním jako v Apple Music a zůstane jen při zapnutém Sing.";
@@ -2544,7 +2556,7 @@
 "settings.lyrics.translation_ai.options" = "Možnosti a úložiště";
 "settings.lyrics.translation_ai.services.header" = "Služby";
 "settings.lyrics.translation_ai.title" = "Překlad a AI";
-"settings.lyrics.translation_language.footer" = "Když vybereš jazyk, texty bez překladu dostanou komunitní překlad z Musixmatch, kterému se odešle ID každé skladby. Jakýkoli zobrazí první překlad, se kterým text přijde. Do tohoto jazyka překládá i nabídka překladu u textu, a to jen u skladeb v jiném jazyce; s volbou Jakýkoli do jazyka iPhonu.";
+"settings.lyrics.translation_language.footer" = "Když vybereš jazyk, texty bez překladu dostanou komunitní překlad z Musixmatch, kterému se odešle ID každé skladby. Jakýkoli zobrazí překlad, se kterým text přijde, pokud je v jednom z jazyků iPhonu. Do tohoto jazyka překládá i nabídka překladu u textu, a to jen u skladeb v jiném jazyce; s volbou Jakýkoli do jazyka iPhonu.";
 "settings.lyrics.translation_language.title" = "Jazyk překladu";
 "settings.lyrics.types.any" = "Všechny";
 "settings.lyrics.types.synced" = "Jen synchronizované";
@@ -2604,7 +2616,7 @@
 
 "settings.lyricssources.alsong.subtitle" = "Časování řádků, může obsahovat výslovnost a korejský překlad";
 "settings.lyricssources.amll.subtitle" = "Časování slov od komunity, omezený výběr skladeb";
-"settings.lyricssources.binilyrics.subtitle" = "Časování slov z Apple Music";
+"settings.lyricssources.binilyrics.subtitle" = "Časování z Apple Music, po slovech nebo po řádcích";
 "settings.lyricssources.bugs.subtitle" = "Časování řádků, korejský katalog";
 "settings.lyricssources.deezer.action.cancel" = "Zrušit";
 "settings.lyricssources.deezer.action.remove" = "Odebrat";
@@ -2628,14 +2640,17 @@
 "settings.lyricssources.importedlrc.title" = "Importované texty";
 "settings.lyricssources.intro" = "Přetažením nastavíš přednost zdrojů. Jak se zdroje oslovují, vybereš v části Způsob dotazování a typy textů. V režimu Všechny najednou vyhraje první odpověď s časováním slov bez ohledu na pořadí. Deezer používá tvoji přihlašovací cookie, když ji přidáš.";
 "settings.lyricssources.kugou.subtitle" = "Časování slov, čínský katalog";
-"settings.lyricssources.lrclib.subtitle" = "Časování řádků, otevřená záloha";
+"settings.lyricssources.lrclib.subtitle" = "Většinou časování po řádcích, občas po slovech nebo bez časování";
 "settings.lyricssources.lyricsplus.subtitle" = "Časování slov i řádků, více katalogů";
 "settings.lyricssources.musixmatch.subtitle" = "Licencovaný katalog Spotify";
 "settings.lyricssources.netease.subtitle" = "Časování slov, cenzurované";
+"settings.lyricssources.offers.another_song" = "Text jiné skladby";
 "settings.lyricssources.offers.empty" = "Žádný zdroj text nemá";
+"settings.lyricssources.offers.explicit" = "Text necenzurované verze";
 "settings.lyricssources.offers.loading" = "Zjišťuje se…";
+"settings.lyricssources.offers.unanswered" = "Momentálně neodpovídá";
 "settings.lyricssources.openlyrics.subtitle" = "Časování slov i řádků, včetně Apple Music";
-"settings.lyricssources.petitlyrics.subtitle" = "Časování slov i řádků, japonský katalog";
+"settings.lyricssources.petitlyrics.subtitle" = "Časování po slovech, po řádcích nebo bez časování, japonský katalog";
 "settings.lyricssources.pick.automatic" = "Automaticky";
 "settings.lyricssources.pick.menu" = "Zdroj textu";
 "settings.lyricssources.pick.order" = "Podle pořadí";
@@ -2652,7 +2667,7 @@
 "settings.lyricssources.spicy.row.title" = "Klíč Spicy Lyrics";
 "settings.lyricssources.spicy.status.needs_key" = "Potřebuje klíč";
 "settings.lyricssources.spicy.status.rejected" = "Odmítnuto";
-"settings.lyricssources.spicylyrics.subtitle" = "Komunitní synchronizace slov, vlastní klíč";
+"settings.lyricssources.spicylyrics.subtitle" = "Časování po slovech, po řádcích nebo bez časování, vlastní klíč";
 "settings.lyricssources.timing.lines" = "Po řádcích";
 "settings.lyricssources.timing.none" = "Nesynchronizovaný";
 "settings.lyricssources.timing.words" = "Po slovech";
@@ -2856,6 +2871,7 @@
 "settings.mod.keychain.failed.title" = "Klíčenka se nevymazala";
 "settings.mod.keychain.title" = "Vymazat Klíčenku";
 "settings.mod.language.chinese" = "简体中文";
+"settings.mod.language.chinese_traditional" = "繁體中文";
 "settings.mod.language.czech" = "Čeština";
 "settings.mod.language.english" = "English";
 "settings.mod.language.italian" = "Italiano";

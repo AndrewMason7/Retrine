@@ -273,8 +273,10 @@
 "settings.dj.retrine.daily" = "每日限额";
 "settings.dj.retrine.eleven" = "ElevenLabs";
 "settings.dj.retrine.eleven_key" = "ElevenLabs API 密钥";
+"settings.dj.retrine.fairly_well_known_songs" = "较为知名的歌曲";
 "settings.dj.retrine.guest_short" = "天亮前不学习";
-"settings.dj.retrine.learning_detail" = "DJ 会根据你完整播放、跳过、喜欢、隐藏或添加到播放列表的歌曲进行学习。除非你选择备份文件夹，否则这些数据仅保留在你的 iPhone 上。关闭学习会保留已有偏好。";
+"settings.dj.retrine.learning_detail" = "DJ 会根据你完整播放、跳过、喜欢、隐藏或添加到播放列表的歌曲进行学习，包括它们的艺人、流派、情绪、速度、年份、语言和热门程度。它还会记录你播放的所有歌曲，以及每首歌何时、如何结束。除非你选择备份文件夹，否则这些数据仅保留在你的 iPhone 上。关闭学习会保留已有偏好。";
+"settings.dj.retrine.little_known_songs" = "不太知名的歌曲";
 "settings.dj.retrine.need_music" = "请先播放一首歌曲以获取推荐。";
 "settings.dj.retrine.no_preview" = "无法试听。请检查额度、每日限额和网络连接。";
 "settings.dj.retrine.phone" = "iPhone";
@@ -284,10 +286,15 @@
 "settings.dj.retrine.restore" = "恢复并合并";
 "settings.dj.retrine.restore_failed" = "无法恢复。请为此 Spotify 账户选择 Retrine DJ 备份。";
 "settings.dj.retrine.restored" = "已将备份与 DJ 在此学到的内容合并。";
+"settings.dj.retrine.song_language" = "歌曲语言：{language}";
+"settings.dj.retrine.songs_at_about_bpm" = "每分钟约{slow}拍或{fast}拍的歌曲";
+"settings.dj.retrine.songs_from_around_year" = "{year}年前后的歌曲";
+"settings.dj.retrine.songs_without_words" = "没有歌词的歌曲";
 "settings.dj.retrine.stop_backup" = "停止自动备份";
 "settings.dj.retrine.suggestions" = "仅推荐";
 "settings.dj.retrine.suggestions_detail" = "保留你的播放列表。启动 DJ 时将推荐一首下一首播放的歌曲，而不是一整组。";
 "settings.dj.retrine.summary" = "播放由你熟悉的歌曲、新歌、你的混音和排行榜组成的简短歌单。从“你的资料库”或播放器中的 DJ 按钮开始。";
+"settings.dj.retrine.very_well_known_songs" = "非常知名的歌曲";
 "settings.dj.retrine.voice_error" = "请检查你的 ElevenLabs 密钥及其语音、订阅和语音合成权限。";
 "settings.dj.retrine.voice_privacy" = "ElevenLabs 会接收开场白和试听内容，并可能扣除额度。问候语仅保留在 iPhone 上。如果达到限额或请求失败，将改由你的 iPhone 朗读。";
 "settings.dj.retrine.voice_settings_error" = "无法保存语音设置。";
@@ -348,6 +355,9 @@
 "settings.look.night" = "光泽·夜晚";
 "settings.look.pixel" = "像素·夜晚";
 "settings.look.title" = "应用外观";
+"settings.lyrics.join_pair.info" = "轮到这两个来源之一时，会同时查询两者，并在 NetEase 歌词中把不同的词换成 Musixmatch 的词。仅对 NetEase 有逐字计时的歌曲有效，其他歌曲保持不变。两者都必须在歌词来源中开启，排在它们上面的来源仍然优先。被星号遮住的词由“补全被屏蔽的词”处理。";
+"settings.lyrics.join_pair.subtitle" = "更正 NetEase 歌词中听错的词";
+"settings.lyrics.join_pair.title" = "Musixmatch 歌词配 NetEase 计时";
 "settings.lyrics.prefer_words.note" = "按顺序请求时，先尝试从每个来源获取逐字时间轴，再退而求其次使用整行歌词。";
 "settings.lyrics.sources.page" = "歌词来源";
 "settings.lyrics.while_open" = "歌词打开时";
@@ -1668,6 +1678,8 @@
 "settings.edit_info.cover.new_picture" = "新图片";
 "settings.edit_info.cover.remove" = "移除封面";
 "settings.edit_info.cover.your_picture" = "你的图片";
+"settings.edit_info.cover_save_failed.message" = "请在此设备上腾出一些空间，然后重试。";
+"settings.edit_info.cover_save_failed.title" = "无法保存封面";
 "settings.edit_info.discard_changes" = "放弃更改";
 "settings.edit_info.field.album" = "专辑";
 "settings.edit_info.field.artist" = "艺人";
@@ -2587,7 +2599,7 @@
 "settings.lyrics.translation_ai.options" = "选项与存储";
 "settings.lyrics.translation_ai.services.header" = "服务";
 "settings.lyrics.translation_ai.title" = "翻译与 AI";
-"settings.lyrics.translation_language.footer" = "选择一种语言后，会为本身没有译文的歌词带来 Musixmatch 社区翻译，这会将每首歌的 ID 发送给 Musixmatch。“任意”会显示歌词自带的首个译文。它也是歌词翻译菜单的目标语言，仅对非该语言的歌曲提供；选择“任意”时使用 iPhone 自身的语言。";
+"settings.lyrics.translation_language.footer" = "选择语言后，没有翻译的歌词会使用 Musixmatch 的社区翻译，并会把每首歌的 ID 发送给 Musixmatch。如果歌词自带的翻译是 iPhone 所设语言之一，“任意”会显示它。歌词的翻译菜单也会译成此语言，且仅对其他语言的歌曲提供；选择“任意”时使用 iPhone 的语言。";
 "settings.lyrics.translation_language.title" = "翻译语言";
 "settings.lyrics.types.any" = "任意";
 "settings.lyrics.types.synced" = "仅同步歌词";
@@ -2662,7 +2674,7 @@
 
 "settings.lyricssources.alsong.subtitle" = "逐行同步，可能包含发音和韩语翻译";
 "settings.lyricssources.amll.subtitle" = "社区制作的逐字同步歌词，曲目有限";
-"settings.lyricssources.binilyrics.subtitle" = "Apple Music 逐字同步";
+"settings.lyricssources.binilyrics.subtitle" = "Apple Music 逐词或逐行歌词";
 "settings.lyricssources.bugs.subtitle" = "逐行同步，韩国曲库";
 "settings.lyricssources.deezer.action.cancel" = "取消";
 "settings.lyricssources.deezer.action.remove" = "移除";
@@ -2686,8 +2698,11 @@
 "settings.lyricssources.importedlrc.title" = "导入的歌词";
 "settings.lyricssources.intro" = "拖动可设置来源优先级。在“请求模式与歌词类型”中选择询问来源的方式。在“同时进行”模式下，无论顺序如何，首个返回逐字时间的来源胜出。添加后，Deezer 会使用你自己的登录 Cookie。";
 "settings.lyricssources.kugou.subtitle" = "逐字同步，中文曲库";
-"settings.lyricssources.lrclib.subtitle" = "逐行同步，开放的备选来源";
+"settings.lyricssources.lrclib.subtitle" = "多为逐行歌词，部分逐词或无计时";
 "settings.lyricssources.lyricsplus.subtitle" = "逐字和逐行同步，多个曲库";
+"settings.lyricssources.offers.another_song" = "另一首歌的歌词";
+"settings.lyricssources.offers.explicit" = "含露骨内容版本的歌词";
+"settings.lyricssources.offers.unanswered" = "目前没有响应";
 "settings.lyricssources.reset" = "恢复默认设置";
 "settings.lyricssources.reset.subtitle" = "恢复推荐的来源及其顺序，并解除服务器冷却。";
 "settings.lyricssources.musixmatch.subtitle" = "Spotify 的授权曲库";
@@ -2695,7 +2710,7 @@
 "settings.lyricssources.offers.empty" = "没有来源提供歌词";
 "settings.lyricssources.offers.loading" = "正在查询…";
 "settings.lyricssources.openlyrics.subtitle" = "逐字和逐行同步，包含 Apple Music";
-"settings.lyricssources.petitlyrics.subtitle" = "逐字和逐行同步，日本曲库";
+"settings.lyricssources.petitlyrics.subtitle" = "逐词、逐行或无计时，日文曲库";
 "settings.lyricssources.pick.automatic" = "自动";
 "settings.lyricssources.pick.menu" = "歌词来源";
 "settings.lyricssources.pick.order" = "按排列顺序决定";
@@ -2710,7 +2725,7 @@
 "settings.lyricssources.spicy.row.title" = "Spicy Lyrics 密钥";
 "settings.lyricssources.spicy.status.needs_key" = "需要密钥";
 "settings.lyricssources.spicy.status.rejected" = "已拒绝";
-"settings.lyricssources.spicylyrics.subtitle" = "社区逐字同步，使用你自己的密钥";
+"settings.lyricssources.spicylyrics.subtitle" = "逐词、逐行或无计时，使用你自己的密钥";
 "settings.lyricssources.timing.lines" = "逐行";
 "settings.lyricssources.timing.none" = "未同步";
 "settings.lyricssources.timing.words" = "逐字";
@@ -2900,6 +2915,7 @@
 "settings.mod.keychain.failed.title" = "钥匙串未清除";
 "settings.mod.keychain.title" = "清除钥匙串";
 "settings.mod.language.chinese" = "简体中文";
+"settings.mod.language.chinese_traditional" = "繁體中文";
 "settings.mod.language.czech" = "Čeština";
 
 "settings.mod.language.english" = "English";

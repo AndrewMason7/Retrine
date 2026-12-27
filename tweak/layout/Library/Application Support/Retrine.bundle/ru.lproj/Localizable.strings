@@ -273,8 +273,10 @@
 "settings.dj.retrine.daily" = "Дневной лимит";
 "settings.dj.retrine.eleven" = "ElevenLabs";
 "settings.dj.retrine.eleven_key" = "API-ключ ElevenLabs";
+"settings.dj.retrine.fairly_well_known_songs" = "Довольно известные треки";
 "settings.dj.retrine.guest_short" = "Без обучения до утра";
-"settings.dj.retrine.learning_detail" = "DJ учится на треках, которые вы дослушиваете, пропускаете, лайкаете, скрываете или добавляете в плейлисты. Всё остаётся на вашем iPhone, пока вы не выберете папку для резервной копии. Отключение обучения сохраняет текущие предпочтения.";
+"settings.dj.retrine.learning_detail" = "DJ учится на треках, которые вы дослушиваете, пропускаете, лайкаете, скрываете или добавляете в плейлисты, включая их исполнителей, жанры, настроение, темп, годы, языки и популярность. Он также ведёт список всех треков, которые вы включаете, с тем, когда и как закончился каждый. Всё остаётся на вашем iPhone, пока вы не выберете папку для резервной копии. Отключение обучения сохраняет текущие предпочтения.";
+"settings.dj.retrine.little_known_songs" = "Малоизвестные треки";
 "settings.dj.retrine.need_music" = "Сначала включите трек, чтобы получить предложение.";
 "settings.dj.retrine.no_preview" = "Предпрослушивание недоступно. Проверьте кредиты, дневной лимит и подключение.";
 "settings.dj.retrine.phone" = "iPhone";
@@ -284,10 +286,15 @@
 "settings.dj.retrine.restore" = "Восстановить и объединить";
 "settings.dj.retrine.restore_failed" = "Не удалось восстановить. Выберите резервную копию Retrine DJ для этого аккаунта Spotify.";
 "settings.dj.retrine.restored" = "Резервная копия объединена с тем, что DJ узнал здесь.";
+"settings.dj.retrine.song_language" = "Язык треков: {language}";
+"settings.dj.retrine.songs_at_about_bpm" = "Треки с темпом около {slow} или {fast} ударов в минуту";
+"settings.dj.retrine.songs_from_around_year" = "Треки примерно {year} года";
+"settings.dj.retrine.songs_without_words" = "Треки без слов";
 "settings.dj.retrine.stop_backup" = "Остановить автокопирование";
 "settings.dj.retrine.suggestions" = "Только предложения";
 "settings.dj.retrine.suggestions_detail" = "Сохранить ваш плейлист. При запуске DJ предлагает один трек следующим вместо целого сета.";
 "settings.dj.retrine.summary" = "Воспроизводит короткие сеты из знакомых треков, новинок, ваших миксов и чартов. Запустите из «Медиатеки» или кнопкой DJ в плеере.";
+"settings.dj.retrine.very_well_known_songs" = "Очень известные треки";
 "settings.dj.retrine.voice_error" = "Проверьте ключ ElevenLabs и его права на голос, подписку и синтез речи.";
 "settings.dj.retrine.voice_privacy" = "ElevenLabs получает вступления и предпрослушивания и может списывать кредиты. Приветствия остаются на iPhone. Если лимит исчерпан или запрос не удался, вместо него говорит ваш iPhone.";
 "settings.dj.retrine.voice_settings_error" = "Не удалось сохранить настройки голоса.";
@@ -348,6 +355,9 @@
 "settings.look.night" = "Глянец: ночь";
 "settings.look.pixel" = "Пиксели: ночь";
 "settings.look.title" = "Вид приложения";
+"settings.lyrics.join_pair.info" = "Когда очередь доходит до одного из этих двух источников, запрашиваются оба, и в тексте NetEase отличающиеся слова заменяются словами Musixmatch. Это помогает только с песнями, для которых у NetEase есть пословная синхронизация; остальные не меняются. Оба должны быть включены в источниках текстов, а источники выше по-прежнему важнее. Словами, скрытыми звёздочками, занимается настройка «Восстанавливать слова под цензурой».";
+"settings.lyrics.join_pair.subtitle" = "Исправляет ослышки в текстах NetEase";
+"settings.lyrics.join_pair.title" = "Слова Musixmatch с синхронизацией NetEase";
 "settings.lyrics.prefer_words.note" = "При запросе по порядку проверять каждый источник на пословную синхронизацию, прежде чем соглашаться на целые строки.";
 "settings.lyrics.sources.page" = "Источники текстов";
 "settings.lyrics.while_open" = "Пока открыт текст";
@@ -1668,6 +1678,8 @@
 "settings.edit_info.cover.new_picture" = "Новое изображение";
 "settings.edit_info.cover.remove" = "Удалить обложку";
 "settings.edit_info.cover.your_picture" = "Ваше изображение";
+"settings.edit_info.cover_save_failed.message" = "Освободите место на этом устройстве и повторите попытку.";
+"settings.edit_info.cover_save_failed.title" = "Не удалось сохранить обложку";
 "settings.edit_info.discard_changes" = "Отменить изменения";
 "settings.edit_info.field.album" = "Альбом";
 "settings.edit_info.field.artist" = "Исполнитель";
@@ -2588,7 +2600,7 @@
 "settings.lyrics.translation_ai.options" = "Параметры и хранилище";
 "settings.lyrics.translation_ai.services.header" = "Сервисы";
 "settings.lyrics.translation_ai.title" = "Перевод и ИИ";
-"settings.lyrics.translation_language.footer" = "Выбор языка загружает переводы сообщества Musixmatch для текстов без перевода (отправляется ID каждой песни). «Любой» показывает первый доступный перевод. Это также язык для меню перевода текста; при «Любой» используется язык iPhone.";
+"settings.lyrics.translation_language.footer" = "Выбранный язык добавляет переводы сообщества Musixmatch к текстам без перевода; при этом Musixmatch получает ID каждого трека. «Любой» показывает перевод, который идёт с текстом, если он на одном из языков iPhone. На этот же язык переводит меню перевода текста, доступное только для песен на другом языке; при «Любой» это язык iPhone.";
 "settings.lyrics.translation_language.title" = "Язык перевода";
 "settings.lyrics.types.any" = "Любой";
 "settings.lyrics.types.synced" = "Только синхронизированные";
@@ -2663,7 +2675,7 @@
 
 "settings.lyricssources.alsong.subtitle" = "Построчный тайминг, бывает произношение и корейский перевод";
 "settings.lyricssources.amll.subtitle" = "Пословная синхронизация от сообщества, небольшой каталог";
-"settings.lyricssources.binilyrics.subtitle" = "Пословная синхронизация Apple Music";
+"settings.lyricssources.binilyrics.subtitle" = "Из Apple Music, пословно или построчно";
 "settings.lyricssources.bugs.subtitle" = "Построчный тайминг, корейский каталог";
 "settings.lyricssources.deezer.action.cancel" = "Отмена";
 "settings.lyricssources.deezer.action.remove" = "Удалить";
@@ -2687,8 +2699,11 @@
 "settings.lyricssources.importedlrc.title" = "Импортированные тексты";
 "settings.lyricssources.intro" = "Перетащите для настройки приоритета источников. Способ опроса задаётся в «Режим запросов и типы текстов». В режиме «Все сразу» побеждает первый пословный ответ независимо от порядка. Deezer использует ваш cookie входа, если вы его добавите.";
 "settings.lyricssources.kugou.subtitle" = "Пословный тайминг, китайский каталог";
-"settings.lyricssources.lrclib.subtitle" = "Построчный тайминг, открытый резервный источник";
+"settings.lyricssources.lrclib.subtitle" = "Чаще построчно, иногда пословно или без синхронизации";
 "settings.lyricssources.lyricsplus.subtitle" = "Пословный и построчный тайминг, несколько каталогов";
+"settings.lyricssources.offers.another_song" = "Текст другой песни";
+"settings.lyricssources.offers.explicit" = "Текст версии с ненормативной лексикой";
+"settings.lyricssources.offers.unanswered" = "Сейчас не отвечает";
 "settings.lyricssources.reset" = "Восстановить настройки по умолчанию";
 "settings.lyricssources.reset.subtitle" = "Восстановить рекомендуемые источники и их порядок, сбросить паузы в обращении к серверам.";
 "settings.lyricssources.musixmatch.subtitle" = "Лицензионный каталог Spotify";
@@ -2696,7 +2711,7 @@
 "settings.lyricssources.offers.empty" = "Ни в одном источнике нет текста";
 "settings.lyricssources.offers.loading" = "Поиск…";
 "settings.lyricssources.openlyrics.subtitle" = "Пословный и построчный тайминг, включая Apple Music";
-"settings.lyricssources.petitlyrics.subtitle" = "Пословный и построчный тайминг, японский каталог";
+"settings.lyricssources.petitlyrics.subtitle" = "Пословно, построчно или без синхронизации, японский каталог";
 "settings.lyricssources.pick.automatic" = "Автоматически";
 "settings.lyricssources.pick.menu" = "Источник текста";
 "settings.lyricssources.pick.order" = "По порядку источников";
@@ -2711,7 +2726,7 @@
 "settings.lyricssources.spicy.row.title" = "Ключ Spicy Lyrics";
 "settings.lyricssources.spicy.status.needs_key" = "Нужен ключ";
 "settings.lyricssources.spicy.status.rejected" = "Отклонён";
-"settings.lyricssources.spicylyrics.subtitle" = "Пословная синхронизация сообщества, ваш ключ";
+"settings.lyricssources.spicylyrics.subtitle" = "Пословно, построчно или без синхронизации, свой ключ";
 "settings.lyricssources.timing.lines" = "Построчно";
 "settings.lyricssources.timing.none" = "Не синхронизирован";
 "settings.lyricssources.timing.words" = "Пословно";
@@ -2901,6 +2916,7 @@
 "settings.mod.keychain.failed.title" = "Связка ключей не очищена";
 "settings.mod.keychain.title" = "Очистить Связку ключей";
 "settings.mod.language.chinese" = "简体中文";
+"settings.mod.language.chinese_traditional" = "繁體中文";
 "settings.mod.language.czech" = "Čeština";
 
 "settings.mod.language.english" = "English";

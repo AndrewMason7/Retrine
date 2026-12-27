@@ -248,8 +248,10 @@
 "settings.dj.retrine.daily" = "Giới hạn hằng ngày";
 "settings.dj.retrine.eleven" = "ElevenLabs";
 "settings.dj.retrine.eleven_key" = "Khóa API ElevenLabs";
+"settings.dj.retrine.fairly_well_known_songs" = "Những bài khá nổi tiếng";
 "settings.dj.retrine.guest_short" = "Không học cho đến sáng";
-"settings.dj.retrine.learning_detail" = "DJ học từ các bài hát bạn nghe hết, bỏ qua, thích, ẩn hoặc thêm vào playlist. Mọi thứ ở lại trên iPhone trừ khi bạn chọn thư mục sao lưu. Tắt tính năng học vẫn giữ nguyên sở thích đã có.";
+"settings.dj.retrine.learning_detail" = "DJ học từ các bài hát bạn nghe hết, bỏ qua, thích, ẩn hoặc thêm vào playlist, bao gồm nghệ sĩ, thể loại, tâm trạng, nhịp độ, năm, ngôn ngữ và độ phổ biến của chúng. DJ cũng lưu danh sách mọi bài hát bạn phát, gồm thời điểm và cách mỗi bài kết thúc. Mọi thứ ở lại trên iPhone trừ khi bạn chọn thư mục sao lưu. Tắt tính năng học vẫn giữ nguyên sở thích đã có.";
+"settings.dj.retrine.little_known_songs" = "Những bài ít người biết";
 "settings.dj.retrine.need_music" = "Hãy phát một bài hát trước để nhận gợi ý.";
 "settings.dj.retrine.no_preview" = "Không có bản nghe thử. Kiểm tra credit, giới hạn hằng ngày và kết nối của bạn.";
 "settings.dj.retrine.phone" = "iPhone";
@@ -259,10 +261,15 @@
 "settings.dj.retrine.restore" = "Khôi phục và gộp";
 "settings.dj.retrine.restore_failed" = "Không thể khôi phục. Hãy chọn bản sao lưu Retrine DJ cho tài khoản Spotify này.";
 "settings.dj.retrine.restored" = "Đã gộp bản sao lưu với những gì DJ đã học tại đây.";
+"settings.dj.retrine.song_language" = "Ngôn ngữ bài hát: {language}";
+"settings.dj.retrine.songs_at_about_bpm" = "Những bài khoảng {slow} hoặc {fast} nhịp mỗi phút";
+"settings.dj.retrine.songs_from_around_year" = "Những bài khoảng năm {year}";
+"settings.dj.retrine.songs_without_words" = "Những bài không lời";
 "settings.dj.retrine.stop_backup" = "Dừng sao lưu tự động";
 "settings.dj.retrine.suggestions" = "Chỉ gợi ý";
 "settings.dj.retrine.suggestions_detail" = "Giữ nguyên playlist của bạn. Khi bật DJ sẽ gợi ý một bài hát phát tiếp theo thay vì cả một set.";
 "settings.dj.retrine.summary" = "Phát các bộ ngắn gồm những bài hát bạn biết, bài mới, bản phối của bạn và bảng xếp hạng. Bắt đầu từ Thư viện hoặc nút DJ trong trình phát.";
+"settings.dj.retrine.very_well_known_songs" = "Những bài rất nổi tiếng";
 "settings.dj.retrine.voice_error" = "Kiểm tra khóa ElevenLabs cùng quyền giọng nói, gói đăng ký và đọc văn bản.";
 "settings.dj.retrine.voice_privacy" = "ElevenLabs nhận phần giới thiệu và bản nghe thử, đồng thời có thể trừ credit. Lời chào vẫn ở trên iPhone. Nếu đạt giới hạn hoặc yêu cầu lỗi, iPhone của bạn sẽ nói thay.";
 "settings.dj.retrine.voice_settings_error" = "Không thể lưu cài đặt giọng nói.";
@@ -323,6 +330,9 @@
 "settings.look.night" = "Bóng ban đêm";
 "settings.look.pixel" = "Pixel ban đêm";
 "settings.look.title" = "Giao diện ứng dụng";
+"settings.lyrics.join_pair.info" = "Khi đến lượt một trong hai nguồn này, cả hai đều được hỏi, và lời của NetEase hiển thị từ của Musixmatch ở những chỗ khác nhau. Chỉ có ích với bài hát mà NetEase có thời gian theo từng chữ; các bài khác giữ nguyên. Cả hai phải được bật trong nguồn lời bài hát, và các nguồn ở trên vẫn được ưu tiên. Các từ bị che bằng dấu sao do “Điền các từ bị che” xử lý.";
+"settings.lyrics.join_pair.subtitle" = "Sửa các từ nghe nhầm trong lời bài hát của NetEase";
+"settings.lyrics.join_pair.title" = "Lời của Musixmatch theo thời gian của NetEase";
 "settings.lyrics.prefer_words.note" = "Khi hỏi theo thứ tự, hãy thử từng nguồn để lấy thời gian từng từ trước khi chấp nhận cả dòng.";
 "settings.lyrics.sources.page" = "Nguồn lời bài hát";
 "settings.lyrics.while_open" = "Khi lời bài hát đang mở";
@@ -1590,6 +1600,8 @@
 "settings.edit_info.cover.new_picture" = "Ảnh mới";
 "settings.edit_info.cover.remove" = "Gỡ bỏ ảnh bìa";
 "settings.edit_info.cover.your_picture" = "Ảnh của bạn";
+"settings.edit_info.cover_save_failed.message" = "Hãy giải phóng dung lượng trên thiết bị này rồi thử lại.";
+"settings.edit_info.cover_save_failed.title" = "Không thể lưu ảnh bìa";
 "settings.edit_info.discard_changes" = "Hủy thay đổi";
 "settings.edit_info.field.album" = "Album";
 "settings.edit_info.field.artist" = "Nghệ sĩ";
@@ -2509,7 +2521,7 @@
 "settings.lyrics.translation_ai.options" = "Tùy chọn & lưu trữ";
 "settings.lyrics.translation_ai.services.header" = "Dịch vụ";
 "settings.lyrics.translation_ai.title" = "Dịch & AI";
-"settings.lyrics.translation_language.footer" = "Chọn một ngôn ngữ sẽ lấy bản dịch cộng đồng của Musixmatch cho lời bài hát chưa có bản dịch, thao tác này gửi ID từng bài tới Musixmatch. Bất kỳ sẽ hiển thị bản dịch đầu tiên đi kèm lời bài hát. Đây cũng là ngôn ngữ đích của menu dịch lời bài hát (chỉ hiện với bài ở ngôn ngữ khác; nếu chọn Bất kỳ, sẽ dùng ngôn ngữ của iPhone).";
+"settings.lyrics.translation_language.footer" = "Chọn một ngôn ngữ sẽ thêm bản dịch của cộng đồng Musixmatch cho lời chưa có bản dịch, khi đó ID của từng bài được gửi đến Musixmatch. Bất kỳ hiện bản dịch đi kèm lời nếu bản dịch đó thuộc một trong các ngôn ngữ của iPhone. Đây cũng là ngôn ngữ mà menu dịch lời dịch sang, chỉ có với bài hát bằng ngôn ngữ khác; với Bất kỳ, đó là ngôn ngữ của iPhone.";
 "settings.lyrics.translation_language.title" = "Ngôn ngữ dịch";
 "settings.lyrics.types.any" = "Bất kỳ";
 "settings.lyrics.types.synced" = "Chỉ lời đồng bộ";
@@ -2584,7 +2596,7 @@
 
 "settings.lyricssources.alsong.subtitle" = "Đồng bộ theo dòng, có thể kèm phiên âm và bản dịch tiếng Hàn";
 "settings.lyricssources.amll.subtitle" = "Cộng đồng đồng bộ từng từ, số bài hát còn hạn chế";
-"settings.lyricssources.binilyrics.subtitle" = "Đồng bộ từng từ của Apple Music";
+"settings.lyricssources.binilyrics.subtitle" = "Đồng bộ của Apple Music, từng từ hoặc từng câu";
 "settings.lyricssources.bugs.subtitle" = "Đồng bộ theo dòng, kho nhạc Hàn Quốc";
 "settings.lyricssources.deezer.action.cancel" = "Hủy";
 "settings.lyricssources.deezer.action.remove" = "Gỡ bỏ";
@@ -2608,8 +2620,11 @@
 "settings.lyricssources.importedlrc.title" = "Lời bài hát đã nhập";
 "settings.lyricssources.intro" = "Kéo để đặt thứ tự ưu tiên nguồn. Chọn cách hỏi nguồn trong Chế độ yêu cầu & loại lời. Ở chế độ Tất cả cùng lúc, kết quả đồng bộ từng từ đầu tiên sẽ được chọn bất kể thứ tự. Deezer dùng cookie đăng nhập của bạn nếu bạn thêm vào.";
 "settings.lyricssources.kugou.subtitle" = "Đồng bộ từng từ, kho nhạc Trung Quốc";
-"settings.lyricssources.lrclib.subtitle" = "Đồng bộ theo dòng, nguồn mở dự phòng";
+"settings.lyricssources.lrclib.subtitle" = "Chủ yếu đồng bộ từng câu, đôi khi từng từ hoặc không đồng bộ";
 "settings.lyricssources.lyricsplus.subtitle" = "Đồng bộ theo từ và dòng, nhiều kho nhạc";
+"settings.lyricssources.offers.another_song" = "Lời của bài hát khác";
+"settings.lyricssources.offers.explicit" = "Lời của phiên bản có nội dung phản cảm";
+"settings.lyricssources.offers.unanswered" = "Hiện không phản hồi";
 "settings.lyricssources.reset" = "Đặt lại về mặc định";
 "settings.lyricssources.reset.subtitle" = "Khôi phục các nguồn và thứ tự được đề xuất, đồng thời bỏ thời gian chờ của máy chủ.";
 "settings.lyricssources.musixmatch.subtitle" = "Kho bản quyền của Spotify";
@@ -2617,7 +2632,7 @@
 "settings.lyricssources.offers.empty" = "Không có nguồn nào có lời";
 "settings.lyricssources.offers.loading" = "Đang hỏi…";
 "settings.lyricssources.openlyrics.subtitle" = "Đồng bộ theo từ và dòng, gồm cả Apple Music";
-"settings.lyricssources.petitlyrics.subtitle" = "Đồng bộ theo từ và dòng, kho nhạc Nhật Bản";
+"settings.lyricssources.petitlyrics.subtitle" = "Đồng bộ từng từ, từng câu hoặc không đồng bộ, danh mục Nhật Bản";
 "settings.lyricssources.pick.automatic" = "Tự động";
 "settings.lyricssources.pick.menu" = "Nguồn lời bài hát";
 "settings.lyricssources.pick.order" = "Theo thứ tự đã chọn";
@@ -2632,7 +2647,7 @@
 "settings.lyricssources.spicy.row.title" = "Khóa Spicy Lyrics";
 "settings.lyricssources.spicy.status.needs_key" = "Cần khóa";
 "settings.lyricssources.spicy.status.rejected" = "Bị từ chối";
-"settings.lyricssources.spicylyrics.subtitle" = "Đồng bộ từng từ từ cộng đồng, dùng khóa riêng";
+"settings.lyricssources.spicylyrics.subtitle" = "Đồng bộ từng từ, từng câu hoặc không đồng bộ, dùng khóa của bạn";
 "settings.lyricssources.timing.lines" = "Theo từng dòng";
 "settings.lyricssources.timing.none" = "Không đồng bộ";
 "settings.lyricssources.timing.words" = "Theo từng từ";
@@ -2822,6 +2837,7 @@
 "settings.mod.keychain.failed.title" = "Chưa xóa được Chuỗi khóa";
 "settings.mod.keychain.title" = "Xóa Chuỗi khóa";
 "settings.mod.language.chinese" = "简体中文";
+"settings.mod.language.chinese_traditional" = "繁體中文";
 "settings.mod.language.czech" = "Čeština";
 
 "settings.mod.language.english" = "English";

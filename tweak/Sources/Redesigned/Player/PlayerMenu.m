@@ -198,10 +198,12 @@ static const CGFloat kSourcePanelWidth = 300, kSourcePanelMaxHeight = 440;
 }
 
 // Automatic, checked while nothing is picked and naming what the order chose, then the sources in the order:
-// those with lines for the track, the one picked checked, and those still asked with a spinner.
+// those with lines for the track, the one picked checked, those still asked with a spinner, and those that could not say
+// with the reason. A source without the song has no row.
 - (void)rebuild {
     NSArray<NSString *> *asking = nil;
     NSDictionary<NSString *, SGLyricsResult *> *offers = SGLyricsOffersSoFar(_track, &asking);
+    NSDictionary<NSString *, NSString *> *unanswered = SGLyricsOffersUnanswered(_track);
     NSString *current = SGLyricsChosenSource(_track);
     SGRSourceRow *automatic = [SGRSourceRow new];
     automatic.title = SGL(@"settings.lyricssources.pick.automatic", @"Automatic");
@@ -211,13 +213,18 @@ static const CGFloat kSourcePanelWidth = 300, kSourcePanelMaxHeight = 440;
     for (NSString *key in SGLyricsOrder()) {
         SGLyricsResult *offer = offers[key];
         BOOL out = [asking containsObject:key];
-        if (!offer && !out) continue;
+        if (!offer && !out && !unanswered[key]) continue;
         SGRSourceRow *row = [SGRSourceRow new];
         row.key = key;
         row.title = SGLyricsProviderFor(key).name;
-        row.subtitle = offer ? timingText(offer.karaokeLines) : SGL(@"settings.lyricssources.offers.loading", @"Asking…");
-        row.asking = !offer;
-        row.picked = offer && [key isEqualToString:current];
+        row.subtitle = !offer ? (out ? SGL(@"settings.lyricssources.offers.loading", @"Asking…") : unanswered[key])
+            : SGLyricsIsAnotherSong(_track, offer)
+                ? (offer.explicitVersion ? SGL(@"settings.lyricssources.offers.explicit", @"Explicit version's words")
+                                         : SGL(@"settings.lyricssources.offers.another_song", @"Another song's words"))
+                : timingText(offer.karaokeLines);
+        row.asking = out;
+        row.note = !offer && !out;
+        row.picked = !out && [key isEqualToString:current];
         [rows addObject:row];
     }
     if (rows.count == 1) {
