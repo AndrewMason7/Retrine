@@ -92,3 +92,4 @@ CGRect SGRNowPlayingArtworkFrameIn(UIView *host, CGFloat *radius);
 // (Navbar.h's SGRTabBarInlineSlot); TabBar.x calls it inside its own animation.
 void SGRNowPlayingBarFollowTabBar(void);
 CGFloat SGRNowPlayingInlineHeight(UIWindow *window);
+CGFloat SGRNowPlayingCompactHeight(UIWindow *window, CGFloat available);

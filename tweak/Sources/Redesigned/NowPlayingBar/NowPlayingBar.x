@@ -2023,6 +2023,16 @@ CGFloat SGRNowPlayingInlineHeight(UIWindow *window) {
     return 0;
 }
 
+static CGFloat compactHeight(UIWindow *window, CGFloat available, BOOL *enabled) {
+    BOOL on = SGFlag(SGRKeyBarCompact, SGRBarCompactByDefault(window));
+    if (enabled) *enabled = on;
+    return on && available >= 2*kCardRadius ? 2*kCardRadius : 0;
+}
+
+CGFloat SGRNowPlayingCompactHeight(UIWindow *window, CGFloat available) {
+    return compactHeight(window, sg_card.window == window ? sg_card.bounds.size.height : available, NULL);
+}
+
 static void placeInline(UIViewController *container, SGRBarButtons layout) {
     UIView *view = container.view;
     UIView *bar = container.childViewControllers.firstObject.viewIfLoaded;
@@ -2170,11 +2180,11 @@ static void styleNowPlayingBar(UIViewController *container) {
     if (frame.size.height < 30 || frame.size.width < SGRBarMinimumWidthPt) return;
 
     BOOL legacy = SGBelowiOS26();
-    sg_compact = SGFlag(SGRKeyBarCompact, SGRBarCompactByDefault(bar.window));
-    BOOL compact = (legacy && !capsule && sg_inline) || (sg_compact && frame.size.height >= 2*kCardRadius);
+    CGFloat compact = compactHeight(bar.window, frame.size.height, &sg_compact);
+    if (legacy && !capsule && sg_inline) compact = 2*kCardRadius;
     if (compact) {
-        frame.origin.y = CGRectGetMidY(frame) - kCardRadius;
-        frame.size.height = 2*kCardRadius;
+        frame.origin.y = CGRectGetMidY(frame) - compact / 2;
+        frame.size.height = compact;
     }
     BOOL roundCard = (capsule || compact) && !SGRLookNow().square && !SGAeroMode() && SGCurrentVisualMode() != SGModePixelCity;
     CGFloat radius = cardRadius(frame.size.height);

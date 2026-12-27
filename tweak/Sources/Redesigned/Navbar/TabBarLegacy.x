@@ -252,25 +252,30 @@
     CGRect full = shrinking ? previous : target, circle = shrinking ? target : previous;
     CGFloat shift = SGRTabRollShift(full.origin.x, full.size.height, CGRectGetMidX(circle));
     UIView *pane = self.subviews.firstObject;
-    CGFloat from = CGRectGetMidX(previous)-target.origin.x;
+    CGRect local = [self convertRect:previous fromView:host];
+    CGFloat from = CGRectGetMidX(local);
+    CGFloat step = (shrinking ? shift : -shift) * self.bounds.size.width / target.size.width;
     CAKeyframeAnimation *slide = [CAKeyframeAnimation animationWithKeyPath:@"position.x"];
-    slide.values = @[@(from), @(from+(shrinking ? shift : -shift)), @(CGRectGetMidX(self.bounds))];
+    slide.values = @[@(from), @(from+step), @(CGRectGetMidX(self.bounds))];
     slide.keyTimes = @[@0,@.25,@1];
     CABasicAnimation *width = [CABasicAnimation animationWithKeyPath:@"bounds.size.width"];
-    width.fromValue = @(previous.size.width);
-    width.toValue = @(target.size.width);
+    width.fromValue = @(local.size.width);
+    width.toValue = @(self.bounds.size.width);
+    CABasicAnimation *height = [CABasicAnimation animationWithKeyPath:@"transform.scale.y"];
+    height.fromValue = @(local.size.height / self.bounds.size.height);
+    height.toValue = @1;
     CAAnimationGroup *roll = [CAAnimationGroup animation];
     roll.duration = SGRTimingFor(SGRCurrentMotion(), .34, 0).duration;
-    slide.duration = width.duration = roll.duration;
-    roll.animations = @[slide,width];
+    slide.duration = width.duration = height.duration = roll.duration;
+    roll.animations = @[slide,width,height];
     roll.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
     [pane.layer addAnimation:roll forKey:@"roll"];
 #if SG_CLOVER
     for (UIView *plate in self.subviews) if ([plate conformsToProtocol:@protocol(SGPortRailHost)]) {
         [plate.layer addAnimation:roll forKey:@"roll"];
         CABasicAnimation *center = [CABasicAnimation animationWithKeyPath:@"position.x"];
-        center.fromValue = @(previous.size.width/2);
-        center.toValue = @(target.size.width/2);
+        center.fromValue = @(local.size.width/2);
+        center.toValue = @(self.bounds.size.width/2);
         center.duration = roll.duration;
         CAAnimationGroup *content = [roll copy];
         content.animations = @[center,width];
@@ -294,12 +299,15 @@
     }
     UIView *clip = [[UIView alloc] initWithFrame:target];
     clip.backgroundColor = UIColor.blackColor;
-    clip.layer.cornerRadius = previous.size.height/2;
+    clip.layer.cornerRadius = target.size.height/2;
     _roll.maskView = clip;
     CAKeyframeAnimation *clipSlide = [slide copy];
     clipSlide.values = @[@(CGRectGetMidX(previous)),@(CGRectGetMidX(previous)+(shrinking ? shift : -shift)),@(CGRectGetMidX(target))];
     CAAnimationGroup *clipRoll = [roll copy];
-    clipRoll.animations = @[clipSlide,width];
+    CABasicAnimation *clipWidth = [width copy];
+    clipWidth.fromValue = @(previous.size.width);
+    clipWidth.toValue = @(target.size.width);
+    clipRoll.animations = @[clipSlide,clipWidth,height];
     [clip.layer addAnimation:clipRoll forKey:@"roll"];
     NSUInteger generation = _generation;
     [UIView animateWithDuration:roll.duration delay:0 options:UIViewAnimationOptionCurveEaseOut|UIViewAnimationOptionAllowUserInteraction animations:^{
