@@ -409,6 +409,8 @@ HARNESSES = [
      "run": "sh harness/playlist/chip-check.sh && bash harness/liked-songs/check.sh"},
     {"name": "Player refinements", "dir": "player-refinements", "theos": True,
      "run": "sh harness/player-refinements/check.sh"},
+    {"name": "Saved in sheet", "dir": "saved-in-sheet", "theos": True,
+     "run": "sh harness/saved-in-sheet/check.sh"},
     {"name": "Player upcoming tracks", "dir": "player",
      "run": "sh harness/player/upcoming-tracks-check.sh"},
     {"name": "Player settings", "dir": "player", "theos": True, "weight": 15, "simulator": True,
