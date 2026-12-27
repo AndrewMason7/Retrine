@@ -1401,6 +1401,9 @@
 "settings.background.mode.gradient" = "앨범 색상 그라디언트";
 "settings.background.mode.monochrome" = "흑백 앨범 커버";
 "settings.background.mode.solid" = "단색";
+"settings.background.mode.mesh" = "앨범 색상 메시";
+"settings.background.mode.vignette" = "시네마틱 비네트";
+"settings.background.mode.black" = "완전한 검정 (OLED)";
 "settings.background.mode.subtitle" = "움직이는 아트워크를 사용할 수 없을 때 사용됩니다.";
 "settings.background.mode.title" = "배경";
 

@@ -1404,6 +1404,9 @@
 "settings.background.mode.gradient" = "Degradado de color del álbum";
 "settings.background.mode.monochrome" = "Portada del álbum monocroma";
 "settings.background.mode.solid" = "Color sólido";
+"settings.background.mode.mesh" = "Malla de colores del álbum";
+"settings.background.mode.vignette" = "Viñeta cinematográfica";
+"settings.background.mode.black" = "Negro puro (OLED)";
 "settings.background.mode.subtitle" = "Se usa cuando no hay portada animada disponible.";
 "settings.background.mode.title" = "Fondo";
 

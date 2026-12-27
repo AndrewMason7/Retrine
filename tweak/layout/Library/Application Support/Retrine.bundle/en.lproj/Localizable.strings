@@ -1348,13 +1348,16 @@
 "settings.background.color.title" = "Background color";
 "settings.background.darkness.subtitle" = "Keeps lyrics readable without hiding album details.";
 "settings.background.darkness.title" = "Darken background";
+"settings.background.mode.black" = "Pure black (OLED)";
 "settings.background.mode.blur" = "Blurred album cover";
 "settings.background.mode.cover" = "Clear album cover";
 "settings.background.mode.gradient" = "Album-color gradient";
+"settings.background.mode.mesh" = "Album color mesh";
 "settings.background.mode.monochrome" = "Monochrome album cover";
 "settings.background.mode.solid" = "Solid color";
 "settings.background.mode.subtitle" = "Used when moving artwork is unavailable.";
 "settings.background.mode.title" = "Background";
+"settings.background.mode.vignette" = "Cinematic vignette";
 
 "settings.clover.beat" = "Beat response";
 "settings.clover.bounce" = "Bounce";

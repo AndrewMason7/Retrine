@@ -1164,6 +1164,9 @@
 "settings.background.mode.gradient" = "Gradient z kolorów albumu";
 "settings.background.mode.monochrome" = "Monochromatyczna okładka albumu";
 "settings.background.mode.solid" = "Jednolity kolor";
+"settings.background.mode.mesh" = "Siatka kolorów albumu";
+"settings.background.mode.vignette" = "Filmowa winieta";
+"settings.background.mode.black" = "Czysta czerń (OLED)";
 "settings.background.mode.subtitle" = "Używane, gdy ruchoma okładka jest niedostępna.";
 "settings.background.mode.title" = "Tło";
 "settings.common.new" = "Nowe";

@@ -463,7 +463,7 @@ static BOOL importable(NSString *key, id value, NSDictionary *registered) {
                 n >= 40 && n <= 140 && fmod(n, 10) == 0;
         }
         NSString *field = [key substringFromIndex:[key hasPrefix:pipBackground] ? pipBackground.length : lockBackground.length];
-        if ([field isEqual:@"mode"]) return n >= SGLyricsBackgroundCover && n <= SGLyricsBackgroundSolid && n == floor(n);
+        if ([field isEqual:@"mode"]) return n >= SGLyricsBackgroundCover && n <= SGLyricsBackgroundMaxMode && n == floor(n);
         if ([field isEqual:@"darkness"]) return n >= 0 && n <= 85;
         if ([field isEqual:@"blur"]) return n >= 0 && n <= SGLyricsBackgroundMaxBlur;
         return [field isEqual:@"color"] && n >= 0 && n <= 0xFFFFFF && n == floor(n);

@@ -912,7 +912,8 @@ static void checkAppearanceBackups(NSUserDefaults *store, NSString *suite) {
         @"spotifyglass.album.pullSearch":@NO,
         @"spotifyglass.redesign.lyricsTextLook.pronunciation.brightness":@140,
         @"spotifyglass.redesign.lyricsTextLook.lyrics.weight":@2,
-        @"spotifyglass.lyrics.pip.background.mode":@4, @"spotifyglass.lyrics.pip.background.color":@0xFFFFFF,
+        @"spotifyglass.lyrics.pip.background.mode":@7, @"spotifyglass.lyrics.pip.background.color":@0xFFFFFF,
+        @"spotifyglass.lockscreen.background.mode":@6,
         @"spotifyglass.lockscreen.background.blur":@100, @"spotifyglass.lockscreen.background.darkness":@85};
     importSettings(exportSettings(saved), store, unpinned);
     HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:saved]);
@@ -930,6 +931,7 @@ static void checkAppearanceBackups(NSUserDefaults *store, NSString *suite) {
         @"spotifyglass.redesign.lyricsTextLook.lyrics.brightness":@100,
         @"spotifyglass.redesign.lyricsTextLook.unknown.scale":@100,
         @"spotifyglass.lyrics.pip.background.mode":@1.5, @"spotifyglass.lyrics.pip.background.color":@0x1000000,
+        @"spotifyglass.lockscreen.background.mode":@8,
         @"spotifyglass.lockscreen.background.blur":@101, @"spotifyglass.lockscreen.background.darkness":@86,
         @"spotifyglass.lockscreen.background.other":@1, @"spotifyglass.lyrics.pip.background.other":@1};
     importSettings(invalid, store, saved);

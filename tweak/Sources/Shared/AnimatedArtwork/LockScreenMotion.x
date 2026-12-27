@@ -592,7 +592,7 @@ static void offerCover(void) {
     if (sg_loadingCover) return;
     UIImage *cover = sg_fallbackCover;
     // Wait for an in-flight cover download (or native cover arrival) instead of flashing a blank no-cover offer.
-    if (!cover && sg_coverLoading && sg_background.mode != SGLyricsBackgroundSolid) return;
+    if (!cover && sg_coverLoading && SGLyricsBackgroundUsesCover(sg_background.mode)) return;
     CGSize size = SGFluidClipSize(UIScreen.mainScreen.nativeBounds.size.width);
     sg_loadingCover = YES;
     NSUInteger walk = sg_walk;

@@ -1364,6 +1364,9 @@
 "settings.background.mode.gradient" = "Gradiente colore album";
 "settings.background.mode.monochrome" = "Copertina album monocromatica";
 "settings.background.mode.solid" = "Tinta unita";
+"settings.background.mode.mesh" = "Trama di colori dell’album";
+"settings.background.mode.vignette" = "Vignettatura cinematografica";
+"settings.background.mode.black" = "Nero puro (OLED)";
 "settings.background.mode.subtitle" = "Usato quando la copertina animata non è disponibile.";
 "settings.background.mode.title" = "Sfondo";
 

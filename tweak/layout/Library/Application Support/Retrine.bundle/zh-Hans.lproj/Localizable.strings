@@ -1404,6 +1404,9 @@
 "settings.background.mode.gradient" = "专辑配色渐变";
 "settings.background.mode.monochrome" = "单色专辑封面";
 "settings.background.mode.solid" = "纯色";
+"settings.background.mode.mesh" = "专辑色彩网格";
+"settings.background.mode.vignette" = "电影感暗角";
+"settings.background.mode.black" = "纯黑 (OLED)";
 "settings.background.mode.subtitle" = "当动态封面不可用时采用。";
 "settings.background.mode.title" = "背景";
 

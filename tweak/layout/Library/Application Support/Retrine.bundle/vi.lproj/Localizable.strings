@@ -1326,6 +1326,9 @@
 "settings.background.mode.gradient" = "Dải màu theo album";
 "settings.background.mode.monochrome" = "Ảnh bìa album đơn sắc";
 "settings.background.mode.solid" = "Màu trơn";
+"settings.background.mode.mesh" = "Lưới màu album";
+"settings.background.mode.vignette" = "Tối góc điện ảnh";
+"settings.background.mode.black" = "Đen tuyệt đối (OLED)";
 "settings.background.mode.subtitle" = "Dùng khi không có ảnh bìa động.";
 "settings.background.mode.title" = "Nền";
 

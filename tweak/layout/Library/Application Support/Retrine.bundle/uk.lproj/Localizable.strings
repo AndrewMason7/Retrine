@@ -1241,6 +1241,9 @@
 "settings.background.mode.gradient" = "Градієнт у кольорах альбому";
 "settings.background.mode.monochrome" = "Монохромна обкладинка альбому";
 "settings.background.mode.solid" = "Суцільний колір";
+"settings.background.mode.mesh" = "Сітка кольорів альбому";
+"settings.background.mode.vignette" = "Кінематографічна віньєтка";
+"settings.background.mode.black" = "Чистий чорний (OLED)";
 "settings.background.mode.subtitle" = "Використовується, коли рухома обкладинка недоступна.";
 "settings.background.mode.title" = "Фон";
 
