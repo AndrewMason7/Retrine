@@ -4971,7 +4971,7 @@ static void installSettingsWorkProbes(void) {
     extern NSString *const SGRKeyPlayerPullUp;
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     NSMutableArray<SGModRow *> *slots = [NSMutableArray array];
-    SGModRow *rotate = nil;
+    SGModRow *rotate = nil, *inset = nil;
     NSMutableSet *live = [NSMutableSet set];
     NSArray *playerSections = ((SGModPage *)SGRPlayerSettingsPage(@[])).sections;
     for (SGModSection *section in [playerSections arrayByAddingObject:SGSection(nil, SGRNowPlayingBarRows(nil))]) {
@@ -4982,12 +4982,15 @@ static void installSettingsWorkProbes(void) {
             }
             if ([row.title isEqual:@"Button 1"] || [row.title isEqual:@"Button 2"]) [slots addObject:row];
             if ([row.key isEqual:SGRKeyPlayerHideLyricsRotate]) rotate = row;
+            if ([row.key isEqual:SGRKeyLandscapeInset]) inset = row;
         }
     }
     HARNESS_CHECK(live.count == 3);
     HARNESS_CHECK(slots.count == (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone ? 2 : 0));
     HARNESS_CHECK((rotate != nil) == (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone));
     if (rotate) checkLyricsRotation(self.window, rotate);
+    HARNESS_CHECK((inset != nil) == (rotate != nil));
+    if (inset) HARNESS_CHECK(!inset.defaultOn && !inset.needsRestart && inset.title.length);
     for (NSUInteger slot = 0; slot < slots.count; ++slot) {
         NSString *key = slot ? SGRKeyLandscapeButton2 : SGRKeyLandscapeButton1;
         SGModRow *row = slots[slot];

@@ -3942,6 +3942,7 @@
 "settings.player.landscape.side" = "Vị trí ảnh bìa ở chế độ song song";
 "settings.player.landscape.left" = "Trái";
 "settings.player.landscape.right" = "Phải";
+"settings.player.landscape.inset" = "Chừa lề quanh ảnh bìa ở chế độ song song";
 "settings.player.landscape.clock" = "Hiện đồng hồ";
 "settings.player.landscape.progress" = "Tiến trình phát";
 "settings.player.landscape.first" = "Hiện lời bài hát khi có";

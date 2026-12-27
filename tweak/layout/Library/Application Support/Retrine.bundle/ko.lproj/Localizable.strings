@@ -3634,6 +3634,7 @@ Premium, 광고 및 개인정보 페이지에서 포팅된 기능: 광고 숨기
 "settings.player.landscape.side" = "나란히 모드의 앨범 커버 위치";
 "settings.player.landscape.left" = "왼쪽";
 "settings.player.landscape.right" = "오른쪽";
+"settings.player.landscape.inset" = "나란히 보기에서 커버에 여백 추가";
 "settings.player.landscape.clock" = "시계 표시";
 "settings.player.landscape.progress" = "재생 진행 막대";
 "settings.player.landscape.first" = "가사가 있으면 먼저 표시";

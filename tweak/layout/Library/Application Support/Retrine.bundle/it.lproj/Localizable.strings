@@ -4217,6 +4217,7 @@
 "settings.player.landscape.button1" = "Pulsante 1";
 "settings.player.landscape.button2" = "Pulsante 2";
 "settings.player.landscape.cinema" = "Cinema";
+"settings.player.landscape.inset" = "Margine intorno alla copertina nella vista affiancata";
 "settings.player.landscape.clock" = "Mostra orologio";
 "settings.player.landscape.first" = "Mostra testi quando disponibili";
 "settings.player.landscape.layout" = "Layout";

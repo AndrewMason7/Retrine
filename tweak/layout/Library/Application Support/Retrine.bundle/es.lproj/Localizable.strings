@@ -4020,6 +4020,7 @@ Portado de él, en la página Premium, anuncios y privacidad: Ocultar anuncios (
 "settings.player.landscape.side" = "Portada en modo paralelo";
 "settings.player.landscape.left" = "Izquierda";
 "settings.player.landscape.right" = "Derecha";
+"settings.player.landscape.inset" = "Margen alrededor de la portada en modo paralelo";
 "settings.player.landscape.clock" = "Mostrar reloj";
 "settings.player.landscape.progress" = "Progreso de reproducción";
 "settings.player.landscape.first" = "Mostrar la letra si está disponible";

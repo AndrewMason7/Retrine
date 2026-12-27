@@ -803,7 +803,7 @@ static void checkPlayerPreferenceBackups(NSUserDefaults *store, NSString *suite)
         SGRKeyTabTintAccent:@NO, SGRKeyTabTintCustom:@0, SGRKeyDiscVinyl:@0, SGRKeyPlaylistDisc:@0, SGRKeyRestingCovers:@NO,
         SGKeyPictureInPicture:@0, SGKeySponsorBlockContribute:@0,
         SGKeyQueueToastSwipe:@NO, SGKeyLiveActivityExplicitBadge:@0, SGRKeyPlayerHideDislike:@NO,
-        SGRKeyPlayerHideAIChat:@0, SGRKeyPlayerHideLyricsRotate:@NO,
+        SGRKeyPlayerHideAIChat:@0, SGRKeyPlayerHideLyricsRotate:@NO, SGRKeyLandscapeInset:@NO,
         SGRKeyPlayerDeviceSymbols:@NO, SGRKeyPlayerDeviceSpeakerIcon:@0, SGKeyShaderPort:@0};
     NSDictionary *upper = @{SGKeyQueueToastStyle:@2, SGKeyQueueToastSeconds:@3, SGKeyLikedColor:@0xFFFFFF,
         SGKeyVisualMode:@9, SGKeyModePlayerBackground:@7, SGKeyOptimizeLowPower:@YES, SGRKeyPlayerControlsBlur:@YES,
@@ -814,7 +814,7 @@ static void checkPlayerPreferenceBackups(NSUserDefaults *store, NSString *suite)
         SGRKeyTabTintAccent:@1, SGRKeyTabTintCustom:@0xFFFFFF, SGRKeyDiscVinyl:@YES, SGRKeyPlaylistDisc:@2, SGRKeyRestingCovers:@1,
         SGKeyPictureInPicture:@1, SGKeySponsorBlockContribute:@YES,
         SGKeyQueueToastSwipe:@1, SGKeyLiveActivityExplicitBadge:@YES, SGRKeyPlayerHideDislike:@1,
-        SGRKeyPlayerHideAIChat:@YES, SGRKeyPlayerHideLyricsRotate:@YES,
+        SGRKeyPlayerHideAIChat:@YES, SGRKeyPlayerHideLyricsRotate:@YES, SGRKeyLandscapeInset:@YES,
         SGRKeyPlayerDeviceSymbols:@1, SGRKeyPlayerDeviceSpeakerIcon:@YES, SGKeyShaderPort:@YES};
     NSDictionary *native = @{SGKeyRedesign:@NO, SGRKeyTabTint:@0x1ED760, SGRKeyTabTintAccent:@YES,
         SGRKeyTabTintCustom:@0x2255FF, SGRKeyDiscVinyl:@YES, SGRKeyPlaylistDisc:@1, SGRKeyRestingCovers:@YES};
@@ -851,7 +851,7 @@ static void checkPlayerPreferenceBackups(NSUserDefaults *store, NSString *suite)
         SGRKeyTabTintAccent:@2, SGRKeyTabTintCustom:@0x1000000, SGRKeyDiscVinyl:@2, SGRKeyPlaylistDisc:@3, SGRKeyRestingCovers:@2,
         SGKeyPictureInPicture:@2, SGKeySponsorBlockContribute:@2,
         SGKeyQueueToastSwipe:@2, SGKeyLiveActivityExplicitBadge:@2, SGRKeyPlayerHideDislike:@2,
-        SGRKeyPlayerHideAIChat:@2, SGRKeyPlayerHideLyricsRotate:@2,
+        SGRKeyPlayerHideAIChat:@2, SGRKeyPlayerHideLyricsRotate:@2, SGRKeyLandscapeInset:@2,
         SGRKeyPlayerDeviceSymbols:@2, SGRKeyPlayerDeviceSpeakerIcon:@2, SGKeyShaderPort:@NO, SGKeyShaderPortPlayer:@"foreign"};
     NSMutableDictionary *expected = [upper mutableCopy];
     expected[SGKeyShaderPort] = @NO;

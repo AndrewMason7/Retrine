@@ -448,6 +448,7 @@ void SGRPlayerMusicIconsChanged(void);
 #define SGRKeyPlayerLandscape @"spotifyglass.redesign.player.landscape"
 #define SGRKeyLandscapeCinema SGRKeyPlayerLandscape @".cinema"
 #define SGRKeyLandscapeRight SGRKeyPlayerLandscape @".right"
+#define SGRKeyLandscapeInset SGRKeyPlayerLandscape @".inset"
 #define SGRKeyLandscapeClock SGRKeyPlayerLandscape @".clock"
 #define SGRKeyLandscapeProgress SGRKeyPlayerLandscape @".progress"
 #define SGRKeyLandscapeLyricsFirst SGRKeyPlayerLandscape @".lyricsFirst"

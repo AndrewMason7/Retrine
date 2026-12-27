@@ -70,6 +70,12 @@ static const CGFloat kFadeFrom = 0.55;
     _fade.endPoint = CGPointMake(right ? 0 : 1, 0.5);
 }
 
+- (void)setFramed:(BOOL)framed {
+    if (_framed == framed && (!framed || self.layer.shadowRadius == SGRPlayerCoverRadius())) return;
+    _framed = framed;
+    [self setNeedsLayout];
+}
+
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat radius = self.framed ? SGRPlayerCoverRadius() : 0;

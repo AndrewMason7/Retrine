@@ -3964,6 +3964,7 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.player.landscape.button1" = "Tlačítko 1";
 "settings.player.landscape.button2" = "Tlačítko 2";
 "settings.player.landscape.cinema" = "Kino";
+"settings.player.landscape.inset" = "Odsadit obal v zobrazení vedle sebe";
 "settings.player.landscape.clock" = "Zobrazit hodiny";
 "settings.player.landscape.first" = "Zobrazit text, když je k dispozici";
 "settings.player.landscape.layout" = "Rozložení";

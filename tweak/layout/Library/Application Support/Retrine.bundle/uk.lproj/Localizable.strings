@@ -3921,6 +3921,7 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.player.landscape.button1" = "Кнопка 1";
 "settings.player.landscape.button2" = "Кнопка 2";
 "settings.player.landscape.cinema" = "Кіно";
+"settings.player.landscape.inset" = "Відступи навколо обкладинки в режимі «Поруч»";
 "settings.player.landscape.clock" = "Показувати годинник";
 "settings.player.landscape.first" = "Показувати тексти, коли доступні";
 "settings.player.landscape.layout" = "Розташування";

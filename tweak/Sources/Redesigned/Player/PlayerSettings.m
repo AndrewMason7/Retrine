@@ -1488,6 +1488,7 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
                 @[SGL(@"settings.player.landscape.split", @"Side by side"), SGL(@"settings.player.landscape.cinema", @"Cinema")], 0),
             SGChoiceRow(SGL(@"settings.player.landscape.side", @"Artwork in side-by-side mode"), nil, SGRKeyLandscapeRight,
                 @[SGL(@"settings.player.landscape.left", @"Left"), SGL(@"settings.player.landscape.right", @"Right")], 0),
+            SGOptionRow(SGL(@"settings.player.landscape.inset", @"Inset artwork in side-by-side mode"), nil, SGRKeyLandscapeInset),
             SGOptionRow(SGL(@"settings.player.landscape.clock", @"Show clock"), nil, SGRKeyLandscapeClock),
             SGOptionRow(SGL(@"settings.player.landscape.progress", @"Playback progress"), nil, SGRKeyLandscapeProgress),
             SGOptionRow(SGL(@"settings.player.landscape.first", @"Show lyrics when available"), nil, SGRKeyLandscapeLyricsFirst),

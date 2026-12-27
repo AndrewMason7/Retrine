@@ -4024,6 +4024,7 @@
 "settings.player.landscape.side" = "Обложка в режиме двух столбцов";
 "settings.player.landscape.left" = "Слева";
 "settings.player.landscape.right" = "Справа";
+"settings.player.landscape.inset" = "Отступы вокруг обложки в режиме «В два столбца»";
 "settings.player.landscape.clock" = "Показывать часы";
 "settings.player.landscape.progress" = "Шкала воспроизведения";
 "settings.player.landscape.first" = "Показывать текст песни, если он доступен";

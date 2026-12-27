@@ -4020,6 +4020,7 @@
 "settings.player.landscape.side" = "并排模式下的封面位置";
 "settings.player.landscape.left" = "左侧";
 "settings.player.landscape.right" = "右侧";
+"settings.player.landscape.inset" = "并排模式下为封面留白";
 "settings.player.landscape.clock" = "显示时钟";
 "settings.player.landscape.progress" = "播放进度条";
 "settings.player.landscape.first" = "有歌词时优先显示";

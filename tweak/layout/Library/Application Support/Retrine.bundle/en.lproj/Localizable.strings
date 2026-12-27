@@ -4249,6 +4249,7 @@
 "settings.player.landscape.cinema" = "Cinema";
 "settings.player.landscape.clock" = "Show clock";
 "settings.player.landscape.first" = "Show lyrics when available";
+"settings.player.landscape.inset" = "Inset artwork in side-by-side mode";
 "settings.player.landscape.layout" = "Layout";
 "settings.player.landscape.left" = "Left";
 "settings.player.landscape.pause" = "Pause";

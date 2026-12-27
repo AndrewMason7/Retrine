@@ -3834,6 +3834,7 @@ Przeniesione z niego na stronę Premium, reklamy i prywatność: Ukryj reklamy (
 "settings.player.landscape.button1" = "Przycisk 1";
 "settings.player.landscape.button2" = "Przycisk 2";
 "settings.player.landscape.cinema" = "Kinowy";
+"settings.player.landscape.inset" = "Margines wokół okładki w widoku obok siebie";
 "settings.player.landscape.clock" = "Pokaż zegar";
 "settings.player.landscape.first" = "Pokazuj tekst, gdy jest dostępny";
 "settings.player.landscape.layout" = "Układ";
