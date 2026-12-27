@@ -4210,7 +4210,9 @@ Przeniesione z niego na stronę Premium, reklamy i prywatność: Ukryj reklamy (
 "settings.signing.mismatch.alert.title" = "Ekran blokady nie może otworzyć Spotify";
 "settings.signing.mismatch.subtitle" = "Dotknij, aby zobaczyć rozwiązanie";
 "settings.signing.mismatch.title" = "Ekran blokady nie może otworzyć Spotify";
-"settings.signing.signed_until.subtitle" = "O %@. Darmowe Apple ID podpisuje na 7 dni.";
+"settings.signing.signed_until.refreshed" = "Odnowiono";
+"settings.signing.signed_until.refreshed.subtitle" = "Profil osadzony w aplikacji nadal zawiera datę sprzed odnowienia. Sprawdź aktualną datę wygaśnięcia w SideStore lub AltStore.";
+"settings.signing.signed_until.subtitle" = "O %@. Po odnowieniu podpisu w SideStore lub AltStore ta data może się nie zmienić.";
 "settings.signing.signed_until.title" = "Podpis ważny do";
 "settings.sing.button.hint" = "Ścisza wokal";
 "settings.sing.button.lasterror_format" = "\n\nOstatnia próba nie powiodła się: %@";

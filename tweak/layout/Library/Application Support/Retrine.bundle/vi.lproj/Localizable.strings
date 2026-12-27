@@ -4280,7 +4280,9 @@
 "settings.signing.mismatch.alert.title" = "Màn hình khóa không thể mở Spotify";
 "settings.signing.mismatch.subtitle" = "Chạm để xem cách sửa";
 "settings.signing.mismatch.title" = "Màn hình khóa không thể mở Spotify";
-"settings.signing.signed_until.subtitle" = "Vào %@. Apple ID miễn phí chỉ ký được trong 7 ngày.";
+"settings.signing.signed_until.refreshed" = "Đã gia hạn";
+"settings.signing.signed_until.refreshed.subtitle" = "Hồ sơ nhúng vẫn hiển thị ngày hết hạn trước khi gia hạn. Hãy xem ngày hết hạn hiện tại trong SideStore hoặc AltStore.";
+"settings.signing.signed_until.subtitle" = "Vào %@. Ngày này có thể không thay đổi sau khi bạn gia hạn trong SideStore hoặc AltStore.";
 "settings.signing.signed_until.title" = "Đã ký đến";
 
 "settings.sing.button.hint" = "Giảm âm lượng giọng hát";

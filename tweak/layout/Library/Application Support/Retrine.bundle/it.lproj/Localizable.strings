@@ -4600,7 +4600,9 @@
 "settings.signing.mismatch.alert.title" = "La schermata di blocco non può aprire Spotify";
 "settings.signing.mismatch.subtitle" = "Tocca per risolvere";
 "settings.signing.mismatch.title" = "La schermata di blocco non può aprire Spotify";
-"settings.signing.signed_until.subtitle" = "Alle %@. Un Apple ID gratuito firma per 7 giorni.";
+"settings.signing.signed_until.refreshed" = "Rinnovato";
+"settings.signing.signed_until.refreshed.subtitle" = "Il profilo incorporato mostra ancora la data precedente al rinnovo. Controlla la scadenza attuale in SideStore o AltStore.";
+"settings.signing.signed_until.subtitle" = "Alle %@. Dopo il rinnovo in SideStore o AltStore, questa data potrebbe non aggiornarsi.";
 "settings.signing.signed_until.title" = "Firmato fino al";
 
 "settings.sing.button.hint" = "Abbassa la voce";

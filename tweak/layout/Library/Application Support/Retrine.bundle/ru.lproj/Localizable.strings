@@ -4362,7 +4362,9 @@
 "settings.signing.mismatch.alert.title" = "Экран блокировки не может открыть Spotify";
 "settings.signing.mismatch.subtitle" = "Нажмите, чтобы исправить";
 "settings.signing.mismatch.title" = "Экран блокировки не может открыть Spotify";
-"settings.signing.signed_until.subtitle" = "До %@. Бесплатный Apple ID подписывает на 7 дней.";
+"settings.signing.signed_until.refreshed" = "Продлена";
+"settings.signing.signed_until.refreshed.subtitle" = "Во встроенном профиле осталась дата до продления подписи. Проверьте текущий срок действия в SideStore или AltStore.";
+"settings.signing.signed_until.subtitle" = "До %@. После продления подписи в SideStore или AltStore эта дата может не измениться.";
 "settings.signing.signed_until.title" = "Подпись действует";
 
 "settings.sing.button.hint" = "Приглушает вокал";

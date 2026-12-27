@@ -4358,7 +4358,9 @@
 "settings.signing.mismatch.alert.title" = "锁屏无法打开 Spotify";
 "settings.signing.mismatch.subtitle" = "点按以修复";
 "settings.signing.mismatch.title" = "锁屏无法打开 Spotify";
-"settings.signing.signed_until.subtitle" = "截至 %@。免费 Apple ID 签名有效期为 7 天。";
+"settings.signing.signed_until.refreshed" = "已刷新";
+"settings.signing.signed_until.refreshed.subtitle" = "内嵌描述文件仍显示刷新前的到期日期。请在 SideStore 或 AltStore 中查看当前到期日期。";
+"settings.signing.signed_until.subtitle" = "截至 %@。在 SideStore 或 AltStore 中刷新后，此日期可能不会更新。";
 "settings.signing.signed_until.title" = "签名有效期至";
 
 "settings.sing.button.hint" = "降低人声";

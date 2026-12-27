@@ -4346,7 +4346,9 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.signing.mismatch.alert.title" = "Zamykací obrazovka nemůže otevřít Spotify";
 "settings.signing.mismatch.subtitle" = "Klepnutím zobrazíš řešení";
 "settings.signing.mismatch.title" = "Zamykací obrazovka nemůže otevřít Spotify";
-"settings.signing.signed_until.subtitle" = "Čas vypršení: %@. S bezplatným Apple ID platí podpis 7 dní.";
+"settings.signing.signed_until.refreshed" = "Obnoveno";
+"settings.signing.signed_until.refreshed.subtitle" = "Ve vloženém profilu je stále datum před obnovením. Aktuální platnost najdete v aplikaci SideStore nebo AltStore.";
+"settings.signing.signed_until.subtitle" = "Čas vypršení: %@. Po obnovení v aplikaci SideStore nebo AltStore se toto datum nemusí změnit.";
 "settings.signing.signed_until.title" = "Podepsáno do";
 
 "settings.sing.button.hint" = "Ztiší vokály";

@@ -4296,7 +4296,9 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.signing.mismatch.alert.title" = "Екран блокування не може відкрити Spotify";
 "settings.signing.mismatch.subtitle" = "Торкніться, щоб дізнатися виправлення";
 "settings.signing.mismatch.title" = "Екран блокування не може відкрити Spotify";
-"settings.signing.signed_until.subtitle" = "До %@. Безкоштовний Apple ID підписує на 7 днів.";
+"settings.signing.signed_until.refreshed" = "Продовжено";
+"settings.signing.signed_until.refreshed.subtitle" = "У вбудованому профілі залишилася дата до продовження дії підпису. Перевірте поточний термін дії в SideStore або AltStore.";
+"settings.signing.signed_until.subtitle" = "До %@. Після продовження дії підпису в SideStore або AltStore ця дата може не змінитися.";
 "settings.signing.signed_until.title" = "Підписано до";
 "settings.sing.button.hint" = "Приглушує вокал";
 "settings.sing.button.lasterror_format" = "\nОстання спроба не вдалася: %@";

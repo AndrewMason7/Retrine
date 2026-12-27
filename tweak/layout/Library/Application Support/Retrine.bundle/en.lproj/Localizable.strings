@@ -4637,7 +4637,9 @@
 "settings.signing.mismatch.alert.title" = "The lock screen cannot open Spotify";
 "settings.signing.mismatch.subtitle" = "Tap for the fix";
 "settings.signing.mismatch.title" = "The lock screen cannot open Spotify";
-"settings.signing.signed_until.subtitle" = "At %@. A free Apple ID signs for 7 days.";
+"settings.signing.signed_until.refreshed" = "Refreshed";
+"settings.signing.signed_until.refreshed.subtitle" = "The embedded profile still shows the date from before the refresh. Check SideStore or AltStore for the current expiry.";
+"settings.signing.signed_until.subtitle" = "At %@. Refreshing in SideStore or AltStore may not update this date.";
 "settings.signing.signed_until.title" = "Signed until";
 
 "settings.sing.button.hint" = "Turns the vocals down";

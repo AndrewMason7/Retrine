@@ -4358,7 +4358,9 @@ Portado de él, en la página Premium, anuncios y privacidad: Ocultar anuncios (
 "settings.signing.mismatch.alert.title" = "La pantalla de bloqueo no puede abrir Spotify";
 "settings.signing.mismatch.subtitle" = "Toca para ver la solución";
 "settings.signing.mismatch.title" = "La pantalla de bloqueo no puede abrir Spotify";
-"settings.signing.signed_until.subtitle" = "A las %@. Un Apple ID gratuito firma por 7 días.";
+"settings.signing.signed_until.refreshed" = "Renovado";
+"settings.signing.signed_until.refreshed.subtitle" = "El perfil integrado aún muestra la fecha anterior a la renovación. Consulta la fecha de caducidad actual en SideStore o AltStore.";
+"settings.signing.signed_until.subtitle" = "A las %@. Es posible que esta fecha no cambie al renovar la firma en SideStore o AltStore.";
 "settings.signing.signed_until.title" = "Firmado hasta";
 
 "settings.sing.button.hint" = "Reduce la voz";
