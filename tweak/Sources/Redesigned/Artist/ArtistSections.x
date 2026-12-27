@@ -1331,6 +1331,14 @@ static UICollectionViewLayoutAttributes *dropCell(UICollectionViewCell *cell, UI
     if (row) measureRelease(list, cell, row, result);
     UIView *content = cell.contentView.subviews.firstObject ?: cell.contentView;
     SGRArtistCell kind = kindOf(content, result.size.height);
+    if (kind == SGRArtistCellAbout && owner) {
+        NSMutableArray<NSString *> *lines = [NSMutableArray array];
+        SGForEachView(content, ^(UIView *part) {
+            if ([part isKindOfClass:UILabel.class] && ((UILabel *)part).text.length) [lines addObject:((UILabel *)part).text];
+            else if ([part isKindOfClass:UITextView.class] && ((UITextView *)part).text.length) [lines addObject:((UITextView *)part).text];
+        });
+        if (lines.count) SGRArtistSupplyBiography(owner, [lines componentsJoinedByString:@"\n"]);
+    }
     if (kind == SGRArtistCellLiked) {
         UIView *likedRow = itemIdentifier(content, @"Components.UI.LikedSongs.Row");
         if (likedRow) captureLikedSnapshot(cell, likedRow);

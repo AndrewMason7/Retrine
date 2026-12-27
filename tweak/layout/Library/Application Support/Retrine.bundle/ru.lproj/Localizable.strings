@@ -6101,3 +6101,13 @@
 "settings.taps.swipe_side" = "Смахнуть в сторону";
 "settings.taps.swipe_side.footer" = "Доступно на вкладках. Смахивание мини-плеера в сторону переключает треки.";
 "settings.taps.swipe_up" = "Смахнуть вверх";
+"album.countdown.days" = "Д-%ld";
+"artist.ai.badge" = "ИИ";
+"artist.ai.mark" = "Отметить как ИИ-исполнителя";
+"artist.ai.unmark" = "Снять отметку ИИ-исполнителя";
+"following.hide" = "Скрыть из «Подписок»";
+"settings.artist.ai_badge.subtitle" = "Использует значок Spotify или биографию исполнителя. Удерживайте имя или логотип, чтобы изменить метку.";
+"settings.artist.ai_badge.title" = "Значок ИИ-исполнителя";
+"settings.artist.releases.only.subtitle" = "Пропускать подкасты, промоматериалы, сборники и релизы, скрытые на страницах исполнителей.";
+"settings.artist.releases.only.title" = "Скрывать не релизы в «Подписках»";
+"settings.localfiles.import.open" = "Открыть «Локальные файлы»";

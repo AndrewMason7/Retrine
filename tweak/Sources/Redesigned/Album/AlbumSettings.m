@@ -12,6 +12,7 @@
 #import "Redesigned/Kit/SGRMiniatures.h"
 #import "Redesigned/Kit/SGRRestingCovers.h"
 #import "Redesigned/Artist/ArtistLogoEffect.h"
+#import "Redesigned/Artist/ArtistDiscography.h"
 #import "Album.h"
 #import "AlbumNotes.h"
 #import "SGRCoverBeside.h"
@@ -195,6 +196,10 @@ UIViewController *SGRAlbumSettingsPage(void) {
     names[SGRKeyAlbumNotesPlace] = notes.title;
     names[SGRKeyAlbumDisc] = disc.title;
     names[SGRKeyAlbumPlayCountsPlace] = plays.title;
+    SGModRow *countdown = SGSwitchRow(SGL(@"settings.album.countdown", @"Countdown to album release"), nil, SGRKeyAlbumCountdown);
+    countdown.changed = ^(BOOL on) {
+        [NSNotificationCenter.defaultCenter postNotificationName:SGRReleasePresentationDidChange object:nil];
+    };
 
     return SGRPagePreviewPage(SGL(@"settings.album.title", @"Albums"), albumPreview(names), SGRestartNote, @[
         SGSection(SGL(@"settings.album.cover.header", @"Cover"), @[style, cover, drawn(SGAppliesAtOnce(disc), SGRMiniatureDiscCover),
@@ -203,7 +208,7 @@ UIViewController *SGRAlbumSettingsPage(void) {
                                              @"Picks the page colour from the cover and keeps it sharp under the title.")),
         SGSection(nil, @[SGAppliesAtOnce(artistPicture), SGAppliesAtOnce(logoEffect),
             SGAppliesAtOnce(SGOptionRow(SGL(@"settings.album.download_menu", @"Move Download to the ⋯ menu"), nil, SGKeyAlbumDownloadMenu)),
-            SGAppliesAtOnce(SGSwitchRow(SGL(@"settings.album.countdown", @"Countdown to album release"), nil, SGRKeyAlbumCountdown)),
+            SGAppliesAtOnce(countdown),
             SGAppliesAtOnce(SGOptionRow(SGL(@"settings.album.compact_metadata", @"Compact album metadata"), nil, SGRKeyAlbumCompactMetadata))]),
         SGSection(SGL(@"settings.album.details.header", @"Page details"), @[
             SGAppliesAtOnce(SGShownRow(SGL(@"settings.album.hide.type.title", @"Album type"),

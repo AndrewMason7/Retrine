@@ -130,5 +130,6 @@ NSString *SGRArtistURI(UIView *page, NSString *moreIdentifier);
 // ArtistHeader.x. The artist of the page `page` (an SGRArtistPageOf), by SGRArtistURI from its header's ⋯, and the
 // name the header shows in `name` when asked; nil until the header has laid out on this page.
 NSString *SGRArtistPageArtist(UIView *page, NSString **name);
+void SGRArtistSupplyBiography(UIView *page, NSString *biography);
 // Posted, with the page as the object, when the header's pass finds SGRArtistPageArtist's answer changed, from nil too.
 #define SGRArtistPageArtistDidChange @"SGRArtistPageArtistDidChange"

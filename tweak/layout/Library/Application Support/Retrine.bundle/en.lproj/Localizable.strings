@@ -1,5 +1,6 @@
 /* Retrine's English, written by scripts/check-strings.py --sync from SGL(...) and SAPL(...) source calls. Historical license and Pixie lookup keys remain stable. */
 
+"album.countdown.days" = "D-%ld";
 "album.countdown.released" = "Released";
 "album.countdown.time" = "%ldd · %02ldh · %02ldm · %02lds";
 
@@ -21,6 +22,10 @@
 "album.search.like" = "Add to Liked Songs";
 "album.search.menu_failed" = "Can’t open track options. Try ⋯ next to the track on the album.";
 "album.search.order" = "Track order";
+
+"artist.ai.badge" = "AI";
+"artist.ai.mark" = "Mark as AI artist";
+"artist.ai.unmark" = "Unmark as AI artist";
 
 "bulk.all_saved" = "All songs already have a saved translation in this language.";
 
@@ -365,6 +370,8 @@
 "folderphoto.replace" = "Replace photo";
 
 "folderphoto.title" = "Folder photo";
+
+"following.hide" = "Hide from Following";
 
 "home.welcome.afternoon" = "Good afternoon";
 "home.welcome.back" = "Welcome back";
@@ -988,6 +995,8 @@
 "settings.artist.accent_play.title" = "Accent Play button";
 "settings.artist.adaptive_photo.subtitle" = "Picks the page colour from the photo, leaving faces out";
 "settings.artist.adaptive_photo.title" = "Picture-aware photo";
+"settings.artist.ai_badge.subtitle" = "Use Spotify’s badge or the artist’s bio. Touch and hold the name or logo to change the label.";
+"settings.artist.ai_badge.title" = "AI artist badge";
 "settings.artist.apple_music.header" = "Apple Music";
 "settings.artist.apple_music.note" = "Only the artist's name is sent to Apple Music.";
 "settings.artist.apple_photo.title" = "Apple Music artist photo";
@@ -1143,6 +1152,8 @@
 "settings.artist.releases.header" = "Releases";
 "settings.artist.releases.latest" = "Latest releases";
 "settings.artist.releases.layout" = "Releases list layout";
+"settings.artist.releases.only.subtitle" = "Skip podcasts, promotions, compilations and releases hidden on artist pages.";
+"settings.artist.releases.only.title" = "Hide non-releases in Following";
 "settings.artist.releases.selecting" = "Compact when selecting";
 "settings.artist.share_in_header.title" = "Share button in the header";
 "settings.artist.spotify_own.header" = "Spotify's own";
@@ -2697,6 +2708,7 @@
 "settings.localfiles.import.failed.message" = "These files could not be copied:\n%@";
 "settings.localfiles.import.failed.title" = "Could not import";
 "settings.localfiles.import.footer" = "Imported files show in Spotify's Local Files once its setting for showing audio files from this device is on, in Spotify's settings. A file with a name already in use gets a number after it.";
+"settings.localfiles.import.open" = "Open Local Files";
 "settings.localfiles.import.subtitle" = "Copied from Files, never moved";
 "settings.localfiles.import.title" = "Import audio files";
 "settings.localfiles.imported.empty" = "No imported files";

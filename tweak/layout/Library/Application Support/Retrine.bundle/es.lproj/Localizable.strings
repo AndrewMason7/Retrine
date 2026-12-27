@@ -6096,3 +6096,13 @@ Portado de él, en la página Premium, anuncios y privacidad: Ocultar anuncios (
 "settings.taps.swipe_side" = "Deslizar hacia los lados";
 "settings.taps.swipe_side.footer" = "Disponible en las pestañas. Deslizar el minirreproductor hacia los lados cambia de pista.";
 "settings.taps.swipe_up" = "Deslizar hacia arriba";
+"album.countdown.days" = "D-%ld";
+"artist.ai.badge" = "IA";
+"artist.ai.mark" = "Marcar como artista de IA";
+"artist.ai.unmark" = "Quitar marca de artista de IA";
+"following.hide" = "Ocultar de Siguiendo";
+"settings.artist.ai_badge.subtitle" = "Usa la insignia de Spotify o la biografía del artista. Mantén pulsado el nombre o el logotipo para cambiar la etiqueta.";
+"settings.artist.ai_badge.title" = "Insignia de artista de IA";
+"settings.artist.releases.only.subtitle" = "Omite podcasts, promociones, recopilatorios y lanzamientos ocultos en perfiles de artistas.";
+"settings.artist.releases.only.title" = "Ocultar lo que no sea lanzamiento en Siguiendo";
+"settings.localfiles.import.open" = "Abrir Archivos locales";

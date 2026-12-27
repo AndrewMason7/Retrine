@@ -5931,3 +5931,13 @@ Przeniesione z niego na stronę Premium, reklamy i prywatność: Ukryj reklamy (
 "settings.taps.swipe_side" = "Przesuń w bok";
 "settings.taps.swipe_side.footer" = "Dostępne na kartach. Przesunięcie miniodtwarzacza w bok przełącza utwory.";
 "settings.taps.swipe_up" = "Przesuń w górę";
+"album.countdown.days" = "D-%ld";
+"artist.ai.badge" = "AI";
+"artist.ai.mark" = "Oznacz jako wykonawcę AI";
+"artist.ai.unmark" = "Usuń oznaczenie wykonawcy AI";
+"following.hide" = "Ukryj z Obserwowanych";
+"settings.artist.ai_badge.subtitle" = "Korzysta z plakietki Spotify lub biografii wykonawcy. Przytrzymaj nazwę lub logo, aby zmienić etykietę.";
+"settings.artist.ai_badge.title" = "Plakietka wykonawcy AI";
+"settings.artist.releases.only.subtitle" = "Pomija podcasty, promocje, kompilacje oraz wydania ukryte na stronach wykonawców.";
+"settings.artist.releases.only.title" = "Ukryj treści niebędące wydaniami w Obserwowanych";
+"settings.localfiles.import.open" = "Otwórz Pliki lokalne";

@@ -484,6 +484,30 @@ static void checkHiddenReleaseBackups(NSUserDefaults *store, NSString *suite) {
     [store setPersistentDomain:local forName:suite];
     importSettings(@{SGKeySponsorBlock: @YES}, store, local);
     HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:@{SGKeySponsorBlock: @YES}]);
+    NSDictionary *retrine = @{SGRKeyFollowingHideNonReleases: @YES,
+                              SGRKeyFollowingHiddenReleases: @{album: @[@"Live Killers", @"Queen"]},
+                              SGKeyArtistAIBadge: @NO,
+                              SGKeyArtistAIOverrides: @{artist: @YES}};
+    NSDictionary *retrineExported = exportSettings(retrine);
+    HARNESS_CHECK([retrineExported isEqual:retrine]);
+    NSData *retrineDoc = [NSJSONSerialization dataWithJSONObject:@{@"settings": retrineExported} options:0 error:nil];
+    [store removePersistentDomainForName:suite];
+    importSettings([NSJSONSerialization JSONObjectWithData:retrineDoc options:0 error:nil][@"settings"], store, @{});
+    HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:retrine]);
+    for (NSDictionary *bad in @[@{SGRKeyFollowingHideNonReleases: @2},
+                                @{SGRKeyFollowingHiddenReleases: @{artist: @[@"Live Killers", @"Queen"]}},
+                                @{SGRKeyFollowingHiddenReleases: @{album: @[@"Only Title"]}},
+                                @{SGKeyArtistAIBadge: @"yes"},
+                                @{SGKeyArtistAIOverrides: @{album: @YES}},
+                                @{SGKeyArtistAIOverrides: @{artist: @1}}]) {
+        NSString *badKey = bad.allKeys.firstObject;
+        NSMutableDictionary *incoming = [bad mutableCopy];
+        incoming[SGKeySponsorBlock] = @YES;
+        [store setPersistentDomain:retrine forName:suite];
+        importSettings(incoming, store, retrine);
+        HARNESS_CHECK([[store objectForKey:badKey] isEqual:retrine[badKey]] && [[store objectForKey:SGKeySponsorBlock] isEqual:@YES]);
+        HARNESS_CHECK(!exportSettings(bad)[badKey]);
+    }
     [store removePersistentDomainForName:suite];
     puts("backup: hidden releases round-trip; a malformed list is skipped alone");
 }

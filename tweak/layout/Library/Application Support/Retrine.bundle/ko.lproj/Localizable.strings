@@ -6023,3 +6023,13 @@ Premium, 광고 및 개인정보 페이지에서 포팅된 기능: 광고 숨기
 "settings.taps.swipe_side" = "옆으로 스와이프";
 "settings.taps.swipe_side.footer" = "탭에서 사용할 수 있습니다. 미니 플레이어를 옆으로 스와이프하면 트랙이 전환됩니다.";
 "settings.taps.swipe_up" = "위로 스와이프";
+"album.countdown.days" = "D-%ld";
+"artist.ai.badge" = "AI";
+"artist.ai.mark" = "AI 아티스트로 표시";
+"artist.ai.unmark" = "AI 아티스트 표시 해제";
+"following.hide" = "팔로잉에서 숨기기";
+"settings.artist.ai_badge.subtitle" = "Spotify 배지나 아티스트 소개글을 바탕으로 표시합니다. 이름이나 로고를 길게 눌러 표시를 바꿀 수 있습니다.";
+"settings.artist.ai_badge.title" = "AI 아티스트 배지";
+"settings.artist.releases.only.subtitle" = "팟캐스트, 프로모션, 컴필레이션 및 아티스트 페이지에서 숨긴 릴리스를 건너뜁니다.";
+"settings.artist.releases.only.title" = "팔로잉에서 비발매 항목 숨기기";
+"settings.localfiles.import.open" = "로컬 파일 열기";

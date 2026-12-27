@@ -6194,3 +6194,13 @@
 "settings.taps.swipe_side" = "Scorri di lato";
 "settings.taps.swipe_side.footer" = "Disponibile sulle schede. Scorrere di lato sul mini player cambia brano.";
 "settings.taps.swipe_up" = "Scorri verso l'alto";
+"album.countdown.days" = "D-%ld";
+"artist.ai.badge" = "IA";
+"artist.ai.mark" = "Contrassegna come artista IA";
+"artist.ai.unmark" = "Rimuovi contrassegno artista IA";
+"following.hide" = "Nascondi da Seguiti";
+"settings.artist.ai_badge.subtitle" = "Usa il badge di Spotify o la biografia dell'artista. Tieni premuto il nome o il logo per cambiare l'etichetta.";
+"settings.artist.ai_badge.title" = "Badge artista IA";
+"settings.artist.releases.only.subtitle" = "Salta podcast, promozioni, raccolte e uscite nascoste sulle pagine degli artisti.";
+"settings.artist.releases.only.title" = "Nascondi elementi non musicali in Seguiti";
+"settings.localfiles.import.open" = "Apri File locali";

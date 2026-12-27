@@ -58,6 +58,7 @@
 #import "Redesigned/Player/PlayerLyricLine.h"
 #import "Redesigned/Podcast/Podcast.h"
 #import "Redesigned/Artist/ArtistHiddenReleases.h"
+#import "Shared/ArtistProfile/SGArtistAIBadge.h"
 #import "Redesigned/Artist/ArtistDiscography.h"
 #import "Redesigned/Artist/ArtistReleaseOverrides.h"
 #import "Redesigned/Home/SGRPageAmbient.h"
@@ -84,9 +85,14 @@
 #import "Shared/Player/SpeedPitchSongs.h"
 #import "Shared/LyricsSources/LyricsSources.h"
 
+static BOOL isRetrineSetting(NSString *key) {
+    return [key isEqual:SGRKeyFollowingHideNonReleases] || [key isEqual:SGRKeyFollowingHiddenReleases] ||
+        [key isEqual:SGKeyArtistAIBadge] || [key isEqual:SGKeyArtistAIOverrides];
+}
+
 // Install-local state must survive replacement as well as stay out of the exported document.
 static BOOL isSetting(NSString *key) {
-    if (![key hasPrefix:@"spotifyglass."]) return NO;
+    if (![key hasPrefix:@"spotifyglass."] && !isRetrineSetting(key)) return NO;
     if ([key isEqual:SGKeyTrimSilenceSaved] || [key isEqual:@"spotifyglass.home.savedWithoutPreviews"] ||
         [key isEqual:@"spotifyglass.redesign.home.savedWithoutPreviews"] || [key isEqual:@"spotifyglass.redesign.player.menuRows.glyphs"] ||
         [key isEqual:SGRKeyHomeShelvesSeen] || [key isEqual:SGRKeyLibrarySavedFilter] || [key isEqual:SGKeyLastTrack] ||
@@ -336,7 +342,9 @@ static Class settingClass(NSString *key, NSDictionary *registered) {
         [key isEqual:SGKeyVitrineDJLearns] || [key isEqual:SGKeyVitrineDJSuggestions] || [key isEqual:SGKeyVitrineDJDailyLimit] ||
         [key isEqual:SGKeyVitrineDJMatch] || [key isEqual:SGKeyVitrineDJMatchFile]) return NSNumber.class;
     if ([key isEqual:SGKeyVitrineDJRequests] || [key isEqual:SGKeyVitrineDJWords] || [key isEqual:SGKeyVitrineDJPhoneVoice]) return NSString.class;
-    if ([key isEqual:SGKeyLegacyGlass] || [key isEqual:SGRKeyPodcast]) return NSNumber.class;
+    if ([key isEqual:SGKeyLegacyGlass] || [key isEqual:SGRKeyPodcast] ||
+        [key isEqual:SGRKeyFollowingHideNonReleases] || [key isEqual:SGKeyArtistAIBadge]) return NSNumber.class;
+    if ([key isEqual:SGRKeyFollowingHiddenReleases] || [key isEqual:SGKeyArtistAIOverrides]) return NSDictionary.class;
     if (![key hasPrefix:@"spotifyglass."]) return Nil;
     NSString *name = [key substringFromIndex:@"spotifyglass.".length];
     static NSSet *numbers, *strings, *stringLists, *numberLists;
@@ -578,7 +586,8 @@ static BOOL importable(NSString *key, id value, NSDictionary *registered) {
         [key isEqual:SGRKeySearchHideArtists] || [key isEqual:SGRKeySearchHideAlbums] ||
         [key isEqual:SGRKeySearchHidePlaylists] || [key isEqual:SGRKeySearchHidePodcasts] ||
         [key isEqual:SGRKeySearchHideAudiobooks] || [key isEqual:SGRKeySearchHideProfiles] ||
-        [key isEqual:SGRKeySearchHideGenres] || [key isEqual:SGRKeySearchHideCards])
+        [key isEqual:SGRKeySearchHideGenres] || [key isEqual:SGRKeySearchHideCards] ||
+        [key isEqual:SGRKeyFollowingHideNonReleases] || [key isEqual:SGKeyArtistAIBadge])
         return [value isEqual:@0] || [value isEqual:@1];
     Class kind = settingClass(key, registered);
     if (!kind || ![value isKindOfClass:kind]) return NO;
@@ -657,6 +666,10 @@ static BOOL importable(NSString *key, id value, NSDictionary *registered) {
         if (!SGRArtistReleaseOverridesValid(value)) return NO;
     } else if ([key isEqual:SGRKeyArtistHiddenReleases]) {
         if (!SGRArtistHiddenReleasesValid(value)) return NO;
+    } else if ([key isEqual:SGRKeyFollowingHiddenReleases]) {
+        if (!SGRFollowingHiddenReleasesValid(value)) return NO;
+    } else if ([key isEqual:SGKeyArtistAIOverrides]) {
+        if (!SGArtistAIOverridesValid(value)) return NO;
     } else if ([key hasSuffix:@".navbar.layout"] || [key isEqual:@"spotifyglass.redesign.navbar.apart"]) {
         if (!listOf(value, NSDictionary.class)) return NO;
         for (NSDictionary *tab in value) {

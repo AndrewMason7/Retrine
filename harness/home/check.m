@@ -244,6 +244,15 @@ static void check(UIWindow *window) {
         [list addSubview:reuse];
         HARNESS_CHECK([reuse preferredLayoutAttributesFittingAttributes:fit].size.height == 84);
         HARNESS_CHECK(!reuse.contentView.hidden && !reuse.accessibilityElementsHidden && !reuse.clipsToBounds);
+        element.accessibilityIdentifier = @"Components.UI.PodcastEpisodeCard";
+        SGSetEnabled(SGRKeyFollowingHideNonReleases, YES);
+        HARNESS_CHECK([reuse preferredLayoutAttributesFittingAttributes:fit].size.height == 0);
+        [reuse setNeedsLayout]; [reuse layoutIfNeeded];
+        HARNESS_CHECK(reuse.contentView.hidden && reuse.accessibilityElementsHidden);
+        [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyFollowingHideNonReleases];
+        SGPrefsChanged();
+        HARNESS_CHECK([reuse preferredLayoutAttributesFittingAttributes:fit].size.height == 84 && !reuse.contentView.hidden);
+        element.accessibilityIdentifier = nil;
         [reuse prepareForReuse];
         [inactive addSubview:reuse];
         HARNESS_CHECK([reuse preferredLayoutAttributesFittingAttributes:fit].size.height == 0);

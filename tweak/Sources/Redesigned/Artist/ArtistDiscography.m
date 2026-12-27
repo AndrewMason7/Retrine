@@ -45,12 +45,8 @@ static NSString *originArtist(UIView *page, NSString **name) {
 @property (nonatomic, strong) SGLocalMusicGroup *local;
 @property (nonatomic, copy) NSString *year, *searchText, *editURI;
 @property (nonatomic) ReleaseKind shelf;
-- (BOOL)hiddenBy:(NSSet *)hidden;
 @end
 @implementation SGRDiscRecord
-- (BOOL)hiddenBy:(NSSet *)hidden {
-    return [hidden containsObject:self.uri] || (self.editions && [hidden intersectsSet:self.editions]);
-}
 @end
 
 static NSString *localTitle(NSString *name) {

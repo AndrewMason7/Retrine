@@ -6096,3 +6096,13 @@
 "settings.taps.swipe_side" = "向侧轻扫";
 "settings.taps.swipe_side.footer" = "在标签页上可用。向侧轻扫迷你播放器可切换曲目。";
 "settings.taps.swipe_up" = "向上轻扫";
+"album.countdown.days" = "还有 %ld 天";
+"artist.ai.badge" = "AI";
+"artist.ai.mark" = "标记为 AI 艺人";
+"artist.ai.unmark" = "取消 AI 艺人标记";
+"following.hide" = "从「正在关注」中隐藏";
+"settings.artist.ai_badge.subtitle" = "根据 Spotify 徽章或艺人简介判断。长按名称或标志可更改标签。";
+"settings.artist.ai_badge.title" = "AI 艺人徽章";
+"settings.artist.releases.only.subtitle" = "跳过播客、推广内容、合辑以及在艺人页面上隐藏的发行作品。";
+"settings.artist.releases.only.title" = "在「正在关注」中隐藏非发行项目";
+"settings.localfiles.import.open" = "打开本地文件";

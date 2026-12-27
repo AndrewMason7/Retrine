@@ -6018,3 +6018,13 @@
 "settings.taps.swipe_side" = "Vuốt sang ngang";
 "settings.taps.swipe_side.footer" = "Khả dụng trên các tab. Vuốt trình phát thu gọn sang ngang để chuyển bài.";
 "settings.taps.swipe_up" = "Vuốt lên";
+"album.countdown.days" = "Còn %ld ngày";
+"artist.ai.badge" = "AI";
+"artist.ai.mark" = "Đánh dấu là nghệ sĩ AI";
+"artist.ai.unmark" = "Bỏ đánh dấu nghệ sĩ AI";
+"following.hide" = "Ẩn khỏi Đang theo dõi";
+"settings.artist.ai_badge.subtitle" = "Dùng huy hiệu của Spotify hoặc tiểu sử nghệ sĩ. Nhấn giữ tên hoặc logo để đổi nhãn.";
+"settings.artist.ai_badge.title" = "Huy hiệu nghệ sĩ AI";
+"settings.artist.releases.only.subtitle" = "Bỏ qua podcast, quảng bá, tuyển tập và các bản phát hành đã ẩn trên trang nghệ sĩ.";
+"settings.artist.releases.only.title" = "Ẩn mục không phải bản phát hành trong Đang theo dõi";
+"settings.localfiles.import.open" = "Mở Tệp cục bộ";

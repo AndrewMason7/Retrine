@@ -36,6 +36,7 @@
 #import "Shared/ArtistProfile/SGArtistProfileMenu.h"
 static char kBoundHeroKey;
 #ifndef SG_ARTIST_HEADER_ARTWORK_TEST
+#import "Shared/ArtistProfile/SGArtistAIBadge.h"
 #import <objc/runtime.h>
 #import "Core/SGCore.h"
 #import "Redesigned/Kit/SGRKit.h"
@@ -105,6 +106,7 @@ static char kPageHeaderKey, kBarFootKey;
 @interface SGRArtistHeaderReference : NSObject
 @property (nonatomic, weak) UIView *header;
 @property (nonatomic, copy) NSString *artist;   // what the last pass found, for SGRArtistPageArtistDidChange
+@property (nonatomic) BOOL disclosed;
 @end
 @implementation SGRArtistHeaderReference @end
 
@@ -956,6 +958,32 @@ NSString *SGRArtistPageArtist(UIView *page, NSString **name) {
     return SGRArtistURI(page, more.accessibilityIdentifier);
 }
 
+void SGRArtistSupplyBiography(UIView *page, NSString *biography) {
+    SGRArtistHeaderReference *reference = objc_getAssociatedObject(page, &kPageHeaderKey);
+    if (![reference.artist isEqual:SGRArtistPageArtist(page, NULL)]) return;
+    BOOL disclosed = SGArtistAIDisclosed(biography);
+    if (disclosed == reference.disclosed) return;
+    reference.disclosed = disclosed;
+    [reference.header setNeedsLayout];
+}
+
+static UIMenu *artistTitleMenu(UIView *page, SGRHeaderInfo *info) {
+    NSString *uri = SGRArtistPageArtist(page, NULL);
+    if (!uri || !info.chooseLogo) return nil;
+    UIAction *logo = [UIAction actionWithTitle:SGL(@"settings.artist.logo.choose", @"Choose Logo")
+        image:[UIImage systemImageNamed:@"photo"] identifier:nil handler:^(UIAction *action) {
+            if ([uri isEqual:SGRArtistPageArtist(page, NULL)] && info.chooseLogo) info.chooseLogo();
+        }];
+    BOOL marked = info.showsArtistAI;
+    NSString *title = marked ? SGL(@"artist.ai.unmark", @"Unmark as AI artist") : SGL(@"artist.ai.mark", @"Mark as AI artist");
+    UIAction *toggle = [UIAction actionWithTitle:title image:[UIImage systemImageNamed:@"sparkles"] identifier:nil handler:^(UIAction *action) {
+        if (![uri isEqual:SGRArtistPageArtist(page, NULL)]) return;
+        SGArtistSetAIOverride(uri, !marked);
+        [NSNotificationCenter.defaultCenter postNotificationName:SGRArtistLookDidChange object:nil];
+    }];
+    return [UIMenu menuWithChildren:@[logo, toggle]];
+}
+
 // `full` NO is the header's own pass: a step of the collapse (its height changed, its width did not) then only
 // moves and fades, unless the name or the listeners changed; any other pass and the row's take everything again.
 static void applyHeader(UIView *header, BOOL full) {
@@ -1075,6 +1103,7 @@ static void applyHeader(UIView *header, BOOL full) {
     SGRArtistLogoEffectApply(info);
     if (pageArtist != reference.artist && ![pageArtist isEqual:reference.artist]) {
         reference.artist = pageArtist;
+        reference.disclosed = NO;
         full = YES;
         [NSNotificationCenter.defaultCenter postNotificationName:SGRArtistPageArtistDidChange object:page];
     }
@@ -1084,6 +1113,17 @@ static void applyHeader(UIView *header, BOOL full) {
     // Until the buttons' row is found and watched, every pass looks for it: it can arrive after the last full one.
     full |= !info.rowFound;
     if (full) {
+        BOOL enabled = SGEnabled(SGKeyArtistAIBadge);
+        BOOL nativeBadge = enabled && SGFirstView(header, ^BOOL(UIView *part) {
+            return SGArtistAINativeMarker(part.accessibilityIdentifier) || SGArtistAINativeMarker(part.accessibilityLabel);
+        }) != nil;
+        info.showsArtistAI = enabled && SGArtistIsAI(pageArtist, [NSUserDefaults.standardUserDefaults dictionaryForKey:SGKeyArtistAIOverrides],
+            nativeBadge, reference.disclosed);
+        if (enabled && info.chooseLogo && !info.titleMenu) {
+            __weak UIView *weakHeader = header;
+            __weak SGRHeaderInfo *weakInfo = info;
+            info.titleMenu = ^{ return artistTitleMenu(SGRArtistPageOf(weakHeader), weakInfo); };
+        } else if (info.titleMenu && (!enabled || !info.chooseLogo)) info.titleMenu = nil;
         info.handedPlayColor = fieldColor;
         applyContent(header, container, info, name, listeners, fieldColor);
     }

@@ -6,6 +6,7 @@
 #import "Shared/Fonts/Fonts.h"
 #import "Shared/Gestures/TapActions.h"
 #import "Shared/Navigation/StartPage.h"
+#import "../shared/local-audio-open.m"
 #import "Shared/Haptics/Haptics.h"
 #import "Shared/Player/SGLastTrack.h"
 #import "Redesigned/Radio/RadioStream.h"

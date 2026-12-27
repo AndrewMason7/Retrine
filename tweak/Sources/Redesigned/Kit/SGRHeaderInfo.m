@@ -1,6 +1,7 @@
 // The header's text and controls, the redesign's own. Laid out top down from where the content has to start
 // for its bottom to sit SGRHeaderInfoBottom above the view's.
 #import "Core/SGCore.h"
+#import "Shared/ArtistProfile/SGArtistAIBadge.h"
 #import "SGRHeaderInfo.h"
 #import "SGRHeroVeil.h"
 #import "SGRBarTitle.h"
@@ -311,6 +312,7 @@ static UIView *fullBleedBehind(UIView *info) {
 
 @implementation SGRHeaderInfo {
     UILabel *_title, *_creator, *_length, *_about;
+    UIButton *_aiBadge;
     UIView *_logo, *_titleTarget;
     UIContextMenuInteraction *_logoMenu;
     UIImageView *_logoPixels;
@@ -456,6 +458,7 @@ static UIView *fullBleedBehind(UIView *info) {
     if (_play.cutOut) [self sgr_fillPlay];
     [_play refreshInk];
     if (self.artistControls) {
+        if (_aiBadge) _aiBadge.tintColor = palette.primary ?: SGRPrimary();
         _trailing.onGlyphColor = palette.accent;
         [_trailing refreshSymbolTint];
         if (_leadingOwn) [_shuffle refreshSymbolTint];
@@ -1333,6 +1336,32 @@ BOOL SGRCoverBesideEligible(UIView *space) {
     return _barClip && self.layer.mask == _barClip && CGRectGetMaxY(rect) <= CGRectGetMinY(_barClip.frame);
 }
 
+- (void)setShowsArtistAI:(BOOL)show {
+    if (_showsArtistAI == show) return;
+    _showsArtistAI = show;
+    if (show) {
+        UIButtonConfiguration *style = UIButtonConfiguration.tintedButtonConfiguration;
+        style.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
+        style.contentInsets = NSDirectionalEdgeInsetsMake(3, 8, 3, 8);
+        style.imagePadding = 3;
+        style.image = [UIImage systemImageNamed:@"sparkles" withConfiguration:
+            [UIImageSymbolConfiguration configurationWithPointSize:11 weight:UIImageSymbolWeightSemibold]];
+        style.attributedTitle = [[NSAttributedString alloc] initWithString:SGL(@"artist.ai.badge", @"AI")
+            attributes:@{NSFontAttributeName:[UIFont systemFontOfSize:12 weight:UIFontWeightBold]}];
+        _aiBadge = [UIButton buttonWithConfiguration:style primaryAction:nil];
+        _aiBadge.tintColor = SGRPrimary();
+        _aiBadge.userInteractionEnabled = NO;
+        _aiBadge.accessibilityTraits = UIAccessibilityTraitStaticText;
+        _aiBadge.accessibilityIdentifier = SGKeyArtistAIBadge;
+        [_aiBadge sizeToFit];
+        [self addSubview:_aiBadge];
+    } else {
+        [_aiBadge removeFromSuperview];
+        _aiBadge = nil;
+    }
+    [self setNeedsLayout];
+}
+
 - (CGFloat)sgr_textAboveRow:(CGFloat)text {
     CGFloat height = 0;
     UILabel *previous = nil;
@@ -1340,6 +1369,7 @@ BOOL SGRCoverBesideEligible(UIView *space) {
         if (label.hidden) continue;
         if (previous) height += [self sgr_gapAfter:previous text:text];
         height += ceil([self sgr_sizeOf:label width:text].height);
+        if (label == _title && _aiBadge) height += SGRGrid + _aiBadge.bounds.size.height;
         previous = label;
     }
     if (previous) height += kRowAbove;
@@ -1525,6 +1555,13 @@ BOOL SGRCoverBesideEligible(UIView *space) {
             _titleTarget.frame = target;
         }
         y += height;
+        if (label == _title && _aiBadge) {
+            y += SGRGrid;
+            CGSize badge = _aiBadge.bounds.size;
+            CGFloat x = atLeading ? (rtl ? inset + text - badge.width : inset) : round((width - badge.width) / 2);
+            _aiBadge.frame = CGRectMake(x, y, badge.width, badge.height);
+            y += badge.height;
+        }
         previous = label;
     }
     if (paired) {

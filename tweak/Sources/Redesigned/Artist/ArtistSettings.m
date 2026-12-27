@@ -7,6 +7,7 @@
 #import "Settings/SGPageStyle.h"
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
 #import "Shared/AnimatedArtwork/SGFanart.h"
+#import "Shared/ArtistProfile/SGArtistAIBadge.h"
 #import "Redesigned/Kit/SGRTokens.h"
 #import "Redesigned/Kit/SGRPagePreview.h"
 #import "Redesigned/Kit/SGRActionRow.h"
@@ -25,7 +26,7 @@
 @end
 
 @implementation SGRHiddenReleasesPage {
-    NSArray<NSArray<NSString *> *> *_rows;   // artist URI, album URI, title, artist name
+    NSArray<NSArray<NSString *> *> *_rows;   // artist URI (empty for Following), album URI, title, artist name
 }
 
 - (instancetype)init {
@@ -50,6 +51,11 @@
         [releases enumerateKeysAndObjectsUsingBlock:^(NSString *album, NSArray<NSString *> *names, BOOL *stop) {
             [rows addObject:@[artist, album, names[0].length ? names[0] : album, names[1]]];
         }];
+    }];
+    [SGRFollowingHiddenReleases() enumerateKeysAndObjectsUsingBlock:^(NSString *album, NSArray<NSString *> *names, BOOL *stop) {
+        NSString *source = SGL(@"settings.home.following", @"Following");
+        NSString *detail = names[1].length ? [NSString stringWithFormat:@"%@ · %@", source, names[1]] : source;
+        [rows addObject:@[@"", album, names[0].length ? names[0] : album, detail]];
     }];
     [rows sortUsingComparator:^NSComparisonResult(NSArray<NSString *> *a, NSArray<NSString *> *b) {
         NSComparisonResult byArtist = [a[3] localizedCaseInsensitiveCompare:b[3]];
@@ -89,7 +95,8 @@
 - (void)tableView:(UITableView *)table commitEditingStyle:(UITableViewCellEditingStyle)style forRowAtIndexPath:(NSIndexPath *)path {
     if (style != UITableViewCellEditingStyleDelete || !_rows.count) return;
     NSArray<NSString *> *row = _rows[(NSUInteger)path.row];
-    SGRArtistSetReleaseHidden(row[0], row[1], nil, nil, NO);
+    if (row[0].length) SGRArtistSetReleaseHidden(row[0], row[1], nil, nil, NO);
+    else SGRFollowingSetReleaseHidden(row[1], nil, nil, NO);
     [self reload];
 }
 @end
@@ -479,13 +486,16 @@ UIViewController *SGRArtistSettingsPage(void) {
     SGModRow *listenersInAbout = SGOptionRow(SGL(@"settings.artist.listeners_in_about.title", @"Monthly listeners in About"),
         SGL(@"settings.artist.listeners_in_about.subtitle", @"Spotify’s About shows the count. Hide About to keep it under the artist’s name."), SGRKeyArtistListenersInAbout);
     listenersInAbout.visible = ^BOOL { return !SGHidden(SGRKeyArtistHideListeners); };
+    SGModRow *aiBadge = SGAppliesAtOnce(SGSwitchRow(SGL(@"settings.artist.ai_badge.title", @"AI artist badge"),
+        SGL(@"settings.artist.ai_badge.subtitle", @"Use Spotify’s badge or the artist’s bio. Touch and hold the name or logo to change the label."), SGKeyArtistAIBadge));
+    aiBadge.changed = applyLookSwitch;
     NSArray<SGModRow *> *header = @[
         SGAppliesAtOnce(style), likedStyle, SGAppliesAtOnce(effect), SGAppliesAtOnce(tilt),
         logos, keyRow,
         SGSearchIdentified(SGArtistSourcesRow(), SGKeyArtistPhotoSources),
         SGOptionRow(SGL(@"settings.artist.adaptive_photo.title", @"Picture-aware photo"),
             SGL(@"settings.artist.adaptive_photo.subtitle", @"Picks the page colour from the photo, leaving faces out"), SGRKeyArtistAdaptivePhoto),
-        listenersInAbout,
+        listenersInAbout, aiBadge,
         SGAppliesAtOnce(follow),
     ];
     // The card names what it shows by the rows' own titles, by their keys.
@@ -506,10 +516,15 @@ UIViewController *SGRArtistSettingsPage(void) {
     layout.chosen = details.chosen = ^(NSInteger index) {
         [NSNotificationCenter.defaultCenter postNotificationName:SGRReleasePresentationDidChange object:nil];
     };
+    SGModRow *onlyReleases = SGAppliesAtOnce(SGOptionRow(SGL(@"settings.artist.releases.only.title", @"Hide non-releases in Following"),
+        SGL(@"settings.artist.releases.only.subtitle", @"Skip podcasts, promotions, compilations and releases hidden on artist pages."), SGRKeyFollowingHideNonReleases));
+    onlyReleases.changed = ^(BOOL on) {
+        [NSNotificationCenter.defaultCenter postNotificationName:SGRFollowingFilterDidChange object:nil];
+    };
     SGModRow *hiddenReleases = SGPageRow(SGL(@"settings.artist.hidden_releases.title", @"Hidden releases"),
                                          ^UIViewController *{ return [SGRHiddenReleasesPage new]; });
     hiddenReleases.value = ^NSString *{
-        NSUInteger count = 0;
+        NSUInteger count = SGRFollowingHiddenReleases().count;
         for (NSDictionary *releases in SGRArtistHiddenReleases().allValues) count += releases.count;
         return @(count).stringValue;
     };
@@ -526,7 +541,7 @@ UIViewController *SGRArtistSettingsPage(void) {
             SGAppliesAtOnce(layout), SGAppliesAtOnce(details),
             SGAppliesAtOnce(SGOptionRow(SGL(@"settings.artist.releases.featured.title", @"Include featured releases"),
                 SGL(@"settings.artist.releases.featured.subtitle", @"Show guest appearances in Latest releases on artist pages and in Home › Following."), SGRKeyFeaturedReleases)),
-            hiddenReleases],
+            onlyReleases, hiddenReleases],
                        SGL(@"settings.artist.hidden_releases.note", @"Touch and hold a release on an artist’s page to hide it from that artist’s page and Show all list. Spotify itself is not changed.")),
     ]);
 }

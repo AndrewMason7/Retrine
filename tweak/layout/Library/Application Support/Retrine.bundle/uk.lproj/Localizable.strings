@@ -6067,3 +6067,13 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.taps.swipe_side" = "Змахнути вбік";
 "settings.taps.swipe_side.footer" = "Доступно на вкладках. Змахування мініплеєра вбік перемикає треки.";
 "settings.taps.swipe_up" = "Змахнути вгору";
+"album.countdown.days" = "Д-%ld";
+"artist.ai.badge" = "ШІ";
+"artist.ai.mark" = "Позначити як ШІ-виконавця";
+"artist.ai.unmark" = "Зняти позначку ШІ-виконавця";
+"following.hide" = "Приховати з «Підписок»";
+"settings.artist.ai_badge.subtitle" = "Використовує значок Spotify або біографію виконавця. Утримуйте назву чи логотип, щоб змінити мітку.";
+"settings.artist.ai_badge.title" = "Значок ШІ-виконавця";
+"settings.artist.releases.only.subtitle" = "Пропускати подкасти, промоматеріали, збірки та релізи, приховані на сторінках виконавців.";
+"settings.artist.releases.only.title" = "Приховувати не релізи в «Підписках»";
+"settings.localfiles.import.open" = "Відкрити «Локальні файли»";

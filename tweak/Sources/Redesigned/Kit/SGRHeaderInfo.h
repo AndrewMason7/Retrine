@@ -103,6 +103,7 @@ typedef struct { CGFloat titleTop, playTop; } SGRHeaderPlacement;
 @property (nonatomic, readonly) CGFloat titleImageMostScale;
 @property (nonatomic, copy) dispatch_block_t titleImageScaled;
 @property (nonatomic, copy) UIMenu *(^titleMenu)(void);
+@property (nonatomic) BOOL showsArtistAI;
 - (CGFloat)titleBottomIn:(UIView *)view;
 - (void)showTitleImage:(UIImage *)image trimRect:(CGRect)rect adjustments:(SGArtistLogoAdjustments)a;
 // After a pass that drew or placed the picture in the title's place: the view it is cut to, and the picture in it, with

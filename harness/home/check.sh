@@ -4,6 +4,7 @@ HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 SRC=${SRC:-$(cd "$HERE/../../tweak/Sources" && pwd)}
 OUT=$(mktemp -d "${TMPDIR:-/tmp}/home-following.XXXXXX")
 trap 'rm -rf "$OUT"' EXIT
+sh "$HERE/releases.sh"
 APP="$OUT/Following.app"
 mkdir -p "$APP/Contents/MacOS"
 LOGOS="${THEOS:-$HOME/theos}/bin/logos.pl"
@@ -26,7 +27,7 @@ cc() {
 cc -DSGRHomeTopPicksShowAll=unusedShowAll -DSGRHomeArtworkSlots=unusedSlots -DSGRHomeLook=unusedLook -DSGRedesignAvailable=unusedAvailability -DSGGlassPaneKind=unusedPane \
     -c "$HERE/../home-podcasts/stubs.m" -o "$OUT/glass.o"
 cc "$HERE/check.m" "$HERE/../scene.m" "$OUT/glass.o" "$OUT/HomeHeader.m" "$OUT/HomeSections.m" "$SRC/Redesigned/Home/HomeShelves.m" \
-    "$SRC/Redesigned/Home/HomeFollowing.m" "$SRC/Redesigned/Artist/ReleaseCard.m" \
+    "$SRC/Redesigned/Home/HomeFollowing.m" "$SRC/Redesigned/Artist/ReleaseCard.m" "$SRC/Redesigned/Artist/ArtistHiddenReleases.m" \
     "$SRC/Shared/SpotifyMetadata/SGSpotifyReleases.m" "$SRC/Shared/AdBlock/Protobuf.m" \
     -I"$OUT" "$OUT/HomeHeadings.m" "$OUT/HomeTopPicks.m" \
     "$HERE/playing-colour.m" "$HERE/../shared/bars-player.m" "$SRC/Redesigned/Kit/SGRPlayingColour.m" \

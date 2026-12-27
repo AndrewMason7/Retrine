@@ -33,6 +33,8 @@
 #import "HomeEditor.h"
 #import "HomeShortcuts.h"
 #import "Shared/Home/SGHomeFeed.h"
+#import "Shared/Home/SGFollowingItem.h"
+#import "Redesigned/Artist/ArtistHiddenReleases.h"
 typedef NS_ENUM(NSInteger, SGRHomeKind) {
     SGRHomeKindPending,   // the section's root is not in the cell yet: left as it is
     SGRHomeKindKeep,
@@ -360,7 +362,7 @@ static void syncCustomShortcutsPlacement(UICollectionView *list, SGRHomeSections
     SGRHomeStoreReceipt *epoch = _receipt;
     // UIKit can keep a prepared cell hidden by the dropped layout even after applying
     // the visible frame. Discard that cache when Following lifts the section filter.
-    BOOL reload = _restoreFollowing && _dropped.count && isFollowingList(list);
+    BOOL reload = _restoreFollowing && isFollowingList(list);
     if (!reload && _refitVisible) {
         for (UICollectionViewCell *cell in list.visibleCells) [_refit addObject:cell];
     }
@@ -413,7 +415,7 @@ static void refitFeed(UICollectionView *list, BOOL enteringFollowing) {
         SGRHomeSectionsState *state = stateForList(list);
         if (state) {
             state.dirty = state.refitVisible = YES;
-            state.restoreFollowing = enteringFollowing;
+            state.restoreFollowing = enteringFollowing && state.dropped.count;
             [state requestDrain];
         } else [list.collectionViewLayout invalidateLayout];
     });
@@ -972,6 +974,18 @@ void SGRHomeMeasureAgain(UIView *view) {
     [state requestDrain];
 }
 
+static BOOL dropFollowingCell(UICollectionViewCell *cell) {
+    if (!SGFlag(SGRKeyFollowingHideNonReleases, NO)) return NO;
+    __block BOOL drop = NO;
+    BOOL music = SGFirstView(cell.contentView, ^BOOL(UIView *part) {
+        NSString *identifier = part.accessibilityIdentifier;
+        if ([identifier hasPrefix:@"spotify:album:"] || [identifier hasPrefix:@"spotify:track:"]) return YES;
+        if (SGFollowingNonRelease(identifier) || SGFollowingNonRelease(NSStringFromClass(part.class))) drop = YES;
+        return NO;
+    }) != nil;
+    return drop && !music;
+}
+
 static void restoreFollowingCell(UICollectionViewCell *cell) {
     if (SGRHomeSectionCollapsed(cell)) {
         SGRRestoreCell(cell, &kCollapsedKey);
@@ -992,8 +1006,15 @@ static void restoreFollowingCell(UICollectionViewCell *cell) {
     if (!list) return %orig;
     CFTimeInterval began = SGRHomeProbeBegin();
     if (isFollowingList(list)) {
-        restoreFollowingCell(cell);
+        BOOL drop = dropFollowingCell(cell);
+        if (!drop) restoreFollowingCell(cell);
         UICollectionViewLayoutAttributes *result = %orig;
+        if (drop) {
+            BOOL changed = !SGRHomeSectionCollapsed(cell);
+            SGRCollapseCell(cell, MAX(1, result.size.height), &kCollapsedKey);
+            result.size = CGSizeMake(result.size.width, 0);
+            if (changed) [NSNotificationCenter.defaultCenter postNotificationName:SGRHomeHeadingVisibilityChanged object:cell];
+        }
         SGRHomeProbeEnd(SGRHomeProbeSections, began);
         return result;
     }
@@ -1093,7 +1114,7 @@ static void restoreFollowingCell(UICollectionViewCell *cell) {
 - (void)layoutSubviews {
     %orig;
     NSNumber *natural = objc_getAssociatedObject(self, &kCollapsedKey);
-    if (natural && isFollowingList(listAround((UIView *)self))) restoreFollowingCell((UICollectionViewCell *)self);
+    if (natural && isFollowingList(listAround((UIView *)self)) && !dropFollowingCell((id)self)) restoreFollowingCell((UICollectionViewCell *)self);
     else if (natural) SGRCollapseCell((UICollectionViewCell *)self, natural.doubleValue, &kCollapsedKey);
     else SGRHomeContentChanged((UIView *)self);
 }
@@ -1121,6 +1142,14 @@ BOOL SGRHomeSectionCollapsed(UIView *cell) {
     if (SGRHomeLook()) {
         [NSNotificationCenter.defaultCenter addObserverForName:SGRHomeFilterResolved object:nil queue:nil
             usingBlock:^(NSNotification *note) { resolveFilter(note); }];
+        [NSNotificationCenter.defaultCenter addObserverForName:SGRFollowingFilterDidChange object:nil queue:nil usingBlock:^(NSNotification *note) {
+            for (UICollectionView *list in followingLists.objectEnumerator) {
+                SGRHomeSectionsState *state = stateForList(list);
+                if (!state) { [list reloadData]; continue; }
+                state.dirty = state.restoreFollowing = YES;
+                [state requestDrain];
+            }
+        }];
         // On UIKit versions without a compatible store hook only measured cells classify the feed.
         [NSNotificationCenter.defaultCenter addObserverForName:SGRHomeShelvesChanged object:nil queue:nil usingBlock:^(NSNotification *note) {
             for (UICollectionView *list in shelfLists.allObjects) if (!stateForList(list)) refitFeed(list, NO);

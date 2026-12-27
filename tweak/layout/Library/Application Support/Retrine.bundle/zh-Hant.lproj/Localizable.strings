@@ -6236,3 +6236,13 @@
 "settings.taps.swipe_side" = "左右滑動";
 "settings.taps.swipe_side.footer" = "在分頁上可用。左右滑動迷你播放器可切換曲目。";
 "settings.taps.swipe_up" = "向上滑動";
+"album.countdown.days" = "倒數 %ld 天";
+"artist.ai.badge" = "AI";
+"artist.ai.mark" = "標記為 AI 藝人";
+"artist.ai.unmark" = "取消 AI 藝人標記";
+"following.hide" = "從「正在追蹤」中隱藏";
+"settings.artist.ai_badge.subtitle" = "依據 Spotify 徽章或藝人簡介判斷。長按名稱或標誌可變更標籤。";
+"settings.artist.ai_badge.title" = "AI 藝人徽章";
+"settings.artist.releases.only.subtitle" = "略過 Podcast、推廣內容、合輯以及在藝人頁面上隱藏的發行作品。";
+"settings.artist.releases.only.title" = "在「正在追蹤」中隱藏非發行項目";
+"settings.localfiles.import.open" = "開啟本機檔案";

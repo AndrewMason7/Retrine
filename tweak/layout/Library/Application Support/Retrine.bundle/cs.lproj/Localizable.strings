@@ -6158,3 +6158,13 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.taps.swipe_side" = "Přejetí do strany";
 "settings.taps.swipe_side.footer" = "Dostupné na kartách. Přejetím minipřehrávače do strany přepnete skladby.";
 "settings.taps.swipe_up" = "Přejetí nahoru";
+"album.countdown.days" = "D-%ld";
+"artist.ai.badge" = "AI";
+"artist.ai.mark" = "Označit jako AI interpreta";
+"artist.ai.unmark" = "Odebrat označení AI interpreta";
+"following.hide" = "Skrýt ze Sledovaných";
+"settings.artist.ai_badge.subtitle" = "Použije odznak Spotify nebo biografii interpreta. Štítek změníš podržením názvu nebo loga.";
+"settings.artist.ai_badge.title" = "Odznak AI interpreta";
+"settings.artist.releases.only.subtitle" = "Vynechá podcasty, propagace, kompilace a vydání skrytá na stránkách interpretů.";
+"settings.artist.releases.only.title" = "Skrýt jiný obsah než vydání ve Sledovaných";
+"settings.localfiles.import.open" = "Otevřít Místní soubory";
