@@ -1436,7 +1436,7 @@ static CGFloat feedAutoTopInset(UIScrollView *feed) {
 
 static void insetFeed(UIScrollView *feed) {
     if (objc_getAssociatedObject(feed, &kWritingInset)) return;
-    CGFloat extra = SGRHomeLook() ? SGRGrid : 0;
+    CGFloat extra = SGRHomeLook() ? 2 * SGRGrid : 0;
     if (SGBelowiOS26()) {
         NSNumber *first = objc_getAssociatedObject(feed, &kFirstTop);
         extra = first ? MAX(0, first.doubleValue - feedAutoTopInset(feed)) + kLegacyFeedGap : 0;
