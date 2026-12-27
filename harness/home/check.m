@@ -146,7 +146,7 @@ static void checkHeader(UIView *header, UICollectionView *list, BOOL look) {
     list.contentOffset = CGPointMake(0, rest + 283);
     HARNESS_CHECK(large.alpha == (kept ? 1 : 0) && compact.alpha == (inlineTitle ? 1 : 0));
     if (inlineTitle) {
-        HARNESS_CHECK(!compact.hidden && compact.center.x == 160 && compact.center.y == 32);
+        HARNESS_CHECK(!compact.hidden && compact.center.x == 160 && compact.center.y == 31);
         HARNESS_CHECK(!compact.userInteractionEnabled && compact.isAccessibilityElement && !large.isAccessibilityElement);
     }
     list.contentOffset = CGPointMake(0, rest);

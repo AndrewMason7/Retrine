@@ -1969,6 +1969,18 @@ static BOOL placeFilters(UIView *header, UIStackView *stack, UILabel *title, CGR
     return YES;
 }
 
+static NSDirectionalEdgeInsets stackOwnMargins(UIStackView *stack) {
+    NSDirectionalEdgeInsets margins = stack.directionalLayoutMargins;
+    if (!stack.insetsLayoutMarginsFromSafeArea) return margins;
+    UIEdgeInsets safe = stack.safeAreaInsets;
+    BOOL rtl = stack.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+    margins.top -= safe.top;
+    margins.bottom -= safe.bottom;
+    margins.leading -= rtl ? safe.right : safe.left;
+    margins.trailing -= rtl ? safe.left : safe.right;
+    return margins;
+}
+
 static void placeRow(UIView *header, UIStackView *stack, UIView *face, UILabel *title) {
     CGRect safe = SGRHeaderBounds(header);
     // Keep the original right-hand Home stack on phones without side exclusions.
@@ -1981,7 +1993,7 @@ static void placeRow(UIView *header, UIStackView *stack, UIView *face, UILabel *
     }
     static char kOwnKey, kSetKey;
     CGFloat side = face && SGRHomeLook() ? kPillPad : 0;
-    NSDirectionalEdgeInsets margins = stack.directionalLayoutMargins;
+    NSDirectionalEdgeInsets margins = stackOwnMargins(stack);
     NSValue *set = objc_getAssociatedObject(stack, &kSetKey), *own = objc_getAssociatedObject(stack, &kOwnKey);
     if (!set || !NSDirectionalEdgeInsetsEqualToDirectionalEdgeInsets(set.directionalEdgeInsetsValue, margins)) {
         own = [NSValue valueWithDirectionalEdgeInsets:margins];

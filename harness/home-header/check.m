@@ -33,9 +33,9 @@ static void waitFor(NSString *stage, BOOL (^ready)(void)) {
 // Spotify's header, as recorded: the element at {0, 62} 50pt tall, the stack at {0, 8} 34pt tall across it, the avatar
 // 32pt wide at its leading margin of 16pt (right to left once the redesign turns the stack).
 static const CGFloat kElementTop = 62, kElementHeight = 50, kStackTop = 8, kStackHeight = 34, kAvatarWidth = 32, kStackMargin = 16;
-// The row as the redesign means it: the filter button 6pt before the avatar, the pill 6pt past the avatar's trailing edge,
-// so 16 - 6 from the header's, and the large title ending one 8pt grid step before the pill.
-static const CGFloat kExpectedGap = 6, kExpectedTrailingInset = 10, kExpectedTitleGap = 8;
+// The row as the redesign means it: the filter button's center 48pt before the avatar's (10pt between their edges),
+// the pill ending at the 16pt page margin, and the large title ending one 8pt grid step before the pill.
+static const CGFloat kExpectedGap = 10, kExpectedTrailingInset = 16, kExpectedTitleGap = 8;
 // The avatar with friends listening beside it, wider than alone.
 static const CGFloat kWideAvatarWidth = 56;
 // A cell of the feed's list, a shelf's size (reach-9.2.0-baseline-visible-appearance-only-tree.txt), and its card's
@@ -365,7 +365,7 @@ static CGRect inPage(UIView *view, HarnessHomePage *page) {
     return [view convertRect:view.bounds toView:page.view];
 }
 
-// The filter button 6pt before the avatar, the pill 10pt from the page's trailing edge and level with the avatar, the
+// The filter button 10pt before the avatar, the pill 16pt from the page's trailing edge and level with the avatar, the
 // title ending 8pt before the pill.
 static NSString *rowError(HarnessHomePage *page) {
     UIView *header = page.element.header;
@@ -405,7 +405,7 @@ static void checkHorizontalInsets(void) {
             CGRect filter = inPage(buttons.filter, page), face = inPage(page.avatar, page);
             CGRect pill = inPage(objc_getAssociatedObject(header, &kGlassKey), page);
             CGRect title = inPage(objc_getAssociatedObject(header, &kTitleKey), page);
-            HARNESS_CHECK(pill.size.width == 94 && pill.size.height == 44 && CGRectContainsRect(pill, face) && CGRectContainsRect(pill, filter));
+            HARNESS_CHECK(pill.size.width == 92 && pill.size.height == 44 && CGRectContainsRect(pill, face) && CGRectContainsRect(pill, filter));
             HARNESS_CHECK((rtl ? CGRectGetMinX(pill) - left : right - CGRectGetMaxX(pill)) == kExpectedTrailingInset);
             HARNESS_CHECK((rtl ? CGRectGetMinX(filter) - CGRectGetMaxX(face) : CGRectGetMinX(face) - CGRectGetMaxX(filter)) == kExpectedGap);
             HARNESS_CHECK((rtl ? right - CGRectGetMaxX(title) : CGRectGetMinX(title) - left) == 16);
@@ -1176,7 +1176,7 @@ static void checkQuickFollowing(void) {
     [stack addSubview:all];
     [stack addSubview:music];
     all.selected = YES;
-    HARNESS_CHECK(!buttons.following && buttons.bounds.size.width == 94);
+    HARNESS_CHECK(!buttons.following && buttons.bounds.size.width == 92);
     [filterAction(SGL(@"settings.home.following", @"Following")) performWithSender:buttons.filter target:nil];
     HARNESS_CHECK([actions isEqual:@[@"Music"]]);
     all.selected = NO;
@@ -1195,7 +1195,7 @@ static void checkQuickFollowing(void) {
     [defaults setBool:YES forKey:SGRKeyHomeFollowingButton];
     waitFor(@"live Following button", ^BOOL { return buttons.following.selected; });
     HARNESS_CHECK([buttons.following.accessibilityLabel isEqual:@"Abonnements"]);
-    HARNESS_CHECK(buttons.bounds.size.width == 138 && CGRectGetMaxX(buttons.filter.frame) == CGRectGetMinX(buttons.following.frame));
+    HARNESS_CHECK(buttons.bounds.size.width == 136 && CGRectGetMaxX(buttons.filter.frame) == CGRectGetMinX(buttons.following.frame));
     HARNESS_CHECK([buttons hitTest:buttons.following.center withEvent:nil] == buttons.following);
     header.exclusions = UIEdgeInsetsMake(0, 59, 0, 0);
     header.semanticContentAttribute = UISemanticContentAttributeForceRightToLeft;
@@ -1247,7 +1247,7 @@ static void checkQuickFollowing(void) {
         clockAdvance = 0;
     }
     [defaults removeObjectForKey:SGRKeyHomeFollowingButton];
-    waitFor(@"original pill restored", ^BOOL { return !buttons.following && buttons.bounds.size.width == 94; });
+    waitFor(@"original pill restored", ^BOOL { return !buttons.following && buttons.bounds.size.width == 92; });
     closePage(page);
     puts("[harness] PASS quick Following, cancellation, timeout and live LTR/RTL pill");
 }
