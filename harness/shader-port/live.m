@@ -242,7 +242,7 @@ static CAFrameRateRange lyricsFrameRate(void) { return CAFrameRateRangeMake(30,6
     BOOL _browsing, _sweepsEstimates, _plain;
     CAGradientLayer *_fade;
     UIView *_sing, *_extrasBox, *_rotateBox, *_statusBox, *_study;
-    BOOL _extrasHidden, _behindMic;
+    BOOL _extrasHidden, _behindMic, _landscapePlayerColumn;
     CGFloat _micScrollClearance;
     CGFloat _anchorTop;
     struct { BOOL study; } _style;

@@ -65,6 +65,7 @@ static const CGFloat kLinesHeadRow = 0.135, kLinesTop = 0.235, kLinesBottom = 0.
 static const CGFloat kSidesAnchor = 0.36, kLyricsButtons = 34, kVolumeInset = 7, kLineGap = 4;
 static const CGFloat kCoverShare = 0.93;   // of the column's left: the picture is no wider than this
 static const CGFloat kButton = 44, kBarTouch = 52, kVolumeHeight = 32, kHeadGap = 46, kCloseDrag = 60;
+static const CGFloat kFooterGap = 4;
 static const CGFloat kPlaySize = 38, kSkipSize = 28, kJumpSize = 26, kModeSize = 18, kFootSize = 20, kMoreSize = 20, kAddSize = 22;
 static const NSTimeInterval kLandscapeRest = 4, kProgressTick = 0.5;
 static const double kJump = 15;   // seconds, an episode's two buttons
@@ -617,9 +618,6 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     BOOL artworkRight = !_sides.two && _right && !_cinema;
     CGFloat start = artworkRight ? right + kButton : self.view.safeAreaInsets.left;
     CGFloat end = artworkRight ? width - self.view.safeAreaInsets.right : left - kButton;
-    CGFloat top = self.view.safeAreaInsets.top + kButton / 2;
-    put(_close, start + kButton / 2, top);
-    _clock.frame = CGRectMake(start + kButton, top - kButton / 2, MAX(0, end - start - kButton), kButton);
     for (NSUInteger i = 0; i < _actions.count; i++)
         put(_actions[i], start + kButton * (i + 0.5), height - self.view.safeAreaInsets.bottom - kButton / 2);
     _laidOutSize = self.view.bounds.size;
@@ -631,6 +629,10 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     CGFloat sung = [SGRProgressLyricLine rowHeight];
     if (_line && !_line.hidden)
         headMiddle = MIN(headMiddle, floor(bar - sung - 2 * kLineGap - (titleHeight + artistHeight) / 2));
+    CGFloat top = self.view.safeAreaInsets.top + kButton / 2;
+    if (!_sides.two) top = MAX(top, headMiddle);
+    put(_close, start + kButton / 2, top);
+    _clock.frame = CGRectMake(start + kButton, top - kButton / 2, MAX(0, end - start - kButton), kButton);
     put(_more, right - kMoreSize / 2, headMiddle);
     put(_add, right - kMoreSize / 2 - kHeadGap, headMiddle);
     UIView *last = _add.hidden ? _more : _add;
@@ -658,10 +660,11 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     CGFloat volume = _sides.two ? coverFoot + SGRSideVolume : row(kVolumeRow);
     _volume.frame = CGRectInset(CGRectMake(left, volume - kVolumeHeight / 2, column, kVolumeHeight), _sides.two ? -kVolumeInset : 0, 0);
 
-    CGFloat foot = _sides.two ? coverFoot + SGRSideFoot : round(height - (1 - kFootRow) * rows);
-    put(_lyricsButton, left + kFootSize / 2, foot);
+    CGFloat foot = _sides.two ? coverFoot + SGRSideFoot : [self footerCenterY];
+    CGFloat inset = ([self linesOverControls] ? SGRPlayerExtrasSide : kFootSize) / 2;
+    put(_lyricsButton, left + inset, foot);
     put(_route, left + column / 2, foot);
-    put(_queue, right - kFootSize / 2, foot);
+    put(_queue, right - inset, foot);
     _routeName.frame = CGRectMake(left + kButton, foot + kFootSize / 2 + 4, column - 2 * kButton, ceil(_routeName.font.lineHeight));
 
     [self placeStage];
@@ -680,9 +683,15 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     SGRShaderLandscape(_field, views, !_lines);
 #endif
 }
+- (CGFloat)footerCenterY {
+    CGFloat height = self.view.bounds.size.height;
+    return round(height - (1 - kFootRow) * MIN(height, kTallest));
+}
+
 - (void)placeStage {
     // The lines are measured anew for each width, and the upright one is only passed through on a turn.
     if ([self upright]) return;
+    _lyrics.landscapePlayerColumn = !_sides.two;
     if (_sides.two) {
         CGFloat foot = _sides.coverTop + _sides.cover + SGRSideFoot + kLyricsButtons;
         _stage.frame = CGRectMake(_sides.lines - SGRPlayerSideMargin, 0, _sides.linesWidth + 2 * SGRPlayerSideMargin, foot);
@@ -697,7 +706,8 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     // they take the screen's height, the sung line staying where it is.
     CGFloat top = round(kLinesTop * rows), bottom = round(height - (1 - kLinesBottom) * rows);
     CGFloat stageTop = _alone && SGRLyricsHideMode() != SGRLyricsHideControls ? round(kAloneTop * height) : top;
-    CGFloat stageBottom = _alone ? round(kAloneBottom * height) : bottom;
+    CGFloat stageBottom = _alone ? MIN(round(kAloneBottom * height), height - self.view.safeAreaInsets.bottom - kFooterGap)
+                                 : [self footerCenterY] - kButton / 2 - kFooterGap;
     _stage.frame = CGRectMake(left - SGRPlayerSideMargin, stageTop, column + 2 * SGRPlayerSideMargin, stageBottom - stageTop);
     _lyrics.frame = _stage.bounds;
     _lyrics.anchorTop = top + (bottom - top) * SGRKaraokeAnchor - stageTop;

@@ -3290,6 +3290,23 @@ static void logLandscape(NSString *step, BOOL wantAlone) {
     NSLog(@"[harness] landscape %@: alone %d, buttons %.0f, the sung line at %.1f -- want alone %d, at %.1f: %@", step, alone, buttons, sung, wantAlone, rested,
           ok ? @"ok" : @"WRONG");
     HARNESS_CHECK(ok);
+    SGRKaraokeView *lyrics = [screen valueForKey:@"lyrics"];
+    UIView *mic = [lyrics valueForKey:@"sing"], *extras = [lyrics valueForKey:@"extrasBox"];
+    UIView *queue = [screen valueForKey:@"queue"], *toggle = [screen valueForKey:@"lyricsButton"];
+    UIScrollView *scroll = [lyrics valueForKey:@"scroll"];
+    CAGradientLayer *mask = (id)scroll.layer.mask;
+    CGRect right = [mic convertRect:mic.bounds toView:screen.view];
+    HARNESS_CHECK(mic.window && !mic.hidden && CGRectContainsRect(screen.view.safeAreaLayoutGuide.layoutFrame, right));
+    HARNESS_CHECK(fabs(CGRectGetMidX(right) - queue.center.x) <= 1);
+    HARNESS_CHECK(mask.locations.count == 5 &&
+                  mask.locations[3].doubleValue * lyrics.bounds.size.height <= CGRectGetMinY(mic.frame) - 7);
+    if (!wantAlone) {
+        CGRect left = [extras convertRect:extras.bounds toView:screen.view];
+        HARNESS_CHECK(extras.window && !extras.hidden && CGRectContainsRect(screen.view.safeAreaLayoutGuide.layoutFrame, left));
+        HARNESS_CHECK(fabs(CGRectGetMidX(left) - toggle.center.x) <= 1 && CGRectGetMidY(left) == CGRectGetMidY(right));
+        CGFloat gap = CGRectGetMinY(queue.frame) - CGRectGetMaxY(right);
+        HARNESS_CHECK(gap > 0 && gap <= 8);
+    }
 }
 
 // Count deliveries to the actual pages. Advance each sample by frames of the page that
@@ -3345,6 +3362,9 @@ static void logLandscape(NSString *step, BOOL wantAlone) {
 // the bottom edge, the buttons staying up behind the sheet and fading once it is gone, and a pause and a resume from
 // elsewhere starting the clock again; then the lyrics closed and the progress bar dragged.
 - (void)runLandscape {
+    NSUserDefaults *store = NSUserDefaults.standardUserDefaults;
+    id previousMic = [store objectForKey:SGKeySingButton];
+    SGSetEnabled(SGKeySingButton, YES);
     SGSetEnabled(SGRKeyLandscapeProgress, YES);
     SGSetInt(SGRKeyLyricsAutoHide, SGRLyricsHideAll);
     runScript(@[
@@ -3368,7 +3388,10 @@ static void logLandscape(NSString *step, BOOL wantAlone) {
             HARNESS_CHECK(!SGRPlayerLyricsOpen() && [[screen valueForKey:@"controls"] alpha] == 1);
             SGRPlayerToggleLyrics();
         }],
-        @[PLAYER_GATE(SGRPlayerLyricsOpen() && !HarnessLyricsMoving() && [[landscapeScreen() valueForKey:@"lyrics"] window]), ^{
+        @[PLAYER_GATE(SGRPlayerLyricsOpen() && !HarnessLyricsMoving() &&
+                      [[landscapeScreen() valueForKeyPath:@"lyrics.extrasBox"] window] &&
+                      ![[landscapeScreen() valueForKeyPath:@"lyrics.extrasBox"] isHidden]), ^{
+            checkMicFade([landscapeScreen() valueForKey:@"lyrics"]);
             SGLyricsMeaning *meaning = [SGLyricsMeaning new];
             meaning.author = SGLyricsMeaningByArtist;
             meaning.body = @"A line of the harness's song, explained at the length Genius explains one, so the card has a body to show and to wrap.";
@@ -3406,6 +3429,7 @@ static void logLandscape(NSString *step, BOOL wantAlone) {
             HARNESS_CHECK([landscapeScreen() accessibilityPerformEscape]);
         }],
         @[PLAYER_GATE(!landscapeScreen() && self.window.isKeyWindow), ^{
+            [store setObject:previousMic forKey:SGKeySingButton];
             NSLog(@"[harness] landscape checks: 1 of 1 right -- PASS");
             exit(0);
         }]

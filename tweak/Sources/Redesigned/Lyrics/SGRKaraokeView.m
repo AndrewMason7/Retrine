@@ -36,7 +36,7 @@
 static const CGFloat kMargin = 32;
 // In the player, the Music app's: its translation button and Sing's slider are 38 pt across and stand 32 pt over the
 // bottom of its lyrics view, as measured on its player.
-static const CGFloat kPlayerExtrasSide = 38, kPlayerExtrasBottom = 32;
+static const CGFloat kPlayerExtrasBottom = 32;
 static char kExtrasGlassKey;
 
 @implementation SGRCreditLabel
@@ -374,8 +374,7 @@ static char kExtrasGlassKey;
         objc_setAssociatedObject(box, &kExtrasGlassKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         return;
     }
-    CGFloat side = _sizePlace == SGRLyricsPlacePlayer ? kPlayerExtrasSide : kExtrasSide;
-    UIView *shape = SGRGlassInside(box, &kExtrasGlassKey, side);
+    UIView *shape = SGRGlassInside(box, &kExtrasGlassKey, [self extrasSide]);
     SGRGlassBacks(shape, button);
     SGRShowGlass(shape, !_extrasHidden);
 }
@@ -525,6 +524,10 @@ static char kExtrasGlassKey;
     [CATransaction commit];
 }
 
+- (CGFloat)extrasSide {
+    return _sizePlace == SGRLyricsPlacePlayer || _landscapePlayerColumn ? SGRPlayerExtrasSide : kExtrasSide;
+}
+
 - (void)layoutSubviews {
     [super layoutSubviews];
     if (!SGViewForegroundActive(self)) {
@@ -540,10 +543,12 @@ static char kExtrasGlassKey;
     [self alignFade];
     _scroll.contentSize = self.bounds.size;
     BOOL player = _sizePlace == SGRLyricsPlacePlayer;
-    CGFloat side = player ? kPlayerExtrasSide : kExtrasSide, bottom = player ? kPlayerExtrasBottom : kExtrasBottom;
+    CGFloat side = [self extrasSide];
+    CGFloat bottom = _landscapePlayerColumn ? 0 : player ? kPlayerExtrasBottom : kExtrasBottom;
     BOOL hasRotate = _rotateBox && !_rotateBox.hidden;
     if (!_empty.hidden) {
         CGFloat inset = hasRotate || (_sing && !_sing.hidden) || (_extrasBox && !_extrasBox.hidden) ? side + bottom : 0;
+        if (_landscapePlayerColumn && inset > 0) inset += kControlClearance;
         CGFloat width = MAX(0, self.bounds.size.width - 2 * _margin);
         CGFloat height = MAX(0, self.bounds.size.height - inset);
         _empty.frame = CGRectMake(_margin, 0, width, height);
