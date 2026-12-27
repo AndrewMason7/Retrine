@@ -455,3 +455,5 @@ void (^SGHarnessLyricCardPresented)(NSArray<SGRLyricCardLine *> *, NSUInteger);
 void SGRPresentLyricCardPicker(NSArray<SGRLyricCardLine *> *lines, NSUInteger picked, BOOL pronunciation, NSString *trackID) {
     if (SGHarnessLyricCardPresented) SGHarnessLyricCardPresented(lines, picked);
 }
+
+__attribute__((weak)) void SGAskToErase(NSString *title, NSString *message, NSString *button, void (^then)(void)) { then(); }   // the page's confirmation, where SGPageStyle.m is not compiled

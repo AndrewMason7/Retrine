@@ -198,3 +198,12 @@ void SGPlayFeedback(SGFeedback feedback) {
 void SGPrepareFeedback(SGFeedback feedback) {}
 SGShownTrack *SGShownTrackUpcoming(SPTPlayerTrack *track) { return nil; }
 void SGShownTrackArtwork(SGShownTrack *track, void (^done)(UIImage *)) { done(nil); }
+// TabBarUIKit.x, Apple's tab bar as an option: off here.
+BOOL SGRSystemTabBarAvailable(void) { return NO; }
+CGRect SGRUIKitAccessoryFrame(UIView *host) { return CGRectNull; }
+CGRect SGRUIKitMinimizedRow(UIView *host) { return CGRectNull; }
+BOOL SGRUIKitTabBarMinimized(void) { return NO; }
+BOOL SGRUIKitTabBarOn(void) { return NO; }
+void SGRUIKitTabBarLaidOut(void) {}
+void SGRUIKitTabBarLoaded(UITabBarController *container) {}
+void SGRUIKitTabBarMinimizeChanged(void) {}

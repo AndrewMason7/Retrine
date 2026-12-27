@@ -96,6 +96,12 @@ static inline Class SGRPlaylistLegacyListClass(void) {
 extern NSString *const SGRCollectionArtistListIdentifier;
 // PlaylistMenu.x. The row of curation pills over the first track (own-playlist/01.txt:33).
 extern NSString *const SGRPlaylistCurationIdentifier;
+BOOL SGRPlaylistClosesCuration(void);
+BOOL SGRPlaylistHeaderHasSort(UIView *page);
+void SGRPlaylistSortPlaced(UIView *curation);
+UIView *SGRPlaylistSelectHost(UIView *tile);
+BOOL SGRPlaylistSelecting(UIView *chip);
+UIView *SGRPlaylistChipGlass(UIView *chip);
 // The page keeps the curation row the cell `cell` is laying out, so the ⋯ sheet has Spotify's own Sort and
 // Mix buttons to fire once the list has scrolled past them. Does nothing for any other cell.
 void SGRPlaylistTakeCuration(UIView *cell);
@@ -149,6 +155,7 @@ void SGRPlaylistBindFind(UIScrollView *list, UIView *field);
 void SGRPlaylistRaiseFixed(UIView *layout, CGFloat height, CGFloat bar, CGFloat room);
 BOOL SGRPlaylistModelIsLiked(id model);
 BOOL SGRPlaylistModelIsLocalFiles(id model);
+BOOL SGRPlaylistIsYourEpisodes(id controller);
 BOOL SGRPlaylistLikedFit(id controller, UIView *layout, CGFloat bar);
 UIImage *SGRPlaylistDrawnCover(id model, UIView *layout);
 UIImage *SGRLikedSongsCover(NSInteger style);

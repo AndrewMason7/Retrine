@@ -1031,6 +1031,7 @@ static SGRTitleLoop *placeLoop(SGRTitleLoop *loop, UIView *view, UILabel *label)
     loop.hidden = view.hidden || label.hidden;
     loop.alpha = view.alpha * (view == label ? 1 : label.alpha);
     loop.scrollingPaused = loop.hidden || loop.alpha <= 0.01 || (view.window && !viewVisibleToWindow(view));
+    loop.paused = SGPlayerState().isPaused;
     if (![loop.font isEqual:label.font]) loop.font = label.font;
     if (![loop.textColor isEqual:label.textColor]) loop.textColor = label.textColor;
     if (label.attributedText) loop.attributedText = label.attributedText;

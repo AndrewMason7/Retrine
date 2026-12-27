@@ -559,7 +559,7 @@ static float singingLevel(float level, float past) {
 #pragma mark - VoiceOver
 
 - (NSString *)accessibilityValue {
-    return [NSString stringWithFormat:@"%@. Vocals level: %@", SGSingStatusText(), SGSingLevelText(SGSingLevel())];
+    return [NSString stringWithFormat:SGL(@"settings.sing.button.accessibility_value", @"%@. Vocals level: %@"), SGSingStatusText(), SGSingLevelText(SGSingLevel())];
 }
 
 - (BOOL)accessibilityActivate {

@@ -103,8 +103,9 @@ static NSString *speedText(double speed) {
 }
 
 static NSString *semitonesText(float semitones) {
-    if (semitones == 0) return @"Original";
-    return [NSString stringWithFormat:@"%@%.0f %@", semitones > 0 ? @"+" : @"−", fabsf(semitones), fabsf(semitones) == 1 ? @"Semitone" : @"Semitones"];
+    if (semitones == 0) return SGL(@"settings.player.pitch.original", @"Original");
+    return [NSString stringWithFormat:@"%@%.0f %@", semitones > 0 ? @"+" : @"−", fabsf(semitones),
+            fabsf(semitones) == 1 ? SGL(@"settings.player.pitch.semitone", @"Semitone") : SGL(@"settings.player.pitch.semitones", @"Semitones")];
 }
 
 // While pitch follows a speed that is not normal, the speed sets the pitch and the semitones are not played
@@ -118,10 +119,10 @@ static UIAction *soundMenu(__weak UIView *source) {
     NSMutableArray<NSString *> *changed = [NSMutableArray array];
     if (SGPlayerSpeedAllowed() && fabs(SGPlayerSpeed() - 1) >= 0.01) [changed addObject:speedText(SGPlayerSpeed())];
     if (SGPlayerPitchAvailable() && !pitchFollowing() && SGPlayerPitch() != 0) [changed addObject:semitonesText(SGPlayerPitch())];
-    if (SGPlayerReverb() > 0) [changed addObject:[NSString stringWithFormat:@"Reverb %.0f%%", SGPlayerReverb()]];
+    if (SGPlayerReverb() > 0) [changed addObject:[NSString stringWithFormat:SGL(@"settings.player.reverb.format", @"Reverb %.0f%%"), SGPlayerReverb()]];
     UIAction *open = [UIAction actionWithTitle:SGL(@"settings.player.sound_menu", @"Speed, Pitch & Reverb") image:symbol(@"slider.horizontal.3") identifier:@"sound"
                                        handler:^(UIAction *action) { SGPlayerShowSpeedPitchPanel(source); }];
-    open.subtitle = changed.count ? [changed componentsJoinedByString:@", "] : @"Normal";
+    open.subtitle = changed.count ? [changed componentsJoinedByString:@", "] : SGL(@"settings.player.sound.normal", @"Normal");
     return open;
 }
 

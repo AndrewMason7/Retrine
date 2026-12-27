@@ -49,7 +49,7 @@ static SGModRow *savedRow(void) {
                            SGL(@"settings.karaoke.saved.subtitle", @"Songs you've sung before start sooner and use less battery."),
                            ^NSString *{ return SGSingCacheSummary() ?: SGL(@"settings.karaoke.saved.none", @"None"); }, ^{
         if (!SGSingCacheSummary()) return;
-        SGModelAsk(SGL(@"settings.karaoke.saved.delete", @"Delete saved Karaoke?"),
+        SGModelAsk(SGL(@"settings.karaoke.saved.delete", @"Delete Saved Karaoke?"),
                    SGL(@"settings.karaoke.saved.message", @"The voice model will process each song again the next time you sing it. Your songs in Spotify will stay."),
                    SGL(@"common.delete", @"Delete"), YES, ^{ SGSingForgetSongs(); });
     });

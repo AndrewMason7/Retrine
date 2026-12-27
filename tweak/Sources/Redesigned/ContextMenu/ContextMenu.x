@@ -395,6 +395,7 @@ static UIView *cardBehind(UIView *row) {
         if ([view isKindOfClass:UICollectionViewCell.class] || [view isKindOfClass:UITableViewCell.class]) return nil;
         for (UIView *behind in view.superview.subviews) {
             if (behind == view) break;
+            if ([behind.accessibilityIdentifier isEqualToString:SGRUnlitRowIdentifier]) return behind;
             if (behind.backgroundColor && behind.layer.cornerRadius > 0 && behind.bounds.size.height >= row.bounds.size.height) return behind;
         }
     }
@@ -417,6 +418,7 @@ static void lightRow(SGRMenuSession *session, BOOL lit) {
             layer.path && layer.fillColor && CGColorGetAlpha(layer.fillColor) > 0) { fill = layer; break; }
     }
     UIView *card = fill ? row : cardBehind(row);
+    if ([card.accessibilityIdentifier isEqualToString:SGRUnlitRowIdentifier]) return;
     UIView *host = card ?: row;
     CGRect frame = card ? card.bounds : CGRectInset(row.bounds, kLitInset, 0);
     // AlbumRows centers the natural-height content in a taller cell and lets wrapped labels overflow it.

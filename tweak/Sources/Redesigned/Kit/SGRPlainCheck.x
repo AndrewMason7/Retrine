@@ -20,13 +20,14 @@
 #import "SGRAddChoice.h"
 #import "Redesigned/Theme/SGRTheme.h"
 
-static const CGFloat kRowSize = 16, kCardSize = 22, kPlayerSize = 24;
+static const CGFloat kRowSize = 16, kCardSize = 22, kPlayerSize = 24, kGlassSize = 18;
 static const CGFloat kStarScale = 0.92;
 static const CGFloat kDotSize = 10, kSavedHeartSize = 18, kStarSize = 22, kSavedInCircleSize = 22;
 static const CGFloat kSavedInDisabledAlpha = 0.4;
 static const CGFloat kSearchHeartOpticalDrop = 1;
-static char kGlyphKey, kAnimationKey, kIconKey, kSavedKey, kSymbolKey, kSizeKey, kWeightKey, kTouchedKey;
+static char kGlyphKey, kAnimationKey, kIconKey, kSavedKey, kSymbolKey, kSizeKey, kWeightKey, kTouchedKey, kOnGlassKey;
 static const CFTimeInterval kAnswerTime = 2;
+static BOOL sPlainCheckHooksActive;
 
 SGRSavedMark SGRSavedMarkChosen(void) {
     static SGRSavedMark mark;
@@ -242,6 +243,14 @@ static UIImageView *showCheck(UIControl *button, UIView *host, BOOL saved, CGFlo
     return check;
 }
 
+static void giveBack(UIButton *button, UIView *animation) {
+    UIImageView *glyph = objc_getAssociatedObject(button, &kGlyphKey);
+    if (!glyph.superview) return;
+    [glyph removeFromSuperview];
+    animation.alpha = 1;
+    objc_setAssociatedObject(button, &kSavedKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
 static void showState(UIButton *button) {
     if ([button.accessibilityIdentifier isEqualToString:@"Components.UI.CurateUndoButton"] && SGRPlainCheckOn()) {
         UIImageView *tick = button.imageView;
@@ -267,15 +276,23 @@ static void showState(UIButton *button) {
     }
     if (animation.superview && animation.superview != button && animation.superview.alpha == 0) animation.superview.alpha = 1;
     UIImageView *view = objc_getAssociatedObject(button, &kGlyphKey);
+    BOOL onGlass = objc_getAssociatedObject(button, &kOnGlassKey) != nil;
     SGRPlayerAddStyle style = SGRPlayerAddStyleChosen();
     BOOL playerOverride = style != SGRPlayerAddStyleOff && inPlayer(button);
     SGRAddGlyph glyph = SGRAddGlyphFor(button.isSelected, button.isEnabled, playerOverride, style, SGRSavedMarkChosen());
+    if (onGlass && !button.isSelected) {
+        CGFloat width = animation.superview.bounds.size.width;
+        if (width <= 0) return;
+        animation.alpha = 0;
+        showCheck(button, button, NO, kGlassSize);
+        return;
+    }
     if (glyph == SGRAddGlyphPlainCheck || glyph == SGRAddGlyphPlainPlus ||
         (!playerOverride && SGRSavedMarkChosen() == SGRSavedMarkStar && (glyph == SGRAddGlyphStarFilled || glyph == SGRAddGlyphStarOutline))) {
         CGFloat width = animation.superview.bounds.size.width;
         if (width <= 0) return;
         animation.alpha = 0;
-        showCheck(button, button, button.isSelected, sizeForAnimation(width));
+        showCheck(button, button, button.isSelected, onGlass ? kGlassSize : sizeForAnimation(width));
         return;
     }
     if (objc_getAssociatedObject(button, &kSavedKey)) {
@@ -321,6 +338,14 @@ static void showState(UIButton *button) {
 void SGRPlainCheckRefreshButton(UIButton *button);
 void SGRPlainCheckRefreshButton(UIButton *button) {
     if (button) showState(button);
+}
+
+void SGRPlainCheckOnGlass(UIButton *button, BOOL on) {
+    if ((objc_getAssociatedObject(button, &kOnGlassKey) != nil) != on) {
+        objc_setAssociatedObject(button, &kOnGlassKey, on ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (!on && !sPlainCheckHooksActive) giveBack(button, animationIn(button));
+    }
+    showState(button);
 }
 
 %hook UIButton
@@ -473,8 +498,8 @@ static void layoutCurationIcon(UIView *view) {
 
 %ctor {
     if (!SGRedesignedUI()) return;
-    (void)SGRPlayerAddStyleChosen();
-    (void)SGRSavedMarkChosen();
+    SGRPlayerAddStyle style = SGRPlayerAddStyleChosen();
+    sPlainCheckHooksActive = SGRSavedMarkChosen() != SGRSavedMarkSpotify || style == SGRPlayerAddStyleStar || style == SGRPlayerAddStyleHeart;
     %init;
     iconViewClass = objc_getClass("SPTEncoreIconView");
     if (!iconViewClass) return;

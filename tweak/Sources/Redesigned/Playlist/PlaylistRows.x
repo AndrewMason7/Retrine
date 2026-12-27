@@ -33,12 +33,14 @@
 
 // Under the text rather than the whole row, as the Music app draws it; the trailing end clears the page margin.
 static const CGFloat kHairline = 0.5, kHairlineGap = 12;
-static const CGFloat kArtSide = 48;
+static const CGFloat kArtSide = 48, kMixPadding = 8;
 const CGFloat SGRPlaylistTrackHeight = kArtSide + 2 * SGRTrackArtPadding;
 
 @interface SGRMeasuredRow : NSObject
 @property (nonatomic, weak) UIView *row;
 @property (nonatomic) CGFloat width;
+@property (nonatomic) CGFloat height;
+@property (nonatomic) BOOL footer;
 @property (nonatomic, copy) UIContentSizeCategory textSize;
 @end
 @implementation SGRMeasuredRow
@@ -212,9 +214,23 @@ static void applyLikedRowSubtitle(UIView *cell, UIView *row, UILabel *detail, BO
     objc_setAssociatedObject(detail, &kLikedAppliedSubKey, formatted, OBJC_ASSOCIATION_COPY_NONATOMIC);
     if (![detail.text isEqualToString:formatted]) detail.text = formatted;
 }
+static char kFooterKey, kBodyKey, kMetadataKey, kChipKey, kExtenderKey;
 
 // Whether the curation pills close up (SGRKeyPlaylistHideCuration), read at launch.
 static BOOL sg_hideCuration;
+
+BOOL SGRPlaylistClosesCuration(void) {
+    return sg_hideCuration;
+}
+
+static BOOL inMixedPlaylist(UIView *cell, UIView *row) {
+    NSNumber *cached = objc_getAssociatedObject(cell, &kMetadataKey);
+    if (cached) return cached.boolValue;
+    UIView *slot = SGFirstView(row, ^BOOL(UIView *v) { return [v.accessibilityIdentifier isEqualToString:@"TrackRowElement.Trailing.SecondaryAction"]; });
+    BOOL mixed = SGClassEndsWith(slot.subviews.firstObject.class, @"MixingMetadataStackView");
+    objc_setAssociatedObject(cell, &kMetadataKey, @(mixed), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return mixed;
+}
 
 static void clearSurface(UIView *view) {
     UIColor *color = view.backgroundColor;
@@ -233,7 +249,7 @@ static void applyHairline(UIView *cell, UIView *row, CGFloat leading, BOOL rtl) 
     line.backgroundColor = SGRHairline().CGColor;
     if (line.superlayer != row.layer) [row.layer addSublayer:line];
     CGRect bounds = row.bounds;
-    CGFloat width = MAX(0, cell.bounds.size.width - leading - SGRSideMargin);
+    CGFloat width = inMixedPlaylist(cell, row) ? 0 : MAX(0, cell.bounds.size.width - leading - SGRSideMargin);
     CGRect frame = CGRectMake(rtl ? SGRSideMargin : leading, bounds.size.height - kHairline, width, kHairline);
     if (CGRectEqualToRect(line.frame, frame)) return;
     [CATransaction begin];
@@ -253,6 +269,30 @@ static UIView *artHolderIn(UIView *row) {
 // A playlist's row is an Encore.ListRow; the songs liked by one artist have a Track.Row of the same kit.
 static UIView *rowIn(UIView *cell) {
     return SGRFindByIdentifier(cell, @"Encore.ListRow", &kRowKey) ?: SGRFindByIdentifier(cell, @"Track.Row", &kTrackRowKey);
+}
+
+static BOOL showsFooter(UIView *row) {
+    UIView *footer = SGRFindByIdentifier(row, @"TrackRowElement.FooterWrapper", &kFooterKey);
+    return footer && !footer.hidden;
+}
+
+static BOOL showsNote(UIView *row) {
+    UIView *body = SGRFindByIdentifier(row, @"TrackRowElement.BodyWrapper", &kBodyKey);
+    return body && !body.hidden;
+}
+
+static UIView *extenderContent(UIView *cell) {
+    UIView *holder = [cell isKindOfClass:UICollectionViewCell.class] ? ((UICollectionViewCell *)cell).contentView : cell;
+    for (UIView *content in holder.subviews) {
+        if (strstr(class_getName(content.class), "ListExtenderTrackElement")) return content;
+    }
+    return nil;
+}
+
+static void fitExtender(UIView *content) {
+    UIView *row = SGRFindByIdentifier(content, @"PlaylistExtender.Row", &kExtenderKey);
+    UIView *holder = row.subviews.firstObject.subviews.firstObject;
+    if (holder) SGRSetRowPadding(holder, SGRTrackArtPadding);
 }
 
 @interface SGRPlaylistTextFit : NSObject
@@ -455,20 +495,34 @@ static void updateBars(UIView *cell, UIView *row) {
 
 - (UICollectionViewLayoutAttributes *)preferredLayoutAttributesFittingAttributes:(UICollectionViewLayoutAttributes *)attributes {
     UIView *cell = (UIView *)self;
-    UIView *row = SGRListRowIn(cell);
-    BOOL padded = row && SGRSetRowPadding(row, SGRTrackArtPadding);
     UIContentSizeCategory size = cell.traitCollection.preferredContentSizeCategory;
+    UIView *extender = extenderContent(cell);
+    if (extender && !UIContentSizeCategoryIsAccessibilityCategory(size)) {
+        fitExtender(extender);
+        if (fabs(attributes.size.height - SGRPlaylistTrackHeight) < 0.5) return attributes;
+        UICollectionViewLayoutAttributes *fitted = [attributes copy];
+        fitted.size = CGSizeMake(fitted.size.width, SGRPlaylistTrackHeight);
+        return fitted;
+    }
+    UIView *row = SGRListRowIn(cell);
+    BOOL footer = row && showsFooter(row);
+    BOOL padded = row && SGRSetRowPadding(row, footer ? kMixPadding : SGRTrackArtPadding);
+    BOOL offered = !padded && row && !showsNote(row) && !UIContentSizeCategoryIsAccessibilityCategory(size);
     SGRMeasuredRow *measured = objc_getAssociatedObject(cell, &kMeasuredKey);
-    if (!padded && row && measured.row == row && fabs(measured.width - attributes.size.width) < 0.5 &&
-        fabs(attributes.size.height - SGRPlaylistTrackHeight) < 0.5 && [measured.textSize isEqualToString:size] &&
-        !UIContentSizeCategoryIsAccessibilityCategory(size)) return attributes;
+    if (offered && measured.row == row && fabs(measured.width - attributes.size.width) < 0.5 &&
+        fabs(measured.height - attributes.size.height) < 0.5 && [measured.textSize isEqualToString:size] &&
+        measured.footer == footer) return attributes;
     UICollectionViewLayoutAttributes *result = %orig;
     BOOL track = row && rowIn(cell);
+    footer = row && showsFooter(row);
+    BOOL settled = footer ? result.size.height > kArtSide + 2 * kMixPadding + 0.5 : fabs(result.size.height - SGRPlaylistTrackHeight) < 0.5;
     SGRMeasuredRow *now = nil;
-    if (track && fabs(result.size.height - SGRPlaylistTrackHeight) < 0.5) {
+    if (track && settled) {
         now = [SGRMeasuredRow new];
         now.row = row;
         now.width = result.size.width;
+        now.height = result.size.height;
+        now.footer = footer;
         now.textSize = size;
     }
     objc_setAssociatedObject(cell, &kMeasuredKey, now, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -498,6 +552,7 @@ static void updateBars(UIView *cell, UIView *row) {
     restoreRowCustomizations((UIView *)self);
     UIView *row = rowIn((UIView *)self);
     if (row) restoreLikedSubtitle(fitLabel(row, SGRFindByIdentifier(row, @"Track.Row.Content.Subtitle", &kSubtitleKey)));
+    objc_setAssociatedObject(self, &kMetadataKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     restoreFit((UIView *)self, &kTitleFit);
     restoreFit((UIView *)self, &kSubtitleFit);
     SGRFieldForgetTrack((UIView *)self);
@@ -713,6 +768,7 @@ static void installChipRow(void) {
 - (void)prepareForReuse {
     clearModeCover((UIView *)self);
     restoreRowCustomizations((UIView *)self);
+    objc_setAssociatedObject(self, &kMetadataKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     restoreFit((UIView *)self, &kTitleFit);
     restoreFit((UIView *)self, &kSubtitleFit);
     SGRFieldForgetTrack((UIView *)self);
@@ -720,6 +776,22 @@ static void installChipRow(void) {
     SGRForgetBarsRow((UIView *)self, SGRBarsPlaylist);
     %orig;
 }
+%end
+
+%group SGRMixChip
+%hook MixingTransitionCustomButton
+- (void)layoutSubviews {
+    %orig;
+    UIView *chip = (UIView *)self;
+    CGSize size = chip.bounds.size;
+    if (size.width < 1 || size.height < 1) return;
+    SGRHoldClear(chip);
+    if (chip.backgroundColor) chip.backgroundColor = nil;
+    if (chip.layer.cornerRadius != size.height / 2) chip.layer.cornerRadius = size.height / 2;
+    chip.layer.cornerCurve = kCACornerCurveContinuous;
+    SGRGlassCapsuleInside(chip, &kChipKey, size, NO);
+}
+%end
 %end
 
 %ctor {
@@ -743,6 +815,10 @@ static void installChipRow(void) {
             }
         });
     }];
+    if (SGBelowiOS26() || SGHidden(SGRKeyPlaylistGlassChips)) {
+        Class chip = NSClassFromString(@"_TtC25PlaylistMixing_ElementKit28MixingTransitionCustomButton") ?: NSClassFromString(@"PlaylistMixing_ElementKit.MixingTransitionCustomButton");
+        if (chip) %init(SGRMixChip, MixingTransitionCustomButton = chip);
+    }
     installChipRow();
     %init;
     SGRequireClasses(@[@"_TtC35ListUXPlatform_FreeTierPlaylistImpl25ElementCollectionViewCell", @"SPTEncoreSwipeableTableViewCell"]);

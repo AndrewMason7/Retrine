@@ -23,3 +23,10 @@ NSString *SGL(NSString *key, NSString *english) NS_FORMAT_ARGUMENT(2);
 // The language the mod's screens are in this launch: an .lproj of the bundle's, or "en".
 NSString *SGLanguage(void);
 NSArray<NSString *> *SGClassicModeTitles(void);
+// That language with the phone's region, for dates, numbers and lengths of time.
+NSLocale *SGLanguageLocale(void);
+// A length of time in the app language ("30s", "5m 3s", "1h 52m"), in as many of `units` as it has: a unit at zero
+// is left out.
+NSString *SGLDuration(NSTimeInterval seconds, NSCalendarUnit units);
+// The time skipping or trimming has saved, in its two largest units.
+NSString *SGLTimeSaved(NSTimeInterval seconds);

@@ -647,7 +647,7 @@ static BOOL setEdges(UIView *bar, CGFloat left, CGFloat right, BOOL mirrored) {
         if (!CGRectEqualToRect(bar.frame, frame)) bar.frame = frame;
         return YES;
     }
-    if (!mirrored && superview.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft) return NO;
+    if (!mirrored && !SGRUIKitTabBarOn() && superview.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft) return NO;
     if (!sg_constants) sg_constants = [NSMapTable weakToStrongObjectsMapTable];
     __block NSUInteger held = 0;
     eachEdgeConstraint(bar, ^(NSLayoutConstraint *constraint, BOOL isLeft, BOOL barFirst, CGFloat sign, CGFloat edge) {
@@ -1151,8 +1151,10 @@ static void showPlayerOptions(void) {
 - (void)appDidBecomeActive {
     showPlayerOptions();
 }
+static void updateBarTextScrolling(void);
 - (void)playerStateDidChange:(SPTPlayerState *)state {
     showPlayerOptions();
+    updateBarTextScrolling();
     UIWindow *window = sg_cardArtwork.window;
     BOOL visible = window && barIsActiveForView(sg_cardArtwork) && !SGRPlayerLandscapeCovers(window) &&
         !CGRectContainsRect(SGRSettledPlayerRect(window), [sg_cardArtwork convertRect:sg_cardArtwork.bounds toView:window]);
@@ -1733,8 +1735,14 @@ static UIColor *artistsInk(void) {
         if (!paused && v == sgr_nowPlayingRoot)
             paused = CGRectContainsRect(SGRSettledPlayerRect(window), [v convertRect:v.bounds toView:window]);
     }
+    SPTPlayerState *state = SGPlayerState();
+    _title.paused = _artists.paused = !state || state.isPaused;
     _title.scrollingPaused = paused || _title.alpha == 0;
     _artists.scrollingPaused = paused || _artists.alpha == 0;
+}
+
+static void updateBarTextScrolling(void) {
+    for (SGRBarText *text in [sg_barTexts allObjects]) [text updateScrolling];
 }
 
 // Capped at Large, so a bar made at one text size and shown at another needs them made again.
@@ -2253,7 +2261,7 @@ CGFloat SGRNowPlayingInlineHeight(UIWindow *window) {
 }
 
 static CGFloat compactHeight(UIWindow *window, CGFloat available, BOOL *enabled) {
-    BOOL on = SGFlag(SGRKeyBarCompact, SGRBarCompactByDefault(window));
+    BOOL on = SGRUIKitTabBarOn() || SGFlag(SGRKeyBarCompact, SGRBarCompactByDefault(window));
     if (enabled) *enabled = on;
     return on && available >= 2*kCardRadius ? 2*kCardRadius : 0;
 }
@@ -2276,7 +2284,11 @@ static void placeInline(UIViewController *container, SGRBarButtons layout) {
     }
     if (!inlineRow) {
         sg_inline = nil;
-        if (!CGAffineTransformIsIdentity(view.transform)) view.transform = CGAffineTransformIdentity;
+        CGRect place = SGRUIKitTabBarOn() && !SGRUIKitTabBarMinimized() ? SGRUIKitAccessoryFrame(view.superview) : CGRectNull;
+        CGAffineTransform rest = !CGRectIsNull(place) && bar
+            ? CGAffineTransformMakeTranslation(0, CGRectGetMidY(place) - origin.y - CGRectGetMidY(bar.frame))
+            : CGAffineTransformIdentity;
+        if (!CGAffineTransformEqualToTransform(view.transform, rest)) view.transform = rest;
         CGRect row = bar && bar.superview == view ? SGRTabBarGlassRow(view.superview) : CGRectNull;
         if (!sg_wide && !edgesTo(bar, row, origin) && !(sg_capsule && bar.superview == view && widenCapsule(bar, layout.row))) restoreEdges(bar);
         if (bar) placeTexts(bar);

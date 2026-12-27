@@ -105,6 +105,7 @@ void SGRPickAccent(NSString *title, NSInteger current, NSArray<NSNumber *> *rece
 BOOL SGRPlainCheckOn(void);
 NSString *SGRSaveSymbol(BOOL saved);
 void SGRBounceCheck(UIImageView *check);
+void SGRPlainCheckOnGlass(UIButton *button, BOOL on);
 // The accent mark's view (the plain checkmark, the dot, the filled star), a template image: Follow the cover
 // (Player/PlayerCoverAccent.x) sets its tint.
 #define SGRPlainCheckIdentifier @"spotifyglass.plainCheck"

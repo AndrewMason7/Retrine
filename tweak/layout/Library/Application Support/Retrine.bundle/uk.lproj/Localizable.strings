@@ -6,7 +6,7 @@
 "album.download.remove" = "Видалити завантаження";
 "album.download.retry" = "Повторити завантаження";
 
-"album.queue.add_failed" = "Spotify не вдалося додати альбом до черги.";
+"album.queue.add_failed" = "Spotify не зміг додати альбом до черги. Спробуйте ще раз.";
 
 "album.queue.busy" = "Альбом уже додається до черги.";
 
@@ -16,11 +16,11 @@
 
 "album.queue.load_failed" = "Spotify не вдалося завантажити альбом. Спробуйте ще раз.";
 
-"album.queue.no_result" = "Spotify не повернув результат черги.";
+"album.queue.no_result" = "Spotify не повернув результат черги. Перевірте чергу перед повторною спробою.";
 
 "album.queue.not_ready" = "Черга Spotify ще не готова.";
 
-"album.queue.prepare_failed" = "Spotify не вдалося підготувати альбом.";
+"album.queue.prepare_failed" = "Spotify не зміг підготувати альбом. Спробуйте ще раз.";
 
 "album.queue.timeout" = "Spotify задовго завантажував альбом. Спробуйте ще раз.";
 
@@ -141,11 +141,37 @@
 "clover.performance.heat_note" = "Пропускає помірне та високе теплове сповільнення. Критичний нагрів і режим енергозбереження все одно призупиняють ефекти.";
 "clover.performance.optimize" = "Оптимізувати шейдери";
 "clover.performance.optimize_note" = "Зменшує масштаб рендерингу та швидше реагує на високе навантаження GPU для плавного відтворення.";
+"search.top_card.add" = "Додати";
+"search.top_card.pause" = "Пауза";
+"search.top_card.play" = "Відтворити";
+"search.top_card.saved" = "Збережено";
 "settings.album.logo_effect.subtitle" = "Використовує ефект логотипа, вибраний для виконавців.";
 "settings.album.logo_effect.title" = "Ефект логотипа на логотипах альбомів";
+"settings.appearance.motion.footer" = "Зменшення руху зупиняє все це.";
+"settings.appearance.motion.low_power.info" = "Вони рухаються так само, як без режиму низького заряду. Анімовані обкладинки та рухомі фони все одно залишаються нерухомими.";
+"settings.appearance.motion.low_power.keywords" = "Економія заряду Низький заряд Анімація Завантаження Довгі назви";
+"settings.appearance.motion.low_power.subtitle" = "Довгі назви, веселка та очікуючі завантаження. Споживає більше заряду";
+"settings.appearance.motion.low_power.subtitle_native" = "Довгі назви та веселка. Споживає більше заряду";
+"settings.appearance.motion.low_power.title" = "Зберігати рух у режимі низького заряду";
+"settings.appearance.motion.rainbow.keywords" = "Оновлений інтерфейс Сяйво Анімація Кольори Батарея";
+"settings.appearance.motion.rainbow.subtitle" = "Навколо перемикача «Оновлений інтерфейс». Споживає більше заряду, поки відображається";
+"settings.appearance.motion.rainbow.title" = "Продовжувати обертання веселки";
+"settings.appearance.motion.titles.info" = "Коли вимкнено, назва, що не вміщується, прокручується двічі й зупиняється. Поки трек на паузі, вона нерухома.";
+"settings.appearance.motion.titles.info_native" = "Коли вимкнено, назва, що не вміщується, прокручується двічі й зупиняється.";
+"settings.appearance.motion.titles.keywords" = "Рухомий рядок Назва треку Ім'я виконавця Прокручування Мініплеєр Батарея";
+"settings.appearance.motion.titles.subtitle" = "Постійно, навіть коли трек на паузі. Споживає більше заряду";
+"settings.appearance.motion.titles.subtitle_native" = "На картці караоке, постійно. Споживає більше заряду";
+"settings.appearance.motion.titles.title" = "Продовжувати прокручування довгих назв";
+"settings.appearance.motion_controls.header" = "Рух";
+"settings.appicon.error.alert.message" = "iOS не дозволила Spotify змінити іконку. Відкрийте Spotify з початкового екрана та спробуйте ще раз.";
 "settings.artist.logo_effect.liquid_glass" = "Рідке скло";
 "settings.artist.logo_effect.prism" = "Призма";
 "settings.artist.logo_effect.titanium" = "Шліфований титан";
+"settings.audioeffects.headphones.applyerror.retry" = "Спробуйте ще раз або виберіть інші навушники.";
+"settings.audioeffects.library.deleteerror.message" = "Спробуйте ще раз або видаліть його в програмі «Файли» в папці Spotify.";
+"settings.audioeffects.library.error.pick_another" = "Виберіть інший файл.";
+"settings.audioeffects.library.error.save" = "Не вдалося зберегти %@. Звільніть місце на цьому пристрої та спробуйте ще раз.";
+"settings.audioeffects.unit.seconds" = "%@ с";
 "settings.clover.album_echo" = "Відлуння альбому";
 "settings.clover.bundled_hint" = "Беззвучно повторюється офлайн. Вимкніть, щоб використовувати оригінальну анімацію.";
 "settings.clover.bundled_video" = "Використовувати вбудоване відео";
@@ -750,7 +776,7 @@
 "settings.album.under_tracks.note" = "Усе інше керує розділами, які Retrine не розпізнає мовою Spotify.";
 "settings.api_keys.add" = "Додати ключ";
 "settings.api_keys.keywords" = "тексти пісень переклад ШІ Gemini Claude OpenAI DeepL Spicy Lyrics Deezer";
-"settings.api_keys.lyrics_note" = "Налаштуйте ключі та моделі перекладу в Налаштуваннях мода в розділі «Ключі API».";
+"settings.api_keys.lyrics_note" = "Переклад на iPhone та Apple Intelligence не потребують ключа. Будь-який інший перекладач використовує ваш власний ключ, заданий у налаштуваннях мода в розділі «Ключі API».";
 "settings.api_keys.provider_key" = "Ключ API %@";
 "settings.api_keys.saved" = "Ключ збережено";
 "settings.api_keys.timeout" = "Скільки часу ШІ або перекладач може відповідати.";
@@ -770,9 +796,41 @@
 "settings.appearance.custom_color" = "Власний колір";
 "settings.appearance.tint.title" = "Тонувати тло";
 "settings.appearance.tint.detail" = "Надає тлу легкого відтінку акцентного кольору. Налаштування зберігається окремо для кожного кольору.";
+"settings.dj.retrine.add_an_artist.alert_title" = "Додати виконавця";
+"settings.dj.retrine.check_connection" = "Перевірте з'єднання та спробуйте ще раз.";
+"settings.dj.retrine.forget_everything.action" = "Забути все";
+"settings.dj.retrine.no_answer_retry" = "Spotify не відповів. Спробуйте ще раз.";
+"settings.dj.retrine.your_name.alert_title" = "Ваше ім'я";
+"settings.environment.eevee.alert.title" = "EeveeSpotify також інжектовано";
+"settings.gestures.grid.cell_accessibility" = "Рядок %ld, стовпець %ld";
+"settings.home.friday_ring.info" = "Коли вимкнено, кільце обертається один раз під час відкриття Spotify і знову після пів години відсутності.";
+"settings.home.friday_ring.keywords" = "New Music Friday Кільце Капсула Анімація Батарея";
+"settings.home.friday_ring.subtitle" = "Навколо верхньої капсули у New Music Friday. Споживає більше заряду";
+"settings.home.friday_ring.title" = "Продовжувати обертання п'ятничного кільця";
+"settings.lyricstools.menu.translation.remove.confirm.message" = "Трек буде перекладено знову наступного разу, коли ви попросите.";
+"settings.lyricstools.menu.translation.remove.confirm.title" = "Видалити цей переклад?";
 "settings.main.optimized.title" = "Оптимізований режим";
 "settings.main.optimized.detail" = "Зменшує кількість візуальних ефектів, коли пристрій нагрівається або працює в режимі енергозбереження. Музика та синхронізація текстів не перериваються.";
+"settings.mod.share_diagnostics.alert.title" = "Поділитися діагностикою";
+"settings.nowplayingbar.apple_tabbar.subtitle" = "Панель малює та зменшує iOS, а не Retrine";
+"settings.nowplayingbar.apple_tabbar.title" = "Панель вкладок Apple";
+"settings.onboarding.skip" = "Пропустити";
 "settings.player.controls_blur" = "Розмивати тло за елементами керування";
+"settings.player.pitch.original" = "Оригінал";
+"settings.player.pitch.semitone" = "Півтон";
+"settings.player.pitch.semitones" = "Півтони";
+"settings.player.reverb.format" = "Реверберація %.0f%%";
+"settings.player.smooth_colors.keywords" = "Фон Кольори Частота кадрів Плавність Батарея";
+"settings.player.smooth_colors.subtitle" = "Кольори фону перетікають плавніше. Споживає більше заряду";
+"settings.player.smooth_colors.title" = "Плавніший рух кольорів";
+"settings.player.sound.normal" = "Звичайний";
+"settings.sing.button.accessibility_value" = "%@. Рівень вокалу: %@";
+"settings.stats.recent.empty" = "Прослуховування ще не записано та не імпортовано.";
+"settings.stats.recent.empty_note" = "Прослухані треки з'являються тут через 30 секунд або після половини коротшого треку. Усе залишається на цьому телефоні.";
+"settings.stats.recent.no_link" = "В експорті даних Spotify немає посилання на цей трек, тому його не можна відтворити звідси. Знайдіть його у Spotify.";
+"settings.stats.recent.off_note" = "Запис вимкнено. Щоб додавати нові прослуховування, увімкніть «Записувати прослуховування» у статистиці прослуховування.";
+"settings.stats.recent.title" = "Нещодавно відтворені";
+"settings.tabbar.reset.alert.title" = "Використовувати вкладки Spotify";
 "settings.visual_mode.aurora_note" = "Північне сяйво над селом із м’ятними елементами керування.";
 "settings.visual_mode.bubbles_note" = "Повітряна бульбашка біля Кабо-Сан-Лукас із закругленими квадратними обкладинками та хвилястою смугою прогресу.";
 "settings.visual_mode.cinema_note" = "Відкрийте плеєр, щоб побачити %@.";
@@ -2347,11 +2405,11 @@
 "settings.locallyrics.error.nothing" = "Нічого імпортувати.";
 "settings.locallyrics.error.nothing.title" = "Нічого імпортувати";
 "settings.locallyrics.error.pastefailed" = "Не вдалося імпортувати тексти";
-"settings.locallyrics.error.storage" = "Не вдалося зберегти тексти. Ті, що були, не змінилися.";
-"settings.locallyrics.error.toolarge" = "Тексти більші за 1 МБ.";
+"settings.locallyrics.error.storage" = "Не вдалося зберегти файл. Звільніть місце на цьому пристрої та спробуйте ще раз.";
+"settings.locallyrics.error.toolarge" = "Файл перевищує 1 МБ — занадто великий для тексту. Виберіть менший.";
 "settings.locallyrics.error.type" = "Виберіть файл LRC, TTML, XML або TXT.";
-"settings.locallyrics.error.unreadable" = "Не вдалося прочитати тексти як текст.";
-"settings.locallyrics.error.unreadablefile" = "Не вдалося прочитати файл.";
+"settings.locallyrics.error.unreadable" = "Файл не є текстом UTF-8 або UTF-16. Збережіть його як UTF-8 і виберіть знову.";
+"settings.locallyrics.error.unreadablefile" = "Не вдалося прочитати файл. Завантажте його на цей iPhone і виберіть знову.";
 "settings.locallyrics.files.empty" = "Немає імпортованих файлів";
 "settings.locallyrics.files.header" = "Файли";
 "settings.locallyrics.importbyname.subtitle" = "Зіставляються за назвою та виконавцем";
@@ -4468,7 +4526,7 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.search_tab.result_color.subtitle" = "Тонувати сторінку результатів обкладинкою першого результату";
 "settings.search_tab.result_color.title" = "Колір найкращого результату";
 "settings.search_tab.top_card.title" = "Картка першого результату";
-"settings.search_tab.top_card.subtitle" = "Перший результат пошуку виділяється у вигляді картки";
+"settings.search_tab.top_card.subtitle" = "Перший результат пошуку відображається великим із кнопкою «Відтворити»";
 "settings.search_tab.completion.action" = "Доповнити до «%@»";
 "settings.search_tab.results.header" = "Результати пошуку";
 "settings.search_tab.spotify_codes.subtitle" = "Камера Spotify біля аватара, щоб сканувати Spotify Code";
@@ -5232,6 +5290,7 @@ Copyright (c) GD Studio (у README рік не вказано)
 "sponsorblock.contribute" = "Долучитися";
 "sponsorblock.contribute_note" = "Додає SponsorBlock до меню ⋯ плеєра для випусків і кнопку голосування на банер пропуску. Надіслані дані є публічними.";
 "sponsorblock.delete" = "Видалити чернетку";
+"sponsorblock.delete.action" = "Видалити чернетку";
 "sponsorblock.delete_confirm" = "Видалити чернетку?";
 "sponsorblock.draft_note" = "Чернетка залишається на цьому телефоні, доки ви її не надішлете або не видалите. Retrine діє лише на сегменти для пропуску.";
 "sponsorblock.drafts" = "Чернетки";
@@ -5245,7 +5304,7 @@ Copyright (c) GD Studio (у README рік не вказано)
 "sponsorblock.id_error" = "В’язка ключів не змогла оновити ваш приватний ID.";
 "sponsorblock.identity" = "Приватний ID користувача";
 "sponsorblock.invalid_action" = "Ця категорія не дозволяє цю дію";
-"sponsorblock.load_error" = "Не вдалося завантажити сегменти.";
+"sponsorblock.load_error" = "Не вдалося завантажити сегменти. Перевірте з'єднання та відкрийте цю сторінку знову.";
 "sponsorblock.mark_end" = "Позначте кінець";
 "sponsorblock.mark_start" = "Позначте початок";
 "sponsorblock.mute" = "Вимкнути звук";
@@ -5257,6 +5316,7 @@ Copyright (c) GD Studio (у README рік не вказано)
 "sponsorblock.other" = "Інший сервер";
 "sponsorblock.other_note" = "Ваш приватний ID належить серверу %@. Зараз вибрано сервер %@. ID керує всім, що ви надіслали, тож передавайте його лише серверу, якому довіряєте.";
 "sponsorblock.paste" = "Використати наявний ID";
+"sponsorblock.paste.alert_title" = "Використати наявний ID";
 "sponsorblock.paste_note" = "Вставте ваш приватний ID користувача SponsorBlock. Тримайте його в таємниці.\nСервер: %@";
 "sponsorblock.pause" = "Пауза";
 "sponsorblock.play" = "Відтворити";
@@ -5468,7 +5528,7 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.audioeffects.library.error.file" = "Файл";
 "settings.audioeffects.library.error.impulse" = "%@ не є імпульсною характеристикою";
 "settings.audioeffects.library.error.liveprog" = "%@ не є скриптом Liveprog";
-"settings.audioeffects.library.error.read" = "Не вдалося прочитати %@";
+"settings.audioeffects.library.error.read" = "Не вдалося прочитати %@. Завантажте його на цей iPhone і виберіть знову.";
 "settings.episode_step.title" = "Перемотування назад після паузи";
 "settings.episode_step.subtitle" = "Подкасти й аудіокниги перемотуються на 5 секунд назад після 5-хвилинної паузи, на 10 після години й на 15 після шести годин. Якщо епізод зупинив таймер сну, Retrine запропонує повернутися туди, де ви його встановили, навіть коли це вимкнено.";
 "settings.lyrics.delay.custom" = "Власна затримка";
@@ -5777,7 +5837,7 @@ Copyright (c) GD Studio (у README рік не вказано)
 
 "settings.dj.retrine.songs_you_ve_heard_before" = "Пісні, які ви вже чули";
 
-"settings.dj.retrine.spotify_did_not_make_the_playlist" = "Spotify не створив плейліст";
+"settings.dj.retrine.spotify_did_not_make_the_playlist" = "Spotify не створив плейлист. Спробуйте ще раз.";
 
 "settings.dj.retrine.spotify_is_not_playing_this_song_right_now" = "Spotify зараз не відтворює цю пісню";
 

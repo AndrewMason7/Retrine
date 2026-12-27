@@ -22,10 +22,16 @@
 #import "Redesigned/Kit/SGRRestingCovers.h"
 #import "Redesigned/Kit/SGRGlass.h"
 #import "Redesigned/Kit/SGRRestyle.h"
+#import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Kit/SGRSideways.h"
 #import "Redesigned/Kit/SGRSurface.h"
 #import "Redesigned/Kit/SGRTokens.h"
+#import "Redesigned/Kit/SGRActionRow.h"
+#import "Redesigned/Kit/SGRAccent.h"
 #import "Redesigned/Theme/SGRTheme.h"
+#import "Shared/ArtistProfile/SGArtistFollow.h"
+#import "Shared/Player/PlayerState.h"
+#import "Shared/Player/SGPlace.h"
 #import "Search.h"
 #import "SearchGlowView.h"
 
@@ -55,7 +61,7 @@ static BOOL sg_color, sg_topCard;
 static SGRSearchSuggestionsMode sg_suggestionsMode;
 static char kCardNatural, kPillNatural;
 
-@class SGRSearchWash, SGRSearchCard;
+@class SGRSearchWash, SGRSearchCard, SGRSearchPlay, SGRSearchResultElement;
 
 // A stretch of the wash, painted for where it is on screen.
 @interface SGRSearchWashStretch : UIView
@@ -125,8 +131,7 @@ static char kCardNatural, kPillNatural;
 @implementation SGRSearchWash
 @end
 
-// The plate behind the top result, and what it did to the row's text: the title's font, the other lines' colors.
-@interface SGRSearchCard : UIView
+@interface SGRSearchCard : UIView <UIGestureRecognizerDelegate>
 @property(nonatomic, weak) UIView *cover;
 @property(nonatomic, weak) UILabel *title;
 @property(nonatomic, strong) UIFont *spotifyFont;
@@ -136,20 +141,39 @@ static char kCardNatural, kPillNatural;
 @property(nonatomic) BOOL backgroundCard;
 @property(nonatomic, weak) UIView *largeCover, *column;
 @property(nonatomic) CGAffineTransform originalCoverTransform;
+@property(nonatomic) CGFloat coverRadius;
+@property(nonatomic, copy) NSString *coverCurve;
 @property(nonatomic, strong) UILabel *largeTitle, *subtitle;
+@property(nonatomic, strong) SGRSearchPlay *play;
+@property(nonatomic, strong) UIImageView *large;
+@property(nonatomic, strong) UIView *rule;
+@property(nonatomic, strong) CALayer *hairline;
+@property(nonatomic, strong) UITapGestureRecognizer *tap;
+@property(nonatomic, strong) UILongPressGestureRecognizer *hold;
+@property(nonatomic, weak) UIView *more;
+@property(nonatomic, weak) UIButton *add;
+@property(nonatomic, copy) NSString *addName;
+@property(nonatomic, weak) UIImageView *icon;
+@property(nonatomic, strong) UIImageView *dots;
+@property(nonatomic, strong) NSHashTable<UIGestureRecognizer *> *stilled;
+@property(nonatomic, strong) NSHashTable<UIView *> *moved, *glassed;
+@property(nonatomic, strong) SGRMirrorButton *followCircle;
+@property(nonatomic, strong) UIView *followHolder;
+@property(nonatomic, weak) UIView *follow;
+@property(nonatomic, weak) UIView *plainFollow;
+@property(nonatomic, strong) SGRSearchResultElement *element;
+@property(nonatomic, copy) NSString *followed;
+@property(nonatomic, copy) NSString *address;
+@property(nonatomic) NSUInteger wanted;
+@property(nonatomic) CGFloat rowY;
 @property(nonatomic, copy) NSArray *read;
 @property(nonatomic) BOOL holding;
 @property(nonatomic) UIViewAutoresizing resizing;
-@end
-
-@implementation SGRSearchCard
-- (void)tapped {
-    // The first control inside the row can be Add, not the row's own action.
-    UIView *row = SGFirstView(((UICollectionViewCell *)self.superview).contentView, ^BOOL(UIView *v) {
-        return [v.accessibilityIdentifier hasSuffix:@"RowSearch"];
-    });
-    [row accessibilityActivate];
-}
+- (void)nameAdd;
+- (void)unnameAdd;
+- (NSArray *)elements;
+- (NSArray<NSString *> *)resultInCell:(UICollectionViewCell *)cell;
+- (void)makeFollowFor:(NSString *)uri;
 @end
 
 #pragma mark - the lists
@@ -542,6 +566,9 @@ static BOOL isCover(UIView *view) {
 // size around it. Only the square takes the thumbnail radius.
 static BOOL shapingResult;
 static void roundCover(UIView *art, UIView *cell) {
+    for (UIView *v = art; v && v != cell; v = v.superview) {
+        if (!CGAffineTransformIsIdentity(v.transform)) return;
+    }
     if (SGCurrentVisualMode()) {
         shapingResult = YES;
         if (((UIImageView *)art).image.isSymbolImage) SGRModeRemoveReflection(art);
@@ -583,10 +610,14 @@ static void alignSave(UIView *row, UIView *card);
 static void fitCard(SGRSearchCard *card) {
     UIView *row = card.superview, *cover = card.cover;
     if (!row || ![cover isDescendantOfView:row]) return;
+    if (card.holding) {
+        if (!CGRectEqualToRect(card.frame, row.bounds)) card.frame = row.bounds;
+        return;
+    }
     CGRect art = SGFrameIn(cover, row);
     CGRect bounds = row.bounds;
     CGFloat inset = MIN(CGRectGetMinX(art) - CGRectGetMinX(bounds), CGRectGetMaxX(bounds) - CGRectGetMaxX(art)) - kCardPadding;
-    CGRect frame = card.holding ? CGRectInset(cardColumn(bounds), SGRSideMargin, kCardGap) : CGRectInset(bounds, inset, 0);
+    CGRect frame = CGRectInset(bounds, inset, 0);
     if (!CGRectEqualToRect(card.frame, frame)) card.frame = frame;
     alignSave(row, card);
 }
@@ -779,19 +810,26 @@ static void styleCard(SGRSearchWash *wash, BOOL result) {
     NSNumber *natural = objc_getAssociatedObject(row, &kCardNatural);
     if (!natural) releaseCard(card);
     BOOL enlarged = natural && layoutCard(row, card, natural.doubleValue);
-    card.userInteractionEnabled = card.holding;
+    card.userInteractionEnabled = NO;
+    card.accessibilityIdentifier = enlarged ? SGRUnlitRowIdentifier : nil;
     fitCard(card);
-    CGFloat radius = MIN(SGRRadiusCard, size.height / 2);
-    if (card.layer.cornerRadius != radius) card.layer.cornerRadius = radius;
-    UIColor *background = SGRBackgroundCard(nil);
-    UIColor *fill = background ?: cardColor(wash.color);
-    if (![card.backgroundColor isEqual:fill]) {
-        if (!background && !card.backgroundCard && card.backgroundColor && canFade(wash))
-            crossfade(card.layer, @"backgroundColor", (__bridge id)(card.layer.presentationLayer.backgroundColor ?: card.backgroundColor.CGColor));
-        else [card.layer removeAnimationForKey:@"backgroundColor"];
-        [UIView performWithoutAnimation:^{ card.backgroundColor = fill; }];
+    if (enlarged) {
+        [card.layer removeAnimationForKey:@"backgroundColor"];
+        card.backgroundColor = UIColor.clearColor;
+        card.backgroundCard = NO;
+    } else {
+        CGFloat radius = MIN(SGRRadiusCard, size.height / 2);
+        if (card.layer.cornerRadius != radius) card.layer.cornerRadius = radius;
+        UIColor *background = SGRBackgroundCard(nil);
+        UIColor *fill = background ?: cardColor(wash.color);
+        if (![card.backgroundColor isEqual:fill]) {
+            if (!background && !card.backgroundCard && card.backgroundColor && canFade(wash))
+                crossfade(card.layer, @"backgroundColor", (__bridge id)(card.layer.presentationLayer.backgroundColor ?: card.backgroundColor.CGColor));
+            else [card.layer removeAnimationForKey:@"backgroundColor"];
+            [UIView performWithoutAnimation:^{ card.backgroundColor = fill; }];
+        }
+        card.backgroundCard = background != nil;
     }
-    card.backgroundCard = background != nil;
     NSArray<UILabel *> *lines = enlarged ? @[card.largeTitle, card.subtitle] : linesIn(row);
     emboldenTitle(card, enlarged ? nil : lines.firstObject);
     if (SGRThemeStyle) themeResultRow(row, nil, card, lines);
@@ -902,7 +940,7 @@ static void styleSuggestion(UICollectionViewCell *cell, UILabel *text, NSString 
 static void styleRow(UICollectionViewCell *cell) {
     UIView *query = queryRow(cell);
     BOOL result = !query && rowHeight(cell);
-    updateSave(cell, result);
+    updateSave(cell, result && !objc_getAssociatedObject(cell, &kCardNatural));
     UICollectionView *list = (id)cell.superview;
     UILabel *text = suggestionLabel(query);
     BOOL reconfigured = objc_getAssociatedObject(cell, &kReconfiguredWinner) != nil;
@@ -1156,6 +1194,22 @@ static NSHashTable<UICollectionView *> *resultLists;
 %end
 
 %hook _TtC12Element_List18CollectionViewCell
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    SGRSearchWash *wash = objc_getAssociatedObject(self, &kRow);
+    UIButton *add = wash.row == (id)self && wash.card.holding ? wash.card.add : nil;
+    if (!add || !SGShownUnder(add, (UIView *)self)) return %orig;
+    CGPoint middle = [add convertPoint:CGPointMake(CGRectGetMidX(add.bounds), CGRectGetMidY(add.bounds)) toView:(UIView *)self];
+    BOOL onCircle = hypot(point.x - middle.x, point.y - middle.y) <= kButtonSide / 2;
+    return %orig(onCircle ? middle : point, event);
+}
+- (NSArray *)accessibilityElements {
+    SGRSearchWash *wash = objc_getAssociatedObject(self, &kRow);
+    if (wash.row == (id)self && wash.card.holding) {
+        NSArray *elements = [wash.card elements];
+        if (elements) return elements;
+    }
+    return %orig;
+}
 - (UICollectionViewLayoutAttributes *)preferredLayoutAttributesFittingAttributes:(UICollectionViewLayoutAttributes *)attributes {
     UICollectionViewLayoutAttributes *result = %orig;
     UICollectionViewCell *cell = (id)self;
@@ -1176,16 +1230,14 @@ static NSHashTable<UICollectionView *> *resultLists;
     BOOL suggestion = [query.accessibilityIdentifier isEqual:kSuggestionRow];
     BOOL top = sg_topCard && isTopResult(list, path, suggestion);
     objc_setAssociatedObject(cell, &kTopKey, top ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    BOOL enlarge = top && !query && result.size.height <= kTallestRow && SGFirstView(cell.contentView, ^BOOL(UIView *v) {
-        return [v.accessibilityIdentifier hasSuffix:@"RowSearch"];
-    });
+    BOOL enlarge = top && !query && result.size.height <= kTallestRow && searchResultRow(cell.contentView) != nil;
     objc_setAssociatedObject(cell, &kCardNatural, enlarge ? @(result.size.height) : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (sg_suggestionsMode == SGRSearchSuggestionsChips && suggestion && autocomplete(list) && path.section == 0 && suggestionLabel(query) && searchField(list)) {
         objc_setAssociatedObject(cell, &kPillNatural, @(MAX(1, result.size.height)), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         result.size = CGSizeMake(result.size.width, path.item == 0 ? kPillsHeight : 0);
     } else {
         unfold(cell);
-        if (enlarge) result.size = CGSizeMake(result.size.width, kRowHeight + 2 * kCardGap);
+        if (enlarge) result.size = CGSizeMake(result.size.width, kLargeCardHeight);
     }
     return result;
 }

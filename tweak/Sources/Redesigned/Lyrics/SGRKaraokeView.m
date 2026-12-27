@@ -43,6 +43,10 @@ static char kExtrasGlassKey;
 - (BOOL)accessibilityActivate { return self.activate ? self.activate() : NO; }
 @end
 
+@interface SGRKaraokeLineView (SGRMeaningBubble)
+@property (nonatomic, readonly) UIView *meaningBubble;
+@end
+
 @implementation SGRKaraokeView
 
 #import "SGRKaraokeFade.inc"
@@ -768,7 +772,10 @@ static char kTranslationCoverContext;
     NSMutableArray *elements = [NSMutableArray array];
     if (!_empty.hidden) [elements addObject:_empty];
     for (NSNumber *key in [[_shown allKeys] sortedArrayUsingSelector:@selector(compare:)]) {
-        [elements addObject:_shown[key]];
+        SGRKaraokeLineView *line = _shown[key];
+        [elements addObject:line];
+        // The line is one element and hides what is in it, so its quote stands after it.
+        if (line.meaningBubble) [elements addObject:line.meaningBubble];
         if (_study && key.integerValue == _study.index) [elements addObject:_study];
     }
     if (cornerControlShown(_extrasBox)) [elements addObject:_extrasBox];

@@ -1393,6 +1393,12 @@ BOOL SGRCoverBesideEligible(UIView *space) {
     [self setNeedsLayout];
 }
 
+- (void)setUnshuffled:(BOOL)unshuffled {
+    if (_unshuffled == unshuffled) return;
+    _unshuffled = unshuffled;
+    [self setNeedsLayout];
+}
+
 - (CGFloat)sgr_textWidth:(CGFloat)width {
     if (_beside || _leading) return MAX(0, width);
     CGFloat leading = CGRectIsEmpty(_leadingArt) ? 0 : _leadingArt.size.width + kRowSpacing;
@@ -1576,9 +1582,10 @@ BOOL SGRCoverBesideEligible(UIView *space) {
     CGFloat gap = _roundPlay ? kRoundSpacing : _centerActions && !_beside ? SGRActionSpacing : kRowSpacing;
     NSMutableArray<UIView *> *buttons = [NSMutableArray array];
     BOOL hasDownload = _download && !_download.hidden;
-    if (!column || !_shuffle.hidden) [buttons addObject:_shuffle];
+    BOOL kept = !column && !_unshuffled;
+    if (kept || !_shuffle.hidden) [buttons addObject:_shuffle];
     if (!column || !_play.hidden) [buttons addObject:_play];
-    if ((!column && !hasDownload) || !_trailing.hidden) [buttons addObject:_trailing];
+    if ((kept && !hasDownload) || !_trailing.hidden) [buttons addObject:_trailing];
     if (hasDownload) [buttons addObject:_download];
     if (_besideDownload && !_besideDownload.hidden) [buttons addObject:_besideDownload];
     if (_besideMore && !_besideMore.hidden) [buttons addObject:_besideMore];

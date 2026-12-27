@@ -89,6 +89,9 @@ static void standInModel(void) {
 int main(void) {
     @autoreleasepool {
         NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+        for (NSString *key in defaults.dictionaryRepresentation.allKeys)
+            if ([key hasPrefix:@"spotifyglass.sing"] || [key hasPrefix:@"retrine.sing"]) [defaults removeObjectForKey:key];
+        SGPrefsChanged();
         standInModel();
         [defaults setObject:@(SGSingModelLight) forKey:SGKeySingModel];
         SGPrefsChanged();

@@ -21,4 +21,9 @@ BOOL SGPlayerMarqueeLoops(void);
 @property (nonatomic) CFTimeInterval rest;
 @property (nonatomic) CGFloat speed;
 - (void)startOver;
+// While YES no new turn begins; one under way runs to its end. NO by default.
+@property (nonatomic) BOOL held;
+// The same for a paused song. A line that goes round without end (SGKeyMotionTitles) goes on all the same.
+@property (nonatomic) BOOL paused;
+- (void)scrollAgain;
 @end

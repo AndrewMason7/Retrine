@@ -1039,7 +1039,7 @@ static const NSUInteger kMaxUndoDepth = 50;
         return SGL(@"settings.tabbar.custom_off.footer", @"Off, the bar shows Spotify's own tabs in Spotify's order. Your list is kept for when it is on again.");
     if (section == SGRNavbarSectionApart && _fallback)
         return SGL(@"settings.tabbar.fallback", @"No tabs are visible. The bar shows the available stock tabs until you show a tab.");
-    if (section == SGRNavbarSectionLabels && SGRSystemTabBarOn())
+    if (section == SGRNavbarSectionLabels && SGRSystemTabBarOn() && !SGRUIKitTabBarOn())
         return SGL(@"settings.tabbar.system.labels", @"Names show when the tab bar stands at the bottom of the screen.");
     if (section == SGRNavbarSectionApart && (SGBelowiOS26() || SGRSystemTabBarOn()))
         return SGL(@"settings.tabbar.legacy.apart", @"Only the last visible tab is shown apart. The others stay on the main bar; your saved order is kept.");
@@ -1568,7 +1568,7 @@ static const NSUInteger kMaxUndoDepth = 50;
 }
 
 - (void)reset {
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"settings.tabbar.reset_alert.title", @"Use Spotify's tabs")
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"settings.tabbar.reset_alert.title", @"Use Spotify's Tabs")
                                                                   message:SGL(@"settings.tabbar.reset_alert.message", @"Every tab of Spotify's comes back where Spotify put it, the tabs you added go, and no tab is split apart.")
                                                            preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:SGL(@"common.cancel", @"Cancel") style:UIAlertActionStyleCancel handler:nil]];

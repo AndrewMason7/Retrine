@@ -43,7 +43,9 @@
 #import "Core/SGVisualMode.h"
 #import "Shared/AnimatedArtwork/SGAlbumCovers.h"
 #import "Settings/SGModPage.h"
+#import "Settings/SGMotion.h"
 #import "Settings/SGPageStyle.h"
+#import "Redesigned/Kit/SGRFlow.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Kit/SGRMotionBudget.h"
 #import "Redesigned/Kit/SGRFluid.h"
@@ -1280,6 +1282,10 @@ static NSArray<SGModSection *> *backgroundSections(SGModPage *(^host)(void), dis
         SGRPlayerPickPhoto(host(), nil);
     });
     choosePhoto.visible = ^BOOL { return SGRPlayerBackground() == SGRPlayerBackgroundPhoto; };
+    SGModRow *smooth = SGOptionRow(SGL(@"settings.player.smooth_colors.title", @"Smoother color motion"),
+                                   SGL(@"settings.player.smooth_colors.subtitle", @"The background's colors drift more smoothly. Uses more battery"), SGRKeyFlowSmooth);
+    SGSearchKeywords(smooth, SGL(@"settings.player.smooth_colors.keywords", @"Background Colors Frame rate Smooth Battery"));
+    smooth.visible = ^BOOL { return SGRPlayerBackground() == SGRPlayerBackgroundColours; };
 
     SGModRow *reset = SGActionRow(SGL(@"common.reset", @"Reset"), nil, ^{
         SGRResetFluidSettings();
@@ -1314,7 +1320,7 @@ static NSArray<SGModSection *> *backgroundSections(SGModPage *(^host)(void), dis
     grain.visible = ^BOOL {
         return showFluid() && SGRFluidGPUAvailable() && SGRFluidRendererChosen() == SGRFluidRendererSmooth;
     };
-    NSMutableArray *sections = [NSMutableArray arrayWithObjects:SGSection(nil, @[behind, choosePhoto]),
+    NSMutableArray *sections = [NSMutableArray arrayWithObjects:SGSection(nil, @[behind, SGMotionRow(smooth), choosePhoto]),
         SGNotedSection(nil, @[noClip, holdNoClip], sheet ? SGL(@"settings.player.no_clip.sheet_note", @"These settings apply only when a song has no clip.") :
                        SGL(@"settings.player.no_clip.footer", @"Full-screen cover fills the screen with the album cover. In Low Power Mode or with Reduce Motion, the artwork background stays still.")), nil];
     if (sheet) {

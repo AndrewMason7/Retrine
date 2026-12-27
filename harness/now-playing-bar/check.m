@@ -270,6 +270,8 @@ static void checkTextSize(void) {
 static void checkPagedMarquee(BOOL reduced) {
     BOOL hostReduced = UIAccessibilityIsReduceMotionEnabled();
     harnessMotion = reduced ? reduceMotion : allowMotion;
+    SPTPlayerState *savedState = sg_state;
+    sg_state = [SPTPlayerState new];
     UIView *host = [(id)UIApplication.sharedApplication.delegate window].rootViewController.view;
     UIScrollView *pager = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, 300, 60)];
     pager.traitOverrides.displayScale = 2;
@@ -411,6 +413,7 @@ static void checkPagedMarquee(BOOL reduced) {
     }
     sg_checks++;
     [pager removeFromSuperview];
+    sg_state = savedState;
     harnessMotion = useHostMotion;
 }
 

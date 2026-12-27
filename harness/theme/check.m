@@ -234,6 +234,10 @@ static BOOL lookLaunch(void) { return [NSProcessInfo.processInfo.arguments conta
 
 void SGAddPlayerStateObserver(id<SGPlayerStateObserver> value) { follower = value; }
 NSString *SGURIString(id uri) { return uri; }
+id SGPlayer(void) { return nil; }
+BOOL SGPlayContext(NSString *context) { return NO; }
+BOOL SGArtistFollowing(UIView *owner, NSString *identity, BOOL *following, dispatch_block_t changed) { return NO; }
+void SGRPlainCheckOnGlass(UIButton *button, BOOL on) {}
 SPTPlayerState *SGPlayerState(void) {
     if (!playing) return nil;
     ThemeState *state = [ThemeState new];

@@ -688,3 +688,8 @@ void MSHookMessageEx(Class _class, SEL message, IMP hook, IMP *old) {
     if (old) *old = method_getImplementation(method);
     if (!class_addMethod(_class, message, hook, method_getTypeEncoding(method))) method_setImplementation(method, hook);
 }
+
+// TabBarUIKit.x, Apple's tab bar as an option: off here.
+BOOL SGRSystemTabBarAvailable(void) { return NO; }
+void SGRUIKitTabBarMinimizeChanged(void) {}
+BOOL SGRUIKitTabBarOn(void) { return NO; }

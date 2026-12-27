@@ -69,7 +69,7 @@ UIImage *SGRSystemTabGlyph(NSString *title, BOOL active) {
 NSArray *SGRSystemTabGroups(NSArray *visible) {
     NSMutableArray *main = [visible[0] mutableCopy], *apart = [visible[1] mutableCopy];
     SGRLimitDetachedPresentation(main, apart);
-    if (!apart.count && current.prominent) {
+    if (!apart.count && current.prominent && !SGRUIKitTabBarOn()) {
         for (NSDictionary *entry in main.copy) {
             if (entry[SGRNavbarURI] || ![stockNamed(entry[SGRNavbarID]).identifier isEqual:current.prominent]) continue;
             [main removeObject:entry];
@@ -362,6 +362,15 @@ static UITab *tabForButton(UIView *button) {
             if (name && name.alpha < 1) name.alpha = 1;
         }
     }
+    if (SGRUIKitTabBarMinimized()) for (UIView *view in container.tabBar.subviews) {
+        for (UIView *plate in [@[view] arrayByAddingObjectsFromArray:view.subviews]) {
+            if (plate.hidden || !SGClassNamed(plate.class, @"PlatterView") || [styled containsObject:plate]) continue;
+            [styled addObject:plate];
+            UIUserInterfaceStyle style = container.tabBar.overrideUserInterfaceStyle;
+            if (plate.overrideUserInterfaceStyle != style) plate.overrideUserInterfaceStyle = style;
+            SGRStyleTabPlatter(plate);
+        }
+    }
     [self placeStartPage];
 }
 @end
@@ -394,10 +403,12 @@ static SGRSystemTabs *state(SGRNativeContainer *container) {
     if (!owner.stock) [owner remember:self.tabs];
     if (@available(iOS 27.0, *)) if (!owner.prominent) owner.prominent = self.prominentTabIdentifier;
     [owner refresh];
+    SGRUIKitTabBarLoaded(self);
 }
 - (void)viewDidLayoutSubviews {
     %orig;
     [state(self) layout];
+    SGRUIKitTabBarLaidOut();
 }
 - (BOOL)tabBarController:(UITabBarController *)controller shouldSelectTab:(UITab *)tab {
     SGRSystemTabs *owner = state(self);

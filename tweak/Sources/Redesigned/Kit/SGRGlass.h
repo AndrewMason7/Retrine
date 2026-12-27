@@ -82,6 +82,7 @@ void SGRGlassBacks(UIView *shape, UIControl *control);
 // hidden or faded out are left out, and of the rest only the run standing side by side from the trailing one; with
 // none it is hidden. Safe to call on every pass; while a menu of the group is up (below) it leaves the group as it is.
 UIView *SGRGlassGroupPill(UIView *host, NSArray<UIView *> *controls, const void *key, CGFloat height, CGFloat pad);
+UIView *SGRGlassGroupPillEdges(UIView *host, NSArray<UIView *> *controls, const void *key, CGFloat height, CGFloat left, CGFloat right);
 // The same group for a caller that places its own holder (Home's pill): the capsule `size` across in `holder`.
 UIView *SGRGlassGroupPillInside(UIView *holder, NSArray<UIView *> *controls, const void *key, CGSize size);
 // A menu opening from `source` (a control of a group, or a view inside one): the group's capsule goes, and its other

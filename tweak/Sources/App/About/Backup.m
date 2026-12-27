@@ -297,7 +297,7 @@ void SGShareDiagnostics(UIViewController *presenter) {
         UIViewController *owner = weakPresenter;
         if (!SGDiagnosticsCanPresentFrom(owner)) return;
         if (error) {
-            [owner presentViewController:settingsAlert(SGL(@"settings.mod.share_diagnostics.title", @"Share diagnostics"), error.localizedDescription, nil, nil) animated:YES completion:nil];
+            [owner presentViewController:settingsAlert(SGL(@"settings.mod.share_diagnostics.alert.title", @"Share Diagnostics"), error.localizedDescription, nil, nil) animated:YES completion:nil];
             return;
         }
         UIActivityViewController *sheet = [[UIActivityViewController alloc] initWithActivityItems:@[url] applicationActivities:nil];
@@ -885,9 +885,9 @@ static NSDictionary *readSettingsFile(NSURL *url) {
     UIAlertAction *confirm = nil;
     if (file) {
         NSString *mod = [file[@"mod"] isKindOfClass:NSString.class] ? file[@"mod"] : @"unknown";
-        title = SGL(@"settings.mod.backup.import_confirm.alert.title", @"Import settings?");
+        title = SGL(@"settings.mod.backup.import_confirm.alert.title", @"Import Settings?");
         message = [NSString stringWithFormat:SGL(@"settings.mod.backup.import_confirm.alert.message", @"Your settings are replaced by the file's, exported from version %@. Anything it does not have goes back to its default, except audio presets: the file's are added, replacing any of the same name, and yours stay. Spotify restarts."), mod];
-        confirm = [UIAlertAction actionWithTitle:SGL(@"settings.mod.backup.action.import_and_restart", @"Import and restart") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+        confirm = [UIAlertAction actionWithTitle:SGL(@"settings.mod.backup.action.import_and_restart", @"Import and Restart") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
             if (![self.alert.actions containsObject:action]) return;
             [self finish];
             NSError *error = importSettings(file[@"settings"], NSUserDefaults.standardUserDefaults, storedDefaults());
@@ -899,7 +899,7 @@ static NSDictionary *readSettingsFile(NSURL *url) {
             SGRestartSpotify();
         }];
     } else {
-        title = SGL(@"settings.mod.backup.invalid_file.alert.title", @"Not a settings file");
+        title = SGL(@"settings.mod.backup.invalid_file.alert.title", @"Not a Settings File");
         message = SGL(@"settings.mod.backup.invalid_file.alert.message", @"Pick a file made by Export settings.");
     }
     UIAlertController *alert = settingsAlert(title, message, confirm, ^(UIAlertAction *action) {

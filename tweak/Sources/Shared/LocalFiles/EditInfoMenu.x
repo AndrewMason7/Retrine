@@ -375,13 +375,13 @@ static NSString *trimmed(NSString *text) {
 
 - (void)confirmDiscard {
     UIAlertController *sheet = [UIAlertController alertControllerWithTitle:nil message:nil preferredStyle:UIAlertControllerStyleActionSheet];
-    [sheet addAction:[UIAlertAction actionWithTitle:SGL(@"settings.edit_info.discard_changes", @"Discard changes") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+    [sheet addAction:[UIAlertAction actionWithTitle:SGL(@"settings.edit_info.discard_changes", @"Discard Changes") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
         ++self->_infoRequest;
         [self->_infoLookup cancel];
         self->_coverRequest++;
         [self dismissViewControllerAnimated:YES completion:nil];
     }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:SGL(@"settings.edit_info.keep_editing", @"Keep editing") style:UIAlertActionStyleCancel handler:nil]];
+    [sheet addAction:[UIAlertAction actionWithTitle:SGL(@"settings.edit_info.keep_editing", @"Keep Editing") style:UIAlertActionStyleCancel handler:nil]];
     sheet.popoverPresentationController.barButtonItem = self.navigationItem.leftBarButtonItem;
     SGPresentDark(sheet);
     [self presentViewController:sheet animated:YES completion:nil];
@@ -448,7 +448,7 @@ static NSString *trimmed(NSString *text) {
             SGLog(@"local files: the picked file is not an image");
             void (^notice)(void) = ^{
                 if (request != editor->_coverRequest || !editor.view.window || editor.presentedViewController) return;
-                SGPresentInformation(editor, SGL(@"settings.edit_info.not_an_image.title", @"Not an image"),
+                SGPresentInformation(editor, SGL(@"settings.edit_info.not_an_image.title", @"Not an Image"),
                     SGL(@"settings.edit_info.not_an_image.message", @"Pick a JPEG, PNG or HEIC file."));
             };
             UIViewController *picker = editor.presentedViewController;

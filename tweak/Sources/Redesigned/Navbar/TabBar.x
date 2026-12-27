@@ -1592,6 +1592,7 @@ static void syncBar(UIView *stockBar, SGRTabItemPass *pass) {
 // bars get their new items and are laid out where they are going at once; then every view of theirs goes back
 // to where it was and moves on one spring with the card (see "one move"); nothing fades a bar's glass.
 BOOL SGRTabBarMinimized(void) {
+    if (SGRUIKitTabBarOn()) return SGRUIKitTabBarMinimized();
     return SGRBarPlacement(sg_visual) == SGRBarInline;
 }
 
@@ -1607,6 +1608,7 @@ static void setMinimized(BOOL minimized, BOOL animated);
 static NSUInteger sg_request;
 
 void SGRSetTabBarMinimized(BOOL minimized, BOOL animated) {
+    if (SGRUIKitTabBarOn()) return;
     NSUInteger request = ++sg_request;
     if (!animated || SGRReduceMotion()) {
         [UIView performWithoutAnimation:^{ setMinimized(minimized, NO); }];
@@ -2203,6 +2205,7 @@ static CGRect currentInlineSlot(CGFloat *diameter) {
 }
 
 CGRect SGRTabBarInlineSlot(UIView *host, CGFloat height) {
+    if (SGRUIKitTabBarOn()) return SGRUIKitTabBarMinimized() ? SGRUIKitAccessoryFrame(host) : CGRectNull;
     CGFloat diameter = 0;
     CGRect inWindow = currentInlineSlot(&diameter);
     if (SGRTabBarMinimized() && CGRectIsNull(inWindow)) detachCard();
@@ -2241,6 +2244,7 @@ static void playerTransition(NSNotification *note) {
 #pragma mark - the glass row
 
 CGRect SGRTabBarGlassRow(UIView *view) {
+    if (SGRUIKitTabBarOn()) return SGRUIKitAccessoryFrame(view);
     UIView *stockBar = sg_stockBar;
     UIView *host = stockBar ? objc_getAssociatedObject(stockBar, &kHostKey) : nil;
     if (!view || !host.window || stockBar.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassCompact) return CGRectNull;

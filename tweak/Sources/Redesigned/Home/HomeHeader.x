@@ -20,6 +20,7 @@
 // The title is Spotify's own name for the tab, read off its tab bar item by page identity,
 // so it follows the app's language.
 #import "Core/SGCore.h"
+#import "Settings/SGMotion.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Kit/SGRHeaderLayout.h"
 #import "Redesigned/Kit/SGRHeroVeil.h"
@@ -45,6 +46,7 @@ static char kTitleKey, kCompactTitleKey, kPillGlassKey, kGlassKey, kButtonsKey, 
 // it; the menu drives Spotify's own filter chips, hidden in the stack, and offers the device picker when Spotify
 // has one (a now playing bar) and the large shelf's Show all while its heading is gone (HomeTopPicks.x).
 static const CGFloat kPillHeight = 44, kPillButton = 44, kPillPad = 6;
+static const CGFloat kPillFaceGap = 32, kRowLift = 1;
 // The page's color behind the title, fading to black over this height.
 static const CGFloat kTintHeight = 480;
 
@@ -568,6 +570,10 @@ static void place(UIView *view, CGRect frame) {
 static char kFridayKey, kFridayPageKey, kFridayGoneKey, kHomeRootKey;
 static const CGFloat kFridayRing = 1.5;
 static const CFTimeInterval kFridayTurn = 6;
+static const CFTimeInterval kFridayGreetTurn = 3, kFridayTurnDelay = 0.4;
+static const NSTimeInterval kFridayAway = 30 * 60;
+static BOOL sg_fridayTurnDue = YES;
+static NSDate *sg_fridayLeft;
 static const float kFridayMinFPS = 10, kFridayMaxFPS = 30;
 static const NSInteger kFriday = 6;   // NSCalendarUnitWeekday counts Sunday as 1
 // Below this opacity (the title's, as it fades) the ring counts as gone and stops turning.
@@ -723,13 +729,31 @@ static void turnRing(CALayer *ring, BOOL scrolling) {
         [colors removeAnimationForKey:@"turn"];
         return;
     }
-    if ([colors animationForKey:@"turn"]) return;
+    BOOL endless = SGFlag(SGRKeyHomeFridayRing, NO);
+    CAAnimation *running = [colors animationForKey:@"turn"];
+    if (endless) {
+        if (running && running.repeatCount > 1) return;
+        sg_fridayTurnDue = NO;
+        [colors removeAnimationForKey:@"turn"];
+        CABasicAnimation *turn = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
+        turn.fromValue = @0;
+        turn.toValue = @(2 * M_PI);
+        turn.duration = kFridayTurn;
+        turn.repeatCount = HUGE_VALF;
+        turn.removedOnCompletion = NO;
+        turn.preferredFrameRateRange = CAFrameRateRangeMake(kFridayMinFPS, kFridayMaxFPS, kFridayMaxFPS);
+        [colors addAnimation:turn forKey:@"turn"];
+        return;
+    }
+    if (running && running.repeatCount > 1) [colors removeAnimationForKey:@"turn"];
+    if (!sg_fridayTurnDue || [colors animationForKey:@"turn"]) return;
+    sg_fridayTurnDue = NO;
     CABasicAnimation *turn = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
     turn.fromValue = @0;
     turn.toValue = @(2 * M_PI);
-    turn.duration = kFridayTurn;
-    turn.repeatCount = HUGE_VALF;
-    turn.removedOnCompletion = NO;
+    turn.duration = kFridayGreetTurn;
+    turn.beginTime = [colors convertTime:CACurrentMediaTime() fromLayer:nil] + kFridayTurnDelay;
+    turn.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
     turn.preferredFrameRateRange = CAFrameRateRangeMake(kFridayMinFPS, kFridayMaxFPS, kFridayMaxFPS);
     [colors addAnimation:turn forKey:@"turn"];
 }
@@ -744,9 +768,15 @@ static void turnRing(CALayer *ring, BOOL scrolling) {
         dispatch_async(dispatch_get_main_queue(), ^{ [self ringPolicyChanged:note]; });
         return;
     }
-    if ([note.name isEqual:UIApplicationDidBecomeActiveNotification]) self.resigning = NO;
-    else if ([note.name isEqual:UIApplicationWillResignActiveNotification] ||
-             [note.name isEqual:UIApplicationDidEnterBackgroundNotification]) self.resigning = YES;
+    if ([note.name isEqual:UIApplicationDidBecomeActiveNotification]) {
+        self.resigning = NO;
+        if (sg_fridayLeft && -[sg_fridayLeft timeIntervalSinceNow] >= kFridayAway) sg_fridayTurnDue = YES;
+        sg_fridayLeft = nil;
+    } else if ([note.name isEqual:UIApplicationWillResignActiveNotification] ||
+               [note.name isEqual:UIApplicationDidEnterBackgroundNotification]) {
+        self.resigning = YES;
+        if ([note.name isEqual:UIApplicationDidEnterBackgroundNotification]) sg_fridayLeft = [NSDate date];
+    }
     turnRing(objc_getAssociatedObject(self, &kFridayKey), NO);
 }
 @end
@@ -813,7 +843,8 @@ static void layoutFriday(UIView *holder, CGSize size) {
         for (NSNotificationName name in @[UIAccessibilityReduceMotionStatusDidChangeNotification,
                  NSProcessInfoPowerStateDidChangeNotification, NSProcessInfoThermalStateDidChangeNotification,
                  UIApplicationWillResignActiveNotification, UIApplicationDidEnterBackgroundNotification,
-                 UIApplicationDidBecomeActiveNotification, SGRPlayerVisibilityDidChangeNotification])
+                 UIApplicationDidBecomeActiveNotification, SGRPlayerVisibilityDidChangeNotification,
+                 SGMotionChangedNotification])
             [NSNotificationCenter.defaultCenter addObserver:holder selector:@selector(ringPolicyChanged:) name:name object:nil];
     }
     colors = (CAGradientLayer *)ring.sublayers.firstObject;
@@ -1295,15 +1326,15 @@ static CGRect layoutPill(UIView *header, UIStackView *stack, UIView *face, CGRec
         buttons.following = nil;
     }
     UIView *glass = glassIn(header);
-    CGFloat width = kPillPad + kPillButton + (face ? faceFrame.size.width + kPillPad * 2 : kPillPad);
+    CGFloat width = face ? kPillHeight / 2 + kPillFaceGap + faceFrame.size.width + kPillPad : kPillHeight;
     if (buttons.following) width += kPillButton;
     CGFloat x = face ? (rtl ? CGRectGetMinX(faceFrame) - kPillPad : CGRectGetMaxX(faceFrame) + kPillPad - width)
                      : SGRHeaderX(safe, !rtl, SGRSideMargin, width);
-    CGFloat midY = face ? CGRectGetMidY(faceFrame) : CGRectGetMidY(untransformed(stack));
+    CGFloat midY = face ? CGRectGetMidY(faceFrame) : CGRectGetMidY(untransformed(stack)) - kRowLift;
     CGRect pill = CGRectMake(round(x), round(midY - kPillHeight / 2), width, kPillHeight);
     place(glass, pill);
     place(buttons, pill);
-    CGRect filter = CGRectMake(rtl ? width - kPillPad - kPillButton : kPillPad, 0, kPillButton, kPillHeight);
+    CGRect filter = CGRectMake(rtl ? width - kPillButton : 0, 0, kPillButton, kPillHeight);
     if (!CGRectEqualToRect(buttons.filter.frame, filter)) buttons.filter.frame = filter;
     NSMutableArray *group = [NSMutableArray arrayWithObject:buttons.filter];
     if (buttons.following) {
@@ -1948,12 +1979,29 @@ static void placeRow(UIView *header, UIStackView *stack, UIView *face, UILabel *
         stack.semanticContentAttribute = direction;
         [stack setNeedsLayout];
     }
+    static char kOwnKey, kSetKey;
+    CGFloat side = face && SGRHomeLook() ? kPillPad : 0;
+    NSDirectionalEdgeInsets margins = stack.directionalLayoutMargins;
+    NSValue *set = objc_getAssociatedObject(stack, &kSetKey), *own = objc_getAssociatedObject(stack, &kOwnKey);
+    if (!set || !NSDirectionalEdgeInsetsEqualToDirectionalEdgeInsets(set.directionalEdgeInsetsValue, margins)) {
+        own = [NSValue valueWithDirectionalEdgeInsets:margins];
+        objc_setAssociatedObject(stack, &kOwnKey, own, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    NSDirectionalEdgeInsets wanted = own.directionalEdgeInsetsValue;
+    wanted.leading += side;
+    wanted.top -= kRowLift;
+    wanted.bottom += kRowLift;
+    if (!NSDirectionalEdgeInsetsEqualToDirectionalEdgeInsets(margins, wanted)) {
+        stack.directionalLayoutMargins = wanted;
+        objc_setAssociatedObject(stack, &kSetKey, [NSValue valueWithDirectionalEdgeInsets:wanted], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    [stack layoutIfNeeded];
     CGRect group = CGRectZero;
     if (face) {
         group = facePlace(stack, face);
         // Preserve the stack's own margin when UIKit already included the safe area.
-        CGFloat dx = !inset ? 0 : rtl ? MAX(0, CGRectGetMinX(safe) + SGRSideMargin - CGRectGetMinX(group))
-                         : MIN(0, CGRectGetMaxX(safe) - SGRSideMargin - CGRectGetMaxX(group));
+        CGFloat dx = !inset ? 0 : rtl ? MAX(0, CGRectGetMinX(safe) + SGRSideMargin + side - CGRectGetMinX(group))
+                         : MIN(0, CGRectGetMaxX(safe) - SGRSideMargin - side - CGRectGetMaxX(group));
         CGAffineTransform move = face.transform;
         if (move.tx != dx) { move.tx = dx; face.transform = move; }
         group = CGRectOffset(group, dx, 0);
@@ -1963,7 +2011,7 @@ static void placeRow(UIView *header, UIStackView *stack, UIView *face, UILabel *
         (rtl ? CGRectGetMaxX(safe) - CGRectGetMaxX(group) : CGRectGetMinX(group) - CGRectGetMinX(safe)) - SGRGrid;
     CGFloat width = MAX(0, trailing - SGRSideMargin);
     CGFloat height = ceil(title.font.lineHeight);
-    place(title, CGRectMake(SGRHeaderX(safe, rtl, SGRSideMargin, width), round(CGRectGetMidY(untransformed(stack)) - height / 2), width, height));
+    place(title, CGRectMake(SGRHeaderX(safe, rtl, SGRSideMargin, width), round(CGRectGetMidY(untransformed(stack)) - kRowLift - height / 2), width, height));
     if (SGRFocus() && SGRHomeLook()) title.hidden = placeFilters(header, stack, title, untransformed(title));
     if (SGBelowiOS26() || !SGRHomeLook() || keepTitle()) return;
     UILabel *compact = objc_getAssociatedObject(header, &kCompactTitleKey);

@@ -16,6 +16,10 @@ void SGRSetTabBarMinimized(BOOL minimized, BOOL animated) {}
 BOOL SGRPageFullCover(NSString *key) { return NO; }
 BOOL SGRSystemTabBarOn(void) { return NO; }
 NSArray *SGRSystemTabGroups(NSArray *visible) { return visible; }
+// TabBarUIKit.x, Apple's tab bar as an option: off here.
+BOOL SGRSystemTabBarAvailable(void) { return NO; }
+void SGRUIKitTabBarMinimizeChanged(void) {}
+BOOL SGRUIKitTabBarOn(void) { return NO; }
 @class SGRLook;
 SGRLook *SGRLookNow(void) { return nil; }
 NSNotificationName const SGRAccentDidChangeNotification = @"harness.accent";

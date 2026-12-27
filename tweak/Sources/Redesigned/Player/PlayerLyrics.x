@@ -959,12 +959,12 @@ BOOL SGRPlayerCoveredBySheet(void) {
 }
 
 // Whether the clock runs: the lines up with the controls, the song playing with the app in front, no finger
-// on the player and VoiceOver off (which keeps the controls up, and starts the clock again when it goes).
+// on the player and VoiceOver and Switch Control off (either keeps the controls up, and the clock starts again when it goes).
 static BOOL mayCount(void) {
     SPTPlayerState *state = SGPlayerState();
     UIView *host = sg_host;
     return !sg_wide && SGRLyricsHideMode() != SGRLyricsHideOff && sg_open && !sg_queuePage && !sg_alone && !sg_touching && host.window && state && !state.isPaused
-        && !SGRPlayerLandscapeCovers(host.window) && !UIAccessibilityIsVoiceOverRunning()
+        && !SGRPlayerLandscapeCovers(host.window) && !SGKeepsControlsUp()
         && SGViewForegroundActive(host);
 }
 
@@ -1003,7 +1003,7 @@ static void linesFlicked(CGFloat velocity) {
     if (velocity > 0) {
         if (sg_flickedAlone) return;
         sg_flickedAlone = YES;
-        if (sg_wide || SGRLyricsHideMode() == SGRLyricsHideOff || !sg_open || UIAccessibilityIsVoiceOverRunning() || SGRPlayerCoveredBySheet()
+        if (sg_wide || SGRLyricsHideMode() == SGRLyricsHideOff || !sg_open || SGKeepsControlsUp() || SGRPlayerCoveredBySheet()
             || SGSingCurrentState() == SGSingStatePreparing) return;
         setAlone(YES, YES);
     } else if (velocity < 0) {
@@ -2092,11 +2092,13 @@ BOOL SGRPlayerLyricsNone(void) {
             });
         }
     }];
-    // VoiceOver keeps the controls up: turned on, it brings them back.
-    [NSNotificationCenter.defaultCenter addObserverForName:UIAccessibilityVoiceOverStatusDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
-        setAlone(NO, YES);
-        restartRest();
-    }];
+    // VoiceOver and Switch Control keep the controls up: turned on, either brings them back.
+    for (NSNotificationName name in @[UIAccessibilityVoiceOverStatusDidChangeNotification, UIAccessibilitySwitchControlStatusDidChangeNotification]) {
+        [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *note) {
+            setAlone(NO, YES);
+            restartRest();
+        }];
+    }
     [NSNotificationCenter.defaultCenter addObserverForName:SGSceneActivityDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
         UIView *host = sg_host;
         if (note.object && host && (!host.window || host.window.windowScene != note.object)) return;
