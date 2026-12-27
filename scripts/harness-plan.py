@@ -185,6 +185,8 @@ HARNESSES = [
      "run": "sh harness/page-previews/build.sh"},
     {"name": "Page settings alert appearance", "dir": "mod-settings", "theos": True, "weight": 8, "simulator": True,
      "builders": ["harness/mod-settings/build.sh"], "run": "sh harness/mod-settings/light-check.sh"},
+    {"name": "Profile side drawer", "dir": "mod-settings", "theos": True, "weight": 8, "simulator": True,
+     "builders": ["harness/mod-settings/build.sh"], "run": "sh harness/mod-settings/drawer-check.sh"},
     {"name": "Pixie settings", "dir": "pixie-settings", "theos": True, "weight": 8, "simulator": True,
      "builders": ["harness/mod-settings/build.sh"],
      "inputs": ["NativeDownloads/tools/settings_fixture.py", "NativeDownloads/src/UI/PixieManagerSettings.m",
