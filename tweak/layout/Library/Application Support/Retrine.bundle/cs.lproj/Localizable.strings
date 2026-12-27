@@ -2655,6 +2655,11 @@
 "settings.lyricsstyle.outline" = "Obrys";
 "settings.lyricsstyle.shimmer" = "Třpyt";
 "settings.lyricsstyle.title" = "Styly textu";
+"settings.lyrics.background.title" = "Pozadí textu";
+"settings.lyrics.background.player" = "Stejné jako v přehrávači";
+"settings.lyrics.background.animated" = "Animovaný obal";
+"settings.lyrics.background.still" = "Statický obal alba";
+"settings.lyrics.background.colors" = "Barvy obalu alba";
 
 "settings.lyricstext.choice.lyrics" = "Text skladby";
 "settings.lyricstext.choice.pronunciation" = "Výslovnost";

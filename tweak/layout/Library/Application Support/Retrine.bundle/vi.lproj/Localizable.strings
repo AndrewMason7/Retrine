@@ -2635,6 +2635,11 @@
 "settings.lyricsstyle.outline" = "Viền nét";
 "settings.lyricsstyle.shimmer" = "Lấp lánh";
 "settings.lyricsstyle.title" = "Kiểu lời bài hát";
+"settings.lyrics.background.title" = "Nền lời bài hát";
+"settings.lyrics.background.player" = "Giống trình phát";
+"settings.lyrics.background.animated" = "Ảnh bìa động";
+"settings.lyrics.background.still" = "Ảnh bìa tĩnh";
+"settings.lyrics.background.colors" = "Màu ảnh bìa";
 
 "settings.lyricstext.choice.lyrics" = "Lời bài hát";
 "settings.lyricstext.choice.pronunciation" = "Phiên âm";

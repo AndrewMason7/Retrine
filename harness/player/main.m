@@ -4003,11 +4003,120 @@ static BOOL motionDeepensDown(NSURL *file, NSString **detail) {
 - (void)runLandscapeMotion {
     UIView *(^clip)(void) = ^{ return firstOfClass(self.window, @"SGRPlayerMotionView"); };
     AVPlayer *(^player)(void) = ^{ return (AVPlayer *)[clip() valueForKey:@"_player"]; };
+    AVPlayer *(^coverPlayer)(void) = ^AVPlayer *{ return [landscapeScreen() valueForKeyPath:@"_cover._player"]; };
+    BOOL (^coverPlaying)(void) = ^BOOL {
+        UIView *cover = [landscapeScreen() valueForKey:@"_cover"];
+        UIView *video = [cover valueForKey:@"_clip"];
+        AVPlayerLayer *layer = (AVPlayerLayer *)video.layer.sublayers.firstObject;
+        return video.window && !cover.hidden && video.alpha > 0 && layer.readyForDisplay &&
+            layer.player == coverPlayer() && layer.player.timeControlStatus == AVPlayerTimeControlStatusPlaying;
+    };
+    AVPlayer *(^lyricsPlayer)(void) = ^AVPlayer *{
+        return [firstOfClass(SGRLandscapeLyricsField(), @"SGRPlayerMotionView") valueForKey:@"_player"];
+    };
     __block AVPlayer *held;
+    __block CMTime position;
     __block NSTimer *timer;
     __block AVPlayerLayer *waitingLayer;
     __block NSTimer *oldDeadline;
+    SGModRow *background = SGRLyricsBackgroundRow();
     runScript(@[
+        @[PLAYER_GATE(motionView() && fieldCovered() && SGRPlayerLyricsAvailable() && self.window.isKeyWindow), ^{
+            HARNESS_CHECK([background.searchIdentifier isEqual:SGRKeyLyricsBackground]);
+            background.chosen(2);
+            HARNESS_CHECK(SGRPlayerMotionShowing());
+            SGRPlayerToggleLyrics();
+        }],
+        @[PLAYER_GATE(SGRPlayerLyricsOpen() && !HarnessLyricsMoving() && !motionView() &&
+                      [SGRPlayerField() valueForKeyPath:@"_backdrop.contents"]), ^{
+            SGRArtworkField *field = SGRPlayerField();
+            HARNESS_CHECK(field.fullBleedBackdrop && !field.covered && !field.fluid && !field.flows);
+            HARNESS_CHECK(SGRPlayerBackground() == SGRPlayerBackgroundAnimated && !SGRPlayerMotionShowing());
+            SGRPlayerToggleQueuePage();
+        }],
+        @[PLAYER_GATE(SGRPlayerQueueShown() && !HarnessLyricsMoving() && fieldCovered() && motionView()), ^{
+            HARNESS_CHECK(!SGRPlayerField().fullBleedBackdrop);
+            SGRPlayerToggleLyrics();
+        }],
+        @[PLAYER_GATE(SGRPlayerLyricsOpen() && !HarnessLyricsMoving() && !motionView()), ^{
+            SGRSelectPlayerBackground(SGRPlayerBackgroundBlack, nil, nil);
+            background.chosen(3);
+            HARNESS_CHECK(SGRPlayerField().flows && SGRPlayerField().motionHeld && !SGRPlayerBackdropShowing());
+            SGRPlayerShowLandscape(YES);
+        }],
+        @[PLAYER_GATE(SGRPlayerLandscapeCovers(self.window) && SGRLandscapeLyricsField().flows), ^{
+            HARNESS_CHECK(SGRLandscapeLyricsField().motionHeld && !SGRLandscapeLyricsField().backdropCovered);
+            background.chosen(1);
+        }],
+        @[PLAYER_GATE(firstOfClass(SGRLandscapeLyricsField(), @"SGRPlayerMotionView") && SGRPlayerMotionClip(NULL)), ^{
+            UIView *motion = firstOfClass(SGRLandscapeLyricsField(), @"SGRPlayerMotionView");
+            HARNESS_CHECK(((UIView *)[motion valueForKey:@"_picture"]).layer.filters.count);
+            HARNESS_CHECK(SGRLandscapeLyricsField().fullBleedBackdrop && !SGRLandscapeLyricsField().flows);
+            SGRHarnessSetReduceMotion(YES);
+        }],
+        @[PLAYER_GATE(!SGRPlayerMotionShowing() && !firstOfClass(SGRLandscapeLyricsField(), @"SGRPlayerMotionView")), ^{
+            HARNESS_CHECK(SGRLandscapeLyricsField().fullBleedBackdrop && !SGRLandscapeLyricsField().covered);
+            SGRHarnessSetReduceMotion(NO);
+        }],
+        @[PLAYER_GATE(SGRPlayerMotionClip(NULL) && firstOfClass(SGRLandscapeLyricsField(), @"SGRPlayerMotionView")), ^{
+            UIView *motion = firstOfClass(SGRLandscapeLyricsField(), @"SGRPlayerMotionView");
+            void (^failed)(NSString *) = [motion valueForKey:@"gaveUp"];
+            HARNESS_CHECK(failed != nil);
+            failed(@"lyrics clip unavailable");
+        }],
+        @[PLAYER_GATE(SGRPlayerTrackHasNoClip() && !SGRPlayerMotionShowing()), ^{
+            HARNESS_CHECK(SGRLandscapeLyricsField().fullBleedBackdrop && !SGRPlayerVisualiserShowing());
+            background.chosen(0);
+            HARNESS_CHECK(SGRLandscapeLyricsField().backdropCovered && SGRPlayerBackdropShowing());
+            SGRPlayerShowLandscape(NO);
+        }],
+        @[PLAYER_GATE(!landscapeScreen() && self.window.isKeyWindow), ^{
+            SGRPlayerToggleLyrics();
+        }],
+        @[PLAYER_GATE(!SGRPlayerPageOpen() && !HarnessLyricsMoving()), ^{
+            SGRSelectPlayerBackground(SGRPlayerBackgroundAnimated, nil, nil);
+            background.chosen(1);
+        }],
+        @[PLAYER_GATE(motionView() && player().rate > 0 && fieldCovered() && self.window.isKeyWindow), ^{
+            held = player();
+            SGRPlayerShowLandscape(YES);
+        }],
+        @[PLAYER_GATE(SGRPlayerLandscapeCovers(self.window) && coverPlaying()), ^{
+            HARNESS_CHECK(!SGRLandscapeLyricsField() && held.rate == 0);
+            SGRPlayerToggleLyrics();
+        }],
+        @[PLAYER_GATE(SGRPlayerLyricsOpen() && !HarnessLyricsMoving() && lyricsPlayer().timeControlStatus == AVPlayerTimeControlStatusPlaying), ^{
+            HARNESS_CHECK(lyricsPlayer() == held && !coverPlayer() && !player());
+            SGRPlayerToggleLyrics();
+        }],
+        @[PLAYER_GATE(!SGRPlayerPageOpen() && !HarnessLyricsMoving() && coverPlaying()), ^{
+            HARNESS_CHECK(!SGRLandscapeLyricsField() && player() == held && held.rate == 0);
+            SGRPlayerShowLandscape(NO);
+        }],
+        @[PLAYER_GATE(!landscapeScreen() && self.window.isKeyWindow && player().rate > 0), ^{
+            SGSetInt(SGRKeyPlayerStyle, SGRPlayerStylePrint);
+            SGRPlayerSkinFollowStyle();
+            SGSetEnabled(SGRKeyLandscapeLyricsFirst, YES);
+        }],
+        @[PLAYER_GATE(SGRPlayerSkinShowing() && player() == held && held.rate == 0), ^{
+            SGRPlayerShowLandscape(YES);
+        }],
+        @[PLAYER_GATE(SGRPlayerLandscapeCovers(self.window) && lyricsPlayer().timeControlStatus == AVPlayerTimeControlStatusPlaying &&
+                      CMTIME_IS_NUMERIC(held.currentTime)), ^{
+            HARNESS_CHECK(SGRPlayerSkinShowing() && !SGRPlayerLyricsOpen() && lyricsPlayer() == held && !coverPlayer());
+            position = held.currentTime;
+        }],
+        @[PLAYER_GATE(CMTIME_IS_NUMERIC(held.currentTime) && CMTimeCompare(held.currentTime, position) != 0), ^{
+            HARNESS_CHECK(lyricsPlayer() == held && SGRPlayerSkinShowing() && held.rate > 0);
+            SGRPlayerShowLandscape(NO);
+        }],
+        @[PLAYER_GATE(!landscapeScreen() && self.window.isKeyWindow && player() == held && held.rate == 0), ^{
+            HARNESS_CHECK(SGRPlayerSkinShowing() && !SGRPlayerPageOpen());
+            SGSetEnabled(SGRKeyLandscapeLyricsFirst, NO);
+            background.chosen(0);
+            SGSetInt(SGRKeyPlayerStyle, SGRPlayerStyleStandard);
+            SGRPlayerSkinFollowStyle();
+        }],
         @[PLAYER_GATE(motionView() && player().rate > 0 && self.window.isKeyWindow), ^{
             held = player();
             timer = [motionView() valueForKey:@"_liveTimer"];
@@ -9905,6 +10014,7 @@ __attribute__((constructor(101))) static void sgr_harnessDefaults(void) {
         }
     }
     [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyPlayerStyle];
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyLyricsBackground];
     [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyPlayerCoverSize];
     [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyPlayerCoverShape];
     if ([scenario() isEqual:@"cover-strip-preview"] || [scenario() isEqual:@"lyric-line-progress"]) harnessMotion = allowMotion;

@@ -313,7 +313,7 @@ static UIViewController *lyricsPage(void) {
                 SGLyricsAlphabetRow(), SGLyricsJapaneseReadingRow(), SGLyricsFuriganaRow()],
                 SGL(@"settings.lyrics.pronunciation.alphabet.footer", @"Hangul reads Japanese and Chinese offline, replacing the Japanese reading choice. Other languages keep their usual readings. Applies at once."))];
         [sections addObject:SGSection(SGL(@"settings.lyrics.while_open", @"While the lyrics are open"), @[
-                SGRLyricsKeepAwakeRow(), SGRLyricsFullRateRow(),
+                SGRLyricsBackgroundRow(), SGRLyricsKeepAwakeRow(), SGRLyricsFullRateRow(),
                 SGOptionRow(SGL(@"settings.lyrics.break_labels.title", @"Name the breaks"), SGL(@"settings.lyrics.break_labels.subtitle", @"Intro, Interlude or Outro beside the dots"), SGRKeyLyricsBreakLabels),
                 backing,
                 highlight,

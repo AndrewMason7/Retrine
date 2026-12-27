@@ -2713,6 +2713,11 @@
 "settings.lyricsstyle.outline" = "描边";
 "settings.lyricsstyle.shimmer" = "微光";
 "settings.lyricsstyle.title" = "歌词样式";
+"settings.lyrics.background.title" = "歌词背景";
+"settings.lyrics.background.player" = "与播放器相同";
+"settings.lyrics.background.animated" = "动态封面";
+"settings.lyrics.background.still" = "静态专辑封面";
+"settings.lyrics.background.colors" = "专辑封面配色";
 
 "settings.lyricstext.choice.lyrics" = "歌词";
 "settings.lyricstext.choice.pronunciation" = "发音";

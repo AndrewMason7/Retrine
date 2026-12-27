@@ -1192,6 +1192,21 @@ SGModRow *SGRLyricsKeepMicRow(void) {
     return row;
 }
 
+SGModRow *SGRLyricsBackgroundRow(void) {
+    NSArray *choices = @[SGL(@"settings.lyrics.background.player", @"Same as player"),
+                         SGL(@"settings.lyrics.background.animated", @"Animated artwork"),
+                         SGL(@"settings.lyrics.background.still", @"Static album artwork"),
+                         SGL(@"settings.lyrics.background.colors", @"Album artwork colors")];
+    SGModRow *row = SGMenuRow(SGL(@"settings.lyrics.background.title", @"Lyrics background"), choices,
+        ^NSString *{ return choices[SGRLyricsBackground()]; }, ^(NSInteger index) {
+            SGSetInt(SGRKeyLyricsBackground, index);
+            SGRSyncLyricsBackground();
+        });
+    SGSearchIdentified(row, SGRKeyLyricsBackground);
+    SGSearchKeywords(row, [choices componentsJoinedByString:@" "]);
+    return row;
+}
+
 SGModRow *SGRLyricsBehindMicRow(void) {
     SGModRow *row = SGHideRow(SGL(@"settings.lyrics.behind_mic.title", @"Lyrics behind the mic"),
                               SGL(@"settings.lyrics.behind_mic.subtitle", @"When the controls hide, lyrics fade at the bottom edge instead of above the mic."),
@@ -1320,12 +1335,14 @@ NSArray<SGModSection *> *SGRPlayerSheetSections(SGModPage *(^host)(void)) {
     SGModRow *lyrics = SGMenuRow(SGL(@"settings.lyricsstyle.menu", @"Lyrics Style"), SGRLyricsLookPresetNames(),
         ^NSString *{ return SGRLyricsLookSummary(); }, ^(NSInteger index) { SGRSetLyricsLook(SGRLyricsLookPreset(index), nil); });
     lyrics.visible = ^BOOL { return SGRPlayerLyricsOpen(); };
+    SGModRow *lyricsBackground = SGRLyricsBackgroundRow();
+    lyricsBackground.visible = ^BOOL { return SGRPlayerLyricsOpen() || SGRLandscapeLyricsField() != nil; };
     NSMutableArray<SGModSection *> *sections = [backgroundSections(host, nil, nil, nil) mutableCopy];
     for (SGModSection *section in sections) for (SGModRow *row in section.rows) {
         BOOL (^visible)(void) = row.visible;
         row.visible = ^BOOL { return (sideways() || !SGRPlayerSkinShowing()) && (!visible || visible()); };
     }
-    [sections insertObject:SGSection(nil, @[lyrics, style, styled]) atIndex:0];
+    [sections insertObject:SGSection(nil, @[lyrics, lyricsBackground, style, styled]) atIndex:0];
     [sections insertObject:coverSection(^BOOL {
         return !sideways() && !SGRPlayerPageOpen() && !SGRPlayerSkinShowing() && !SGRPlayerVideoShowing();
     }, nil) atIndex:2];

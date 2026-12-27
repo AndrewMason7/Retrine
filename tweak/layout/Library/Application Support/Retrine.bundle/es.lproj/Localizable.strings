@@ -2713,6 +2713,11 @@
 "settings.lyricsstyle.outline" = "Contorno";
 "settings.lyricsstyle.shimmer" = "Destello";
 "settings.lyricsstyle.title" = "Estilos de letras";
+"settings.lyrics.background.title" = "Fondo de las letras";
+"settings.lyrics.background.player" = "Igual que el reproductor";
+"settings.lyrics.background.animated" = "Portada animada";
+"settings.lyrics.background.still" = "Portada estática";
+"settings.lyrics.background.colors" = "Colores de la portada";
 
 "settings.lyricstext.choice.lyrics" = "Letras";
 "settings.lyricstext.choice.pronunciation" = "Pronunciación";

@@ -58,6 +58,15 @@ typedef NS_ENUM(NSInteger, SGRPlayerBackgroundKind) {
 };
 SGRPlayerBackgroundKind SGRPlayerBackground(void);
 SGRPlayerBackgroundKind SGRPlayerRenderedBackground(void);
+#define SGRKeyLyricsBackground @"spotifyglass.redesign.lyrics.background"
+typedef NS_ENUM(NSInteger, SGRLyricsBackgroundKind) {
+    SGRLyricsBackgroundPlayer, SGRLyricsBackgroundAnimated, SGRLyricsBackgroundStill, SGRLyricsBackgroundColours,
+};
+SGRLyricsBackgroundKind SGRLyricsBackground(void);
+SGRLyricsBackgroundKind SGRActiveLyricsBackground(void);
+void SGRSyncLyricsBackground(void);
+BOOL SGRConfigureLyricsField(SGRArtworkField *field);
+SGRArtworkField *SGRLandscapeLyricsField(void);
 #define SGRKeyPlayerControlsBlur @"spotifyglass.redesign.player.controlsBlur"
 void SGRPlayerRefreshControlsBlur(void);
 void SGRPlayerPlaceControlsBlur(UIView *background, CGFloat titleTop, CGFloat bottom);
@@ -342,6 +351,7 @@ SGRLyricsHide SGRLyricsHideMode(void);
 @class SGModRow;
 // The Lyrics page's choice of it (PlayerSettings.m).
 SGModRow *SGRLyricsHideRow(void);
+SGModRow *SGRLyricsBackgroundRow(void);
 // Whether Sing's mic stays while the lyrics are on their own under either Hide the controls choice; off, it goes with
 // the controls, as the Music app's does (it always stays while Sing is on). On until switched off, as before the
 // switch existed; applies at once.

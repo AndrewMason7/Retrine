@@ -2620,6 +2620,11 @@
 "settings.lyricsstyle.outline" = "Контур";
 "settings.lyricsstyle.shimmer" = "Мерехтіння";
 "settings.lyricsstyle.title" = "Стилі текстів";
+"settings.lyrics.background.title" = "Фон тексту пісні";
+"settings.lyrics.background.player" = "Як у програвачі";
+"settings.lyrics.background.animated" = "Анімована обкладинка";
+"settings.lyrics.background.still" = "Статична обкладинка";
+"settings.lyrics.background.colors" = "Кольори обкладинки";
 "settings.lyricstext.choice.lyrics" = "Текст";
 "settings.lyricstext.choice.pronunciation" = "Вимова";
 "settings.lyricstext.choice.translation" = "Переклад";

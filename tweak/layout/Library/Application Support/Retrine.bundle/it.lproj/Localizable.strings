@@ -2910,6 +2910,11 @@
 "settings.lyricsstyle.outline" = "Contorno";
 "settings.lyricsstyle.shimmer" = "Luccichio";
 "settings.lyricsstyle.title" = "Stili testo";
+"settings.lyrics.background.title" = "Sfondo del testo";
+"settings.lyrics.background.player" = "Come il lettore";
+"settings.lyrics.background.animated" = "Copertina animata";
+"settings.lyrics.background.still" = "Copertina statica";
+"settings.lyrics.background.colors" = "Colori della copertina";
 
 "settings.lyricstext.choice.lyrics" = "Testo";
 "settings.lyricstext.choice.pronunciation" = "Pronuncia";

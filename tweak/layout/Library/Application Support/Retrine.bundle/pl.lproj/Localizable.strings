@@ -2538,6 +2538,11 @@
 "settings.lyricsstyle.outline" = "Kontur";
 "settings.lyricsstyle.shimmer" = "Połysk";
 "settings.lyricsstyle.title" = "Style tekstu";
+"settings.lyrics.background.title" = "Tło tekstu";
+"settings.lyrics.background.player" = "Jak w odtwarzaczu";
+"settings.lyrics.background.animated" = "Animowana okładka";
+"settings.lyrics.background.still" = "Statyczna okładka";
+"settings.lyrics.background.colors" = "Kolory okładki";
 "settings.lyricstext.choice.lyrics" = "Tekst";
 "settings.lyricstext.choice.pronunciation" = "Wymowa";
 "settings.lyricstext.choice.translation" = "Tłumaczenie";

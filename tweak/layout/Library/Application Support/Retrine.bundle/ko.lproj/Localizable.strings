@@ -2450,6 +2450,11 @@
 "settings.lyricsstyle.outline" = "윤곽선";
 "settings.lyricsstyle.shimmer" = "반짝임";
 "settings.lyricsstyle.title" = "가사 스타일";
+"settings.lyrics.background.title" = "가사 배경";
+"settings.lyrics.background.player" = "플레이어와 동일";
+"settings.lyrics.background.animated" = "움직이는 앨범 커버";
+"settings.lyrics.background.still" = "정지된 앨범 커버";
+"settings.lyrics.background.colors" = "앨범 커버 색상";
 
 "settings.lyricstext.choice.lyrics" = "가사";
 "settings.lyricstext.choice.pronunciation" = "발음";

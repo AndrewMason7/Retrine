@@ -2714,6 +2714,11 @@
 "settings.lyricsstyle.outline" = "Контур";
 "settings.lyricsstyle.shimmer" = "Мерцание";
 "settings.lyricsstyle.title" = "Стили текста";
+"settings.lyrics.background.title" = "Фон текста песни";
+"settings.lyrics.background.player" = "Как в плеере";
+"settings.lyrics.background.animated" = "Живая обложка";
+"settings.lyrics.background.still" = "Статичная обложка";
+"settings.lyrics.background.colors" = "Цвета обложки";
 
 "settings.lyricstext.choice.lyrics" = "Текст песни";
 "settings.lyricstext.choice.pronunciation" = "Произношение";
