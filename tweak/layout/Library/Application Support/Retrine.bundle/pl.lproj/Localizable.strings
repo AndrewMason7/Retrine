@@ -2173,7 +2173,7 @@
 "settings.lockscreen.artwork.choice.moving_with_lyrics" = "Ruchoma okładka z tekstem";
 "settings.lockscreen.artwork.note.every_song" = "Używa ruchomej okładki, gdy jest dostępna; w przeciwnym razie używa wybranego tła.";
 "settings.lockscreen.artwork.note.lyrics" = "Tekst utworu, wers po wersie.";
-"settings.lockscreen.artwork.note.moving" = "Canvas lub animowana okładka z Apple Music.";
+"settings.lockscreen.artwork.note.moving" = "Odtwarza Spotify Canvas lub animowaną okładkę z Apple Music. Okładka pozostaje nieruchoma bez klipu, w trybie niskiego zużycia energii lub przy włączonej opcji Redukuj ruch.";
 "settings.lockscreen.artwork.note.off" = "Pozostawia okładkę Spotify bez zmian.";
 "settings.lockscreen.artwork.row.title" = "Grafika pełnoekranowa";
 "settings.lockscreen.artwork.subtitle" = "Umieszcza tekst utworu na Canvas lub animowanej okładce.";
@@ -2199,9 +2199,9 @@
 "settings.lockscreen.lyrics_style.choice.still" = "Bez ruchu";
 "settings.lockscreen.lyrics_style.subtitle" = "Jak wygląda każdy wers, gdy ruchoma okładka jest niedostępna.";
 "settings.lockscreen.lyrics_style.title" = "Styl tekstu";
-"settings.lockscreen.needs_ios26.alert.message" = "Ten iPhone ma iOS %@. Ekran blokady przyjmuje ruchome okładki od aplikacji od iOS 26, więc Canvas i animowane okładki Apple Music będą mogły się tam pojawić po aktualizacji iPhone'a.";
-"settings.lockscreen.needs_ios26.alert.title" = "Wymaga iOS 26";
-"settings.lockscreen.needs_ios26.status" = "Wymaga iOS 26";
+"settings.lockscreen.needs_ios26.alert.message" = "W iOS %@ ekran blokady pokazuje nieruchomą okładkę, nawet gdy w Spotify odtwarzany jest Canvas. Aby zamiast wykonawcy wyświetlać bieżący wers, włącz Tekst na ekranie blokady i uruchom ponownie Spotify.";
+"settings.lockscreen.needs_ios26.alert.title" = "Animowane okładki wymagają iOS 26 lub nowszego";
+"settings.lockscreen.needs_ios26.status" = "Tylko statyczna";
 "settings.lockscreen.star_switch.title" = "Przełączaj gwiazdką";
 "settings.lockscreen.translations.subtitle" = "Pod wersem, gdy tekst ma tłumaczenie lub automatyczne tłumaczenie je utworzy";
 "settings.lockscreen.translations.title" = "Tłumaczenia";
@@ -3905,7 +3905,7 @@ Przeniesione z niego na stronę Premium, reklamy i prywatność: Ukryj reklamy (
 "settings.player.lyric_line.size" = "Rozmiar wersu tekstu";
 "settings.player.lyric_line.size_17" = "17 pt";
 "settings.player.lyric_line.size_19" = "19 pt";
-"settings.player.lyric_line.subtitle" = "Śpiewany wers pod okładką. Dotknij go, aby otworzyć tekst.";
+"settings.player.lyric_line.subtitle" = "Tryb kompaktowy pokazuje jeden wers nad paskiem postępu. Większe rozmiary pokazują tekst pod okładką. Dotknij wersu, aby otworzyć tekst.";
 "settings.player.lyric_line.progress" = "Pokaż tekst nad paskiem postępu";
 "settings.player.lyric_line.title" = "Wers tekstu";
 "settings.player.lyrics.thumb_a11y" = "Pokaż odtwarzacz";

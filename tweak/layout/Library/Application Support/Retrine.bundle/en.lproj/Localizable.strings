@@ -2559,7 +2559,7 @@
 "settings.lockscreen.artwork.choice.moving_with_lyrics" = "Moving artwork with lyrics";
 "settings.lockscreen.artwork.note.every_song" = "Uses moving artwork when available; otherwise uses your selected background.";
 "settings.lockscreen.artwork.note.lyrics" = "Lyrics, a line at a time.";
-"settings.lockscreen.artwork.note.moving" = "The Canvas or Apple Music's animated cover.";
+"settings.lockscreen.artwork.note.moving" = "Plays Spotify Canvas or an animated Apple Music cover. The cover stays still without a clip, in Low Power Mode or with Reduce Motion on.";
 "settings.lockscreen.artwork.note.off" = "Leaves Spotify's artwork unchanged.";
 "settings.lockscreen.artwork.row.title" = "Full-screen artwork";
 "settings.lockscreen.artwork.subtitle" = "Puts the lyrics over the Canvas or animated cover.";
@@ -2591,9 +2591,9 @@
 "settings.lockscreen.lyrics_style.sample.next" = "and we sing along";
 "settings.lockscreen.lyrics_style.subtitle" = "How each line looks when moving artwork is unavailable.";
 "settings.lockscreen.lyrics_style.title" = "Lyrics style";
-"settings.lockscreen.needs_ios26.alert.message" = "This iPhone has iOS %@. The lock screen takes moving artwork from apps from iOS 26 on, so the Canvas and Apple Music's animated covers can show there once the iPhone is updated.";
-"settings.lockscreen.needs_ios26.alert.title" = "Needs iOS 26";
-"settings.lockscreen.needs_ios26.status" = "Needs iOS 26";
+"settings.lockscreen.needs_ios26.alert.message" = "On iOS %@, the Lock Screen shows a still cover even when Canvas plays in Spotify. To show the current line instead of the artist, turn on Lock screen lyrics and restart Spotify.";
+"settings.lockscreen.needs_ios26.alert.title" = "Animated artwork requires iOS 26 or later";
+"settings.lockscreen.needs_ios26.status" = "Still only";
 "settings.lockscreen.star_switch.title" = "Switch with the star";
 "settings.lockscreen.star_toggle" = "Star button switches artwork and lyrics";
 "settings.lockscreen.star_toggle.note" = "In place of Spotify’s like and dislike buttons";
@@ -4319,7 +4319,7 @@
 "settings.player.lyric_line.size" = "Lyrics line size";
 "settings.player.lyric_line.size_17" = "17 pt";
 "settings.player.lyric_line.size_19" = "19 pt";
-"settings.player.lyric_line.subtitle" = "The line being sung, under the cover. Tap it to open the lyrics.";
+"settings.player.lyric_line.subtitle" = "Compact shows one line above the progress bar. Larger sizes show lyrics under the cover. Tap the line to open lyrics.";
 "settings.player.lyric_line.title" = "Lyrics Line";
 "settings.player.lyrics.thumb_a11y" = "Show the player";
 "settings.player.lyrics_line.choice.original" = "Original";

@@ -2240,7 +2240,7 @@
 "settings.lockscreen.artwork.choice.moving_with_lyrics" = "Рухома обкладинка з текстами";
 "settings.lockscreen.artwork.note.every_song" = "Використовує рухому обкладинку, коли доступна; інакше — вибраний вами фон.";
 "settings.lockscreen.artwork.note.lyrics" = "Тексти, по одному рядку.";
-"settings.lockscreen.artwork.note.moving" = "Canvas або анімована обкладинка Apple Music.";
+"settings.lockscreen.artwork.note.moving" = "Відтворює Spotify Canvas або анімовану обкладинку Apple Music. Без відео, у режимі низького заряду або з увімкненим «Зменшенням руху» обкладинка залишається нерухомою.";
 "settings.lockscreen.artwork.note.off" = "Залишає обкладинку Spotify без змін.";
 "settings.lockscreen.artwork.row.title" = "Повноекранна обкладинка";
 "settings.lockscreen.artwork.subtitle" = "Кладе тексти поверх Canvas або анімованої обкладинки.";
@@ -2272,9 +2272,9 @@
 "settings.lockscreen.lyrics_style.sample.next" = "і ми підспівуємо";
 "settings.lockscreen.lyrics_style.subtitle" = "Як виглядає кожен рядок, коли немає анімованої обкладинки.";
 "settings.lockscreen.lyrics_style.title" = "Стиль текстів";
-"settings.lockscreen.needs_ios26.alert.message" = "На цьому iPhone iOS %@. Екран блокування бере рухомі обкладинки від застосунків починаючи з iOS 26, тож Canvas і анімовані обкладинки Apple Music зможуть показуватися там після оновлення iPhone.";
-"settings.lockscreen.needs_ios26.alert.title" = "Потрібна iOS 26";
-"settings.lockscreen.needs_ios26.status" = "Потрібна iOS 26";
+"settings.lockscreen.needs_ios26.alert.message" = "В iOS %@ на екрані блокування показується нерухома обкладинка, навіть коли у Spotify відтворюється Canvas. Щоб бачити поточний рядок замість виконавця, увімкніть «Текст на екрані блокування» та перезапустіть Spotify.";
+"settings.lockscreen.needs_ios26.alert.title" = "Анімовані обкладинки потребують iOS 26 або новішої версії";
+"settings.lockscreen.needs_ios26.status" = "Лише нерухома";
 "settings.lockscreen.star_switch.title" = "Перемикання зірочкою";
 "settings.lockscreen.star_toggle" = "Кнопка зірки перемикає обкладинку та текст";
 "settings.lockscreen.star_toggle.note" = "Замість кнопок «Подобається» та «Не подобається» у Spotify";
@@ -3982,7 +3982,7 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.player.lyric_line.size" = "Розмір рядка текстів";
 "settings.player.lyric_line.size_17" = "17 пт";
 "settings.player.lyric_line.size_19" = "19 пт";
-"settings.player.lyric_line.subtitle" = "Рядок, який співається, під обкладинкою. Торкніться, щоб відкрити тексти.";
+"settings.player.lyric_line.subtitle" = "Компактний режим показує один рядок над смугою прогресу. Більші розміри показують текст під обкладинкою. Торкніться рядка, щоб відкрити текст.";
 "settings.player.lyric_line.progress" = "Показувати текст над смужкою прогресу";
 "settings.player.lyric_line.title" = "Рядок текстів";
 "settings.player.lyrics.thumb_a11y" = "Показати плеєр";

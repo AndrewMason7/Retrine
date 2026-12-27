@@ -2521,7 +2521,7 @@
 "settings.lockscreen.artwork.choice.moving_with_lyrics" = "Copertina animata con testo";
 "settings.lockscreen.artwork.note.every_song" = "Usa la copertina animata quando disponibile; altrimenti usa lo sfondo selezionato.";
 "settings.lockscreen.artwork.note.lyrics" = "Testo, una riga alla volta.";
-"settings.lockscreen.artwork.note.moving" = "Il Canvas o la copertina animata di Apple Music.";
+"settings.lockscreen.artwork.note.moving" = "Riproduce il Canvas di Spotify o una copertina animata di Apple Music. Senza una clip, con Risparmio energetico o con Riduci movimento, la copertina resta ferma.";
 "settings.lockscreen.artwork.note.off" = "Lascia invariata la copertina di Spotify.";
 "settings.lockscreen.artwork.row.title" = "Copertina a schermo intero";
 "settings.lockscreen.artwork.subtitle" = "Mette il testo sopra il Canvas o la copertina animata.";
@@ -2553,9 +2553,9 @@
 "settings.lockscreen.lyrics_style.sample.next" = "e noi cantiamo insieme";
 "settings.lockscreen.lyrics_style.subtitle" = "Come appare ogni riga quando la copertina animata non è disponibile.";
 "settings.lockscreen.lyrics_style.title" = "Stile testo";
-"settings.lockscreen.needs_ios26.alert.message" = "Questo iPhone ha iOS %@. La schermata di blocco accetta copertine animate dalle app a partire da iOS 26, quindi il Canvas e le copertine animate di Apple Music potranno apparire lì una volta aggiornato l'iPhone.";
-"settings.lockscreen.needs_ios26.alert.title" = "Richiede iOS 26";
-"settings.lockscreen.needs_ios26.status" = "Richiede iOS 26";
+"settings.lockscreen.needs_ios26.alert.message" = "Su iOS %@ la schermata di blocco mostra una copertina fissa anche quando Spotify riproduce un Canvas. Per mostrare la riga attuale al posto dell’artista, attiva Testi sulla schermata di blocco e riavvia Spotify.";
+"settings.lockscreen.needs_ios26.alert.title" = "Le copertine animate richiedono iOS 26 o successivo";
+"settings.lockscreen.needs_ios26.status" = "Solo immagine fissa";
 "settings.lockscreen.star_switch.title" = "Cambia con la stella";
 "settings.lockscreen.star_toggle" = "Il pulsante stella alterna copertina e testo";
 "settings.lockscreen.star_toggle.note" = "Al posto dei pulsanti Mi piace e Non mi piace di Spotify";
@@ -4279,7 +4279,7 @@
 "settings.player.lyric_line.size" = "Dimensione riga testo";
 "settings.player.lyric_line.size_17" = "17 pt";
 "settings.player.lyric_line.size_19" = "19 pt";
-"settings.player.lyric_line.subtitle" = "La riga cantata in quel momento, sotto la copertina. Toccala per aprire i testi.";
+"settings.player.lyric_line.subtitle" = "Con “Compatto” vedi una riga sopra la barra di avanzamento. Con le dimensioni maggiori, il testo appare sotto la copertina. Tocca la riga per aprire il testo.";
 "settings.player.lyric_line.title" = "Riga testo";
 "settings.player.lyrics.thumb_a11y" = "Mostra il lettore";
 "settings.player.lyrics_line.choice.original" = "Originale";

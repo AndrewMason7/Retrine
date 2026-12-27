@@ -2343,7 +2343,7 @@
 "settings.lockscreen.artwork.choice.moving_with_lyrics" = "Живая обложка с текстом";
 "settings.lockscreen.artwork.note.every_song" = "Использует движущуюся обложку, если доступна; иначе — выбранный фон.";
 "settings.lockscreen.artwork.note.lyrics" = "Текст песни, по одной строке за раз.";
-"settings.lockscreen.artwork.note.moving" = "Canvas или анимированная обложка из Apple Music.";
+"settings.lockscreen.artwork.note.moving" = "Показывает Canvas из Spotify или анимированную обложку из Apple Music. Обложка остаётся неподвижной, если видео нет или включён режим энергосбережения либо функция «Уменьшение движения».";
 "settings.lockscreen.artwork.note.off" = "Оставляет обложку Spotify без изменений.";
 "settings.lockscreen.artwork.row.title" = "Полноэкранная обложка";
 "settings.lockscreen.artwork.subtitle" = "Показывает текст песни поверх Canvas или анимированной обложки.";
@@ -2374,9 +2374,9 @@
 "settings.lockscreen.lyrics_style.sample.next" = "и мы подпеваем";
 "settings.lockscreen.lyrics_style.subtitle" = "Как выглядит каждая строка, когда нет анимированной обложки.";
 "settings.lockscreen.lyrics_style.title" = "Стиль текста";
-"settings.lockscreen.needs_ios26.alert.message" = "На этом iPhone установлена iOS %@. Экран блокировки поддерживает движущиеся обложки от приложений начиная с iOS 26 — после обновления там смогут показываться Canvas и анимированные обложки Apple Music.";
-"settings.lockscreen.needs_ios26.alert.title" = "Требуется iOS 26";
-"settings.lockscreen.needs_ios26.status" = "Нужна iOS 26";
+"settings.lockscreen.needs_ios26.alert.message" = "В iOS %@ обложка на экране блокировки остаётся неподвижной, даже если в Spotify воспроизводится Canvas. Чтобы видеть текущую строку песни вместо имени исполнителя, включите «Текст на экране блокировки» и перезапустите Spotify.";
+"settings.lockscreen.needs_ios26.alert.title" = "Для анимированных обложек нужна iOS 26 или новее";
+"settings.lockscreen.needs_ios26.status" = "Без анимации";
 "settings.lockscreen.star_switch.title" = "Переключать звёздочкой";
 "settings.lockscreen.translations.subtitle" = "Под строкой, если у текста есть перевод или его сделал автоперевод";
 "settings.lockscreen.translations.title" = "Переводы";
@@ -4076,7 +4076,7 @@
 "settings.player.lyric_line.size" = "Размер строки текста";
 "settings.player.lyric_line.size_17" = "17 пт";
 "settings.player.lyric_line.size_19" = "19 пт";
-"settings.player.lyric_line.subtitle" = "Текущая строка под обложкой. Нажмите, чтобы открыть текст песни.";
+"settings.player.lyric_line.subtitle" = "В компактном режиме строка видна над полосой прогресса, а при крупном шрифте — под обложкой. Нажмите на строку, чтобы открыть текст песни.";
 "settings.player.lyric_line.progress" = "Показывать текст над шкалой прогресса";
 "settings.player.lyric_line.title" = "Строка текста";
 "settings.player.lyrics.thumb_a11y" = "Показать плеер";

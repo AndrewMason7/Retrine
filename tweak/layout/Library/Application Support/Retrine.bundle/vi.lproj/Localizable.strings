@@ -2264,7 +2264,7 @@
 "settings.lockscreen.artwork.choice.moving_with_lyrics" = "Ảnh bìa động kèm lời bài hát";
 "settings.lockscreen.artwork.note.every_song" = "Dùng ảnh bìa động khi có; nếu không sẽ dùng nền bạn đã chọn.";
 "settings.lockscreen.artwork.note.lyrics" = "Lời bài hát, hiển thị từng dòng một.";
-"settings.lockscreen.artwork.note.moving" = "Canvas hoặc ảnh bìa động của Apple Music.";
+"settings.lockscreen.artwork.note.moving" = "Phát Canvas của Spotify hoặc ảnh bìa động của Apple Music. Ảnh bìa sẽ đứng yên nếu không có video hoặc nếu bạn bật Chế độ nguồn điện thấp hay Giảm chuyển động.";
 "settings.lockscreen.artwork.note.off" = "Giữ nguyên ảnh bìa của Spotify.";
 "settings.lockscreen.artwork.row.title" = "Ảnh bìa toàn màn hình";
 "settings.lockscreen.artwork.subtitle" = "Đặt lời bài hát lên trên Canvas hoặc ảnh bìa động.";
@@ -2295,9 +2295,9 @@
 "settings.lockscreen.lyrics_style.sample.next" = "và ta cùng hát theo";
 "settings.lockscreen.lyrics_style.subtitle" = "Cách hiển thị từng dòng khi không có ảnh bìa động.";
 "settings.lockscreen.lyrics_style.title" = "Kiểu lời bài hát";
-"settings.lockscreen.needs_ios26.alert.message" = "iPhone này đang chạy iOS %@. Màn hình khóa nhận ảnh bìa động từ ứng dụng kể từ iOS 26, nên Canvas và ảnh bìa động Apple Music sẽ hiển thị tại đó sau khi bạn cập nhật iPhone.";
-"settings.lockscreen.needs_ios26.alert.title" = "Cần iOS 26";
-"settings.lockscreen.needs_ios26.status" = "Cần iOS 26";
+"settings.lockscreen.needs_ios26.alert.message" = "Trên iOS %@, màn hình khóa chỉ hiển thị ảnh bìa tĩnh ngay cả khi Spotify đang phát Canvas. Để xem dòng lời bài hát hiện tại thay cho tên nghệ sĩ, hãy bật Lời bài hát màn hình khóa rồi khởi động lại Spotify.";
+"settings.lockscreen.needs_ios26.alert.title" = "Ảnh bìa động yêu cầu iOS 26 trở lên";
+"settings.lockscreen.needs_ios26.status" = "Chỉ ảnh tĩnh";
 "settings.lockscreen.star_switch.title" = "Chuyển bằng ngôi sao";
 "settings.lockscreen.translations.subtitle" = "Dưới dòng lời bài hát, khi lời có sẵn bản dịch hoặc được dịch tự động";
 "settings.lockscreen.translations.title" = "Bản dịch";
@@ -3994,7 +3994,7 @@
 "settings.player.lyric_line.size" = "Cỡ chữ dòng lời";
 "settings.player.lyric_line.size_17" = "17 pt";
 "settings.player.lyric_line.size_19" = "19 pt";
-"settings.player.lyric_line.subtitle" = "Dòng đang được hát, bên dưới ảnh bìa. Chạm vào đó để mở lời bài hát.";
+"settings.player.lyric_line.subtitle" = "Chế độ Gọn nhẹ hiển thị một dòng lời phía trên thanh tiến trình. Cỡ chữ lớn hơn hiển thị lời bên dưới ảnh bìa. Chạm vào dòng lời để mở toàn bộ lời bài hát.";
 "settings.player.lyric_line.progress" = "Hiện lời bài hát phía trên thanh tiến trình";
 "settings.player.lyric_line.title" = "Dòng lời bài hát";
 "settings.player.lyrics.thumb_a11y" = "Hiện trình phát";

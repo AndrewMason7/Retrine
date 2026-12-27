@@ -339,7 +339,7 @@ HARNESSES = [
     {"name": "Player appearance and gestures", "dir": "player", "theos": True, "weight": 12, "simulator": True,
      "builders": ["harness/player/build.sh"], "run": "python3 harness/player/ui-check.py artwork cover-strip-preview controls immersive lyric-line-progress seek timerow"},
     {"name": "Player lyrics open", "dir": "player", "theos": True, "weight": 9, "simulator": True,
-     "builders": ["harness/player/build.sh"], "run": "python3 harness/player/ui-check.py lyrics-open lyrics-open-offline lyrics-placeholder lyrics-placeholder-line offline-lyrics-toggle styled landscape landscape-owner landscape-motion"},
+     "builders": ["harness/player/build.sh"], "run": "python3 harness/player/ui-check.py lyrics-open lyrics-open-offline lyrics-placeholder lyrics-placeholder-line lyric-line-bar lyric-line-bar-clip offline-lyrics-toggle styled landscape landscape-owner landscape-motion"},
     {"name": "Player Connect volume", "dir": "player", "theos": True,
      "run": "sh harness/player/volume-check.sh"},
     {"name": "Player volume layout", "dir": "player",

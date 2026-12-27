@@ -2271,7 +2271,7 @@
 "settings.lockscreen.artwork.choice.moving_with_lyrics" = "Pohyblivý obal s textem";
 "settings.lockscreen.artwork.note.every_song" = "Použije pohyblivý obal, když je k dispozici; jinak tvoje vybrané pozadí.";
 "settings.lockscreen.artwork.note.lyrics" = "Text po jednotlivých řádcích.";
-"settings.lockscreen.artwork.note.moving" = "Canvas nebo animovaný obal z Apple Music.";
+"settings.lockscreen.artwork.note.moving" = "Přehrává Spotify Canvas nebo animovaný obal z Apple Music. Bez videa, v režimu nízké spotřeby nebo při zapnutém Omezení pohybu zůstává obal statický.";
 "settings.lockscreen.artwork.note.off" = "Obal od Spotify nechá beze změny.";
 "settings.lockscreen.artwork.row.title" = "Obal na celou obrazovku";
 "settings.lockscreen.artwork.subtitle" = "Zobrazí text přes Canvas nebo animovaný obal.";
@@ -2303,9 +2303,9 @@
 "settings.lockscreen.lyrics_style.sample.next" = "a my zpíváme s ním";
 "settings.lockscreen.lyrics_style.subtitle" = "Jak vypadají jednotlivé řádky, když není k dispozici pohyblivý obal.";
 "settings.lockscreen.lyrics_style.title" = "Styl textu";
-"settings.lockscreen.needs_ios26.alert.message" = "Tento iPhone má iOS %@. Zamykací obrazovka přijímá od aplikací pohyblivé obaly až od iOS 26, takže Canvas a animované obaly z Apple Music se tam zobrazí po aktualizaci iPhonu.";
-"settings.lockscreen.needs_ios26.alert.title" = "Vyžaduje iOS 26";
-"settings.lockscreen.needs_ios26.status" = "Vyžaduje iOS 26";
+"settings.lockscreen.needs_ios26.alert.message" = "V iOS %@ zobrazuje zamykací obrazovka statický obal, i když ve Spotify hraje Canvas. Pokud chceš místo interpreta vidět aktuální řádek textu, zapni Texty na zamykací obrazovce a restartuj Spotify.";
+"settings.lockscreen.needs_ios26.alert.title" = "Animovaný obal vyžaduje iOS 26 nebo novější";
+"settings.lockscreen.needs_ios26.status" = "Pouze statický";
 "settings.lockscreen.star_switch.title" = "Přepínat hvězdičkou";
 "settings.lockscreen.star_toggle" = "Tlačítko hvězdičky přepíná obal a text";
 "settings.lockscreen.star_toggle.note" = "Místo tlačítek Líbí se a Nelíbí se ve Spotify";
@@ -4025,7 +4025,7 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.player.lyric_line.size" = "Velikost řádku textu";
 "settings.player.lyric_line.size_17" = "17 b.";
 "settings.player.lyric_line.size_19" = "19 b.";
-"settings.player.lyric_line.subtitle" = "Právě zpívaný řádek pod obalem. Klepnutím otevřeš text.";
+"settings.player.lyric_line.subtitle" = "Kompaktní režim zobrazuje jeden řádek nad lištou průběhu. Větší velikosti zobrazují text pod obalem. Klepnutím na řádek otevřeš text.";
 "settings.player.lyric_line.progress" = "Zobrazit text nad ukazatelem průběhu";
 "settings.player.lyric_line.title" = "Řádek textu";
 "settings.player.lyrics.thumb_a11y" = "Zobrazit přehrávač";
