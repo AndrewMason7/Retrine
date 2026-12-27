@@ -247,6 +247,9 @@ dispatch_block_t SGRPlayerBackgroundPresentation(UIView *anchor, BOOL (^current)
     __weak UIView *source = anchor;
     return ^{ if (current(source)) sg_backgroundFrom = source; };
 }
+BOOL SGSingOSSupported(void) { return NO; }
+dispatch_block_t SGRPlayerSingStagePresentation(UIView *anchor, BOOL (^current)(UIView *)) { return ^{}; }
+NSString *SGRPlayerSingStageMenuSubtitle(void) { return @"Off"; }
 @interface SPTPlayerTrack ()
 @property (nonatomic, readwrite) id URI;
 @end

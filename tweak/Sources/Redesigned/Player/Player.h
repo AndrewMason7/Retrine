@@ -461,6 +461,7 @@ void SGRPlayerMusicIconsChanged(void);
 #define SGRKeyPlayerFooterHideLyrics @"spotifyglass.redesign.player.footer.hideLyrics"
 #define SGRKeyPlayerFooterHideDevices @"spotifyglass.redesign.player.footer.hideDevices"
 #define SGRKeyPlayerFooterHideQueue @"spotifyglass.redesign.player.footer.hideQueue"
+#define SGRKeyPlayerFooterShowStage @"retrine.player.footer.showStage"
 
 // The lyrics turn sideways with the phone onto a landscape screen of their own (PlayerLandscape.x). On
 // until switched off. Shown or put away by hand for the harness.

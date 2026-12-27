@@ -17,7 +17,10 @@
 - (void)rest;
 - (void)showLyrics;
 - (void)landscapeSettingsChanged;
+- (void)setMixerOpen:(BOOL)open;
+- (void)placeStage;
 @end
+extern int sg_mixerPanelRefreshCount, sg_mixerPanelTeardownCount;
 
 static int failed, checked;
 static SGRLandscapeLyricsController *screen;
@@ -85,6 +88,73 @@ static void finish(void) {
                         @"A very long landscape track title that overflows the landscape column width easily",
                         @"Long Landscape Artist", NO);
     [screen.view layoutIfNeeded];
+    // M9: Landscape Mixer & Stage side panel in single-column and two-column modes + modal disappear/appear restore.
+    {
+        sg_mixerPanelRefreshCount = sg_mixerPanelTeardownCount = 0;
+        [screen setMixerOpen:YES];
+        [screen.view layoutIfNeeded];
+        UIView *mixerHost = field(@"mixerHost");
+        UIView *controls = field(@"controls");
+        check(mixerHost && mixerHost.superview == screen.view && mixerHost.frame.size.width > 100 && mixerHost.frame.size.height >= 120,
+              @"landscape single-column mixerHost has non-zero frame");
+        check(controls.alpha == 0, @"landscape mixerOpen hides controls");
+        [screen rest];
+        Ivar aloneIvar = class_getInstanceVariable(SGRLandscapeLyricsController.class, "_alone");
+        BOOL aloneNow = aloneIvar ? *(BOOL *)((uint8_t *)(__bridge void *)screen + ivar_getOffset(aloneIvar)) : YES;
+        check(!aloneNow, @"landscape mixerOpen suppresses _alone auto-hide");
+        int beforeTear = sg_mixerPanelTeardownCount, beforeRef = sg_mixerPanelRefreshCount;
+        [screen viewWillDisappear:NO];
+        check(sg_mixerPanelTeardownCount == beforeTear + 1, @"landscape viewWillDisappear tears down mixerPanel");
+        [screen viewDidAppear:NO];
+        check(sg_mixerPanelRefreshCount == beforeRef + 1, @"landscape viewDidAppear restores mixerPanel");
+
+        // Two-column (_sides.two = YES) must also lay out _mixerHost with non-zero frame.
+        Ivar sidesIvar = class_getInstanceVariable(SGRLandscapeLyricsController.class, "_sides");
+        if (sidesIvar) {
+            typedef struct { BOOL two; CGFloat column, coverTop, cover, lines, linesWidth; } SidesMirror;
+            SidesMirror *sides = (SidesMirror *)((uint8_t *)(__bridge void *)screen + ivar_getOffset(sidesIvar));
+            SidesMirror saved = *sides;
+            *sides = (SidesMirror){YES, 40, 20, 300, 420, 360};
+            [screen placeStage];
+            check(mixerHost.frame.size.width == 360 && mixerHost.frame.size.height >= 120 && mixerHost.frame.origin.x == 420,
+                  @"landscape two-column (_sides.two) mixerHost laid out in side column");
+            *sides = saved;
+            [screen placeStage];
+        }
+        // B3: noArtwork + visible _scrubber + lyrics open must keep _mixerHost clear of _scrubber so Mute/Solo taps aren't intercepted.
+        Ivar artIvar = class_getInstanceVariable(SGRLandscapeLyricsController.class, "_artworkStyle");
+        Ivar linesIvar = class_getInstanceVariable(SGRLandscapeLyricsController.class, "_lines");
+        UIView *scrubber = field(@"scrubber");
+        if (artIvar && linesIvar && scrubber) {
+            NSInteger *artPtr = (NSInteger *)((uint8_t *)(__bridge void *)screen + ivar_getOffset(artIvar));
+            BOOL *linesPtr = (BOOL *)((uint8_t *)(__bridge void *)screen + ivar_getOffset(linesIvar));
+            NSInteger savedArt = *artPtr;
+            BOOL savedLines = *linesPtr;
+            BOOL savedScrubberHidden = scrubber.hidden;
+            UIView *savedScrubberParent = scrubber.superview;
+            *artPtr = SGRLandscapeArtworkNone;
+            *linesPtr = YES;
+            scrubber.hidden = NO;
+            [screen.view addSubview:scrubber];
+            [screen.view setNeedsLayout];
+            [screen.view layoutIfNeeded];
+            CGPoint bottomCenter = CGPointMake(CGRectGetMidX(mixerHost.frame), CGRectGetMaxY(mixerHost.frame) - 4);
+            UIView *hit = [screen.view hitTest:bottomCenter withEvent:nil];
+            check(mixerHost.frame.size.height >= 120 && !scrubber.hidden && !CGRectIntersectsRect(mixerHost.frame, scrubber.frame)
+                  && [hit isDescendantOfView:mixerHost],
+                  @"landscape noArtwork + visible scrubber keeps mixerHost clear of scrubber and hit-testable");
+            *artPtr = savedArt;
+            *linesPtr = savedLines;
+            scrubber.hidden = savedScrubberHidden;
+            if (savedScrubberParent && scrubber.superview != savedScrubberParent) [savedScrubberParent addSubview:scrubber];
+            [screen.view setNeedsLayout];
+            [screen.view layoutIfNeeded];
+        }
+        int beforeCloseTear = sg_mixerPanelTeardownCount;
+        [screen setMixerOpen:NO];
+        check(mixerHost.alpha == 0 && sg_mixerPanelTeardownCount == beforeCloseTear + 1,
+              @"landscape setMixerOpen:NO hides mixerHost and tears down panel");
+    }
     SGMarqueeLabel *titleLabel = field(@"title");
     [titleLabel layoutIfNeeded];
     CALayer *titleLayer = titleLabel.subviews.firstObject.layer;

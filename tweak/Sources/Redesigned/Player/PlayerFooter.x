@@ -53,6 +53,8 @@
 #import "Shared/Navigation/TabIcons.h"
 #import "Shared/Navigation/Links.h"
 #import "Shared/Player/PlayerState.h"
+#import "Shared/Sing/Sing.h"
+#import "PlayerSingStagePanel.h"
 #import <AVFoundation/AVFoundation.h>
 #import <stdatomic.h>
 #import <objc/message.h>
@@ -96,7 +98,7 @@ static const CGFloat kArtistToBar = 37, kBarToPlay = 90, kPlayToVolume = 92;
 static NSString *const kConnectSymbol = @"airplayaudio", *const kQueueSymbol = @"list.bullet";
 
 static char kConnectKey, kShareKey, kTrimmerKey, kSharedByKey, kQueueKey, kQueueIconKey, kLyricsGlyphKey, kReachKey, kRowKey;
-static char kQueueGlyphKey, kModelMenuKey;
+static char kQueueGlyphKey, kModelMenuKey, kStageGlyphKey;
 static __weak SGRGlyphButton *sg_queueGlyph;
 
 // StoredSource is a product read before or named by the person (SGRAppleKnownProductSymbol): above the name, which a
@@ -1371,16 +1373,24 @@ static void placeQueueGlyph(UIView *host, UIView *spotifyQueue, CGPoint center) 
     BOOL hideLyrics = SGHidden(SGRKeyPlayerFooterHideLyrics);
     BOOL hideDevices = SGHidden(SGRKeyPlayerFooterHideDevices);
     BOOL hideQueue = SGHidden(SGRKeyPlayerFooterHideQueue);
+    BOOL showStage = SGSingOSSupported() && SGFlag(SGRKeyPlayerFooterShowStage, NO);
 
-    NSInteger visibleCount = (!hideLyrics ? 1 : 0) + (!hideDevices ? 1 : 0) + (!hideQueue ? 1 : 0);
+    NSInteger visibleCount = (!hideLyrics ? 1 : 0) + (showStage ? 1 : 0) + (!hideDevices ? 1 : 0) + (!hideQueue ? 1 : 0);
     CGFloat (^slotShare)(NSInteger) = ^CGFloat(NSInteger slot) {
         CGFloat s = kMiddle;
-        if (visibleCount == 3) s = slot == 0 ? kLeading : slot == 1 ? kMiddle : kTrailing;
-        else if (visibleCount == 2) s = slot == 0 ? 0.33 : 0.67;
+        if (visibleCount == 4) {
+            static const CGFloat kFour[4] = {0.16, 0.387, 0.613, 0.84};
+            s = kFour[MIN(MAX(slot, 0), 3)];
+        } else if (visibleCount == 3) {
+            s = slot == 0 ? kLeading : slot == 1 ? kMiddle : kTrailing;
+        } else if (visibleCount == 2) {
+            s = slot == 0 ? 0.33 : 0.67;
+        }
         return rtl ? (1.0 - s) : s;
     };
     NSInteger nextSlot = 0;
     CGFloat lyricsShare = !hideLyrics ? slotShare(nextSlot++) : 0;
+    CGFloat stageShare = showStage ? slotShare(nextSlot++) : 0;
     CGFloat devicesShare = !hideDevices ? slotShare(nextSlot++) : 0;
     CGFloat queueShare = !hideQueue ? slotShare(nextSlot++) : 0;
 
@@ -1399,6 +1409,29 @@ static void placeQueueGlyph(UIView *host, UIView *spotifyQueue, CGPoint center) 
         lyrics.accessibilityElementsHidden = NO;
         lyrics.bounds = CGRectMake(0, 0, 44, 44);
         lyrics.center = CGPointMake(round(width * lyricsShare), rowY);
+    }
+
+    SGRGlyphButton *stageButton = objc_getAssociatedObject(host, &kStageGlyphKey);
+    if (showStage) {
+        if (!stageButton) {
+            stageButton = [SGRGlyphButton buttonWithSymbol:@"music.mic" pointSize:kLyricsGlyphSize title:SGL(@"player.mixer.title", @"Mixer & Stage")];
+            footerWeight(stageButton);
+            __weak SGRGlyphButton *weakStage = stageButton;
+            stageButton.onTap = ^{ SGRPlayerShowSingStagePanel(weakStage); };
+            reserveFooterTap(stageButton);
+            [host addSubview:stageButton];
+            objc_setAssociatedObject(host, &kStageGlyphKey, stageButton, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        stageButton.hidden = NO;
+        stageButton.userInteractionEnabled = YES;
+        stageButton.accessibilityElementsHidden = NO;
+        stageButton.glyph.tintColor = SGSingRuns() ? SGRPlayerLitColor() : footerRest(host);
+        stageButton.bounds = CGRectMake(0, 0, 44, 44);
+        stageButton.center = CGPointMake(round(width * stageShare), rowY);
+    } else if (stageButton) {
+        stageButton.hidden = YES;
+        stageButton.userInteractionEnabled = NO;
+        stageButton.accessibilityElementsHidden = YES;
     }
 
     UIView *connectHolder = arrangedAround(connect, host);

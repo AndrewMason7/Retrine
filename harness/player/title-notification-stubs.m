@@ -229,6 +229,15 @@ BOOL SGRSpectrumReadWave(float *samples, NSUInteger count) { return NO; }
 void SGRPlayerSkinFollowStyle(void) {}
 NSInteger SGRPlayerStylePicked(void) { return SGInt(SGRKeyPlayerStyle, 0); }
 SGSingState SGSingCurrentState(void) { return 0; }
+BOOL SGSingOSSupported(void) { return YES; }
+BOOL SGSingRuns(void) { return NO; }
+NSString *const SGSingChangedNotification = @"harness.singChanged";
+#import "Redesigned/Player/PlayerSingStagePanel.h"
+int sg_mixerPanelRefreshCount, sg_mixerPanelTeardownCount;
+@implementation SGRPlayerSingStagePanelView
+- (void)refresh { sg_mixerPanelRefreshCount++; }
+- (void)teardown { sg_mixerPanelTeardownCount++; }
+@end
 void SGPlayFeedback(SGFeedback feedback) {}
 void SGScrubBarBegan(SGScrub *scrub, float position, BOOL song) {}
 void SGScrubBarMoved(SGScrub *scrub, float position) {}

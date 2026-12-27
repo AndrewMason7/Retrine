@@ -222,6 +222,9 @@ NSArray *SGRVisualiserStyleIDs(void) { return @[]; }
 NSArray *SGRVisualiserStyleNames(void) { return @[]; }
 NSString *SGRVisualiserStyle(void) { return @""; }
 dispatch_block_t SGRPlayerBackgroundPresentation(UIView *anchor, BOOL (^current)(UIView *)) { return ^{}; }
+BOOL SGSingOSSupported(void) { return NO; }
+dispatch_block_t SGRPlayerSingStagePresentation(UIView *anchor, BOOL (^current)(UIView *)) { return ^{}; }
+NSString *SGRPlayerSingStageMenuSubtitle(void) { return @"Off"; }
 NSString *SGDSPSummary(void) { return nil; }
 void SGDSPShowSettingsSheet(UIView *from) {}
 UIAction *SGRLyricsSearchAction(NSString *trackID) { return nil; }

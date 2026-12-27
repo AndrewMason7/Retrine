@@ -54,6 +54,7 @@
 #import "Redesigned/Lyrics/SGRSingButton.h"
 #import "Shared/Haptics/Haptics.h"
 #import "Shared/Sing/Sing.h"
+#import "PlayerSingStagePanel.h"
 #import "PlayerLandscape.h"
 #import "PlayerSides.h"
 #import "PlayerLyricLine.h"
@@ -264,10 +265,13 @@ static id<SPTPlayer> player(void) {
     SGRPlayerSides _sides;
     SGRGlyphButton *_shuffle, *_previous, *_play, *_next, *_repeat;
     UIView *_volume;
-    SGRGlyphButton *_lyricsButton, *_route, *_queue;
+    SGRGlyphButton *_lyricsButton, *_mixerButton, *_route, *_queue;
     UILabel *_routeName;
     UIView *_stage;                  // the lines' own view: the karaoke view dims every sibling it has
     SGRKaraokeView *_lyrics;         // made the first time they are open, and kept
+    UIView *_mixerHost;
+    SGRPlayerSingStagePanelView *_mixerPanel;
+    BOOL _mixerOpen;
     BOOL _lines, _skipFirst;
     BOOL _alone;                     // and the buttons are away
     BOOL _touching, _episode;
@@ -443,6 +447,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     _lyricsButton.onTap = ^{
         SGRLandscapeLyricsController *screen = weakSelf;
         if (!screen) return;
+        if (screen->_mixerOpen) [screen setMixerOpen:NO];
         if (screen->_lines && !SGRPlayerLyricsOpen()) {
             screen->_skipFirst = YES;
             [screen showLyrics];
@@ -451,6 +456,12 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
             tapped();
         }
     };
+    if (SGSingOSSupported()) {
+        _mixerButton = [self button:@"music.mic" size:kFootSize label:SGL(@"player.mixer.title", @"Mixer & Stage") in:view tap:^(SGRLandscapeLyricsController *screen) {
+            [screen toggleMixer];
+        }];
+        [self updateMixerButton];
+    }
     _route = [self button:@"airplayaudio" size:kFootSize label:SGL(@"settings.home.pill.devices", @"Devices") in:view tap:^(SGRLandscapeLyricsController *screen) { SGRPlayerOpenConnect(); }];
     _routeName = [UILabel new];
     _routeName.textAlignment = NSTextAlignmentCenter;
@@ -496,6 +507,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     [center addObserver:self selector:@selector(titleSettingsChanged:) name:SGTrackColorsChanged object:nil];
     [center addObserver:self selector:@selector(titleSettingsChanged:) name:SGRFieldColorDidChangeNotification object:_field];
     [center addObserver:self selector:@selector(updateLine) name:SGRPlayerLyricLineDidChangeNotification object:nil];
+    [center addObserver:self selector:@selector(updateMixerButton) name:SGSingChangedNotification object:nil];
     [center addObserver:self selector:@selector(wake) name:UIAccessibilityVoiceOverStatusDidChangeNotification object:nil];
     [center addObserver:self selector:@selector(wake) name:UIAccessibilitySwitchControlStatusDidChangeNotification object:nil];
     for (NSString *event in @[UIApplicationWillResignActiveNotification, UIApplicationDidEnterBackgroundNotification, UIApplicationDidBecomeActiveNotification,
@@ -509,6 +521,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
 
 - (void)dealloc {
     [NSNotificationCenter.defaultCenter removeObserver:self];
+    [_mixerPanel teardown];
     [_rest invalidate];
     [_clockTimer invalidate];
     [_progress invalidate];
@@ -627,6 +640,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     _closing = YES;
     _visible = NO;
     _scrubber.enabled = NO;
+    [_mixerPanel teardown];
     [_rest invalidate];
     _rest = nil;
     [self syncActivity];
@@ -831,9 +845,17 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     _volume.frame = CGRectInset(CGRectMake(left, volume - kVolumeHeight / 2, column, kVolumeHeight), _sides.two ? -kVolumeInset : 0, 0);
 
     CGFloat inset = ([self linesOverControls] ? SGRPlayerExtrasSide : kFootSize) / 2;
-    put(_lyricsButton, left + inset, foot);
-    put(_route, left + column / 2, foot);
-    put(_queue, right - inset, foot);
+    if (_mixerButton && !_mixerButton.hidden) {
+        CGFloat span = (right - inset) - (left + inset);
+        put(_lyricsButton, left + inset, foot);
+        put(_mixerButton, left + inset + span / 3.0, foot);
+        put(_route, left + inset + span * 2.0 / 3.0, foot);
+        put(_queue, right - inset, foot);
+    } else {
+        put(_lyricsButton, left + inset, foot);
+        put(_route, left + column / 2, foot);
+        put(_queue, right - inset, foot);
+    }
     _routeName.frame = CGRectMake(left + kButton, foot + kFootSize / 2 + 4, column - 2 * kButton, ceil(_routeName.font.lineHeight));
 
     [self placeStage];
@@ -857,6 +879,21 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     return round(height - (1 - kFootRow) * MIN(height, kTallest));
 }
 
+- (void)placeMixer {
+    if (!_mixerHost) return;
+    if (_sides.two) {
+        CGFloat foot = _sides.coverTop + _sides.cover + SGRSideFoot + kLyricsButtons;
+        CGFloat top = self.view.safeAreaInsets.top + 8;
+        _mixerHost.frame = CGRectMake(_sides.lines, top, _sides.linesWidth, MAX(120, foot - top - 8));
+    } else {
+        CGFloat left = [self columnLeft], column = [self columnRight] - left;
+        CGFloat mixerTop = MAX(CGRectGetMaxY(_artist.frame) + 10, self.view.safeAreaInsets.top + 8);
+        CGFloat mixerBottom = [self footerCenterY] - kButton / 2 - 8 - ([self noArtwork] && !_scrubber.hidden ? kBarTouch : 0);
+        _mixerHost.frame = CGRectMake(left, mixerTop, column, MAX(0, mixerBottom - mixerTop));
+    }
+    _mixerPanel.frame = _mixerHost.bounds;
+}
+
 - (void)placeStage {
     // The lines are measured anew for each width, and the upright one is only passed through on a turn.
     if ([self upright]) return;
@@ -867,6 +904,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
         _lyrics.frame = _stage.bounds;
         _lyrics.anchorTop = round(foot * kSidesAnchor);
         [_lyrics layoutIfNeeded];
+        [self placeMixer];
         return;
     }
     CGFloat height = self.view.bounds.size.height, rows = MIN(height, kTallest);
@@ -881,11 +919,13 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     _lyrics.frame = _stage.bounds;
     _lyrics.anchorTop = top + (bottom - top) * SGRKaraokeAnchor - stageTop;
     [_lyrics layoutIfNeeded];
+    [self placeMixer];
 }
 
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
     _visible = YES;
+    if (_mixerOpen && _mixerPanel) [_mixerPanel refresh];
     [self readButtonsLater];
     [self syncActivity];
     [self restartRest];
@@ -894,6 +934,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
     _visible = NO;
+    [_mixerPanel teardown];
     [self syncActivity];
 }
 
@@ -1346,13 +1387,70 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     [_stage addSubview:_lyrics];
 }
 
+- (void)updateMixerButton {
+    if (!_mixerButton) return;
+    BOOL active = _mixerOpen || SGSingRuns();
+    _mixerButton.selected = _mixerOpen;
+    _mixerButton.glyph.tintColor = active ? SGRPlayerLitColor() : SGRSecondary();
+}
+
+- (void)toggleMixer {
+    [self setMixerOpen:!_mixerOpen];
+}
+
+- (void)setMixerOpen:(BOOL)open {
+    if (open == _mixerOpen) return;
+    _mixerOpen = open;
+    [self updateMixerButton];
+    if (open) {
+        if (!_mixerHost) {
+            _mixerHost = [UIView new];
+            _mixerHost.backgroundColor = [UIColor colorWithWhite:0.08 alpha:0.65];
+            _mixerHost.layer.cornerRadius = 18;
+            _mixerHost.layer.cornerCurve = kCACornerCurveContinuous;
+            _mixerHost.layer.borderWidth = 0.5;
+            _mixerHost.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.16].CGColor;
+            _mixerHost.clipsToBounds = YES;
+            _mixerHost.alpha = 0;
+            _mixerPanel = [SGRPlayerSingStagePanelView new];
+            [_mixerHost addSubview:_mixerPanel];
+        }
+        [self setAlone:NO];
+        [self.view insertSubview:_mixerHost aboveSubview:_controls];
+        [UIView performWithoutAnimation:^{ [self placeStage]; }];
+        [_mixerPanel refresh];
+    } else {
+        [_mixerPanel teardown];
+    }
+    UIView *view = self.view;
+    UIView *host = _mixerHost;
+    void (^change)(void) = ^{
+        host.alpha = open ? 1 : 0;
+        self->_stage.alpha = !open && self->_lines ? 1 : 0;
+        [self showButtons:YES];
+        [view setNeedsLayout];
+        [view layoutIfNeeded];
+    };
+    void (^done)(BOOL) = ^(BOOL finished) {
+        if (!self->_mixerOpen) [host removeFromSuperview];
+    };
+    if (view.window) SGRAnimateLayout(view, change, done);
+    else {
+        change();
+        done(YES);
+    }
+    [self restartRest];
+}
+
 - (void)showButtons:(BOOL)shown {
     // Keeping the title (Player.h), the title and the artist stay over the lines.
-    NSArray<UIView *> *fading = [@[_refuse, _add, _more, _lyricsButton, _route, _routeName, _queue, _close, _scrubber, _chorus] arrayByAddingObjectsFromArray:_actions];
-    _controls.alpha = shown && ![self linesOverControls] ? 1 : 0;
+    NSMutableArray<UIView *> *fading = [@[_refuse, _add, _more, _lyricsButton, _route, _routeName, _queue, _close, _scrubber, _chorus] mutableCopy];
+    if (_mixerButton) [fading addObject:_mixerButton];
+    [fading addObjectsFromArray:_actions];
+    _controls.alpha = shown && !_mixerOpen && ![self linesOverControls] ? 1 : 0;
     // The volume row after what it stands in: as it comes back it has iOS look for a volume in sight (PlayerVolume.m).
     _volume.alpha = _controls.alpha;
-    if (SGRLyricsHideMode() != SGRLyricsHideControls) fading = [fading arrayByAddingObject:_head];
+    if (SGRLyricsHideMode() != SGRLyricsHideControls) [fading addObject:_head];
     for (UIView *view in fading) view.alpha = shown ? 1 : 0;
     // Its own mark of whether there are lyrics to open, over the alpha just written.
     if (shown && !_lyricsButton.enabled) _lyricsButton.enabled = NO;
@@ -1360,7 +1458,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
 }
 
 - (void)setAlone:(BOOL)alone {
-    if (alone == _alone || (alone && (_sides.two || (!_lines && !_tapOnly) || SGKeepsControlsUp()))) return;
+    if (alone == _alone || (alone && (_mixerOpen || _sides.two || (!_lines && !_tapOnly) || SGKeepsControlsUp()))) return;
     _alone = alone;
     _wake.enabled = alone;
     _hide.enabled = !alone;
@@ -1376,7 +1474,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
 }
 
 - (void)rest {
-    if (!self.presentedViewController && !SGPlayerState().isPaused) [self setAlone:YES];
+    if (!_mixerOpen && !self.presentedViewController && !SGPlayerState().isPaused) [self setAlone:YES];
 }
 
 - (void)wake {
@@ -1387,7 +1485,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
 - (void)restartRest {
     [_rest invalidate];
     _rest = nil;
-    if (_tapOnly || ![self restHostActive] || ![self linesOverControls] || _alone || _touching || SGRLyricsHideMode() == SGRLyricsHideOff || SGPlayerState().isPaused || SGKeepsControlsUp()) return;
+    if (_mixerOpen || _tapOnly || ![self restHostActive] || ![self linesOverControls] || _alone || _touching || SGRLyricsHideMode() == SGRLyricsHideOff || SGPlayerState().isPaused || SGKeepsControlsUp()) return;
     __weak SGRLandscapeLyricsController *weakSelf = self;
     _rest = [NSTimer scheduledTimerWithTimeInterval:kLandscapeRest repeats:NO block:^(NSTimer *timer) {
         SGRLandscapeLyricsController *screen = weakSelf;
@@ -1445,6 +1543,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
 }
 
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)recognizer shouldReceiveTouch:(UITouch *)touch {
+    if (_mixerOpen && _mixerHost && [touch.view isDescendantOfView:_mixerHost]) return NO;
     // Over the lines alone a touch on the title only brings the buttons back.
     if (recognizer.view == _head) return !_alone;
     // The swipe down: on the lines a finger scrolls.

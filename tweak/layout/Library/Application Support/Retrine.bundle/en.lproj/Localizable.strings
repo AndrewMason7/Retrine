@@ -567,6 +567,15 @@
 "player.menu.repeat.context" = "Playlist or Album";
 "player.menu.repeat.track" = "This Song";
 
+"player.mixer.accompaniment" = "Backing";
+"player.mixer.mute_format" = "Mute %@";
+"player.mixer.open_karaoke_settings" = "Karaoke Settings";
+"player.mixer.solo_format" = "Solo %@";
+"player.mixer.tab.mixer" = "Mixer";
+"player.mixer.title" = "Mixer & Stage";
+"player.mixer.vocals" = "Vocals";
+"player.mixer.voice_only_note" = "Switch to the Instruments or Combined model in Karaoke settings to mix Drums, Bass, Guitar, and Piano separately.";
+
 "player.skin.add_to_library" = "Add to Library";
 "player.skin.menu.tools" = "Tools";
 "player.skin.menu.view" = "View";
@@ -606,6 +615,10 @@
 "player.speed_pitch.title" = "Speed and pitch";
 "player.speed_pitch.unavailable" = "Unavailable";
 "player.speed_pitch.unavailable_here" = "Unavailable here";
+
+"player.stage.azimuth" = "Azimuth";
+"player.stage.radius" = "Distance";
+"player.stage.spread" = "Spread";
 
 "player.track.position" = "Track position";
 
@@ -2416,6 +2429,7 @@
 "settings.karaoke.error.shape" = "The voice model returned an unsupported audio format.";
 "settings.karaoke.error.timeout" = "The voice model did not load in %.0f s. Loading stopped.";
 "settings.karaoke.error.unknown" = "Available memory is unknown.";
+"settings.karaoke.guitar" = "Guitar";
 "settings.karaoke.ignoreheat.subtitle" = "Keeps Karaoke going on a hot iPhone, which then gets hotter";
 "settings.karaoke.ignoreheat.title" = "Ignore heat warnings";
 "settings.karaoke.ignorememory.subtitle" = "Keeps Karaoke going when iOS is low on memory, which may then close Spotify";
@@ -2507,14 +2521,27 @@
 "settings.karaoke.part.second" = "Second singer";
 "settings.karaoke.part.second_note" = "The singer heard second goes down for you, and the other stays";
 "settings.karaoke.part.title" = "Your part";
+"settings.karaoke.piano" = "Piano";
 "settings.karaoke.prepareahead.subtitle" = "Readies the Neural Engine in the background after Retrine or iOS updates, so Karaoke starts at full speed";
 "settings.karaoke.prepareahead.title" = "Prepare after updates";
+"settings.karaoke.saved.clear" = "Clear Saved Karaoke";
 "settings.karaoke.saved.delete" = "Delete Saved Karaoke?";
+"settings.karaoke.saved.delete_one.message" = "The voice model will process this song again the next time you sing it.";
+"settings.karaoke.saved.delete_one.title" = "Delete saved song?";
 "settings.karaoke.saved.footer" = "Saves the voice model's results, not audio. Above 500 MB, songs you haven't sung in the longest time are removed first.";
+"settings.karaoke.saved.limit.title" = "Storage limit";
+"settings.karaoke.saved.limit_footer" = "Saves the voice model's masks, not audio. Above %@, songs you haven't sung in the longest time are removed first.";
+"settings.karaoke.saved.limit_gb" = "%ld GB";
+"settings.karaoke.saved.limit_mb" = "%ld MB";
 "settings.karaoke.saved.message" = "The voice model will process each song again the next time you sing it. Your songs in Spotify will stay.";
 "settings.karaoke.saved.none" = "None";
+"settings.karaoke.saved.save.subtitle" = "Stores separated masks locally on this iPhone. Audio is never saved.";
+"settings.karaoke.saved.save.title" = "Save karaoke masks";
 "settings.karaoke.saved.subtitle" = "Songs you've sung before start sooner and use less battery.";
 "settings.karaoke.saved.title" = "Saved Karaoke";
+"settings.karaoke.saved.tracks.header" = "Saved Songs";
+"settings.karaoke.saved.use.subtitle" = "Reuses saved masks so songs you've sung before prepare faster.";
+"settings.karaoke.saved.use.title" = "Use saved masks";
 "settings.karaoke.state.action.tryagain" = "Try Again";
 "settings.karaoke.state.alert.title" = "Karaoke";
 "settings.karaoke.status.as_sung" = "As sung";
@@ -5236,6 +5263,12 @@
 "settings.stage.reset_all" = "Put every part back";
 "settings.stage.reset_part" = "Put back";
 "settings.stage.right" = "%ld° right";
+"settings.stage.seat.balcony" = "Balcony";
+"settings.stage.seat.center" = "Center";
+"settings.stage.seat.custom" = "Custom";
+"settings.stage.seat.front_row" = "Front Row";
+"settings.stage.seat.on_stage" = "On Stage";
+"settings.stage.seat.title" = "Seat";
 "settings.stage.shared" = "Karaoke uses this model too.";
 "settings.stage.source" = "Separation";
 "settings.stage.status" = "Status";

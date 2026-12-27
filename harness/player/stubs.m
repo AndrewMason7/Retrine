@@ -597,6 +597,16 @@ NSString *SGSingModelError(void) { return nil; }
 NSString *SGSingModelSizeText(void) { return @""; }
 void SGSingDownloadModel(void) {}
 void SGSingCancelModelDownload(void) {}
+BOOL SGSingOSSupported(void) { return NO; }
+BOOL SGSingRuns(void) { return NO; }
+#import "Redesigned/Player/PlayerSingStagePanel.h"
+@implementation SGRPlayerSingStagePanelView
+- (void)refresh {}
+- (void)teardown {}
+@end
+dispatch_block_t SGRPlayerSingStagePresentation(UIView *anchor, BOOL (^isCurrent)(UIView *)) { return ^{}; }
+void SGRPlayerShowSingStagePanel(UIView *anchor) {}
+NSString *SGRPlayerSingStageMenuSubtitle(void) { return @"Off"; }
 
 // MotionSources.m: the default order, Canvas then Apple Music, over the catalog the harness builds. No
 // Canvas service: a track whose metadata names no Canvas goes to Apple Music.

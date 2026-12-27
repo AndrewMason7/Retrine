@@ -77,6 +77,9 @@ NSArray *SGRVisualiserStyleIDs(void) { return @[@"builtin:cut"]; }
 NSArray *SGRVisualiserStyleNames(void) { return @[@"Cut"]; }
 NSString *SGRVisualiserStyle(void) { return @"builtin:cut"; }
 dispatch_block_t SGRPlayerBackgroundPresentation(UIView *source, BOOL (^current)(UIView *)) { return ^{}; }
+BOOL SGSingOSSupported(void) { return NO; }
+dispatch_block_t SGRPlayerSingStagePresentation(UIView *anchor, BOOL (^current)(UIView *)) { return ^{}; }
+NSString *SGRPlayerSingStageMenuSubtitle(void) { return @"Off"; }
 
 static void tap(UIAction *action) {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];

@@ -56,6 +56,8 @@
 #import "Redesigned/Kit/SGROrientation.h"
 #import "Redesigned/Kit/SGRRefinements.h"
 #import "PlayerBackgroundSheet.h"
+#import "PlayerSingStagePanel.h"
+#import "Shared/Sing/Sing.h"
 
 static __weak UIView *sg_moreButton;
 static __weak UIView *sg_spotifyMore;  // Spotify's own ⋯ in the header, whose action brings its sheet up
@@ -383,6 +385,14 @@ static NSArray<UIMenuElement *> *playerItems(__weak UIButton *button) {
     NSMutableArray<UIMenuElement *> *items = [NSMutableArray arrayWithObject:soundMenu(button)];
     UIAction *karaoke = karaokeItem(button);
     if (karaoke) [items addObject:karaoke];
+    if (SGSingOSSupported()) {
+        __weak UIView *menuRow = button.superview;
+        dispatch_block_t presentSingStage = SGRPlayerSingStagePresentation(button, ^BOOL(UIView *source) { return menuRow && source.superview == menuRow; });
+        UIAction *singStage = [UIAction actionWithTitle:SGL(@"player.mixer.title", @"Mixer & Stage") image:symbol(@"music.mic")
+            identifier:@"singStage" handler:^(UIAction *action) { presentSingStage(); }];
+        singStage.subtitle = SGRPlayerSingStageMenuSubtitle();
+        [items addObject:singStage];
+    }
     [items addObject:audioEffectsItem(button)];
     UIAction *shuffle = shuffleItem();
     if (shuffle) [items addObject:shuffle];

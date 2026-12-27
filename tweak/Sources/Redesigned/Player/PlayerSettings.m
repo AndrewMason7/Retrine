@@ -42,6 +42,7 @@
 #import "Core/SGPowerMode.h"
 #import "Core/SGVisualMode.h"
 #import "Shared/AnimatedArtwork/SGAlbumCovers.h"
+#import "Shared/Sing/Sing.h"
 #import "Settings/SGModPage.h"
 #import "Settings/SGMotion.h"
 #import "Settings/SGPageStyle.h"
@@ -1459,11 +1460,14 @@ static NSArray<SGModRow *> *footerVisibilityRows(void) {
     SGModRow *lyrics = SGShownRow(SGL(@"settings.player.footer.lyrics", @"Lyrics"), nil, SGRKeyPlayerFooterHideLyrics);
     SGModRow *devices = SGShownRow(SGL(@"settings.player.footer.devices", @"Devices"), nil, SGRKeyPlayerFooterHideDevices);
     SGModRow *queue = SGShownRow(SGL(@"settings.player.footer.queue", @"Queue"), nil, SGRKeyPlayerFooterHideQueue);
-    for (SGModRow *row in @[lyrics, devices, queue]) {
+    SGModRow *stage = SGSwitchRow(SGL(@"player.mixer.title", @"Mixer & Stage"), nil, SGRKeyPlayerFooterShowStage);
+    stage.defaultOn = NO;
+    stage.visible = ^BOOL { return SGSingOSSupported(); };
+    for (SGModRow *row in @[lyrics, devices, queue, stage]) {
         row.appliesAtOnce = YES;
         row.changed = ^(BOOL on) { SGRPlayerLookChanged(); };
     }
-    return @[lyrics, devices, queue];
+    return @[lyrics, devices, queue, stage];
 }
 
 static SGModRow *marqueeScrollingRow(void) {
