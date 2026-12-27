@@ -511,11 +511,16 @@ static BOOL stillVisible(void) {
 
 static BOOL coverWanted(void) {
     if (sg_motion || sg_stageTakesCover) return NO;
-    if (sg_coverClaimSuspended || !SGRPlayerWantsStill()) return YES;
 #if SG_CLOVER
     // A field-only shader retires the full-screen view, not its claim on the sleeve.
-    if (SGShaderPortFieldCoverage(SGRPlayerField()) == SGShaderPortFieldOnly) return NO;
+    SGShaderPortCoverage coverage = SGShaderPortFieldCoverage(SGRPlayerField());
+    if (coverage == SGShaderPortFieldOnly && !sg_coverClaimSuspended && SGRPlayerWantsStill()) return NO;
+    if (coverage != SGShaderPortUncovered) return YES;
 #endif
+    // Leave the native paging gestures in place while the poster fills the
+    // artwork area. A missing or disabled poster never removes the sleeve.
+    if (SGRPlayerCinemaShowing() && !sg_customVideo && !SGRPlayerNativeVideoShowing()) return NO;
+    if (sg_coverClaimSuspended || !SGRPlayerWantsStill()) return YES;
     return !sg_openingOverlay && !consumerVisible();
 }
 

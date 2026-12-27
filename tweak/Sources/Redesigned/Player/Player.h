@@ -103,6 +103,9 @@ extern NSNotificationName const SGRPlayerPhotoDidChangeNotification;
 void SGRPlayerBackdropLaidOut(SGRArtworkField *field);
 // Whether black or a photo lies over the field.
 BOOL SGRPlayerBackdropShowing(void);
+BOOL SGRPlayerCinemaShowing(void);
+// Optional page artwork for the compact transition. Owned by one morph.
+CALayer *SGRPlayerMorphBackdrop(UIView *container, CGFloat *feather);
 // The lyrics came or went: the photo takes a little more dim and a blur behind them.
 void SGRPlayerBackdropLyricsChanged(void);
 // A view drawing the chosen black or photo, for the Player page's card; nil for the artwork's choices.
@@ -193,6 +196,8 @@ void SGRPlayerMorphLeavingPage(UIView *player);
 static const NSInteger SGRPlayerCoverSizeLeast = 70;
 NSInteger SGRPlayerCoverSize(void);
 CGFloat SGRPlayerCoverRadius(void);
+// Corners in screen points at the expanded or lyric-thumbnail endpoint.
+CGFloat SGRPlayerCoverRadiusFor(CGFloat displayedSide, BOOL thumbnail);
 void SGRPlayerCoverLookChanged(void);
 CGFloat SGRPlayerCoverScale(void);
 void SGRPlayerBindColumnCover(UIImageView *cover);

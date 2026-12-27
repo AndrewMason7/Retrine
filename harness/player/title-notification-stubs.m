@@ -62,6 +62,9 @@ BOOL SGVitrineDJCanRefuse(void) { return NO; }
 void SGVitrineDJRefuse(void) {}
 BOOL SGVitrineDJOn(void) { return YES; }
 void SGNowPlayingSetExtras(NSString *owner, NSDictionary *extras, NSString *title) {}
+NSNotificationName const SGPlayerVoiceDidBeginNotification = @"SGPlayerVoiceDidBegin";
+NSData *SGPlayerVoiceLevels(void) { return nil; }
+double SGPlayerSaid(void) { return -1; }
 void SGAddPlayerStateObserver(id<SGPlayerStateObserver> observer) {
     if (!observers) observers = [NSHashTable weakObjectsHashTable];
     [observers addObject:observer];

@@ -808,7 +808,7 @@ static void checkPlayerPreferenceBackups(NSUserDefaults *store, NSString *suite)
         SGRKeyPlayerDeviceSymbols:@NO, SGRKeyPlayerDeviceSpeakerIcon:@0, SGKeyShaderPort:@0,
         SGKeyShaderPortOptimize:@NO, SGKeyShaderPortDebugHUD:@0};
     NSDictionary *upper = @{SGKeyQueueToastStyle:@2, SGKeyQueueToastSeconds:@3, SGKeyLikedColor:@0xFFFFFF,
-        SGKeyVisualMode:@9, SGKeyModePlayerBackground:@7, SGKeyOptimizeLowPower:@YES, SGRKeyPlayerControlsBlur:@YES,
+        SGKeyVisualMode:@(SGModeCount - 1), SGKeyModePlayerBackground:@7, SGKeyOptimizeLowPower:@YES, SGRKeyPlayerControlsBlur:@YES,
         @"spotifyglass.accent.wash.1ED760":@YES,
         SGRKeyLook:@4, SGRKeyPlayerStyle:@4, SGRKeyAppLandscape:@1, SGRKeyLibraryPinnedRow:@YES, SGKeyLockScreenLyricsStyle:@4,
         SGRKeyAlbumHeaderStyle:@2, SGRKeyPlaylistHeaderStyle:@2, SGRKeyAlbumDiscPrint:@3, SGRKeyArtistPhotoStyle:@2, SGRKeyArtistLogoEffect:@13,
@@ -848,7 +848,7 @@ static void checkPlayerPreferenceBackups(NSUserDefaults *store, NSString *suite)
         HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:upper]);
     }
     NSDictionary *mixed = @{SGKeyQueueToastStyle:@3, SGKeyQueueToastSeconds:@4, SGKeyLikedColor:@0x1000000,
-        SGKeyVisualMode:@10, SGKeyModePlayerBackground:@8, SGKeyOptimizeLowPower:@2, SGRKeyPlayerControlsBlur:@2,
+        SGKeyVisualMode:@(SGModeCount), SGKeyModePlayerBackground:@8, SGKeyOptimizeLowPower:@2, SGRKeyPlayerControlsBlur:@2,
         @"spotifyglass.accent.wash.1ED760":@2, @"spotifyglass.accent.wash.ZZZZZZ":@YES,
         SGRKeyLook:@5, SGRKeyPlayerStyle:@5, SGRKeyAppLandscape:@2, SGRKeyLibraryPinnedRow:@2, SGKeyLockScreenLyricsStyle:@5,
         SGRKeyAlbumHeaderStyle:@3, SGRKeyPlaylistHeaderStyle:@3, SGRKeyAlbumDiscPrint:@4, SGRKeyArtistPhotoStyle:@3, SGRKeyArtistLogoEffect:@14,
@@ -1094,6 +1094,15 @@ static void runChecks(UIWindowScene *scene) {
         NSDictionary *bundled = @{SGKeyShaderPortAmbience:@YES, SGKeyShaderPortTabBar:@"retrine.tab.ripple"};
         importSettings(exportSettings(bundled), store, player);
         HARNESS_CHECK([[[store persistentDomainForName:suite] objectForKey:SGKeyShaderPortTabBar] isEqual:@"retrine.tab.ripple"]);
+        NSDictionary *strengths = @{SGKeyModeStrengths:@{@"LunaXP":@0, @"NightCity":@55, @"Bubbles":@100}};
+        HARNESS_CHECK([exportSettings(strengths) isEqual:strengths]);
+        for (id bad in @[@(YES), @(-1), @101, @70.5, @"50"])
+            HARNESS_CHECK(!exportSettings(@{SGKeyModeStrengths:@{@"NightCity":bad}}).count);
+        HARNESS_CHECK(!exportSettings(@{SGKeyModeStrengths:@{@"Unknown":@50}}).count);
+        for (NSString *name in @[@"city", @"periapsis", @"rain", @"aurora", @"route66", @"spotlight", @"echo", @"leak"]) {
+            NSString *identifier = [@"retrine.tab." stringByAppendingString:name];
+            HARNESS_CHECK([exportSettings(@{SGKeyShaderPortTabBar:identifier}) isEqual:@{SGKeyShaderPortTabBar:identifier}]);
+        }
         HARNESS_CHECK(!exportSettings(@{SGRKeyQueueSearchStyle:@3, SGRKeyLyricsOptionsStyle:@(-1),
                                         SGRKeyLyricsTimestampStyle:@1.5}).count);
         for (NSNumber *pip in @[@YES, @NO]) {

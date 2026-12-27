@@ -141,6 +141,8 @@ static const CGFloat kCoverMinWidth = 200;
 static const CGFloat kCoverTopUnderSafeArea = 33;
 static const CGFloat SGRGrid = 8;
 static const CGFloat SGRRadiusArtwork = 12;
+static const CGFloat SGRRadiusCover = 6;
+CGFloat SGRPlayerCoverScale(void);
 static char kPlateKey, kStripFillKey, kCDKey, kPageGeometry;
 static __weak UIView *sg_reservedTilt;
 static CGFloat sg_reservedSide;

@@ -2,12 +2,14 @@
 #import "Shared/ShaderPort/SGPortBenchmark.h"
 #import "Shared/ShaderPort/SGPortGallery.h"
 #import "Shared/ShaderPort/SGPortDebugHUD.h"
+#import <AVFoundation/AVFoundation.h>
 #import "metal-failure.h"
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
 #import "Settings/SGSettingsIndex.h"
 #import "Redesigned/ShaderPort/SGRShaderElements.h"
 #import "../harness-wait.h"
 #include <stdatomic.h>
+#import "Core/SGVisualMode.m"
 
 static NSURL *root;
 static NSBundle *resources, *app;
@@ -182,10 +184,10 @@ static void checkBarPicker(NSURL *korean) {
     NSArray *library = SGShaderPortShadersForSpot(spot);
     NSDictionary *names = @{@"retrine.tab.ripple":@"잔물결", @"retrine.tab.waveform":@"음파",
         @"retrine.tab.metaballs":@"물방울", @"retrine.tab.sheen":@"빛줄기", @"retrine.tab.orbit":@"궤도를 도는 고양이"};
-    HARNESS_CHECK(library.count == 6 && [library containsObject:SGShaderPortTabAmbience()]);
+    HARNESS_CHECK(library.count == 14 && [library containsObject:SGShaderPortTabAmbience()]);
     SGModPage *picker = (SGModPage *)SGShaderPortBarRow().page();
     NSArray<SGModRow *> *rows = picker.sections.lastObject.rows;
-    HARNESS_CHECK(rows.count == 7);
+    HARNESS_CHECK(rows.count == 15);
     for (NSString *identifier in names) {
         SGShaderPortSetPick(spot, identifier);
         SGPortShader *shader = SGShaderPortPick(spot);
@@ -217,17 +219,18 @@ static void checkTabPreview(void) {
     NSMutableDictionary<NSString *, SGPortShader *> *byName = [NSMutableDictionary dictionary];
     for (SGPortShader *shader in SGShaderPortShadersForSpot(spot)) {
         byName[shader.name] = shader;
-        if (shader.bundledTabEffect) HARNESS_CHECK(shader.plates == all && shader.usesPress);
+        if (shader.bundledTabEffect) HARNESS_CHECK((shader.plates == all && shader.usesPress) || shader.plates == SGPlateGlass);
     }
     SGShaderPortSetPick(spot, @"retrine.tab.ripple");
     SGModPage *picker = (SGModPage *)SGShaderPortBarRow().page();
     HARNESS_CHECK([picker.title isEqual:@"Tab bar shader"]);
     NSArray<SGModRow *> *rows = picker.sections.lastObject.rows;
-    HARNESS_CHECK(rows.count == 7 && [rows.firstObject.title isEqual:@"Off"] && !rows.firstObject.subtitle);
+    HARNESS_CHECK(rows.count == 15 && [rows.firstObject.title isEqual:@"Off"] && !rows.firstObject.subtitle);
     for (SGModRow *row in [rows subarrayWithRange:NSMakeRange(1, rows.count-1)]) {
         SGPortShader *shader = byName[row.title];
         HARNESS_CHECK(shader);
-        NSString *badges = shader.builtInPrism ? @"Behind" : @"Behind · Glass · Front · Reacts to touch";
+        NSString *badges = shader.builtInPrism ? @"Behind" :
+            shader.plates == SGPlateGlass ? @"Glass" : @"Behind · Glass · Front · Reacts to touch";
         if (![row.subtitle isEqual:badges]) HARNESS_FAIL(@"%@ row reads %@", row.title, row.subtitle);
     }
 
@@ -312,6 +315,127 @@ static void checkTabPreview(void) {
     NSLog(@"Tab bar preview: three plates, tab switches and presses feed the rail");
 }
 
+static void checkFilmMotion(SGPortShader *shader) {
+    SGPortRenderer *renderer = [[SGPortRenderer alloc] initWithShader:shader];
+    if (!renderer || renderer.problem) HARNESS_FAIL(@"%@: %@", shader.name, renderer.problem);
+    HARNESS_CHECK(renderer.wantsAudio && !renderer.wantsSound);
+    SGPortFrame frame = {.size={320,54}, .scale=1, .time=1, .playing=YES,
+        .rail = {.rect = {8,0,304,54}, .corners = {27,27,27,27}, .selection = {0,1,10000,0.375f}, .origin = 0.125f},
+        .barHits = {0,0,0,0}, .miniRect = {8,-58,304,52}, .miniRadius = 18};
+    MTLTextureDescriptor *desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
+        width:320 height:54 mipmapped:NO];
+    desc.usage = MTLTextureUsageRenderTarget;
+    desc.storageMode = MTLStorageModeShared;
+    id<MTLTexture> row = [renderer.device newTextureWithDescriptor:desc];
+    desc.width = 304;
+    desc.height = 52;
+    id<MTLTexture> mini = [renderer.device newTextureWithDescriptor:desc];
+    NSMutableArray<NSData *> *previous = [NSMutableArray array];
+    for (int pass = 0; pass < 4; ++pass) {
+        if (pass == 1) frame.time += .75;
+        if (pass == 2) frame.beat = .93;
+        if (pass == 3) frame.rail.selection.z = .2f;
+        renderer.backdrop = mini;
+        id<MTLCommandBuffer> pair = [renderer draw:frame into:row opaque:NO];
+        renderer.backdrop = nil;
+        [pair commit];
+        [pair waitUntilCompleted];
+        HARNESS_CHECK(pair.status == MTLCommandBufferStatusCompleted);
+        for (int pane = 0; pane < 2; pane++) {
+            id<MTLTexture> texture = pane ? mini : row;
+            NSUInteger w = texture.width, h = texture.height;
+            NSMutableData *pixels = [NSMutableData dataWithLength:w*h*4];
+            [texture getBytes:pixels.mutableBytes bytesPerRow:w*4 fromRegion:MTLRegionMake2D(0,0,w,h) mipmapLevel:0];
+            const uint8_t *data = pixels.bytes;
+            HARNESS_CHECK(!data[3] && !data[pixels.length-1]);
+            if (pass && [previous[pane] isEqual:pixels])
+                HARNESS_FAIL(@"%@ pane %d did not respond to pass %d", shader.name, pane, pass);
+            previous[pane] = pixels;
+        }
+    }
+}
+
+static void checkFilmBars(void) {
+    SGShaderPortSpot tab = SGShaderPortSpotTabBar;
+    NSArray *saved = sg_library;
+    SGShaderPortSetPick(tab, @"retrine.tab.sheen");
+    int linked = 0, custom = 0;
+    for (SGVisualMode mode = SGModeNormal; mode < SGModeCount; ++mode) @autoreleasepool {
+        sg_modeAtLaunch = mode;
+        const SGCinemaStyle *style = SGModeCinema(mode);
+        if (!style) {
+            HARNESS_CHECK([SGShaderPortPickIdentifier(tab) isEqual:@"retrine.tab.sheen"]);
+            continue;
+        }
+        sg_library = scan();
+        NSUInteger bundled = 0;
+        for (SGPortShader *s in SGShaderPortShadersForSpot(tab)) if (s.bundledTabEffect) bundled++;
+        SGPortShader *pick = SGShaderPortPick(tab);
+        HARNESS_CHECK(pick.bundledTabEffect && pick.pairedBar);
+        if (SGModeFilmStyle(mode)) {
+            ++custom;
+            HARNESS_CHECK([pick.name isEqual:style->film] && bundled == 14);
+            checkFilmMotion(pick);
+        } else {
+            ++linked;
+            NSString *expected = mode == SGModeNightCity ? @"retrine.tab.city" :
+                mode == SGModePeriapsis ? @"retrine.tab.periapsis" : @"retrine.tab.rain";
+            HARNESS_CHECK([pick.identifier isEqual:expected] && bundled == 13);
+        }
+        SGShaderPortSetPick(tab, nil);
+        HARNESS_CHECK(!SGShaderPortPick(tab));
+        sg_modeAtLaunch = SGModeNormal;
+        HARNESS_CHECK([SGShaderPortPickIdentifier(tab) isEqual:@"retrine.tab.sheen"]);
+        sg_modeAtLaunch = mode;
+        HARNESS_CHECK(!SGShaderPortPick(tab));
+        SGShaderPortSetPick(tab, @"retrine.tab.echo");
+        HARNESS_CHECK([SGShaderPortPick(tab).identifier isEqual:@"retrine.tab.echo"]);
+        SGShaderPortSetPick(tab, pick.identifier);
+        HARNESS_CHECK(SGShaderPortPick(tab) == pick);
+    }
+    sg_modeAtLaunch = SGModeNormal;
+    sg_library = saved;
+    HARNESS_CHECK(linked == 3 && custom == 17);
+    SGShaderPortSetPick(tab, nil);
+}
+
+static void checkCinemaShadersAndLoops(void) {
+    SGShaderPortSpot player = SGShaderPortSpotPlayer;
+    SGSetEnabled(SGKeyShaderPort, YES);
+    NSMutableDictionary *cinema = [NSMutableDictionary dictionary];
+    collect([resources.resourceURL URLByAppendingPathComponent:@"CinemaShaders" isDirectory:YES].URLByResolvingSymlinksInPath, YES, YES, cinema);
+    NSSet<NSString *> *cinemaIDs = [NSSet setWithArray:[cinema.allValues valueForKey:@"identifier"]];
+    NSUInteger films = 0, loops = 0;
+    for (SGPortShader *scene in SGShaderPortShadersForSpot(player)) {
+        if (![cinemaIDs containsObject:scene.identifier]) continue;
+        SGShaderPortSetPick(player, scene.identifier);
+        if (scene.bundledSceneVideo) {
+            NSURL *clip = SGPortScenePlaybackURL(scene, nil);
+            HARNESS_CHECK(scene.usesSceneVideo && clip.isFileURL && [clip isEqual:scene.bundledSceneVideo]);
+            AVURLAsset *asset = [AVURLAsset URLAssetWithURL:clip options:nil];
+            AVAssetTrack *track = [asset tracksWithMediaType:AVMediaTypeVideo].firstObject;
+            HARNESS_CHECK(asset.playable && track && ![asset tracksWithMediaType:AVMediaTypeAudio].count);
+            HARNESS_CHECK(CMTimeGetSeconds(asset.duration) > 0 && CMTimeGetSeconds(asset.duration) <= 30);
+            HARNESS_CHECK(track.nominalFrameRate > 0 && track.nominalFrameRate <= 30.05);
+            NSURL *custom = [root URLByAppendingPathComponent:@"manual.mov"];
+            HARNESS_CHECK([SGPortScenePlaybackURL(scene, custom) isEqual:custom]);
+            NSString *key = SGPortSceneVideoPreference(scene);
+            SGSetEnabled(key, NO);
+            HARNESS_CHECK(!SGPortScenePlaybackURL(scene, nil));
+            HARNESS_CHECK([SGPortScenePlaybackURL(scene, custom) isEqual:custom]);
+            [NSUserDefaults.standardUserDefaults removeObjectForKey:key];
+            SGPrefsChanged();
+            HARNESS_CHECK([SGPortScenePlaybackURL(scene, nil) isEqual:clip]);
+            loops++;
+        } else HARNESS_CHECK(!SGPortScenePlaybackURL(scene, nil));
+        films++;
+    }
+    HARNESS_CHECK(films == 20 && loops == 6);
+    SGShaderPortSetPick(player, nil);
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:SGKeyShaderPort];
+    HARNESS_CHECK([NSFileManager.defaultManager removeItemAtURL:[resources.resourceURL URLByAppendingPathComponent:@"CinemaShaders"] error:nil]);
+}
+
 static void checkPack(NSString *path) {
     resources = [NSBundle bundleWithURL:makeFolder(root, @"Retrine.bundle")];
     NSURL *pack = [resources.resourceURL URLByAppendingPathComponent:@"CloverShaders"];
@@ -352,12 +476,12 @@ static void checkPack(NSString *path) {
             [images addObject:url];
         }
     }
-    HARNESS_CHECK(SGShaderPortShadersForSpot(SGShaderPortSpotPlayer).count == 164);
+    HARNESS_CHECK(SGShaderPortShadersForSpot(SGShaderPortSpotPlayer).count == 184);
     HARNESS_CHECK(visualisers == 3);
     HARNESS_CHECK(SGShaderPortShadersForSpot(SGShaderPortSpotLyrics).count == 40);
     HARNESS_CHECK(SGShaderPortShadersForSpot(SGShaderPortSpotLockScreen).count == 33);
-    HARNESS_CHECK(images.count == 12 && SGShaderPortFontFiles().count == 46);
-    NSLog(@"Bundled pack: 163 Player, 36 Lyrics, 27 Lock Screen, 12 images, 46 fonts");
+    HARNESS_CHECK(images.count == 46 && SGShaderPortFontFiles().count == 46);
+    NSLog(@"Bundled pack: 183 Player, 36 Lyrics, 27 Lock Screen, 46 images, 46 fonts");
     HARNESS_CHECK([NSFileManager.defaultManager removeItemAtURL:pack error:nil]);
 }
 
@@ -634,6 +758,7 @@ static void checkRailImport(void) {
                 HARNESS_CHECK(outside >> 24);
             }
         }
+        if (!shader.usesPress) continue;
         NSMutableSet<NSData *> *planes = [NSMutableSet set];
         for (int i=0;i<3;i++) {
             SGPortFrame rest = {.size={128,32},.scale=1,.time=1,
@@ -966,7 +1091,7 @@ static void checkM7BenchmarkAndGallery(void) {
 }
 
 int main(int argc, char **argv) { @autoreleasepool {
-    if (argc != 6) return 2;
+    if (argc != 8) return 2;
     root = [NSURL fileURLWithPath:@(argv[1]) isDirectory:YES];
     @autoreleasepool {
         NSURL *bundle = makeFolder(root, @"Retrine.bundle");
@@ -978,6 +1103,8 @@ int main(int argc, char **argv) { @autoreleasepool {
         checkPack(@(argv[3]));
         checkBarPicker([[NSURL fileURLWithPath:@(argv[5])].URLByDeletingLastPathComponent URLByAppendingPathComponent:@"ko.lproj"]);
         checkTabPreview();
+        checkFilmBars();
+        checkCinemaShadersAndLoops();
         checkRoots();
         checkCardImport();
         checkRailImport();

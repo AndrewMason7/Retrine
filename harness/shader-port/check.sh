@@ -37,5 +37,7 @@ python3 "$HERE/packs.py" "$home" "$HERE/../../tweak/CloverShaders/Fonts/space-mo
 TMPDIR="$home" CFFIXED_USER_HOME="$home" __CFPREFERENCES_AVOID_DAEMON=1 \
     "$OUT/clover-store" "$home" "$HERE/fixtures/lyrics/workshop.json" "$HERE/../../tweak/CloverShaders" \
     "$HERE/../../tweak/layout/Library/Application Support/Retrine.bundle/CloverLyrics" \
-    "$HERE/../../tweak/layout/Library/Application Support/Retrine.bundle/TabBarEffects"
+    "$HERE/../../tweak/layout/Library/Application Support/Retrine.bundle/TabBarEffects" \
+    "$HERE/../../tweak/layout/Library/Application Support/Retrine.bundle/CinemaShaders" \
+    "$HERE/../../tweak/layout/Library/Application Support/Retrine.bundle/CinemaCards"
 OUT="$OUT/lock" sh "$HERE/../now-playing/build.sh" --clover

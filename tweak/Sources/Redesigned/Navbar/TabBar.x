@@ -33,6 +33,7 @@
 #import "Shared/Player/PlayerEvents.h"
 #import "TabBarRoom.h"
 #import "TabBarLegacy.h"
+#import "TabBarLens.h"
 #import "Shared/Navigation/TabItems.h"
 #import <objc/message.h>
 #if SG_CLOVER
@@ -89,6 +90,7 @@ static void noteGlassRow(void);
 static BOOL isTabButton(UIView *view);
 static BOOL isLitCopy(UIView *view, UIView *host);
 static UIView *platterOf(UIView *bar);
+static NSArray<UIView *> *tabButtons(SGRSystemTabBar *bar);
 static void speakTaps(SGRSystemTabBar *bar);
 
 #pragma mark - reading Spotify's items
@@ -593,6 +595,11 @@ static void syncBarSoon(UIView *stockBar, dispatch_block_t then) {
     for (UIView *sub in self.subviews) {
         if (![NSStringFromClass(sub.class) hasSuffix:@"PlatterView"]) continue;
         SGRStyleTabPlatter(sub);
+        if (SGModeCinema(SGCurrentVisualMode())) {
+            NSUInteger index = self.selectedItem ? [self.items indexOfObject:self.selectedItem] : NSNotFound;
+            NSArray<UIView *> *buttons = index != NSNotFound ? tabButtons(self) : nil;
+            SGRPlaceCinemaLight(self, sub, index < buttons.count ? buttons[index] : nil);
+        }
         SGRLookDressTabBar(self, sub, self.selectedItem ?: self.shown);
     }
     speakTaps(self);
@@ -645,6 +652,11 @@ static void syncBarSoon(UIView *stockBar, dispatch_block_t then) {
     main.pendingSelection = nil;
     BOOL again = item == self.shown;
     self.shown = item;
+    // A selection can update the native lens without laying out the platter.
+    if (!again && !self.legacy && SGModeCinema(SGCurrentVisualMode())) {
+        [self setNeedsLayout];
+        [self.partner setNeedsLayout];
+    }
     // On the minimized bar the leading circle brings the whole bar back, as the Music app's does; passed on,
     // the tap would take Spotify's stack back to its root. Minimizing builds the circle's item anew, so it
     // is told by the bar it is on, not by being the item shown before.
@@ -837,6 +849,7 @@ static CGFloat railRadius(CALayer *pane) {
 }
 
 @implementation SGRRailPlate
+- (CGFloat)sg_barLightOpacity { return SGModeCinema(SGCurrentVisualMode()) ? .24 : 1; }
 - (UIView *)sg_miniPlayerGlass { return SGRNowPlayingShaderGlass(); }
 - (UIView *)sg_splitPlate { return self.rail.plates[@(self.plate + SGPlateFront)]; }
 - (SGPortRail)railAt:(CFTimeInterval)now {
@@ -973,7 +986,7 @@ static CGFloat railRadius(CALayer *pane) {
                 self.plates[key] = view;
             }
             view.pane = pane;
-            view.alpha = pick.bundledTabEffect ? 1 : behind ? .4 : plate == SGPlateFront ? .18 : .5;
+            view.alpha = pick.bundledTabEffect ? [view sg_barLightOpacity] : behind ? .4 : plate == SGPlateFront ? .18 : .5;
             if (changed || fold || view.destination != target) {
                 view.origin = view.destination;
                 view.destination = target;
@@ -1084,7 +1097,8 @@ static SGRSystemTabBar *makeBar(UIView *stockBar) {
     SGRSystemTabBar *bar = [[SGRSystemTabBar alloc] initWithFrame:stockBar.bounds];
     SGRStyleTabBar(bar);
     bar.delegate = bar;
-    for (NSString *name in @[SGRKeyTabTint, SGRAccentDidChangeNotification, UIAccessibilityReduceTransparencyStatusDidChangeNotification, SGPageThemeDidChange])
+    for (NSString *name in @[SGRKeyTabTint, SGRAccentDidChangeNotification, UIAccessibilityReduceTransparencyStatusDidChangeNotification,
+                             UIAccessibilityDarkerSystemColorsStatusDidChangeNotification, SGPageThemeDidChange])
         [NSNotificationCenter.defaultCenter addObserver:bar selector:@selector(refreshTint:) name:name object:nil];
     bar.stockBar = stockBar;
     if (SGRUsesLegacyPlatter()) {
@@ -1224,7 +1238,10 @@ static void selectActive(SGRSystemTabBar *bar, UIView *active) {
     if (!active) return;
     NSUInteger index = [bar.sources indexOfObject:active];
     UITabBarItem *item = index == NSNotFound ? nil : bar.items[index];
-    if (bar.selectedItem != item) bar.selectedItem = item;
+    if (bar.selectedItem != item) {
+        bar.selectedItem = item;
+        if (!bar.legacy && SGModeCinema(SGCurrentVisualMode())) [bar setNeedsLayout];
+    }
     bar.shown = item;
 }
 
@@ -1662,6 +1679,20 @@ static UIImageView *glyphView(UIView *button) {
 
 static BOOL isTabButton(UIView *view) {
     return [view isKindOfClass:UIControl.class] && glyphView(view) != nil;
+}
+
+// Use UIKit's unhighlighted button row. The second copy is animated by the
+// selection lens and would shift a tab's anchor while the finger moves.
+static NSArray<UIView *> *tabButtons(SGRSystemTabBar *bar) {
+    if (bar.legacy || bar.items.count < 2) return nil;
+    UIView *first = SGFirstView(bar, ^BOOL(UIView *view) {
+        return isTabButton(view) && !isLitCopy(view, bar);
+    });
+    if (!first.superview) return nil;
+    NSMutableArray<UIView *> *buttons = [NSMutableArray array];
+    for (UIView *sibling in first.superview.subviews)
+        if (isTabButton(sibling)) [buttons addObject:sibling];
+    return buttons.count == bar.items.count ? buttons : nil;
 }
 
 // Whether a view of the host is drawn: neither it nor a view above it hidden or clear.

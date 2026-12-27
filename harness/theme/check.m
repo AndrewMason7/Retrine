@@ -1251,7 +1251,7 @@ static void checkDarkFirstLists(UIWindow *window, UICollectionView *search) {
     [cell addSubview:item];
     [item addSubview:art];
     [item addSubview:content];
-    styleDetails(cell, item, NO);
+    styleDetails(cell, item, art, NO);
     pinnedGroup(cell, item);
     hairline(cell, art);
     CALayer *panel = item.layer.sublayers.firstObject, *divider = cell.layer.sublayers.lastObject;
@@ -1301,7 +1301,7 @@ static void checkDarkFirstLists(UIWindow *window, UICollectionView *search) {
     HARNESS_CHECK(rgb(chip.currentTitleColor) == 0xFFFFFF && rgb(pill.backgroundColor) == rgb(SGRAccent()));
     HARNESS_CHECK(pill.layer.cornerRadius == 16 && pill.clipsToBounds && CGColorGetAlpha(outer.layer.backgroundColor) == 0);
     pin.hidden = NO;
-    styleDetails(cell, item, NO);
+    styleDetails(cell, item, art, NO);
     HARNESS_CHECK(CGColorGetAlpha(content.layer.backgroundColor) == 0 && rgb(item.backgroundColor) == 0xF2F4F8);
     HARNESS_CHECK(CGRectEqualToRect(panel.frame, CGRectMake(8,4,374,72)) && panel.cornerRadius > 0);
     HARNESS_CHECK(rgb(title.textColor) == 0x15171A && runColor(metadata.attributedText, 0) == 0x515865);

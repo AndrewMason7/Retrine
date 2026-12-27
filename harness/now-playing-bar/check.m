@@ -1331,7 +1331,7 @@ static void checkArtworkShape(void) {
     for (size_t i = 0; i < sizeof steps / sizeof *steps; i++) {
         if (steps[i].stored) SGSetInt(SGRKeyBarArtworkShape, steps[i].shape);
         else unset(SGRKeyBarArtworkShape);
-        restyleCardContent(card);
+        restyleCardContent(card, card.bounds.size.height);
         CGFloat want = steps[i].radius;
         if (outer.layer.cornerRadius != want || image.layer.cornerRadius != want || sg_cardArtwork != outer) {
             HARNESS_FAIL(@"artwork shape %ld (stored %d): wanted %.0fpt corners on the cover, got outer %.1f, image %.1f, artwork %@",
@@ -1368,7 +1368,7 @@ static void checkVideoCover(UIWindow *window) {
     };
     for (size_t i = 0; i < sizeof steps / sizeof *steps; i++) {
         SGSetInt(SGRKeyBarArtworkShape, steps[i].shape);
-        restyleCardContent(card);
+        restyleCardContent(card, card.bounds.size.height);
         CAShapeLayer *mask = [video.layer.mask isKindOfClass:CAShapeLayer.class] ? (CAShapeLayer *)video.layer.mask : nil;
         CGRect square = CGRectMake(15.5, 0, 40, 40);
         UIBezierPath *want = [UIBezierPath bezierPathWithRoundedRect:square cornerRadius:steps[i].radius];
@@ -1392,7 +1392,7 @@ static void checkVideoCover(UIWindow *window) {
     [video removeFromSuperview];
     [card insertSubview:video atIndex:0];
     [card addSubview:cover];
-    restyleCardContent(card);
+    restyleCardContent(card, card.bounds.size.height);
     if (video.layer.mask || sg_cardArtwork != cover) {
         HARNESS_FAIL(@"video cover: with a square cover back the video kept mask %@, artwork %@", video.layer.mask, sg_cardArtwork);
     }
@@ -1428,7 +1428,7 @@ static void checkVideoCoverNeighbours(UIWindow *window) {
     UIImageView *image = [[UIImageView alloc] initWithFrame:CGRectMake(4, 4, 36, 28)];
     [button addSubview:image];
     [card addSubview:button];
-    restyleCardContent(card);
+    restyleCardContent(card, card.bounds.size.height);
     if (!videoMasked(video) || image.layer.mask) {
         HARNESS_FAIL(@"video cover beside a button: video mask %@, the button's image mask %@, artwork %@",
                      video.layer.mask, image.layer.mask, sg_cardArtwork);
@@ -1441,7 +1441,7 @@ static void checkVideoCoverNeighbours(UIWindow *window) {
     hidden.layer.cornerRadius = 4;
     hidden.hidden = YES;
     [card addSubview:hidden];
-    restyleCardContent(card);
+    restyleCardContent(card, card.bounds.size.height);
     if (!videoMasked(video)) {
         HARNESS_FAIL(@"video cover with a hidden square cover: video mask %@, artwork %@", video.layer.mask, sg_cardArtwork);
     }
@@ -1457,7 +1457,7 @@ static void checkVideoCoverNeighbours(UIWindow *window) {
     UIView *hiddenChild = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 71, 40)];
     [hidden addSubview:hiddenChild];
     [card insertSubview:hidden atIndex:0];
-    restyleCardContent(card);
+    restyleCardContent(card, card.bounds.size.height);
     if (!videoMasked(video) || hiddenChild.layer.mask) {
         HARNESS_FAIL(@"video cover after a hidden cover's child: video mask %@, hidden child mask %@, artwork %@",
                      video.layer.mask, hiddenChild.layer.mask, sg_cardArtwork);
@@ -1466,10 +1466,10 @@ static void checkVideoCoverNeighbours(UIWindow *window) {
     [card removeFromSuperview];
 
     card = videoCard(window, 8, &video);
-    restyleCardContent(card);
+    restyleCardContent(card, card.bounds.size.height);
     if (!videoMasked(video)) HARNESS_FAIL(@"video cover before reuse: not masked (%@)", video.layer.mask);
     video.frame = CGRectMake(8, 8, 40, 40);
-    restyleCardContent(card);
+    restyleCardContent(card, card.bounds.size.height);
     if (video.layer.mask || sg_cardArtwork == video) {
         HARNESS_FAIL(@"video view reused as a 40pt square with square corners kept mask %@, artwork %@", video.layer.mask, sg_cardArtwork);
     }

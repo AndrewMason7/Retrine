@@ -746,7 +746,7 @@ static void configureOutput(CAMetalLayer *layer, BOOL extended) {
     }
 }
 
-- (id<CAMetalDrawable>)projectGlass:(UIView *)glass split:(BOOL)split frame:(SGPortFrame *)frame {
+- (id<CAMetalDrawable>)projectGlass:(UIView *)glass split:(BOOL)split frame:(SGPortFrame *)frame opacity:(float)opacity {
     CAMetalLayer *layer = split ? _split : _backdrop;
     CGRect rect = CGRectZero;
     if (glass && glass.window == self.window && shaderVisible(glass)) {
@@ -764,6 +764,7 @@ static void configureOutput(CAMetalLayer *layer, BOOL extended) {
         layer = [CAMetalLayer layer];
         layer.device = _renderer.device;
         layer.opaque = NO;
+        layer.opacity = opacity;
         configureOutput(layer,_extended);
         if (split) _split = layer;
         else _backdrop = layer;
@@ -774,7 +775,7 @@ static void configureOutput(CAMetalLayer *layer, BOOL extended) {
     CGFloat radius = glass.layer.cornerRadius;
     if (!isfinite(radius) || radius <= 0) radius = size.height/2;
     if (layer.superlayer != glass.layer || !CGRectEqualToRect(layer.frame,glass.bounds) ||
-        !CGSizeEqualToSize(layer.drawableSize,pixels) || layer.cornerRadius != radius) {
+        !CGSizeEqualToSize(layer.drawableSize,pixels) || layer.cornerRadius != radius || layer.opacity != opacity) {
         [CATransaction begin];
         [CATransaction setDisableActions:YES];
         if (layer.superlayer != glass.layer) [glass.layer addSublayer:layer];
@@ -782,6 +783,7 @@ static void configureOutput(CAMetalLayer *layer, BOOL extended) {
         layer.cornerRadius = radius;
         layer.cornerCurve = glass.layer.cornerCurve;
         layer.masksToBounds = YES;
+        layer.opacity = opacity;
         if (!CGSizeEqualToSize(layer.drawableSize,pixels)) layer.drawableSize = pixels;
         [CATransaction commit];
     }
@@ -845,7 +847,7 @@ static AVPlayerItemVideoOutput *newVideoOutput(AVPlayerItem *item) {
 - (AVPlayerItem *)sceneItem {
     if (!_sceneChecked) {
         _sceneChecked = YES;
-        NSURL *url = SGPortSceneVideoURL(_shader);
+        NSURL *url = SGPortScenePlaybackURL(_shader, SGPortSceneVideoURL(_shader));
         if (url) [self loadScene:url];
     }
     if (_sceneLoop.status == AVPlayerLooperStatusFailed || _scenePlayer.status == AVPlayerStatusFailed ||
@@ -1097,9 +1099,10 @@ static AVPlayerItemVideoOutput *newVideoOutput(AVPlayerItem *item) {
     id<CAMetalDrawable> background = nil, split = nil;
     if (_shader.pairedBar && [self.superview conformsToProtocol:@protocol(SGPortBarLighting)]) {
         id<SGPortBarLighting> host = (id)self.superview;
-        background = [self projectGlass:host.sg_miniPlayerGlass split:NO frame:&frame];
+        float opacity = (float)[host sg_barLightOpacity];
+        background = [self projectGlass:host.sg_miniPlayerGlass split:NO frame:&frame opacity:opacity];
         UIView *partner = host.sg_splitPlate;
-        split = [self projectGlass:partner split:YES frame:&frame];
+        split = [self projectGlass:partner split:YES frame:&frame opacity:opacity];
         if (split && frame.rail.selection.w < 0)
             frame.rail.selection.w = ([(id<SGPortRailHost>)partner railAt:now]).selection.w + 1;
     } else if (!frame.lyricTextOnly) background = [self backdropFor:&frame];

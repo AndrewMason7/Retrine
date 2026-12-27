@@ -23,12 +23,14 @@
 #import "Core/SGCore.h"
 #import "Shared/AnimatedArtwork/SGAlbumCovers.h"
 #import "Redesigned/Kit/SGRKit.h"
+#import "Redesigned/Kit/SGRModeFinish.h"
 #import "Redesigned/Lyrics/SGRKaraokeView.h"
 #import "Redesigned/Lyrics/LyricsTools.h"
 #if SG_CLOVER
 #import "Redesigned/ShaderPort/SGRShaderPlayer.h"
 #endif
 #import "Shared/Lyrics/Lyrics.h"
+#import "Shared/Fonts/Fonts.h"
 #import "Shared/LyricsPiP/LyricsPiPOverlay.h"
 #import "Shared/LyricsTranslation/LyricsTranslation.h"
 #import "Shared/Player/PlayerEvents.h"
@@ -268,6 +270,10 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
 - (void)applyFonts {
     _title.font = SGRPlayerTitleFont(UIContentSizeCategoryExtraExtraExtraLarge);
     _artist.font = SGRPlayerArtistFont(UIContentSizeCategoryExtraExtraExtraLarge);
+    if (SGCurrentVisualMode() && (SGCurrentVisualMode() != SGModeTokyoStereo || SGInt(SGKeyAppFont, -1) == -1)) {
+        _title.font = SGRModeLabelFont(_title.font, UIFontWeightBold);
+        _artist.font = SGRModeLabelFont(_artist.font, UIFontWeightRegular);
+    }
     _routeName.font = SGCategoryCappedFont(UIFontTextStyleCaption1, UIFontWeightSemibold, UIContentSizeCategoryExtraLarge);
     _routeName.textColor = SGRSecondary();
 }

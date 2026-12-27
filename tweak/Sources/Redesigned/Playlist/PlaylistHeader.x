@@ -634,7 +634,6 @@ static NSUInteger playlistHeaderPrefsMask(void) {
     // Header ink uses half this distance as the 50% opacity crossover.
     return round(_restHeight * SGRStretchHeroDissolve) + self.printedBand;
 }
-
 - (void)layoutSubviews {
     [super layoutSubviews];
     [self sgr_publishCoverIfNeeded];

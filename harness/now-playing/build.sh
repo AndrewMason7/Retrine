@@ -25,7 +25,7 @@ if [ "$mode" = --clover ]; then
     set -- -DSG_CLOVER=1 -framework QuartzCore "$SRC/Shared/ShaderPort/SGPortLockOverride.m" \
         -framework Metal -framework CoreMotion -framework CoreVideo -framework AVFoundation -framework CoreMedia \
         -framework CoreText -framework ImageIO "$(dirname "$0")/../shader-port/lock-driver.m" \
-        "$(dirname "$0")/../shader-port/live.m" "$SRC/Shared/ShaderPort/SGShaderPortStore.m" \
+        "$(dirname "$0")/../shader-port/live.m" "$SRC/Shared/ShaderPort/SGShaderPortStore.m" "$SRC/Core/SGVisualMode.m" \
         "$SRC/Shared/ShaderPort/SGPortCardDrawing.m" "$SRC/Shared/ShaderPort/SGPortNativeCard.m" \
         "$SRC/Shared/ShaderPort/SGPortEditions.m" "$SRC/Shared/ShaderPort/SGPortTrace.m" \
         "$SRC/Shared/ShaderPort/SGPortRenderer.m" "$SRC/Shared/ShaderPort/SGPortLine.m" "$SRC/Shared/ShaderPort/SGPortInput.m" \

@@ -61,6 +61,7 @@
 #import <MediaPlayer/MediaPlayer.h>
 #import "Redesigned/Kit/SGRGlass.h"
 #import <UIKit/UIKit.h>
+CALayer *SGBackgroundSceneIn(UIView *container) { return nil; }
 #import "../reduce-motion-fixture.h"
 #import <dlfcn.h>
 #import "Redesigned/Kit/SGRTokens.h"

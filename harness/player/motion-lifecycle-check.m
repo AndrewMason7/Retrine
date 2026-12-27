@@ -269,6 +269,7 @@ static id<FixtureVideo> SGCustomVideos(void) { return nil; }
 static BOOL skinVideo, landscapeVideo;
 static void SGRPlayerSkinUpdate(void) { skinVideo = SGRPlayerNativeVideoShowing(); }
 static void SGRPlayerLandscapeVideoChanged(void) { landscapeVideo = SGRPlayerNativeVideoShowing(); }
+static BOOL SGRPlayerCinemaShowing(void) { return NO; }
 #include "motion.inc"
 #include "events.inc"
 

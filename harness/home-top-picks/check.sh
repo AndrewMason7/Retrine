@@ -17,6 +17,7 @@ xcrun clang -target "$(uname -m)-apple-ios17.0-macabi" -isysroot "$SDK" -fobjc-a
     "$SRC/Redesigned/Home/HomeShelves.m" "$SRC/Redesigned/Kit/SGRPagePreview.m" \
     "$SRC/Redesigned/Kit/SGRTokens.m" "$SRC/Redesigned/Kit/SGRPalette.m" "$SRC/Redesigned/Kit/SGRRestyle.m" \
     "$SRC/Redesigned/Kit/SGRMiniatures.m" "$SRC/Redesigned/Kit/SGRModeCover.m" \
+    "$SRC/Redesigned/Home/HomeCinema.m" \
     "$SRC/Settings/SGPage.m" "$SRC/Settings/SGRestartBar.m" "$SRC/Settings/SGPageStyle.m" \
     "$SRC/Settings/SGModPage.m" "$SRC/Settings/SGPictureCell.m" "$SRC/Settings/SGSettingsSearch.m" \
     "$SRC/Settings/SGSettingsIndex.m" "$SRC/Settings/SGGlowSwitch.m" "$SRC/Settings/SGSourcesPage.m" \

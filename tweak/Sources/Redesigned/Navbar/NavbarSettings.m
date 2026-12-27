@@ -7,6 +7,7 @@
 #import "BarTint.h"
 #import "BarGeometry.h"
 #import "TabBarLegacy.h"
+#import "TabBarLens.h"
 #import "Settings/SGSettingsIndex.h"
 #import "Shared/Gestures/TapActions.h"
 #import "Shared/Navigation/AddTabSheet.h"
@@ -139,8 +140,11 @@ static UIImage *glyphFor(NSDictionary *entry, BOOL active) {
 - (void)layoutSubviews {
     [super layoutSubviews];
     if (!SGRUsesLegacyPlatter()) {
-        for (UIView *sub in self.subviews)
-            if ([NSStringFromClass(sub.class) hasSuffix:@"PlatterView"]) SGRStyleTabPlatter(sub);
+        for (UIView *sub in self.subviews) {
+            if (![NSStringFromClass(sub.class) hasSuffix:@"PlatterView"]) continue;
+            SGRStyleTabPlatter(sub);
+            if (SGModeCinema(SGCurrentVisualMode())) SGRPlaceCinemaLight(self, sub, nil);
+        }
         return;
     }
     if (!_platter) { _platter = [SGRLegacyPlatterView new]; [self addSubview:_platter]; }
@@ -150,7 +154,8 @@ static UIImage *glyphFor(NSDictionary *entry, BOOL active) {
 
 static UITabBar *previewBar(void) {
     UITabBar *bar = [SGRTabPreviewControl new];
-    for (NSString *name in @[SGRKeyTabTint, SGRAccentDidChangeNotification, UIAccessibilityReduceTransparencyStatusDidChangeNotification, SGPageThemeDidChange])
+    for (NSString *name in @[SGRKeyTabTint, SGRAccentDidChangeNotification, UIAccessibilityReduceTransparencyStatusDidChangeNotification,
+                             UIAccessibilityDarkerSystemColorsStatusDidChangeNotification, SGPageThemeDidChange])
         [NSNotificationCenter.defaultCenter addObserver:bar selector:@selector(refreshTint:) name:name object:nil];
     SGRStyleTabBar(bar);
     bar.userInteractionEnabled = NO;

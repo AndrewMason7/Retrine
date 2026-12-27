@@ -32,6 +32,7 @@
 #import "Shared/SongStats/SongStats.h"
 #import "Native/Appearance/Appearance.h"
 #import "Core/SGVisualMode.h"
+#import "App/ModePicker.h"
 #import "Core/SGAccentWash.h"
 #import "Native/Navbar/Navbar.h"
 #import "Native/NowPlayingBar/NowPlayingBar.h"
@@ -133,26 +134,35 @@ static SGModRow *named(SGModRow *row, NSString *name) {
 }
 
 static SGModRow *visualModeRow(void) {
-    NSArray *names = @[SGL(@"settings.visual_mode.normal", @"Normal"),
-                       SGL(@"settings.visual_mode.day", @"Aero Day"),
-                       SGL(@"settings.visual_mode.night", @"Aero Night"),
-                       SGL(@"settings.visual_mode.pixel", @"Pixel City"),
-                       SGL(@"settings.visual_mode.bubbles", @"Bubbles"),
-                       SGL(@"settings.visual_mode.night_city", @"Night City"),
-                       SGL(@"settings.visual_mode.periapsis", @"Periapsis"),
-                       SGL(@"settings.visual_mode.rain", @"Digital Rain"),
-                       SGL(@"settings.visual_mode.aurora", @"Aurora"),
-                       SGL(@"settings.visual_mode.sundown", @"Route 66")];
-    SGModRow *visual = SGChoiceRow(SGL(@"settings.visual_mode.title", @"Visual mode"), nil, SGKeyVisualMode, names, SGModeNormal);
-    visual.choiceThumbnail = ^UIImage *(NSUInteger index) {
-        NSString *name = SGModeWallpaperName((SGVisualMode)index);
-        if (!name) return [UIImage systemImageNamed:@"circle.lefthalf.filled"];
-        NSString *path = [SGResourceBundle().resourcePath stringByAppendingPathComponent:name];
-        UIImage *art = path ? [UIImage imageWithContentsOfFile:path] : nil;
-        return [art imageByPreparingThumbnailOfSize:CGSizeMake(120, 186)];
-    };
-    visual.choiceFooter = SGL(@"settings.visual_mode.footer", @"Restart Spotify to apply. Choose Default in Background to see the wallpaper. Normal restores your theme.");
-    SGSearchKeywords(visual, [names componentsJoinedByString:@" "]);
+    NSArray *looks = SGClassicModeTitles();
+    NSArray<NSString *> *notes = @[
+        SGL(@"settings.visual_mode.normal_note", @"Use your usual theme and backgrounds."),
+        SGL(@"settings.visual_mode.day_note", @"Wind turbines, clear water and silver glass in the midday sun."),
+        SGL(@"settings.visual_mode.night_note", @"The same shoreline under the stars, with deep blue glass."),
+        SGL(@"settings.visual_mode.pixel_note", @"Arcade cabinets, gold keys and a segmented progress bar."),
+        SGL(@"settings.visual_mode.bubbles_note", @"An air bubble off Cabo San Lucas with rounded-square covers and a wavy progress bar."),
+        SGL(@"settings.visual_mode.night_city_note", @"A hologram above Los Angeles. Open the player to reach the bridge in Blade Runner 2049."),
+        SGL(@"settings.visual_mode.periapsis_note", @"Saturn in Interstellar with a precision time scale."),
+        SGL(@"settings.visual_mode.rain_note", @"The Matrix in green code with terminal keys."),
+        SGL(@"settings.visual_mode.aurora_note", @"Northern lights over a village with mint controls."),
+        SGL(@"settings.visual_mode.sundown_note", @"A roadside motel at dusk with red and cream enamel controls."),
+        SGL(@"settings.visual_mode.luna_note", @"Green hills, a blue taskbar and raised Windows XP buttons."),
+        SGL(@"settings.visual_mode.tokyo_stereo_note", @"A Tokyo street after dark, an orange tape deck key and twin progress meters."),
+    ];
+    // The three original cinema modes retain their public names and IDs.
+    NSMutableArray *titles = [looks mutableCopy], *details = [notes mutableCopy];
+    NSMutableArray *searchTerms = [looks mutableCopy];
+    for (SGVisualMode mode = SGModeNightCity; mode < SGModeCount; ++mode) {
+        const SGCinemaStyle *film = SGModeCinema(mode);
+        if (!film) continue;
+        [searchTerms addObjectsFromArray:@[film->film, film->scene]];
+        if (!SGModeFilmStyle(mode)) continue;
+        [titles addObject:film->film];
+        [details addObject:[NSString stringWithFormat:SGL(@"settings.visual_mode.cinema_note", @"Open the player to reveal %@."), film->scene]];
+    }
+    SGModRow *visual = SGChoiceRow(SGL(@"settings.visual_mode.title", @"Visual mode"), nil, SGKeyVisualMode, titles, SGModeNormal);
+    visual.page = ^UIViewController *{ return SGModePicker(titles, details); };
+    SGSearchKeywords(visual, [[searchTerms componentsJoinedByString:@" "] stringByAppendingString:@" Windows 7 Windows XP Bliss Frutiger Aero Cinema"]);
     return SGWithSymbol(SGNeedsRestart(visual), @"sun.horizon.fill");
 }
 

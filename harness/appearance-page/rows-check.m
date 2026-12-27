@@ -12,6 +12,8 @@
 #import "Redesigned/Theme/SGRTheme.h"
 SGRThemePalette *(*SGRThemeForView)(UIView *);
 UIViewController *SGRThemeSettingsPage(void) { return nil; }
+UIViewController *SGModePicker(NSArray<NSString *> *titles, NSArray<NSString *> *notes) { return nil; }
+NSArray<NSString *> *SGClassicModeTitles(void) { return @[@"Normal", @"Route 66"]; }
 SGModRow *SGRLookRow(void) { return [SGModRow new]; }
 #import "Redesigned/Kit/SGRHeaderInfo.h"
 #import "Redesigned/Kit/SGRRefinements.h"

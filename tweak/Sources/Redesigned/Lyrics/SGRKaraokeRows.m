@@ -128,7 +128,7 @@ static UIView *lettersOf(NSArray<NSString *> *letters, NSArray<NSNumber *> *xs, 
     return run;
 }
 
-// `waiting` and `sung`: how bright the word is before and as it is sung, kDimAlpha and 1 for the lyrics' own.
+// `waiting` and `sung`: how bright the word is before and as it is sung, with separate levels for lyrics and pronunciation.
 - (instancetype)initWithWord:(SGKaraokeWord *)word font:(UIFont *)font waiting:(CGFloat)waiting sung:(CGFloat)sung
                  rightToLeft:(BOOL)rightToLeft palette:(SGRThemePalette *)palette span:(SGRKaraokeWordSpan)span look:(SGRLyricsLook)look {
     CGSize size = [word.text sizeWithAttributes:@{NSFontAttributeName: font}];
@@ -692,7 +692,7 @@ static double secant(SGSweepKnot *knots, NSUInteger i) {
     BOOL _contrast;
     NSArray<UIAccessibilityCustomAction *> *_meaningActions;   // VoiceOver's Meaning, while the line has one
     // How bright the texts set apart are, waiting and sung, from the style.
-    CGFloat _translationDim, _translationLit, _spokenDim, _spokenLit, _noteDim, _noteLit;
+    CGFloat _translationDim, _translationLit, _spokenDim, _noteDim, _noteLit, _readingDim, _readingLit;
     BOOL _blurs;              // made to blur with its distance from what is sung
     NSUInteger _blurTurn;     // only the last ease may retire the filter or cache its output
 }
@@ -859,19 +859,23 @@ static double wholeFrom(SGKaraokeLine *run, BOOL sweepsEstimates) {
         : CGRectMake(0, 0, width, layout.height);
     _right = layout.right;
     _playerPalette = style.playerPalette;
-    _translationDim = style.translationDim;
     _look = style.look;
-    _translationLit = style.translationLit;
-    _spokenDim = style.spokenDim;
-    _spokenLit = style.spokenLit;
-    _noteDim = style.noteDim;
-    _noteLit = style.noteLit;
-    NSMutableArray<SGRKaraokeSweep *> *sweeps = [NSMutableArray array];
     _contrast = UIAccessibilityIsReduceTransparencyEnabled() || UIAccessibilityDarkerSystemColorsEnabled();
+    // Apply the floor after the listener's brightness adjustment. Keep the
+    // same values through activation, deactivation and the collapsed state.
+    CGFloat dimFloor = _contrast ? 0.72 : 0, litFloor = _contrast ? 0.92 : 0;
+    _translationDim = MAX(dimFloor, style.translationDim);
+    _translationLit = MAX(litFloor, style.translationLit);
+    _spokenDim = MAX(dimFloor, style.spokenDim);
+    _noteDim = MAX(dimFloor, style.noteDim);
+    _noteLit = MAX(litFloor, style.noteLit);
+    _readingDim = MAX(dimFloor, kDimAlpha);
+    _readingLit = MAX(litFloor, kTranslationLit);
+    NSMutableArray<SGRKaraokeSweep *> *sweeps = [NSMutableArray array];
     SGRLyricsColorMode mode = SGRLyricsColorModeNow();
     UIColor *voice = SGRLyricsLineColor(line, backing, style.duet, mode, _contrast);
     BOOL tinted = voice && ![voice isEqual:UIColor.whiteColor];
-    CGFloat waiting = _contrast ? 0.7 : tinted ? 0.49 : kDimAlpha;
+    CGFloat waiting = _contrast ? 0.7 : tinted ? 0.49 : 0.40;
     if (mode == SGRLyricsColorCover && tinted) waiting = _contrast ? 0.88 : 0.78;
     waiting = MIN(kWaitingCeiling, waiting * _look.waitingInk);
     NSArray<SGRKaraokeRhymeMark *> *rhymes = line.words.count ? style.rhymeMarks[line.words] : nil;
@@ -880,7 +884,7 @@ static double wholeFrom(SGKaraokeLine *run, BOOL sweepsEstimates) {
                              drawingStyle:style.drawingStyle voice:voice rhymes:rhymes];
     SGLyricsPreparedExtras *extras = line.words.count ? style.extras[line.words] : nil;
     SGKaraokeLine *pronunciation = line.pronunciation ?: extras.pronunciation;
-    SGRKaraokeSweep *spoken = [self sweepOf:layout.spokenWords font:style.pronunciation waiting:_spokenDim sung:style.spokenSung
+    SGRKaraokeSweep *spoken = [self sweepOf:layout.spokenWords font:style.pronunciation waiting:_spokenDim sung:MAX(litFloor, style.spokenSung)
                                      frames:layout.spokenFrames offsets:layout.spokenOffsets spans:layout.spokenSpans
                                   wholeFrom:wholeFrom(pronunciation, sweepsEstimates) drawingStyle:style.drawingStyle
                                       voice:mode == SGRLyricsColorWhite ? UIColor.whiteColor : nil rhymes:nil];
@@ -1103,7 +1107,7 @@ static void restyleSpring(UIView *view, NSString *key, CGFloat from, CGFloat to)
             label.adjustsFontSizeToFitWidth = YES;
             label.textColor = _playerPalette.secondary ?: UIColor.whiteColor;
             label.textAlignment = NSTextAlignmentCenter;
-            label.alpha = _playerPalette ? 1 : kDimAlpha;
+            label.alpha = _playerPalette ? 1 : _readingDim;
             [first addSubview:label];
             [labels addObject:label];
         };
@@ -1222,10 +1226,10 @@ static void restyleSpring(UIView *view, NSString *key, CGFloat from, CGFloat to)
         _translation.textColor = _note.textColor = ink;
         for (UILabel *reading in _furigana) reading.textColor = ink;
     } else if (_translation || _note || _furigana.count) {
-        [UIView animateWithDuration:active ? 0.3 : 0.5 delay:0 options:UIViewAnimationOptionBeginFromCurrentState animations:^{
+        [UIView animateWithDuration:SGRReduceMotion() ? 0 : (active ? 0.3 : 0.5) delay:0 options:UIViewAnimationOptionBeginFromCurrentState animations:^{
             self->_translation.alpha = active ? self->_translationLit : self->_translationDim;
             self->_note.alpha = active ? self->_noteLit : self->_noteDim;
-            for (UILabel *reading in self->_furigana) reading.alpha = active ? kTranslationLit : kDimAlpha;
+            for (UILabel *reading in self->_furigana) reading.alpha = active ? self->_readingLit : self->_readingDim;
         } completion:nil];
     }
     if (active) {
@@ -1302,7 +1306,7 @@ static void restyleSpring(UIView *view, NSString *key, CGFloat from, CGFloat to)
     for (SGRKaraokeWordView *word in _words) [word showWhole];
     _translation.alpha = _playerPalette ? 1 : _translationLit;
     _note.alpha = _playerPalette ? 1 : _noteLit;
-    for (UILabel *reading in _furigana) reading.alpha = _playerPalette ? 1 : kTranslationLit;
+    for (UILabel *reading in _furigana) reading.alpha = _playerPalette ? 1 : _readingLit;
     [_backing showPlain];
 }
 

@@ -775,6 +775,7 @@ static void checkLayers(void) {
 - (UIWindow *)window { return (id)self.display; }
 - (UIView *)sg_miniPlayerGlass { return self.mini; }
 - (UIView *)sg_splitPlate { return nil; }
+- (CGFloat)sg_barLightOpacity { return 1; }
 - (BOOL)secondary { return NO; }
 - (SGPortPlates)plate { return SGPlateGlass; }
 - (SGPortRail)railAt:(CFTimeInterval)now { return (SGPortRail){.rect={0,0,200,60}}; }

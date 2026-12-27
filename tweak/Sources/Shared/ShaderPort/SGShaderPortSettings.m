@@ -97,6 +97,10 @@ static void fillParameters(SGShaderPortSpot spot, SGModPage *page) {
     }
     if (rows.count) {
         [rows addObject:SGActionRow(SGL(@"clover.settings.reset", @"Reset to defaults"),nil,^{
+            if (shader.bundledSceneVideo && !SGEnabled(SGPortSceneVideoPreference(shader))) {
+                SGSetEnabled(SGPortSceneVideoPreference(shader), YES);
+                [NSNotificationCenter.defaultCenter postNotificationName:SGPortSceneVideoChanged object:shader];
+            }
             for (SGPortShaderParam *p in shader.params) {
                 [NSUserDefaults.standardUserDefaults removeObjectForKey:p.preference];
                 setParameter(spot, p, p.initial);
@@ -105,6 +109,17 @@ static void fillParameters(SGShaderPortSpot spot, SGModPage *page) {
         })];
     }
     if (shader.usesSceneVideo) {
+        if (shader.bundledSceneVideo) {
+            NSString *key = SGPortSceneVideoPreference(shader);
+            SGModRow *movie = SGBlockSwitchRow(SGL(@"settings.clover.bundled_video", @"Use included video"),
+                SGL(@"settings.clover.bundled_hint", @"Loops silently offline. Turn off to use the original animation."),
+                ^BOOL { return SGEnabled(key); }, ^(BOOL on) {
+                    SGSetEnabled(key, on);
+                    [NSNotificationCenter.defaultCenter postNotificationName:SGPortSceneVideoChanged object:shader];
+                });
+            movie.visible = ^BOOL { return !SGPortSceneVideoURL(shader); };
+            [rows addObject:movie];
+        }
         [rows addObject:SGActionRow(SGL(@"settings.clover.video", @"Choose scene video"),
             SGL(@"settings.clover.video_hint", @"Loop a silent clip from Files, up to 30 seconds. It stays on this device."),
             ^{ SGPortChooseSceneVideo(shader); })];
