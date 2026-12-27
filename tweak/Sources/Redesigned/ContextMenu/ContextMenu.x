@@ -439,7 +439,6 @@ static void lightRow(SGRMenuSession *session, BOOL lit) {
     if (self.row) {
         session.song = songOf(self.spotify);
         if (!session.song) return;
-        session.kind = [@"row." stringByAppendingString:createKind(self.spotify) ?: NSStringFromClass(songRow(self.spotify).class)];
         sg_song = session;
         lightRow(session, YES);
     }
@@ -599,7 +598,7 @@ static void raiseHost(UIView *container) {
     // A quick pick is waiting for the rows, which keeps the poll going after the menu has gone.
     BOOL _waiting;
     SGRMenuLayout *_layout;
-    NSString *_songHeader;
+    NSString *_songHeader, *_songURI;
     NSArray<UIMenuElement *> *_leadItems, *_modItems;
     NSArray *_storedItems;
     NSMutableSet<NSString *> *_liveChecks;
@@ -816,6 +815,7 @@ static void raiseHost(UIView *container) {
     if (self.displayed) return;
     self.displayed = YES;
     self.shownAt = CACurrentMediaTime();
+    if (self.song) return;
     if (self.direct) {
         SGLog(@"system menu: the player's menu is up %.3f s after the touch down on its ⋯ (Spotify's sheet not asked for yet)",
               CACurrentMediaTime() - self.touchedAt);
@@ -1124,6 +1124,7 @@ static UIMenuElement *withoutIcon(UIMenuElement *item) {
 }
 
 - (BOOL)updateSongHeader {
+    if (self.song && self.displayed && !_songHeader) return NO;
     NSString *title = nil;
     if (!self.libraryCreate && !self.pageLayoutKey && SGHidden(SGKeySongMenuAlbum) && [self canPickSheetOption]) {
         UIViewController *sheet = self.sheet;
@@ -1174,7 +1175,7 @@ static UIMenuElement *withoutIcon(UIMenuElement *item) {
         if (lyrics) [main addObject:lyrics];
     } else {
         if (lyrics) slots[SGRMenuLyricsSwitch] = lyrics;
-        if (self.song && _groups) {
+        if (self.song) {
             UIViewController *sheet = self.sheet;
             NSString *uri = sheet ? [SGSongMenuModel model:sheet].uri : nil;
             if (SGSongMenuTrack(uri)) {
@@ -1201,7 +1202,6 @@ static UIMenuElement *withoutIcon(UIMenuElement *item) {
         for (NSString *key in _layout[@"more"]) if (slots[key]) [more addObject:slots[key]];
         if (more.count) [main addObject:[UIMenu menuWithTitle:SGL(@"menu.more", @"More")
             image:SGRShowMenuIcons() ? [UIImage systemImageNamed:@"ellipsis.circle"] : nil identifier:kUserMore options:0 children:more]];
-        if (!main.count && self.song && !_groups) return nil;
         if (!main.count) [main addObjectsFromArray:rows];
     }
     if (slots[SGRMenuExitFullScreen]) [main insertObject:slots[SGRMenuExitFullScreen] atIndex:0];
@@ -1211,9 +1211,10 @@ static UIMenuElement *withoutIcon(UIMenuElement *item) {
 }
 
 - (UIMenu *)menu {
+    // The page cache has neither this row's identity nor its track actions and header.
+    if (self.song && !_groups) return nil;
     [self updateSongHeader];
     if (self.direct && (self.libraryCreate || self.song)) {
-        if (self.song && !_groups) _layout = SGRMenuLayoutForKey(self.layoutKey);
         NSArray *rows = _groups ? [self rowElements] : [self storedElements];
         if (!rows.count) return nil;
         return self.song ? [self menuWithRows:rows] : [UIMenu menuWithChildren:rows];
@@ -1447,7 +1448,7 @@ static NSString *storedKey(NSString *kind) {
     if (self.layoutKey) {
         SGRRecordMenuRows(self.layoutKey, groups);
         _layout = SGRMenuLayoutForKey(self.layoutKey);
-        if (self.pageLayoutKey) return;
+        if (self.pageLayoutKey || self.song) return;
     }
     if (self.playerIdentity) sg_cachedPlayer = groups.count ? self.playerIdentity : nil;
     if (!groups.count || [[defaults arrayForKey:storedKey(self.kind)] isEqual:groups]) return;
@@ -1501,10 +1502,10 @@ static BOOL samePlayerGroups(NSArray<NSArray<SGRSheetRow *> *> *before, NSArray<
 }
 
 - (BOOL)playerRowCurrent:(SGRSheetRow *)row {
-    if (!self.playerIdentity) return YES;
+    if (!self.playerIdentity && !self.song) return YES;
     if (!row.enabled) return NO;
     NSIndexPath *path = row.path;
-    if (!path) return row.control.enabled && row.control.selected == rowCheck(row).boolValue;
+    if (!path) return row.control.enabled && (self.song || row.control.selected == rowCheck(row).boolValue);
     if (path.section >= _table.numberOfSections || path.row >= [_table numberOfRowsInSection:path.section]) return NO;
     SGRSheetRow *live = SGRContextMenuReadRow(_table, path, YES);
     NSNumber *check = cellCheck([_table cellForRowAtIndexPath:path]);
@@ -1645,6 +1646,12 @@ static BOOL samePlayerGroups(NSArray<NSArray<SGRSheetRow *> *> *before, NSArray<
     } else {
         UITableView *table = tableIn(sheet.viewIfLoaded, 0);
         if (!table || rowCount(table) == 0) return NO;
+        if (self.song) {
+            if (!_arrived) return NO;
+            [self updateSongHeader];
+            if (!_songHeader && SGSongMenuSheetLoading(sheet) && _rowAttempts < (NSUInteger)ceil(kQuickWait / kRowsPoll)) return NO;
+            _songURI = [SGSongMenuModel model:sheet].uri;
+        }
         _readingRows = YES;
         SGAlbumQueueInstall(sheet);
         SGArtistProfileInstall(sheet);
@@ -1671,7 +1678,7 @@ static BOOL samePlayerGroups(NSArray<NSArray<SGRSheetRow *> *> *before, NSArray<
         if (footer.count || self.pageLayoutKey || self.song) [groups addObject:footer];
         mod = header.count + footer.count;
         _readingRows = NO;
-        if (self.items && !read) return NO;
+        if ((self.items || self.song) && !read) return NO;
         if (![self acceptPlayerSheet]) return YES;
         if (self.playerIdentity) {
             if (_table == table && samePlayerGroups(_groups, groups)) return YES;
@@ -1686,7 +1693,7 @@ static BOOL samePlayerGroups(NSArray<NSArray<SGRSheetRow *> *> *before, NSArray<
     CFTimeInterval now = CACurrentMediaTime(), from = self.touchedAt ?: self.takenAt;
     SGLog(@"system menu: %lu of Spotify's rows and %lu of the mod's read in %.0f ms, %.2f s after the %@", (unsigned long)read,
           (unsigned long)mod, (now - started) * 1000, now - from, self.touchedAt ? @"⋯ touch" : @"takeover");
-    if (!self.ended) [self updateSongHeader];
+    if (!self.ended && !self.song) [self updateSongHeader];
     if (self.items) [self matchQuick];
     if (self.direct || self.pageLayoutKey || (self.libraryCreate && SGBelowiOS26())) [self storeRows];
     [self openSongWhenReady];
@@ -1699,7 +1706,7 @@ static BOOL samePlayerGroups(NSArray<NSArray<SGRSheetRow *> *> *before, NSArray<
     } else if (!self.direct && !self.items && !self.ended) [self refreshPageMenu];
 
     [self completeRowWaiters];
-    [self refreshPlayerMenu];
+    if (!self.song) [self refreshPlayerMenu];
     return YES;
 }
 
@@ -1966,6 +1973,15 @@ static BOOL sameToggle(NSString *cached, NSString *live) {
                 if (!self.revealed && from && !from.presentedViewController &&
                     (!self.libraryCreate || !self.presenter.presentedViewController)) SGRDropdownReturnFocus(weakTrigger);
             }, OBJC_ASSOCIATION_COPY_NONATOMIC);
+        }
+        if (self.song) {
+            UIViewController *sheet = self.sheet;
+            NSString *uri = sheet ? [SGSongMenuModel model:sheet].uri : nil;
+            if (![self.song isEqual:songOf(self.spotify)] || !sheet.viewIfLoaded.window || presented.isBeingDismissed ||
+                objc_getAssociatedObject(presented, &kSessionKey) != self || (_songURI != uri && ![_songURI isEqual:uri])) {
+                [self settleRowPresentation];
+                return;
+            }
         }
         pick();
     });

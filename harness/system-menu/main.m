@@ -304,9 +304,16 @@ UIAction *SGRLyricsSearchAction(NSString *trackID) { return nil; }
 // ShareCards.m is not built; with no track playing, the menu offers no song card.
 void SGRShareSongCard(UIView *source) {}
 void SGShowTrackReleases(NSString *track, UIViewController *menu) {}
+static NSString *sg_colorTrack;
 NSDictionary<NSString *, UIAction *> *SGSongMenuActions(UIViewController *sheet, NSString *uri) {
     if (![uri isEqual:[[SGSongMenuModel model:sheet] uri]]) HARNESS_FAIL(@"track actions require the current sheet's URI");
-    return @{};
+    if (!is(@"songs")) return @{};
+    __weak UIViewController *weakSheet = sheet;
+    return @{SGMenuTrackColors: [UIAction actionWithTitle:@"Song text colors" image:nil identifier:SGMenuTrackColors handler:^(UIAction *action) {
+        if (!weakSheet.viewIfLoaded.window || ![uri isEqual:[[SGSongMenuModel model:weakSheet] uri]] || sg_colorTrack)
+            HARNESS_FAIL(@"track colors must fire once on a live matching sheet");
+        sg_colorTrack = uri;
+    }]};
 }
 NSString *SGLyricsPiPMenuTitle(void) { return @"Open lyrics Picture in Picture"; }
 void SGLyricsPiPToggle(UIView *from) { NSLog(@"[harness] lyrics PiP"); }
@@ -1477,26 +1484,33 @@ static BOOL noIcons(UIMenuElement *item) {
             });
             return;
         }
-        HarnessWhen(@"Spotify's live song rows and credits", ^BOOL { return menuShows(@"Go to album") && menuShows(@"A, B • Playlist"); }, ^{
-            check(lit(one) && !self.sheetShown, @"first row stays lit under the menu");
-            for (UIView *v in one.subviews) if ([v isKindOfClass:UIButton.class]) [((UIButton *)v).contextMenuInteraction dismissMenu];
+        HarnessWhen(@"Spotify's live song rows", ^BOOL { return menuShows(@"Go to album"); }, ^{
+            check(lit(one) && !self.sheetShown && menuShowsAll(@[@"A, B • Playlist", @"Song text colors"]),
+                  @"first playlist menu already has joint credits and track colors");
+            CFTimeInterval shown = CACurrentMediaTime();
+            HarnessWhen(@"playlist opening double-tap interval elapsed", ^BOOL { return CACurrentMediaTime() - shown > 0.5; }, ^{
+                pick(@"Song text colors");
+            });
             HarnessWhen(@"first song closed", ^BOOL { return !openMenu() && self.sheetGone && !lit(one) && !self.presentedViewController; }, ^{
+                check([sg_colorTrack isEqual:@"spotify:track:0000000000000000000001"], @"playlist action targets the first song");
+                sg_colorTrack = nil;
                 [self touch:two];
-                HarnessWhen(@"cached search menu with a pending sheet", ^BOOL {
-                    return self.song == two && self.sheetWindow && !self.mockSheet.loaded && menuShows(@"Go to album") && giveSong;
+                HarnessWhen(@"Search sheet awaiting rows", ^BOOL {
+                    return self.song == two && self.sheetWindow && !self.mockSheet.loaded && giveSong;
                 }, ^{
-                    check(lit(two) && !lit(one), @"the Search row has its own highlight");
-                    check(!menuShows(@"A, B • Playlist"), @"cached rows never carry the previous track's header");
+                    check(lit(two) && !lit(one) && !openMenu(), @"Search highlights without presenting stale rows");
+                    [self.mockSheet giveRows];
+                    [self.mockSheet.view setNeedsLayout];
+                    [self.mockSheet.view layoutIfNeeded];
+                    check(!openMenu(), @"no short menu while the album is unresolved");
                     giveSong();
                     giveSong = nil;
-                    CFTimeInterval opened = CACurrentMediaTime();
-                    HarnessWhen(@"async Search credits before selection outside the double-tap interval", ^BOOL {
-                        return menuShows(@"A • Record") && CACurrentMediaTime() - opened > 0.5;
-                    }, ^{
-                        pick(@"Go to album");
-                        HarnessWhen(@"closed while the song's rows are outstanding", ^BOOL { return !openMenu(); }, ^{
-                            check(!sg_selected && !lit(two), @"a cached pick waits for the live sheet");
-                            [self.mockSheet giveRows];
+                    HarnessWhen(@"first Search menu", ^BOOL { return menuShows(@"Go to album"); }, ^{
+                        check(menuShowsAll(@[@"A • Record", @"Song text colors"]) && !menuShows(@"A, B • Playlist"),
+                              @"Search opens with its own header and track colors");
+                        CFTimeInterval opened = CACurrentMediaTime();
+                        HarnessWhen(@"Search opening double-tap interval elapsed", ^BOOL { return CACurrentMediaTime() - opened > 0.5; }, ^{
+                            pick(@"Go to album");
                             [self gone:@"picked Search song" selected:@"Go to album" from:CACurrentMediaTime() finish:^{
                                 check(sg_selectionCount == 1 && self.song == two, @"the second song's action ran once");
                                 finish();

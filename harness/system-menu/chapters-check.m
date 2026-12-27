@@ -1251,16 +1251,16 @@ static void checkTrackDropdown(void) {
     [page.tableView.dataSource tableView:page.tableView moveRowAtIndexPath:[NSIndexPath indexPathForRow:2 inSection:0]
                              toIndexPath:[NSIndexPath indexPathForRow:0 inSection:1]];
     [session setValue:nil forKey:@"groups"];
-    UIMenu *cached = [session menu];
-    check([actionTitles(cached.children) isEqual:@[@"Credits", @"Add to queue"]], @"cached dropdown follows drag and hide before the next sheet arrives");
+    [prefs setObject:@[@[@{@"title":@"Credits", @"identifier":@"39"}]] forKey:cache];
+    check(![session menu], @"a prior Search cache cannot open a partial menu before this track's sheet");
     __auto_type sheet = [_TtC24ContextMenu_InternalImpl25ContextMenuViewController new];
     sheet.uri = @"spotify:track:0123456789012345678901";
     session.presented = sheet;
     [session setValue:@[rows[0], @[liveRow(@"Credits", @"39"), liveRow(@"New", nil)]] forKey:@"groups"];
     [session storeRows];
-    UIMenu *live = [session visibleMenu:cached withRows:[session rowElements]];
+    UIMenu *live = [session menu];
     check([actionTitles(live.children) isEqual:@[@"Credits", @"Add to queue", @"New", @"Song text colors", @"View Track Releases", @"Block This Song"]],
-          @"live track refresh keeps placements, new Spotify rows and track actions");
+          @"first track menu keeps drag and hide, new Spotify rows and track actions");
     [prefs setObject:@{@"main":@[SGMenuTrackReleases, @"spotify"], @"more":@[],
                        @"hidden":@[@"spotify.id:11", @"spotify.id:9", @"spotify.id:39", @"spotify.title:New",
                                    SGMenuTrackColors, SGMenuBlockSong]} forKey:SGKeyTrackMenuLayout];
@@ -1273,7 +1273,7 @@ static void checkTrackDropdown(void) {
     [next setValue:rows forKey:@"groups"];
     [next storeRows];
     check([actionTitles([next menu].children) isEqual:@[@"View Track Releases"]],
-          @"the delayed live menu offers only the configured track action");
+          @"the first live menu offers only the configured track action");
     for (NSString *key in keys) [prefs removeObjectForKey:key];
 }
 
