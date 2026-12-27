@@ -218,6 +218,7 @@
 "common.add" = "Přidat";
 
 "common.cancel" = "Zrušit";
+"common.close" = "Zavřít";
 
 "common.delete" = "Smazat";
 
@@ -2918,24 +2919,16 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.mod.update.app_source.subtitle" = "Aktualizace v SideStore, AltStore, Feather nebo RyukSign";
 "settings.mod.update.app_source.title" = "Přidat zdroj aplikace";
 "settings.mod.update.auto_check.title" = "Kontrolovat automaticky";
-"settings.mod.update.beta.subtitle" = "Beta na GitHubu";
-"settings.mod.update.came_out_on" = " vyšla ";
 "settings.mod.update.changes.header" = "Změny";
 "settings.mod.update.check_now.title" = "Zkontrolovat teď";
 "settings.mod.update.empty.subtitle" = "Klepnutím si vydání přečteš na GitHubu";
 "settings.mod.update.empty.title" = "Nic tu není zapsané";
 "settings.mod.update.get_version.title_prefix" = "Poznámky k vydání ";
-"settings.mod.update.intro.is_newest" = "Toto sestavení, %s, je nejnovější vydání na GitHubu; verze%@. Co obsahuje, najdeš níže.";
-"settings.mod.update.intro.newer_available" = "Verze %@%@, toto sestavení je %s. Všechno mezi nimi najdeš níže.";
-"settings.mod.update.intro.not_checked" = "Toto sestavení je %s. GitHubu jsme se zatím na nic neptali.";
-"settings.mod.update.intro.up_to_date" = "Toto sestavení je %s. Poslední kontrola nenašla novější vydání.";
-"settings.mod.update.notice.action.get_it" = "Zobrazit na GitHubu";
 "settings.mod.update.notice.action.not_now" = "Teď ne";
-"settings.mod.update.notice.action.whats_new" = "Co je nového";
-"settings.mod.update.notice.alert.title" = "Vyšla verze %@";
-"settings.mod.update.notice.beta_explanation" = " Tohle je beta, testovací sestavení před dalším vydáním.";
-"settings.mod.update.notice.current_build" = "Toto sestavení je %s.";
-"settings.mod.update.notice.more_changes" = "\n\na dalších %lu v %@.";
+"settings.mod.update.notice.action.update" = "Aktualizovat";
+"settings.mod.update.notice.alert.title" = "Je dostupná aktualizace Retrine";
+"settings.mod.update.notice.more_changes" = "a dalších %lu vylepšení";
+"settings.mod.update.notice.subtitle" = "Podepiš a nainstaluj aktualizaci přímo v aplikaci.";
 "settings.mod.update.release.subtitle" = "Na GitHubu";
 "settings.mod.update.status.checking" = "kontroluje se…";
 "settings.mod.update.status.failed" = "kontrola se nepovedla";
@@ -5439,7 +5432,8 @@ Copyright (c) GD Studio (README neuvádí rok)
 "updater.beta" = "Beta";
 "updater.bundle" = "ID balíčku";
 "updater.cancelling" = "Rušení…";
-"updater.certificate" = "Podpisový certifikát";
+"updater.certificate" = "Certifikát";
+"updater.custom" = "Vlastní ID balíčku…";
 "updater.cleanup_error" = "Dočasné soubory se nepodařilo vymazat. Restartujte Retrine a zkuste to znovu.";
 "updater.copy" = "Změnou ID balíčku nainstalujete druhou kopii.";
 "updater.details" = "%@ · Vyprší %@\nID balíčků: %@";
@@ -5460,7 +5454,11 @@ Copyright (c) GD Studio (README neuvádí rok)
 "updater.installed" = "Nainstalováno (%@)";
 "updater.invalid" = "Použijte ID oddělené tečkami, například com.example.app. Každá část smí obsahovat jen písmena, číslice a pomlčky.";
 "updater.ipa_error" = "Vyberte čitelné, dešifrované .ipa Spotify.";
-"updater.mismatch" = "Toto ID balíčku neodpovídá profilu výše.";
+"updater.mismatch" = "Tímto certifikátem nelze podepsat %@. Vyber jiné ID balíčku nebo jiný certifikát.";
+"updater.newer" = "Dostupná aktualizace · Spotify %@";
+"updater.notes" = "Poznámky k vydání";
+"updater.older" = "Starší verze · Spotify %@";
+"updater.running" = "Nainstalováno · Běží ve Spotify %@";
 "updater.no_release" = "Nejprve zkontrolujte vydání";
 "updater.package_error" = "Podepsané IPA se nepodařilo otevřít. Zkontrolujte volné místo a zkuste to znovu.";
 "updater.packaging" = "Balení Retrine…";
@@ -5476,12 +5474,25 @@ Copyright (c) GD Studio (README neuvádí rok)
 "updater.sign_error" = "Podepisování selhalo. Zkontrolujte certifikát, profil a ID balíčku.";
 "updater.signing" = "Podepisování Retrine…";
 "updater.space" = "Dočasné úložiště se nepodařilo připravit. Zkontrolujte volné místo.";
-"updater.spotify" = "Verze Spotify";
+"updater.stage.checksum" = "Neplatný kontrolní součet vydání.";
+"updater.stage.checksum_download" = "Nepodařilo se stáhnout kontrolní součet vydání.";
+"updater.stage.clone" = "Tuto instalaci Retrine nelze zkopírovat.";
+"updater.stage.digests" = "Chybí kontrolní otisky vydání. Znovu vyhledej aktualizace.";
+"updater.stage.directories" = "Nelze vytvořit soukromé složky pro přípravu instalace.";
+"updater.stage.download" = "Nepodařilo se stáhnout balíček vydání.";
+"updater.stage.integrity" = "Balíček vydání neprošel kontrolou integrity nebo verze.";
+"updater.stage.invalid" = "Neplatné ID balíčku nebo pracovní složka.";
+"updater.stage.ipa" = "Dešifrovaný soubor IPA Spotify je neplatný nebo nepodporovaný.";
+"updater.stage.libraries" = "Nekompatibilní knihovny vydání.";
+"updater.stage.overlays" = "Nepodařilo se použít překryvy nebo rozšíření vydání.";
+"updater.stage.package" = "Nepodařilo se zabalit podepsaný adresář Payload.";
+"updater.stage.shaders" = "Nainstalované prostředky shaderů nejsou s tímto vydáním kompatibilní.";
 "updater.stable" = "Stabilní";
 "updater.stage_error" = "Toto vydání se nepodařilo připravit. Zkontrolujte připojení a volné místo, nebo zkuste jinou verzi.";
 "updater.store" = "App Store";
 "updater.store_error" = "Profily App Store nelze instalovat přímo.";
-"updater.widgets" = "Tento profil nainstaluje Retrine bez widgetů.";
+"updater.whats_new" = "Novinky ve verzi %@";
+"updater.widgets" = "Widgety se nezachovají";
 "updater.continue" = "Pokračovat bez těchto funkcí";
 "updater.no_spotify_widget" = "Tato instalace nebude obsahovat widget Spotify.";
 "updater.omitted" = "Nezahrnutá rozšíření: %@";
