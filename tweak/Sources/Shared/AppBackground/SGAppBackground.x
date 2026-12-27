@@ -64,7 +64,13 @@ static BOOL libraryCard(NSString *identifier) {
         [identifier isEqual:@"Components.UI.ImportMusicCardLibrary"];
 }
 
-static BOOL excluded(UIView *view) {
+static BOOL hostsParticleDrawer(UIViewController *owner, UIViewController *drawer) {
+    for (UIViewController *vc = drawer; vc; vc = vc.parentViewController)
+        if (vc == owner) return YES;
+    return NO;
+}
+
+static BOOL excluded(UIView *view, UIViewController *drawer) {
     if (SGIsGlassSurface(view) || [view isKindOfClass:UIImageView.class] ||
         [view isKindOfClass:UILabel.class] || [view isKindOfClass:UITextView.class] ||
         [view isKindOfClass:objc_lookUpClass("SGRPlayerBackground")] ||
@@ -83,10 +89,11 @@ static BOOL excluded(UIView *view) {
     if ([owner isKindOfClass:objc_lookUpClass("SGPage")] || [owner isKindOfClass:UIAlertController.class] ||
         [owner isKindOfClass:SGClassOnce(objc_lookUpClass("_TtC18Search_FeatureImpl20HeaderViewController"))]) return YES;
     Class cls = owner.class;
-    if (SGDrawerContentController(cls)) return NO;
     if (SGClassNamed(cls, @"NowPlaying") || SGClassNamed(cls, @"NPV") || SGClassNamed(cls, @"Lyrics") ||
         SGClassNamed(cls, @"Settings") || SGClassNamed(cls, @"Sheet") || SGClassNamed(cls, @"Menu")) return YES;
-    return [(UIViewController *)owner presentingViewController] != nil;
+    if (SGCurrentVisualMode() && SGDrawerContentController(cls)) return NO;
+    UIViewController *controller = (UIViewController *)owner;
+    return controller.presentingViewController && !hostsParticleDrawer(controller, drawer);
 }
 
 static BOOL searchSwitcher(UIView *view) {
@@ -127,7 +134,7 @@ static BOOL participating(UIView *view) {
     // Before a page's first attachment, there is no host. Don't ask every ancestor
     // for its accessibility metadata for each surface painted during construction.
     if (![hosts objectForKey:view] && !participating(view.superview)) return NO;
-    if (excluded(view) || decoration(view)) return NO;
+    if (excluded(view, nil) || decoration(view)) return NO;
     if (checked) [returning setObject:@YES forKey:view];
     return YES;
 }
@@ -228,7 +235,7 @@ static BOOL isPageRoot(UIView *view) {
 }
 
 static void scan(UIView *view, BOOL inside) {
-    if (excluded(view)) return;
+    if (excluded(view, nil)) return;
     // The artwork hold covers the page with a separate opaque layer until its first reveal.
     BOOL veil = inside && pageVeil(view);
     if (veil || (!inside && isPageRoot(view))) {
@@ -257,7 +264,7 @@ static BOOL canHost(UIView *view) {
     for (UIView *v = view.superview; v; v = v.superview) {
         if (drawer) {
             if ([SGBrowsingPage(v) isEqual:@"drawer"] && isPageRoot(v)) return NO;
-        } else if (excluded(v) || SGBrowsingPage(v)) return NO;
+        } else if (excluded(v, nil) || SGBrowsingPage(v)) return NO;
     }
     return YES;
 }
@@ -275,7 +282,7 @@ static void moved(UIView *view) {
         BOOL returningPage = [returning objectForKey:view] != nil;
         [returning removeObjectForKey:view];
         BOOL hosted = [hosts objectForKey:view] != nil;
-        BOOL allowed = !excluded(view);
+        BOOL allowed = !excluded(view, nil);
         BOOL page = allowed && isPageRoot(view);
         BOOL root = page && canHost(view);
         BOOL veil = allowed && pageVeil(view) && participating(view.superview);
@@ -296,15 +303,29 @@ static void moved(UIView *view) {
     updating = NO;
 }
 
-BOOL SGBackgroundPageRoot(UIView *view) {
-    return isPageRoot(view) && !excluded(view) && canHost(view);
+BOOL SGParticlePageRoot(UIView *view) {
+    BOOL drawerPage = SGDrawerPage(view);
+    if (!drawerPage && !SGBrowsingPage(view)) return NO;
+    UIResponder *owner = view.nextResponder;
+    UIViewController *drawer = drawerPage && [owner isKindOfClass:UIViewController.class] &&
+        SGDrawerContentController(owner.class) ? (UIViewController *)owner : nil;
+    for (UIView *v = view; v; v = v.superview) {
+        if (v != view && (SGDrawerPage(v) || SGBrowsingPage(v))) return NO;
+        if (excluded(v, drawer)) return NO;
+    }
+    return YES;
 }
 
-static void (*defaultPage)(UIView *);
+static void (*particlePage)(UIView *);
 static void (*attachment)(UIView *);
 
-static void defaultMoved(UIView *view) {
-    if (NSThread.isMainThread && view.window && SGBackgroundPageRoot(view)) defaultPage(view);
+static void particleMoved(UIView *view) {
+    if (SGBackgroundPaint) moved(view);
+    if (!NSThread.isMainThread || !view.window) return;
+    if (SGParticlePageRoot(view)) particlePage(view);
+    // Collection views can attach their content without forwarding their own window callback.
+    else if ([view.superview isKindOfClass:UICollectionView.class] && SGParticlePageRoot(view.superview))
+        particlePage(view.superview);
 }
 
 %group SGBackgroundAttachments
@@ -317,7 +338,7 @@ static void defaultMoved(UIView *view) {
 %end
 
 static void updateAttachment(void) {
-    attachment = SGBackgroundPaint ? moved : defaultPage ? defaultMoved : NULL;
+    attachment = particlePage ? particleMoved : SGBackgroundPaint ? moved : NULL;
     if (!attachment) return;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
@@ -325,8 +346,8 @@ static void updateAttachment(void) {
     });
 }
 
-void SGBackgroundObserveDefaultPages(void (*attach)(UIView *)) {
-    defaultPage = attach;
+void SGBackgroundObserveParticlePages(void (*attach)(UIView *)) {
+    particlePage = attach;
     updateAttachment();
 }
 

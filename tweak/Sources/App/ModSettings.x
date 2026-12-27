@@ -47,6 +47,7 @@
 #endif
 #import "Shared/Haptics/Haptics.h"
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
+#import "Shared/AppBackground/SGParticles.h"
 #import "Shared/LockScreenLyrics/LockScreenLyrics.h"
 #import "Shared/Lyrics/Lyrics.h"
 #import "Shared/LyricsTranslation/LyricsTranslation.h"
@@ -723,7 +724,9 @@ static void attachDrawerRow(UICollectionView *list) {
 %hook _TtC23SideDrawer_ListPageImpl18ListViewController
 - (void)viewDidLayoutSubviews {
     %orig;
-    SGForEachView(((UIViewController *)self).view, ^(UIView *v) {
+    UIView *root = ((UIViewController *)self).view;
+    SGReconcileParticlePage(root);
+    SGForEachView(root, ^(UIView *v) {
         if (![v isKindOfClass:UICollectionView.class] || !SGClassNamed(v.class, @"SideDrawerListCollectionView")) return;
         sg_drawerList = v.class;
         attachDrawerRow((UICollectionView *)v);

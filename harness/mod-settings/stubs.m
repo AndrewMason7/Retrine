@@ -16,6 +16,7 @@
 #import "Redesigned/Player/Player.h"
 #import "App/About/About.h"
 #import "Shared/AnimatedArtwork/SGAlbumCovers.h"
+#import "Shared/AppBackground/SGParticles.h"
 #import "Shared/Gestures/TapActions.h"
 #import "Shared/Navigation/BarTabs.h"
 #import "Shared/Navigation/StartPage.h"
@@ -151,6 +152,7 @@ ROW(SGRLyricsHideRow) ROW(SGRLyricsKeepMicRow) ROW(SGRLyricsBehindMicRow)
 ROW(SGTranslateTitlesRow) ROW(SGPlanLabelRow)
 ROW(SGAppBackgroundRow)
 ROW(SGParticleSettingsRow)
+void SGReconcileParticlePage(UIView *root) {}
 // Shared/LyricsTranslation/AIServices.m: API keys adds the shared timeout at its top level.
 SGModRow *SGLyricsAIThinkingRow(SGLyricsAI service) { return [SGModRow new]; }
 SGModRow *SGLyricsAITimeoutRow(void) { return [SGModRow new]; }

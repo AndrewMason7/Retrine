@@ -22,9 +22,15 @@ static inline BOOL SGAlbumPageHost(UIResponder *owner) {
 }
 
 static inline BOOL SGDrawerContentController(Class cls) {
-    return SGCurrentVisualMode() && SGClassNamed(cls, @"SideDrawer") &&
+    return SGClassNamed(cls, @"SideDrawer") &&
         (SGClassNamed(cls, @"ListPage") || SGClassNamed(cls, @"Header") ||
          SGClassNamed(cls, @"Profile") || SGClassNamed(cls, @"Content"));
+}
+
+static inline BOOL SGDrawerPage(UIView *view) {
+    if ([view isKindOfClass:UICollectionView.class] && SGClassNamed(view.class, @"SideDrawerListCollectionView")) return YES;
+    UIResponder *owner = view.nextResponder;
+    return [owner isKindOfClass:UIViewController.class] && SGDrawerContentController(owner.class);
 }
 
 static inline NSString *SGBrowsingPage(UIView *view) {
@@ -39,11 +45,9 @@ static inline NSString *SGBrowsingPage(UIView *view) {
         [view isKindOfClass:SGClassOnce(objc_lookUpClass("_TtC22YourLibrary_FolderImpl10FolderView"))]) return @"library";
     if ([view isKindOfClass:SGClassOnce(objc_lookUpClass("_TtC28CreativeWorkPlatform_PageKit24CreativeWorkTemplateView"))] ||
         [view isKindOfClass:SGClassOnce(objc_lookUpClass("_TtC32CreativeWorkPlatform_TemplateKit12TemplateView"))]) return @"detail";
-    if (SGCurrentVisualMode() && [view isKindOfClass:UICollectionView.class] &&
-        SGClassNamed(view.class, @"SideDrawerListCollectionView")) return @"drawer";
+    if (SGCurrentVisualMode() && SGDrawerPage(view)) return @"drawer";
     UIResponder *owner = view.nextResponder;
     if (![owner isKindOfClass:UIViewController.class]) return nil;
-    if (SGDrawerContentController(owner.class)) return @"drawer";
     if (SGAlbumPageHost(owner)) return @"detail";
     if (SGHomeFeedController(owner) ||
         [owner isKindOfClass:SGClassOnce(objc_lookUpClass("_TtC19Home_FunkisPageImpl20FunkisViewController"))]) return @"home";

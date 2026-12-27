@@ -1,7 +1,4 @@
 #import "SGParticles.h"
-#import "SGAppBackground.h"
-#import "SGAppBackgroundStore.h"
-#import "SGAppBackgroundView.h"
 #import "Core/SGPowerMode.h"
 #import "Core/SGTopController.h"
 #import "Settings/SGModPage.h"
@@ -131,13 +128,15 @@ CAEmitterLayer *SGParticleEmitter(CGSize size, CGFloat policy) {
     if (field || preset == SGParticleFire) cell.alphaSpeed = -1 / cell.lifetime;
     CAEmitterLayer *layer = [CAEmitterLayer layer];
     layer.frame = (CGRect){CGPointZero, size};
-    layer.emitterShape = field ? kCAEmitterLayerRectangle : kCAEmitterLayerLine;
+    // Backdating a fresh layer doesn't guarantee that iOS simulates a full page of prior travel.
+    layer.emitterShape = kCAEmitterLayerRectangle;
     layer.emitterMode = kCAEmitterLayerVolume;
-    layer.emitterSize = CGSizeMake(size.width * (rain ? 1.4 : 1.1), field ? size.height : 0);
-    layer.emitterPosition = CGPointMake(size.width / 2, field ? size.height / 2 : style.verticalVelocity < 0 ? size.height : 0);
+    layer.emitterSize = CGSizeMake(size.width * (rain ? 1.4 : 1.1), size.height);
+    layer.emitterPosition = CGPointMake(size.width / 2, size.height / 2);
     layer.opacity = SGParticleValue(SGParticleOpacity) / 100.;
     layer.speed = speed;
-    layer.beginTime = CACurrentMediaTime() - cell.lifetime / speed;
+    layer.beginTime = CACurrentMediaTime();
+    layer.timeOffset = cell.lifetime;
     NSMutableArray *cells = [NSMutableArray arrayWithObject:cell];
     if (preset == SGParticleAurora && !SGHidden(SGKeyParticleCustom)) {
         cell.birthRate /= 3;
@@ -164,10 +163,16 @@ CAEmitterLayer *SGParticleEmitter(CGSize size, CGFloat policy) {
 
 static NSString *const particlesChanged = @"SGParticlesChanged";
 static NSMapTable<UIView *, SGParticleOverlayView *> *overlays;
+static void scanPages(UIView *view);
 
 @implementation SGParticleOverlayView {
     CAEmitterLayer *_emitter;
     BOOL _appActive, _sceneActive;
+}
+
++ (void)scanWindow:(NSNotification *)note {
+    UIWindow *window = SGAppWindow();
+    if (window) scanPages(window);
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -210,8 +215,7 @@ static NSMapTable<UIView *, SGParticleOverlayView *> *overlays;
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     [center removeObserver:self];
     if (self.window) {
-        if ([overlays objectForKey:self.superview] == self &&
-            (SGBackgroundEffectiveMode() != SGBackgroundDefault || !SGBackgroundPageRoot(self.superview))) {
+        if ([overlays objectForKey:self.superview] == self && !SGParticlePageRoot(self.superview)) {
             [overlays removeObjectForKey:self.superview];
             [self removeFromSuperview];
             return;
@@ -236,31 +240,33 @@ static NSMapTable<UIView *, SGParticleOverlayView *> *overlays;
 @end
 
 static void mount(UIView *root) {
-    SGParticleOverlayView *overlay = [overlays objectForKey:root];
-    UIView *host = SGBackgroundForRoot(root);
-    if (!host && SGBackgroundEffectiveMode() == SGBackgroundDefault && SGBackgroundPageRoot(root)) host = root;
-    if (overlay && overlay.superview != host) {
-        [overlays removeObjectForKey:root];
-        [overlay removeFromSuperview];
-        overlay = nil;
-    }
-    if (!host || overlay) return;
-    overlay = [[SGParticleOverlayView alloc] initWithFrame:host.bounds];
+    if ([overlays objectForKey:root].superview == root) return;
+    SGParticleOverlayView *overlay = [[SGParticleOverlayView alloc] initWithFrame:root.bounds];
+    // Page content (including pinned collection headers) can be inserted after attachment.
+    overlay.layer.zPosition = SHRT_MAX;
+    overlay.translatesAutoresizingMaskIntoConstraints = NO;
     [overlays setObject:overlay forKey:root];
-    [host addSubview:overlay];
-    if ([host isKindOfClass:UIScrollView.class]) {
-        UILayoutGuide *guide = ((UIScrollView *)host).frameLayoutGuide;
-        overlay.translatesAutoresizingMaskIntoConstraints = NO;
-        [NSLayoutConstraint activateConstraints:@[
-            [overlay.topAnchor constraintEqualToAnchor:guide.topAnchor],
-            [overlay.bottomAnchor constraintEqualToAnchor:guide.bottomAnchor],
-            [overlay.leadingAnchor constraintEqualToAnchor:guide.leadingAnchor],
-            [overlay.trailingAnchor constraintEqualToAnchor:guide.trailingAnchor]]];
+    [root addSubview:overlay];
+    id edges = [root isKindOfClass:UIScrollView.class] ? (id)((UIScrollView *)root).frameLayoutGuide : root;
+    [NSLayoutConstraint activateConstraints:@[
+        [overlay.topAnchor constraintEqualToAnchor:[edges topAnchor]],
+        [overlay.bottomAnchor constraintEqualToAnchor:[edges bottomAnchor]],
+        [overlay.leadingAnchor constraintEqualToAnchor:[edges leadingAnchor]],
+        [overlay.trailingAnchor constraintEqualToAnchor:[edges trailingAnchor]]]];
+}
+
+void SGReconcileParticlePage(UIView *root) {
+    if (!overlays || !root.window) return;
+    if (SGHidden(SGKeyParticles) && SGParticlePageRoot(root)) {
+        mount(root);
+    } else {
+        [[overlays objectForKey:root] removeFromSuperview];
+        [overlays removeObjectForKey:root];
     }
 }
 
 static void scanPages(UIView *view) {
-    if (SGBackgroundForRoot(view) || SGBackgroundPageRoot(view)) {
+    if (SGParticlePageRoot(view)) {
         mount(view);
         return;
     }
@@ -271,13 +277,11 @@ static void reloadParticles(void) {
     if (!overlays && ![NSUserDefaults.standardUserDefaults boolForKey:SGKeyParticles]) return;
     SGPrefsChanged();
     static NSArray *last;
-    static id observer;
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     if (!SGHidden(SGKeyParticles)) {
         if (!overlays) return;
-        SGBackgroundObserveDefaultPages(NULL);
-        [center removeObserver:observer];
-        observer = nil;
+        SGBackgroundObserveParticlePages(NULL);
+        [center removeObserver:SGParticleOverlayView.class];
         for (UIView *overlay in overlays.objectEnumerator.allObjects) [overlay removeFromSuperview];
         overlays = nil;
         last = nil;
@@ -288,12 +292,11 @@ static void reloadParticles(void) {
         last = settings;
         if (!overlays) {
             overlays = [NSMapTable weakToWeakObjectsMapTable];
-            observer = [center addObserverForName:SGBackgroundHostDidChange object:nil queue:nil usingBlock:^(NSNotification *note) {
-                mount(note.object);
-            }];
-            SGBackgroundObserveDefaultPages(mount);
-            UIWindow *window = SGAppWindow();
-            if (window) scanPages(window);
+            SGBackgroundObserveParticlePages(mount);
+            for (NSString *name in @[UIWindowDidBecomeVisibleNotification, UIWindowDidBecomeKeyNotification,
+                                     UIApplicationDidBecomeActiveNotification, UISceneDidActivateNotification])
+                [center addObserver:SGParticleOverlayView.class selector:@selector(scanWindow:) name:name object:nil];
+            [SGParticleOverlayView scanWindow:nil];
         }
     }
     [center postNotificationName:particlesChanged object:nil];

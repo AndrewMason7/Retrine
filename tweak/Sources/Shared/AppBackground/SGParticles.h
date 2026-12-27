@@ -29,8 +29,9 @@ SGParticlePreset SGParticleSelection(void);
 NSInteger SGParticleColor(void);
 CGFloat SGParticleMotionPolicy(BOOL reduce, BOOL lowPower, NSProcessInfoThermalState thermal, BOOL optimized);
 CAEmitterLayer *SGParticleEmitter(CGSize size, CGFloat policy);
-void SGBackgroundObserveDefaultPages(void (*attach)(UIView *root));
-BOOL SGBackgroundPageRoot(UIView *view);
+void SGBackgroundObserveParticlePages(void (*attach)(UIView *root));
+BOOL SGParticlePageRoot(UIView *view);
+void SGReconcileParticlePage(UIView *root);
 
 @interface SGParticleOverlayView : UIView
 @end
