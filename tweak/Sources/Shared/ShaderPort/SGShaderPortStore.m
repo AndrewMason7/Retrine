@@ -682,6 +682,18 @@ void SGShaderPortSetPick(SGShaderPortSpot spot, NSString *identifier) {
         if (spot == SGShaderPortSpotTabBar) [defaults setBool:identifier.length && ![identifier isEqual:@"off"] forKey:SGKeyShaderPortAmbience];
         if (identifier.length) [defaults setObject:identifier forKey:key];
         else [defaults removeObjectForKey:key];
+        if (identifier.length && ![identifier isEqualToString:@"off"]) {
+            NSArray *existing = [defaults arrayForKey:SGKeyShaderPortRecents];
+            NSMutableArray<NSString *> *recents = [NSMutableArray array];
+            [recents addObject:identifier];
+            for (id item in existing) {
+                if ([item isKindOfClass:NSString.class] && ![item isEqualToString:identifier]) {
+                    [recents addObject:item];
+                    if (recents.count >= 16) break;
+                }
+            }
+            [defaults setObject:recents forKey:SGKeyShaderPortRecents];
+        }
         SGPrefsChanged();
     }
     // Retapping a selection can also repair a host that missed a previous layout.

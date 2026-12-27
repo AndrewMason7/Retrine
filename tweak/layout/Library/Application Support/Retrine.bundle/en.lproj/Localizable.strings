@@ -70,6 +70,26 @@
 
 "bulk.title" = "Translate Lyrics in Bulk";
 
+"clover.benchmark.applied" = "Applied %@ mode.";
+"clover.benchmark.apply" = "Apply recommendation";
+"clover.benchmark.avg" = "Average frame";
+"clover.benchmark.compile_failed" = "Failed to compile benchmark shader.";
+"clover.benchmark.device" = "Measured on %@ (%lu frames)";
+"clover.benchmark.failed" = "Benchmark failed.";
+"clover.benchmark.fps" = "Sustained FPS";
+"clover.benchmark.gpu_error" = "Metal command buffer failed during benchmark.";
+"clover.benchmark.intro" = "Runs a local Metal fragment workload offscreen to measure GPU frame times and recommend a performance preset.";
+"clover.benchmark.no_metal" = "Metal is unavailable on this device.";
+"clover.benchmark.no_target" = "Could not allocate offscreen Metal render target.";
+"clover.benchmark.not_run" = "Not run";
+"clover.benchmark.p95" = "95th percentile";
+"clover.benchmark.recommended" = "Recommended";
+"clover.benchmark.rerun" = "Re-run benchmark";
+"clover.benchmark.row_note" = "Measure local Metal GPU speed and recommend a preset";
+"clover.benchmark.run" = "Run benchmark";
+"clover.benchmark.running" = "Running Metal benchmark…";
+"clover.benchmark.title" = "Shader benchmark";
+
 "clover.card.interlude" = "Interlude";
 "clover.card.line" = "LINE";
 "clover.card.next" = "NEXT  %@";
@@ -83,6 +103,46 @@
 "clover.draft.params" = "Invalid parameters or WGSL attributes. Clover supplies the shader entry points and bindings.";
 "clover.draft.source" = "Expected a Contract 1 player or tab bar manifest and UTF-8 WGSL source.";
 "clover.draft.zip" = "Choose a valid draft ZIP containing manifest.json and shader.wgsl (16 KB and 128 KB maximum).";
+
+"clover.gallery.adjust_params" = "Adjust parameters";
+"clover.gallery.chip.all" = "All";
+"clover.gallery.chip.audio" = "Audio";
+"clover.gallery.chip.builtin" = "Built-in";
+"clover.gallery.chip.favorites" = "Favorites";
+"clover.gallery.chip.hdr" = "HDR";
+"clover.gallery.chip.imported" = "Imported";
+"clover.gallery.chip.recent" = "Recent";
+"clover.gallery.chip.tilt" = "Tilt";
+"clover.gallery.chip.touch" = "Touch";
+"clover.gallery.collection_name" = "Collection name";
+"clover.gallery.collections_menu" = "Add to collection";
+"clover.gallery.create" = "Create";
+"clover.gallery.favorite" = "Add to Favorites";
+"clover.gallery.new_collection" = "+ New collection";
+"clover.gallery.new_collection_menu" = "New collection…";
+"clover.gallery.new_collection_title" = "New collection";
+"clover.gallery.off_subtitle" = "No shader active";
+"clover.gallery.rename" = "Rename";
+"clover.gallery.rename_collection" = "Rename collection";
+"clover.gallery.search" = "Search shaders or tags";
+"clover.gallery.select" = "Select";
+"clover.gallery.unfavorite" = "Remove from Favorites";
+
+"clover.hud.reason.gpu" = "GPU load";
+"clover.hud.reason.idle" = "Idle";
+"clover.hud.reason.lowpower" = "Low Power";
+"clover.hud.reason.motion" = "Reduce Motion";
+"clover.hud.reason.none" = "Full speed";
+"clover.hud.reason.optimize" = "Optimize";
+"clover.hud.reason.thermal" = "Thermal";
+"clover.hud.spot.lock" = "Lock";
+"clover.hud.spot.lyrics" = "Lyrics";
+"clover.hud.spot.player" = "Player";
+"clover.hud.spot.tabbar" = "Tab Bar";
+"clover.hud.thermal.critical" = "Critical";
+"clover.hud.thermal.fair" = "Fair";
+"clover.hud.thermal.nominal" = "Nominal";
+"clover.hud.thermal.serious" = "Serious";
 
 "clover.import.added" = "Added %@ to %@.";
 "clover.import.disabled" = "Added %@ to %@. Enable Clover to use it.";
@@ -165,10 +225,15 @@
 
 "clover.performance.auto" = "Automatic";
 "clover.performance.balanced" = "Balanced";
+"clover.performance.debug_hud" = "Shader debug HUD";
+"clover.performance.debug_hud_note" = "Show live GPU frame time, FPS, scale, slowdown reasons, and touch/element counts.";
 "clover.performance.device" = "On this device: %@";
 "clover.performance.full" = "Up to %ld FPS · Original shader resolution";
 "clover.performance.heat" = "Ignore heat";
+"clover.performance.heat_note" = "Skips Fair and Serious thermal slowdown. Critical heat and Low Power Mode still pause effects.";
 "clover.performance.note" = "By default, effects slow down or pause as the device heats up. Even with this on, critical heat or Low Power Mode pauses effects. Demanding shaders may run more slowly.";
+"clover.performance.optimize" = "Optimize shaders";
+"clover.performance.optimize_note" = "Tightens render scale and reacts sooner to heavy GPU load to keep playback smooth.";
 "clover.performance.quality" = "Quality";
 "clover.performance.saver" = "Battery Saver";
 "clover.performance.scaled" = "Up to %ld FPS · %ld%% player resolution";
@@ -743,6 +808,8 @@
 "settings.album.hide.year.title" = "Release year";
 "settings.album.hide.you_might_like.title" = "You might also like";
 "settings.album.hide_track_artists.title" = "Repeated track artists";
+"settings.album.logo_effect.subtitle" = "Uses the logo effect picked for artists.";
+"settings.album.logo_effect.title" = "Logo effect on album logos";
 "settings.album.notes.off" = "Off";
 "settings.album.notes.open" = "Read the full album note";
 "settings.album.notes.title" = "Album notes";
@@ -1039,12 +1106,15 @@
 "settings.artist.logo_effect.glass" = "Frosted glass";
 "settings.artist.logo_effect.gold" = "Gold foil";
 "settings.artist.logo_effect.holographic" = "Holographic";
+"settings.artist.logo_effect.liquid_glass" = "Liquid glass";
 "settings.artist.logo_effect.neon" = "Neon glow";
 "settings.artist.logo_effect.pearl" = "Mother-of-pearl";
+"settings.artist.logo_effect.prism" = "Prism";
 "settings.artist.logo_effect.rainbow" = "Rainbow";
 "settings.artist.logo_effect.sheen" = "Sheen";
 "settings.artist.logo_effect.sparkle" = "Sparkle";
 "settings.artist.logo_effect.subtitle" = "On artist logos, yours too";
+"settings.artist.logo_effect.titanium" = "Brushed titanium";
 "settings.artist.logo_effect.title" = "Logo effect";
 "settings.artist.logo_tilt.subtitle" = "The logo effect’s light moves as you tilt the phone";
 "settings.artist.logo_tilt.title" = "Reacts to tilt";
@@ -5964,6 +6034,8 @@
 "studio.logo.color" = "Custom color";
 "studio.logo.large" = "This image is too large. Try a smaller image or a shorter animation.";
 "studio.logo.position" = "Horizontal position";
+"studio.logo.shader" = "Logo shader";
+"studio.logo.shader.search" = "Search shaders";
 "studio.logo.size" = "Logo size";
 
 "studio.monochrome" = "Monochrome Contrast";

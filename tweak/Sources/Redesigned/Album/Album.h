@@ -55,6 +55,9 @@ static inline SGRDiscPrint SGRAlbumDiscStyle(void) {
 // -showCreatorFaces:from:), up to three of the pictures Spotify's own artist line has; on until switched off
 // (AlbumSettings.m), and a flip applies to the album pages open. Off, the line is the names alone.
 #define SGRKeyAlbumArtistPicture @"spotifyglass.redesign.album.artistPicture"
+// The artist logo effect (Artist/ArtistLogoEffect.h) over an album's own title logo too; on until switched off, read on
+// every pass of the header.
+#define SGRKeyAlbumLogoEffect @"spotifyglass.redesign.album.logoEffect"
 UIViewController *SGRAlbumSettingsPage(void);
 
 // AlbumSections.x. The sections under the tracks, one switch each, all dropped until switched off; the last

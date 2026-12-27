@@ -1,4 +1,7 @@
 #import "Shared/ShaderPort/SGPortRenderer.h"
+#import "Shared/ShaderPort/SGPortBenchmark.h"
+#import "Shared/ShaderPort/SGPortGallery.h"
+#import "Shared/ShaderPort/SGPortDebugHUD.h"
 #import "metal-failure.h"
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
 #import "Settings/SGSettingsIndex.h"
@@ -661,21 +664,36 @@ static void checkInputs(void) {
     HARNESS_CHECK(down.count == 2 && down.pinch == 2 && down.times[0].x == 3 && down.times[1].x == 2);
     HARNESS_CHECK(down.touches[1].x == .5 && down.touches[1].z == 2 && down.touches[1].w > 0);
     [contacts update:@1 phase:UITouchPhaseEnded point:CGPointMake(10,40) at:5];
+    SGPortContactFrame endedFresh = [contacts frameAt:5.1 size:size];
+    HARNESS_CHECK(endedFresh.touches[0].z == 3);
     SGPortContactFrame single = [contacts frameAt:6 size:size];
-    HARNESS_CHECK(single.count == 1 && single.pinch == 1 && single.touches[1].x == .5);
+    HARNESS_CHECK(single.count == 1 && single.pinch == 1 && single.touches[1].x == .5 && single.touches[0].z == 0);
     [contacts update:@2 phase:UITouchPhaseCancelled point:CGPointMake(50,40) at:7];
     HARNESS_CHECK([contacts frameAt:8 size:size].count == 0);
     [contacts update:@3 phase:UITouchPhaseBegan point:CGPointMake(25,40) at:9];
+    [contacts update:@3 phase:UITouchPhaseBegan point:CGPointMake(25,40) at:9.1];
+    SGPortContactFrame zeroSized = [contacts frameAt:10 size:CGSizeZero];
+    HARNESS_CHECK(zeroSized.count == 1 && zeroSized.downCount == 3 && isfinite(zeroSized.touches[0].x) && zeroSized.touches[0].x == 0);
     HARNESS_CHECK([contacts frameAt:10 size:size].touches[0].x == .25);
     UIView *host = [[UIView alloc] initWithFrame:(CGRect){CGPointZero,size}];
     UIButton *play = [[UIButton alloc] initWithFrame:CGRectMake(25,100,50,50)];
     play.accessibilityIdentifier = @"SPTNowPlayingPlayButton";
     [host addSubview:play];
+    UIButton *customize = [[UIButton alloc] initWithFrame:CGRectMake(10,10,20,20)];
+    customize.accessibilityIdentifier = @"retrine.player.customize";
+    [host addSubview:customize];
+    UIView *chorus = [[UIView alloc] initWithFrame:CGRectMake(40,10,30,20)];
+    chorus.accessibilityIdentifier = @"retrine.player.chorus";
+    [host addSubview:chorus];
     SGRShaderLayout *layout = [SGRShaderLayout new];
     [layout collect:host];
+    SGPortFrame zeroFrame = {.size=CGSizeZero,.scale=1};
+    [layout sample:host frame:&zeroFrame];
+    HARNESS_CHECK(!zeroFrame.states[10].x);
     SGPortFrame frame = {.size=size,.scale=1,.playing=YES};
     [layout sample:host frame:&frame];
     HARNESS_CHECK(frame.rects[10].x == .25 && frame.rects[10].y == .25 && frame.rects[10].z == .5 && frame.states[10].z == 1);
+    HARNESS_CHECK(frame.states[23].x == 1 && frame.states[24].x == 1);
     HARNESS_CHECK(!frame.rects[1].z && !frame.states[6].x);
     play.hidden = YES;
     frame = (SGPortFrame){.size=size,.scale=1};
@@ -826,6 +844,127 @@ static void checkZip(void) {
     HARNESS_CHECK(pack.player == 300 && !pack.failed);
 }
 
+static void checkM7BenchmarkAndGallery(void) {
+    // Benchmark recommendation thresholds and real local Metal execution.
+    HARNESS_CHECK(SGPortBenchmarkRecommendation(5.0, 9.0) == SGQuality);
+    HARNESS_CHECK(SGPortBenchmarkRecommendation(14.0, 20.0) == SGBalanced);
+    HARNESS_CHECK(SGPortBenchmarkRecommendation(25.0, 35.0) == SGBatterySaver);
+
+    __block SGPortBenchmarkResult *benchResult = nil;
+    __block NSString *benchError = nil;
+    __block BOOL benchDone = NO;
+    SGPortRunBenchmark(6, nil, ^(SGPortBenchmarkResult *result, NSString *error) {
+        benchResult = result;
+        benchError = error;
+        benchDone = YES;
+    });
+    HARNESS_AWAIT(benchDone);
+    HARNESS_CHECK(!benchError && benchResult && benchResult.averageMs > 0 && benchResult.p95Ms > 0 &&
+                  benchResult.sustainedFPS > 0 && benchResult.sampleCount == 6);
+    SGPortBenchmarkResult *saved = [SGPortBenchmarkResult lastSavedResult];
+    HARNESS_CHECK(saved && saved.sampleCount == 6 && saved.recommendedMode == benchResult.recommendedMode);
+
+    // Gallery favorites, collections, recents, search, and filters.
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    [defaults removeObjectForKey:SGKeyShaderPortFavorites];
+    [defaults removeObjectForKey:SGKeyShaderPortCollections];
+    [defaults removeObjectForKey:SGKeyShaderPortRecents];
+
+    HARNESS_CHECK(!SGPortGalleryIsFavorite(@"builtin:prism"));
+    HARNESS_CHECK(SGPortGalleryToggleFavorite(@"builtin:prism") && SGPortGalleryIsFavorite(@"builtin:prism"));
+    NSString *cid = SGPortGalleryCreateCollection(@"Chill");
+    HARNESS_CHECK(cid.length && SGPortGalleryCollections().count == 1);
+    HARNESS_CHECK(SGPortGalleryRenameCollection(cid, @"Night"));
+    HARNESS_CHECK([SGPortGalleryCollections().firstObject[@"name"] isEqualToString:@"Night"]);
+    HARNESS_CHECK(SGPortGalleryToggleShaderInCollection(@"builtin:prism", cid));
+    HARNESS_CHECK(SGPortGalleryCollectionContainsShader(cid, @"builtin:prism"));
+
+    SGShaderPortSetPick(SGShaderPortSpotPlayer, @"builtin:prism");
+    HARNESS_CHECK([SGPortGalleryRecents().firstObject isEqualToString:@"builtin:prism"]);
+
+    NSArray<SGPortShader *> *playerShaders = SGShaderPortShadersForSpot(SGShaderPortSpotPlayer);
+    HARNESS_CHECK(SGPortGalleryFilterShaders(playerShaders, SGPortGalleryFilterFavorites, nil, nil).count >= 1);
+    HARNESS_CHECK(SGPortGalleryFilterShaders(playerShaders, SGPortGalleryFilterRecent, nil, nil).count >= 1);
+    HARNESS_CHECK(SGPortGalleryFilterShaders(playerShaders, SGPortGalleryFilterBuiltIn, nil, nil).count >= 1);
+    HARNESS_CHECK(SGPortGalleryFilterShaders(playerShaders, SGPortGalleryFilterAudio, nil, nil).count >= 1);
+    HARNESS_CHECK(SGPortGalleryFilterShaders(playerShaders, SGPortGalleryFilterAll, cid, nil).count == 1);
+    HARNESS_CHECK(SGPortGalleryFilterShaders(playerShaders, SGPortGalleryFilterAll, nil, @"prism").count >= 1);
+    HARNESS_CHECK(SGPortGalleryFilterShaders(playerShaders, SGPortGalleryFilterAll, nil, @"zz_nonexistent_zz").count == 0);
+
+    // Live gallery picker view controller preserves SGModPage sections contract and stays visible/interactive.
+    SGCloverPicker *picker = (SGCloverPicker *)SGShaderPortSections()[1].rows.firstObject.page();
+    HARNESS_CHECK([picker isKindOfClass:SGCloverPicker.class]);
+    UIView *viewport = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 390, 844)];
+    picker.view.frame = viewport.bounds;
+    [viewport addSubview:picker.view];
+    [viewport layoutIfNeeded];
+    [picker.view layoutIfNeeded];
+    HARNESS_CHECK(!picker.view.hidden && !picker.view.isHidden && picker.view.superview == viewport);
+    HARNESS_CHECK(picker.displayedShaders.count >= 1);
+
+    // Find horizontal chip bar and vertical shader grid inside the gallery hierarchy.
+    __block UICollectionView *chipBar = nil;
+    __block UICollectionView *gridView = nil;
+    SGForEachView(picker.view, ^(UIView *v) {
+        if (![v isKindOfClass:UICollectionView.class]) return;
+        UICollectionView *cv = (UICollectionView *)v;
+        UICollectionViewFlowLayout *fl = [cv.collectionViewLayout isKindOfClass:UICollectionViewFlowLayout.class]
+            ? (UICollectionViewFlowLayout *)cv.collectionViewLayout : nil;
+        if (fl.scrollDirection == UICollectionViewScrollDirectionHorizontal) chipBar = cv;
+        else gridView = cv;
+    });
+    HARNESS_CHECK(chipBar && gridView && [chipBar isDescendantOfView:viewport] && [gridView isDescendantOfView:viewport]);
+    CGRect chipFrame = [viewport convertRect:chipBar.bounds fromView:chipBar];
+    CGRect gridFrame = [viewport convertRect:gridView.bounds fromView:gridView];
+    HARNESS_CHECK(!CGRectIsEmpty(chipFrame) && CGRectContainsRect(viewport.bounds, chipFrame));
+    HARNESS_CHECK(!CGRectIsEmpty(gridFrame) && CGRectContainsRect(viewport.bounds, gridFrame));
+
+    // Hit-testing inside chip bar and grid reaches visible gallery views.
+    UIView *chipHit = [viewport hitTest:CGPointMake(CGRectGetMidX(chipFrame), CGRectGetMidY(chipFrame)) withEvent:nil];
+    UIView *gridHit = [viewport hitTest:CGPointMake(CGRectGetMidX(gridFrame), CGRectGetMidY(gridFrame)) withEvent:nil];
+    HARNESS_CHECK(chipHit && !chipHit.hidden && [chipHit isDescendantOfView:chipBar]);
+    HARNESS_CHECK(gridHit && !gridHit.hidden && [gridHit isDescendantOfView:gridView]);
+
+    // "+ New collection" chip is last item in chipBar and must size wider than 80pt to fit its label.
+    NSInteger chipCount = [chipBar.dataSource collectionView:chipBar numberOfItemsInSection:0];
+    HARNESS_CHECK(chipCount > 1);
+    NSIndexPath *newColIndex = [NSIndexPath indexPathForItem:chipCount - 1 inSection:0];
+    id<UICollectionViewDelegateFlowLayout> chipDelegate = (id<UICollectionViewDelegateFlowLayout>)chipBar.delegate;
+    CGSize newColSize = [chipDelegate collectionView:chipBar layout:chipBar.collectionViewLayout sizeForItemAtIndexPath:newColIndex];
+    CGFloat expectedTextWidth = [@"+ New collection" sizeWithAttributes:@{NSFontAttributeName: [UIFont systemFontOfSize:13 weight:UIFontWeightMedium]}].width;
+    HARNESS_CHECK(newColSize.width > 80.0 && newColSize.width >= ceil(expectedTextWidth) + 24.0);
+
+    picker.activeFilter = SGPortGalleryFilterFavorites;
+    [picker reloadGallery];
+    HARNESS_CHECK(picker.displayedShaders.count >= 1);
+
+    // Search-reveal regression: revealing rows before and after appear must not throw on 0-section tableView.
+    [picker revealRowTitled:@"Off" identifier:nil];
+    [picker viewWillAppear:NO];
+    [picker viewDidAppear:NO];
+    [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+    [picker revealRowTitled:@"Prism (built-in)" identifier:@"builtin:prism"];
+    [picker viewWillDisappear:NO];
+    [picker.view removeFromSuperview];
+
+    SGCloverPicker *lockPicker = (SGCloverPicker *)SGShaderPortSections()[1].rows.lastObject.page();
+    HARNESS_CHECK([lockPicker isKindOfClass:SGCloverPicker.class]);
+    lockPicker.view.frame = viewport.bounds;
+    [viewport addSubview:lockPicker.view];
+    [viewport layoutIfNeeded];
+    [lockPicker revealRowTitled:@"Dim the whole artwork" identifier:SGKeyLockScreenDimArtwork];
+    [lockPicker viewWillAppear:NO];
+    [lockPicker viewDidAppear:NO];
+    [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+    [lockPicker viewWillDisappear:NO];
+    [lockPicker.view removeFromSuperview];
+
+    HARNESS_CHECK(SGPortGalleryDeleteCollection(cid) && SGPortGalleryCollections().count == 0);
+    SGPortGallerySetFavorite(@"builtin:prism", NO);
+    HARNESS_CHECK(!SGPortGalleryIsFavorite(@"builtin:prism"));
+    SGShaderPortSetPick(SGShaderPortSpotPlayer, nil);
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     if (argc != 6) return 2;
     root = [NSURL fileURLWithPath:@(argv[1]) isDirectory:YES];
@@ -934,5 +1073,6 @@ int main(int argc, char **argv) { @autoreleasepool {
     HARNESS_AWAIT(finished);
     HARNESS_CHECK([manager fileExistsAtPath:leased.path] && ![manager fileExistsAtPath:late.path]);
     NSLog(@"Fresh motion store, active lease and clear during encode passed");
+    checkM7BenchmarkAndGallery();
     return 0;
 } }

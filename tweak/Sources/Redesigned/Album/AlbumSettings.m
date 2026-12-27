@@ -11,6 +11,7 @@
 #import "Redesigned/Kit/SGRHeaderInfo.h"
 #import "Redesigned/Kit/SGRMiniatures.h"
 #import "Redesigned/Kit/SGRRestingCovers.h"
+#import "Redesigned/Artist/ArtistLogoEffect.h"
 #import "Album.h"
 #import "AlbumNotes.h"
 #import "SGRCoverBeside.h"
@@ -161,6 +162,11 @@ UIViewController *SGRAlbumSettingsPage(void) {
     SGModRow *artistPicture = SGSwitchRow(SGL(@"settings.album.artist_picture.title", @"Artist picture"),
                                           SGL(@"settings.album.artist_picture.subtitle", @"Shows the artists' pictures beside their names."),
                                           SGRKeyAlbumArtistPicture);
+    // The artist logo effect over an album's own logo; nothing to follow while no effect is picked.
+    SGModRow *logoEffect = SGSwitchRow(SGL(@"settings.album.logo_effect.title", @"Logo effect on album logos"),
+                                       SGL(@"settings.album.logo_effect.subtitle", @"Uses the logo effect picked for artists."),
+                                       SGRKeyAlbumLogoEffect);
+    logoEffect.visible = ^BOOL { return SGRArtistLogoEffect() != SGRLogoEffectOff; };
     SGModRow *motion = SGSwitchRow(SGL(@"settings.album.animated_covers.title", @"Animated covers"), SGL(@"settings.album.animated_covers.subtitle", @"At the top of an album that has one, about 5 MB each"), SGRKeyAlbumMotion);
     SGModRow *notes = SGChoiceRow(SGL(@"settings.album.notes.title", @"Album notes"), nil, SGRKeyAlbumNotesPlace,
         @[SGL(@"settings.album.notes.under_play", @"Under Play"), SGL(@"settings.album.notes.under_tracks", @"Under tracks"),
@@ -195,7 +201,7 @@ UIViewController *SGRAlbumSettingsPage(void) {
             SGAppliesAtOnce(print), SGAppliesAtOnce(entrance), SGAppliesAtOnce(shine), SGAppliesAtOnce(video)]),
         SGNotedSection(nil, @[adaptive], SGL(@"settings.album.adaptive_cover.footer",
                                              @"Picks the page colour from the cover and keeps it sharp under the title.")),
-        SGSection(nil, @[SGAppliesAtOnce(artistPicture),
+        SGSection(nil, @[SGAppliesAtOnce(artistPicture), SGAppliesAtOnce(logoEffect),
             SGAppliesAtOnce(SGOptionRow(SGL(@"settings.album.download_menu", @"Move Download to the ⋯ menu"), nil, SGKeyAlbumDownloadMenu)),
             SGAppliesAtOnce(SGSwitchRow(SGL(@"settings.album.countdown", @"Countdown to album release"), nil, SGRKeyAlbumCountdown)),
             SGAppliesAtOnce(SGOptionRow(SGL(@"settings.album.compact_metadata", @"Compact album metadata"), nil, SGRKeyAlbumCompactMetadata))]),

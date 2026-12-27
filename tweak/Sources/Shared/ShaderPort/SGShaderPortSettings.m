@@ -2,6 +2,8 @@
 #import "SGShaderPort.h"
 #import "SGPortInput.h"
 #import "SGPortPerformance.h"
+#import "SGPortBenchmark.h"
+#import "SGPortGallery.h"
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
@@ -460,21 +462,6 @@ static SGModRow *importRow(BOOL forBar, dispatch_block_t refreshed) {
     return row;
 }
 
-@interface SGCloverPicker : SGModPage
-@property (nonatomic, copy) dispatch_block_t reloadShaders;
-@property (nonatomic) BOOL showsTabBar;
-@end
-
-@implementation SGCloverPicker
-- (void)viewDidLoad {
-    [super viewDidLoad];
-    if (self.showsTabBar) [self leadWithPreview:[SGPortTabPreview new] below:nil];
-}
-- (void)libraryChanged:(NSNotification *)note {
-    if (!note.object && !SGShaderPortLibraryLoading()) self.reloadShaders();
-}
-@end
-
 static UIViewController *pickPage(SGShaderPortSpot spot) {
     NSMutableArray<SGModSection *> *sections = [NSMutableArray array];
     if (spot != SGShaderPortSpotLockScreen)
@@ -491,14 +478,18 @@ static UIViewController *pickPage(SGShaderPortSpot spot) {
     SGModSection *choices = SGSection(nil, @[]);
     [sections addObject:choices];
     SGCloverPicker *page = [[SGCloverPicker alloc] initWithTitle:spotTitle(spot) intro:nil sections:sections footer:nil];
-    page.showsTabBar = spot == SGShaderPortSpotTabBar;
+    page.spot = spot;
+    if (spot == SGShaderPortSpotTabBar) page.headerPreview = [SGPortTabPreview new];
     __weak SGCloverPicker *picker = page;
     dispatch_block_t refresh = ^{
-        SGModPage *current = picker;
+        SGCloverPicker *current = picker;
         if (!current) return;
         fillPicker(spot, current, choices);
+        [current reloadGallery];
         if (current.isViewLoaded) [current tick];
     };
+    page.openParameters = ^UIViewController *{ return parameters(spot); };
+    page.triggerImport = ^{ SGShaderPortImport(spot == SGShaderPortSpotTabBar, refresh); };
     if (spot == SGShaderPortSpotTabBar)
         sections.firstObject.rows = [sections.firstObject.rows arrayByAddingObject:importRow(YES,refresh)];
     SGShaderPortWhenReady(^{
@@ -554,14 +545,51 @@ static SGModRow *performanceRow(void) {
             row.checked = ^BOOL{ return SGSelectedMode() == mode; };
             [rows addObject:row];
         }
-        SGModRow *heat = SGOptionRow(SGL(@"clover.performance.heat", @"Ignore heat"), nil, SGKeyShaderPortHeatOverride);
+        SGModRow *optimize = SGOptionRow(SGL(@"clover.performance.optimize", @"Optimize shaders"),
+            SGL(@"clover.performance.optimize_note", @"Tightens render scale and reacts sooner to heavy GPU load to keep playback smooth."), SGKeyShaderPortOptimize);
+        optimize.symbol = @"bolt.shield.fill";
+        optimize.tint = UIColor.systemTealColor;
+        optimize.changed = ^(BOOL on) {
+            [NSNotificationCenter.defaultCenter postNotificationName:SGPerformanceChanged object:nil];
+        };
+
+        SGModRow *heat = SGOptionRow(SGL(@"clover.performance.heat", @"Ignore heat"),
+            SGL(@"clover.performance.heat_note", @"Skips Fair and Serious thermal slowdown. Critical heat and Low Power Mode still pause effects."), SGKeyShaderPortHeatOverride);
         heat.symbol = @"thermometer.sun.fill";
         heat.tint = UIColor.systemOrangeColor;
         heat.changed = ^(BOOL on) {
             [NSNotificationCenter.defaultCenter postNotificationName:SGPerformanceChanged object:nil];
         };
-        NSArray *sections = @[SGSection(nil, rows), SGNotedSection(nil, @[heat],
-            SGL(@"clover.performance.note", @"By default, effects slow down or pause as the device heats up. Even with this on, critical heat or Low Power Mode pauses effects. Demanding shaders may run more slowly."))];
+
+        SGModRow *benchmark = SGPageRow(SGL(@"clover.benchmark.title", @"Shader benchmark"), ^UIViewController *{
+            SGPortBenchmarkController *vc = [SGPortBenchmarkController new];
+            vc.onApply = ^(SGPerformanceMode mode) {
+                [picker.tableView reloadData];
+            };
+            return vc;
+        });
+        benchmark.subtitle = SGL(@"clover.benchmark.row_note", @"Measure local Metal GPU speed and recommend a preset");
+        benchmark.symbol = @"gauge.with.needle";
+        benchmark.tint = UIColor.systemBlueColor;
+        benchmark.value = ^NSString *{
+            SGPortBenchmarkResult *saved = [SGPortBenchmarkResult lastSavedResult];
+            return saved ? SGPortPerformanceModeName(saved.recommendedMode) : SGL(@"clover.benchmark.not_run", @"Not run");
+        };
+
+        SGModRow *debugHUD = SGOptionRow(SGL(@"clover.performance.debug_hud", @"Shader debug HUD"),
+            SGL(@"clover.performance.debug_hud_note", @"Show live GPU frame time, FPS, scale, slowdown reasons, and touch/element counts."), SGKeyShaderPortDebugHUD);
+        debugHUD.symbol = @"ladybug.fill";
+        debugHUD.tint = UIColor.systemPurpleColor;
+        debugHUD.changed = ^(BOOL on) {
+            [NSNotificationCenter.defaultCenter postNotificationName:SGPerformanceChanged object:nil];
+        };
+
+        NSArray *sections = @[
+            SGSection(nil, rows),
+            SGNotedSection(nil, @[optimize, heat],
+                SGL(@"clover.performance.note", @"By default, effects slow down or pause as the device heats up. Even with this on, critical heat or Low Power Mode pauses effects. Demanding shaders may run more slowly.")),
+            SGSection(nil, @[benchmark, debugHUD]),
+        ];
         SGModPage *page = [[SGModPage alloc] initWithTitle:title intro:nil sections:sections footer:nil];
         picker = page;
         return page;

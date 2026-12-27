@@ -53,6 +53,8 @@
 #import "AlbumNotes.h"
 #import "AlbumCountdown.h"
 #import "Redesigned/Artist/ArtistReleaseOverrides.h"
+#import "Redesigned/Artist/Artist.h"
+#import "Redesigned/Artist/ArtistLogoEffect.h"
 #import "AlbumSpotifyCounts.h"
 #import "Redesigned/ContextMenu/PageURI.h"
 #import "SGRCoverBeside.h"
@@ -2202,7 +2204,8 @@ static NSArray *albumCoverPrefs(void) {
     return @[@(SGRPageStyleFor(SGRKeyAlbumHeaderStyle)), @(SGHidden(SGRKeyAlbumDisc)),
              @(SGRAlbumDiscStyle()), @(SGHidden(SGRKeyAlbumDiscVideo)),
              @(SGEnabled(SGRKeyAlbumDiscShine)), @(SGEnabled(SGRKeyAlbumDiscEntrance)),
-             @(SGRMotionPreference()), @(SGEnabled(SGRKeyAlbumMotion))];
+             @(SGRMotionPreference()), @(SGEnabled(SGRKeyAlbumMotion)),
+             @(SGRAlbumLogoEffect()), @(SGEnabled(SGRKeyArtistLogoTilt))];
 }
 
 // Redraw open albums when their header settings change.
@@ -2331,6 +2334,7 @@ static SGRHeaderInfo *applyInfo(UIView *header, UIView *page, UIView *headerItem
     if (show || local) [info showTitle:*album creator:*artist length:SGRAlbumJoinedMetadata(*parts, page) ?: (local ? @" " : nil) about:nil];
     else displayAlbumInfo(info, page, *album, *artist, *parts, font, info.leading ? info.bounds.size.width : SGRHeaderTextWidth(room.size.width));
     SGRBindAlbumLogo(info, albumURI, *album, *artist);
+    SGRLogoEffectApply(info, albumURI ? SGRAlbumLogoEffect() : SGRLogoEffectOff);
     // The line as it reads, without the accessibility label to fall back on: no line, no row loses its artist.
     SGRAlbumSetArtist(page, show || local ? nil : line);
     // And the title, for the rows to find their plays by.

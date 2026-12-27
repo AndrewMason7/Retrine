@@ -29,6 +29,7 @@ if [ "$mode" = --clover ]; then
         "$SRC/Shared/ShaderPort/SGPortCardDrawing.m" "$SRC/Shared/ShaderPort/SGPortNativeCard.m" \
         "$SRC/Shared/ShaderPort/SGPortEditions.m" "$SRC/Shared/ShaderPort/SGPortTrace.m" \
         "$SRC/Shared/ShaderPort/SGPortRenderer.m" "$SRC/Shared/ShaderPort/SGPortLine.m" "$SRC/Shared/ShaderPort/SGPortInput.m" \
+        "$SRC/Shared/ShaderPort/SGPortDebugHUD.m" \
         "$SRC/Redesigned/ShaderPort/SGRShaderSound.m" "$SRC/Redesigned/Player/SGRSpectrum.m"
 fi
 xcrun clang -target $(uname -m)-apple-ios26.0-macabi -isysroot "$SDK" -iframework "$SDK/System/iOSSupport/System/Library/Frameworks" \

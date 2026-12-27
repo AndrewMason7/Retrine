@@ -97,7 +97,8 @@ static BOOL isSetting(NSString *key) {
     if ([key hasPrefix:@"spotifyglass.sing."] && [key hasSuffix:@".downloadPaused"]) return NO;
     if ([key isEqual:SGKeyDJQueueSession] || [key isEqual:SGKeySearchRecents] || [key isEqual:SGKeySeenNew] ||
         [key isEqual:SGRKeyPlayerBluetoothProducts] || [key isEqual:SGKeyLyricsRouteOffsets] ||
-        [key isEqual:SGRKeyFullBleedCovers] || [key isEqual:SGRKeyFullCoverMigrated]) return NO;
+        [key isEqual:SGRKeyFullBleedCovers] || [key isEqual:SGRKeyFullCoverMigrated] ||
+        [key isEqual:SGKeyShaderPortBenchmarkResult] || [key isEqual:SGKeyShaderPortRecents]) return NO;
     if (SGPrivatePreferenceKey(key) || [key isEqual:SGKeySponsorBlockServer] || [key isEqual:SGKeyLyricsOpenAIBaseURL] ||
         [key isEqual:@"spotifyglass.wireguard"] || [key isEqual:SGKeyRedesignUntested] || [key isEqual:SGKeyRedesignStarting] ||
         ([key hasPrefix:@"spotifyglass.dsp."] && [key hasSuffix:@".file"])) return NO;
@@ -391,13 +392,13 @@ static Class settingClass(NSString *key, NSDictionary *registered) {
         strings = [NSSet setWithArray:[@"font.family font.library lyrics.pip.font lyrics.openai.model lyrics.claude.model lyrics.gemini.model "
             "lyrics.openai.thinking lyrics.claude.thinking lyrics.gemini.thinking lyrics.translationPrompt planLabel.text redesign.home.topPicksFrom dsp.eq.gains dsp.compander.gains dsp.geq.nodes "
             "dsp.geq.headphone startPage redesign.lyricsStyle visualizer.shader visualizer.shuffle.home shaderport.tabbar redesign.navbar.collapsedTrailing" componentsSeparatedByString:@" "]];
-        stringLists = [NSSet setWithArray:@[@"motion.sources", @"motion.artistSources", @"lyricsProviders", @"lyrics.knownProviders", @"redesign.lyricsTextOrder", @"navbar.split", @"redesign.navbar.split", @"appicon.hidden"]];
+        stringLists = [NSSet setWithArray:@[@"motion.sources", @"motion.artistSources", @"lyricsProviders", @"lyrics.knownProviders", @"redesign.lyricsTextOrder", @"navbar.split", @"redesign.navbar.split", @"appicon.hidden", @"shaderport.favorites"]];
         numberLists = [NSSet setWithArray:@[@"accent.recent", @"redesign.accent.recent", @"redesign.lyrics.autoTranslationOrder"]];
     });
     if (SGIsMenuLayoutKey(key)) return NSDictionary.class;
     if ([strings containsObject:name]) return NSString.class;
     if ([numberLists containsObject:name] || [stringLists containsObject:name] ||
-        [@[@"artistBlock.list", @"taps", @"navbar.layout", @"redesign.navbar.layout", @"redesign.navbar.apart"] containsObject:name]) return NSArray.class;
+        [@[@"artistBlock.list", @"taps", @"navbar.layout", @"redesign.navbar.layout", @"redesign.navbar.apart", @"shaderport.collections"] containsObject:name]) return NSArray.class;
     if ([@[@"lyrics.sourceTypes", @"lyrics.trackLanguages", @"lyrics.trackOffsets",
            @"gestures.zones", @"blockedSongs", @"lyrics.languageRules", @"lyrics.pins", @"lyrics.alsongPins",
            @"redesign.lyricsLook", @"redesign.lyricsColors", @"speedPitch.songs", @"visualizer.params", @"redesign.artist.hiddenReleases"] containsObject:name]) return NSDictionary.class;
@@ -543,7 +544,7 @@ static BOOL importable(NSString *key, id value, NSDictionary *registered) {
     if ([key isEqual:SGKeyPictureInPicture] || [key isEqual:SGKeySponsorBlockContribute] ||
         [key isEqual:SGRKeyTabTintAccent] || [key isEqual:SGRKeyDiscVinyl] || [key isEqual:SGRKeyRestingCovers] ||
         [key isEqual:SGRKeyAlbumDiscEntrance] || [key isEqual:SGRKeyAlbumDiscShine] ||
-        [key isEqual:SGRKeyAlbumDiscVideo] || [key isEqual:SGRKeyArtistLogoTilt] ||
+        [key isEqual:SGRKeyAlbumDiscVideo] || [key isEqual:SGRKeyAlbumLogoEffect] || [key isEqual:SGRKeyArtistLogoTilt] ||
         [key isEqual:SGKeyQueueToastSwipe] || [key isEqual:SGKeyLiveActivityExplicitBadge] ||
         [key isEqual:SGRKeyPlayerHideDislike] || [key isEqual:SGRKeyPlayerHideAIChat] ||
         [key isEqual:SGRKeyPlayerHideLyricsRotate] || [key isEqual:SGRKeyLandscapeInset] ||
@@ -553,6 +554,7 @@ static BOOL importable(NSString *key, id value, NSDictionary *registered) {
         [key isEqual:SGKeyOptimizeLowPower] || [key isEqual:SGRKeyPlayerControlsBlur] ||
         [key isEqual:SGRKeyPlayerDeviceSymbols] || [key isEqual:SGRKeyPlayerDeviceSpeakerIcon] ||
         [key isEqual:SGKeyShaderPort] || [key isEqual:SGKeyShaderPortHeatOverride] ||
+        [key isEqual:SGKeyShaderPortOptimize] || [key isEqual:SGKeyShaderPortDebugHUD] ||
         [key isEqual:SGKeyShaderPortCardTrace] || [key isEqual:SGRKeyBarInlineTrackDepth] ||
         [key isEqual:SGRKeyHomeHideCustomShortcuts] ||
         [key isEqual:SGRKeyLibraryKeepFilter] || [key isEqual:SGRKeyLibrarySearchStays] ||
@@ -657,6 +659,17 @@ static BOOL importable(NSString *key, id value, NSDictionary *registered) {
             if (![place[@"place"] isKindOfClass:NSString.class]) return NO;
             for (NSString *gesture in @[@"double", @"hold", @"swipeUp", @"swipeSide"])
                 if (place[gesture] && ![place[gesture] isKindOfClass:NSNumber.class]) return NO;
+        }
+    } else if ([key isEqual:SGKeyShaderPortFavorites]) {
+        if (!listOf(value, NSString.class)) return NO;
+        for (NSString *shader in value) if (!shader.length) return NO;
+    } else if ([key isEqual:SGKeyShaderPortCollections]) {
+        if (!listOf(value, NSDictionary.class)) return NO;
+        for (NSDictionary *entry in value) {
+            if (![entry[@"id"] isKindOfClass:NSString.class] || ![entry[@"id"] length]) return NO;
+            if (![entry[@"name"] isKindOfClass:NSString.class] || ![entry[@"name"] length]) return NO;
+            if (entry[@"shaders"] && !listOf(entry[@"shaders"], NSString.class)) return NO;
+            for (NSString *shader in entry[@"shaders"]) if (!shader.length) return NO;
         }
     } else if (kind == NSArray.class) {
         if (!listOf(value, [key hasSuffix:@".recent"] || [key hasSuffix:@".autoTranslationOrder"] ? NSNumber.class : NSString.class)) return NO;

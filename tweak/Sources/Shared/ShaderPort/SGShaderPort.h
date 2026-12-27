@@ -22,6 +22,12 @@
 #define SGKeyShaderPortAmbience @"spotifyglass.shaderport.ambience"
 #define SGKeyShaderPortHeatOverride @"spotifyglass.shaderport.heatOverride"
 #define SGKeyShaderPortCardTrace @"spotifyglass.shaderport.cardTrace"
+#define SGKeyShaderPortOptimize @"spotifyglass.shaderport.optimize"
+#define SGKeyShaderPortDebugHUD @"spotifyglass.shaderport.debugHUD"
+#define SGKeyShaderPortBenchmarkResult @"spotifyglass.shaderport.benchmarkResult"
+#define SGKeyShaderPortFavorites @"spotifyglass.shaderport.favorites"
+#define SGKeyShaderPortCollections @"spotifyglass.shaderport.collections"
+#define SGKeyShaderPortRecents @"spotifyglass.shaderport.recents"
 
 typedef NS_ENUM(NSInteger, SGShaderPortSpot) {
     SGShaderPortSpotPlayer = 0,

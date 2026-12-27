@@ -458,21 +458,9 @@ UIViewController *SGRArtistSettingsPage(void) {
                           SGL(@"settings.artist.header_style.portrait.note", @"The photo as a tall card over a blur of itself"),
                           SGL(@"settings.artist.header_style.circle.note", @"The photo in a circle over a blur of itself")];
     style.chosen = applyLook;
-    // In SGRLogoEffect's order.
     SGModRow *effect = SGSearchIdentified(SGChoiceRow(SGL(@"settings.artist.logo_effect.title", @"Logo effect"),
-        SGL(@"settings.artist.logo_effect.subtitle", @"On artist logos, yours too"), SGRKeyArtistLogoEffect, @[
-        SGL(@"common.off", @"Off"),
-        SGL(@"settings.artist.logo_effect.sheen", @"Sheen"),
-        SGL(@"settings.artist.logo_effect.chrome", @"Chrome"),
-        SGL(@"settings.artist.logo_effect.gold", @"Gold foil"),
-        SGL(@"settings.artist.logo_effect.holographic", @"Holographic"),
-        SGL(@"settings.artist.logo_effect.neon", @"Neon glow"),
-        SGL(@"settings.artist.logo_effect.glass", @"Frosted glass"),
-        SGL(@"settings.artist.logo_effect.emboss", @"Emboss"),
-        SGL(@"settings.artist.logo_effect.rainbow", @"Rainbow"),
-        SGL(@"settings.artist.logo_effect.sparkle", @"Sparkle"),
-        SGL(@"settings.artist.logo_effect.pearl", @"Mother-of-pearl"),
-    ], SGRLogoEffectOff), SGRKeyArtistLogoEffect);
+        SGL(@"settings.artist.logo_effect.subtitle", @"On artist logos, yours too"), SGRKeyArtistLogoEffect,
+        SGRLogoEffectNames(), SGRLogoEffectOff), SGRKeyArtistLogoEffect);
     effect.chosen = applyLook;
     SGModRow *tilt = SGSwitchRow(SGL(@"settings.artist.logo_tilt.title", @"Reacts to tilt"),
         SGL(@"settings.artist.logo_tilt.subtitle", @"The logo effect’s light moves as you tilt the phone"), SGRKeyArtistLogoTilt);

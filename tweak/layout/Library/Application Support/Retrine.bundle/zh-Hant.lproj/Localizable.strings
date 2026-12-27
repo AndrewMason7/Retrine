@@ -70,6 +70,26 @@
 
 "bulk.title" = "批次翻譯歌詞";
 
+"clover.benchmark.applied" = "已套用「%@」模式。";
+"clover.benchmark.apply" = "套用建議";
+"clover.benchmark.avg" = "平均影格";
+"clover.benchmark.compile_failed" = "基準測試著色器編譯失敗。";
+"clover.benchmark.device" = "於 %@ 上測量（%lu 影格）";
+"clover.benchmark.failed" = "基準測試失敗。";
+"clover.benchmark.fps" = "持續 FPS";
+"clover.benchmark.gpu_error" = "基準測試期間 Metal 命令緩衝區失敗。";
+"clover.benchmark.intro" = "在離螢幕執行本機 Metal 片段工作負載，以測量 GPU 影格時間並建議效能預設。";
+"clover.benchmark.no_metal" = "此裝置不支援 Metal。";
+"clover.benchmark.no_target" = "無法配置離螢幕 Metal 算繪目標。";
+"clover.benchmark.not_run" = "尚未執行";
+"clover.benchmark.p95" = "第 95 百分位";
+"clover.benchmark.recommended" = "建議";
+"clover.benchmark.rerun" = "重新執行基準測試";
+"clover.benchmark.row_note" = "測量本機 Metal GPU 速度並建議預設";
+"clover.benchmark.run" = "執行基準測試";
+"clover.benchmark.running" = "正在執行 Metal 基準測試…";
+"clover.benchmark.title" = "著色器基準測試";
+
 "clover.card.interlude" = "間奏";
 "clover.card.line" = "歌詞列";
 "clover.card.next" = "下一句  %@";
@@ -83,6 +103,46 @@
 "clover.draft.params" = "參數或 WGSL 屬性無效。著色器入口點和綁定由 Clover 提供。";
 "clover.draft.source" = "需要播放器或分頁列的 Contract 1 清單和 UTF-8 WGSL 原始碼。";
 "clover.draft.zip" = "請選擇有效的草稿 ZIP，其中包含 manifest.json 和 shader.wgsl（最大分別為 16 KB 和 128 KB）。";
+
+"clover.gallery.adjust_params" = "調整參數";
+"clover.gallery.chip.all" = "全部";
+"clover.gallery.chip.audio" = "音訊";
+"clover.gallery.chip.builtin" = "內建";
+"clover.gallery.chip.favorites" = "喜好項目";
+"clover.gallery.chip.hdr" = "HDR";
+"clover.gallery.chip.imported" = "已匯入";
+"clover.gallery.chip.recent" = "最近";
+"clover.gallery.chip.tilt" = "傾斜";
+"clover.gallery.chip.touch" = "觸控";
+"clover.gallery.collection_name" = "選集名稱";
+"clover.gallery.collections_menu" = "新增至選集";
+"clover.gallery.create" = "建立";
+"clover.gallery.favorite" = "加入喜好項目";
+"clover.gallery.new_collection" = "+ 新增選集";
+"clover.gallery.new_collection_menu" = "新增選集…";
+"clover.gallery.new_collection_title" = "新增選集";
+"clover.gallery.off_subtitle" = "未啟用著色器";
+"clover.gallery.rename" = "重新命名";
+"clover.gallery.rename_collection" = "重新命名選集";
+"clover.gallery.search" = "搜尋著色器或標籤";
+"clover.gallery.select" = "選取";
+"clover.gallery.unfavorite" = "從喜好項目移除";
+
+"clover.hud.reason.gpu" = "GPU 負載";
+"clover.hud.reason.idle" = "閒置";
+"clover.hud.reason.lowpower" = "低耗電";
+"clover.hud.reason.motion" = "減少動態效果";
+"clover.hud.reason.none" = "全速";
+"clover.hud.reason.optimize" = "最佳化";
+"clover.hud.reason.thermal" = "發熱";
+"clover.hud.spot.lock" = "鎖定畫面";
+"clover.hud.spot.lyrics" = "歌詞";
+"clover.hud.spot.player" = "播放器";
+"clover.hud.spot.tabbar" = "分頁列";
+"clover.hud.thermal.critical" = "嚴重";
+"clover.hud.thermal.fair" = "尚可";
+"clover.hud.thermal.nominal" = "正常";
+"clover.hud.thermal.serious" = "過高";
 
 "clover.import.added" = "已將 %@ 新增至 %@。";
 "clover.import.disabled" = "已將 %@ 新增至 %@。啟用 Clover 後即可使用。";
@@ -160,10 +220,15 @@
 
 "clover.performance.auto" = "自動";
 "clover.performance.balanced" = "均衡";
+"clover.performance.debug_hud" = "著色器除錯 HUD";
+"clover.performance.debug_hud_note" = "顯示即時 GPU 影格時間、FPS、縮放比例、降速原因及觸控/元素數量。";
 "clover.performance.device" = "此裝置使用：%@";
 "clover.performance.full" = "最高 %ld FPS · 著色器原始解析度";
 "clover.performance.heat" = "忽略發熱限制";
+"clover.performance.heat_note" = "略過「尚可」與「過高」發熱降速。溫度達到「嚴重」或開啟低耗電模式時仍會暫停特效。";
 "clover.performance.note" = "預設情況下，裝置發熱時特效會減速或暫停。即使開啟此選項，溫度達到危險程度或開啟低電量模式時，特效仍會暫停。負載較高的著色器可能執行較慢。";
+"clover.performance.optimize" = "最佳化著色器";
+"clover.performance.optimize_note" = "縮小算繪比例並更早回應高 GPU 負載，以維持播放流暢。";
 "clover.performance.quality" = "畫質優先";
 "clover.performance.saver" = "省電";
 "clover.performance.scaled" = "最高 %ld FPS · 播放器解析度 %ld%%";
@@ -719,6 +784,8 @@
 "settings.album.hide.related_videos.title" = "相關音樂影片";
 "settings.album.hide.you_might_like.title" = "你可能還喜歡";
 "settings.album.hide_track_artists.title" = "重複曲目的藝人";
+"settings.album.logo_effect.subtitle" = "使用為藝人選擇的標誌效果。";
+"settings.album.logo_effect.title" = "專輯標誌效果";
 "settings.album.notes.off" = "關閉";
 "settings.album.notes.open" = "閱讀完整專輯說明";
 "settings.album.notes.title" = "專輯簡介";
@@ -1003,13 +1070,16 @@
 "settings.artist.logo_effect.glass" = "磨砂玻璃";
 "settings.artist.logo_effect.gold" = "金箔";
 "settings.artist.logo_effect.holographic" = "全息";
+"settings.artist.logo_effect.liquid_glass" = "液態玻璃";
 "settings.artist.logo_effect.neon" = "霓虹";
 "settings.artist.logo_effect.pearl" = "珍珠母貝";
+"settings.artist.logo_effect.prism" = "稜鏡";
 "settings.artist.logo_effect.rainbow" = "彩虹";
 "settings.artist.logo_effect.sheen" = "光澤";
 "settings.artist.logo_effect.sparkle" = "閃光";
 "settings.artist.logo_effect.subtitle" = "用於藝人標誌，包括你自選的標誌";
 "settings.artist.logo_effect.title" = "標誌效果";
+"settings.artist.logo_effect.titanium" = "髮絲紋鈦金屬";
 "settings.artist.logo_tilt.subtitle" = "傾斜手機時，標誌效果的光線會隨之移動";
 "settings.artist.logo_tilt.title" = "隨傾斜變化";
 "settings.artist.logos.subtitle" = "長按藝人姓名或標誌，即可選擇你自己的標誌。";
@@ -5765,6 +5835,8 @@
 "studio.logo.color" = "自訂顏色";
 "studio.logo.large" = "此圖片過大。請嘗試較小的圖片或較短的動畫。";
 "studio.logo.position" = "水平位置";
+"studio.logo.shader" = "標誌著色器";
+"studio.logo.shader.search" = "搜尋著色器";
 "studio.logo.size" = "徽標大小";
 
 "studio.monochrome" = "黑白對比";

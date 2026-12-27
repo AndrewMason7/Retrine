@@ -800,24 +800,26 @@ static void checkPlayerPreferenceBackups(NSUserDefaults *store, NSString *suite)
         SGRKeyLook:@0, SGRKeyPlayerStyle:@0, SGRKeyAppLandscape:@NO, SGRKeyLibraryPinnedRow:@0, SGKeyLockScreenLyricsStyle:@0,
         SGRKeyAlbumHeaderStyle:@0, SGRKeyPlaylistHeaderStyle:@0, SGRKeyAlbumDiscPrint:@0, SGRKeyArtistPhotoStyle:@0, SGRKeyArtistLogoEffect:@0,
         SGRKeyReleaseLayout:@0, SGRKeyReleaseDetails:@0,
-        SGRKeyAlbumDiscEntrance:@0, SGRKeyAlbumDiscShine:@0, SGRKeyAlbumDiscVideo:@0, SGRKeyArtistLogoTilt:@0,
+        SGRKeyAlbumDiscEntrance:@0, SGRKeyAlbumDiscShine:@0, SGRKeyAlbumDiscVideo:@0, SGRKeyAlbumLogoEffect:@0, SGRKeyArtistLogoTilt:@0,
         SGRKeyTabTintAccent:@NO, SGRKeyTabTintCustom:@0, SGRKeyDiscVinyl:@0, SGRKeyPlaylistDisc:@0, SGRKeyRestingCovers:@NO,
         SGKeyPictureInPicture:@0, SGKeySponsorBlockContribute:@0,
         SGKeyQueueToastSwipe:@NO, SGKeyLiveActivityExplicitBadge:@0, SGRKeyPlayerHideDislike:@NO,
         SGRKeyPlayerHideAIChat:@0, SGRKeyPlayerHideLyricsRotate:@NO, SGRKeyLandscapeInset:@NO,
-        SGRKeyPlayerDeviceSymbols:@NO, SGRKeyPlayerDeviceSpeakerIcon:@0, SGKeyShaderPort:@0};
+        SGRKeyPlayerDeviceSymbols:@NO, SGRKeyPlayerDeviceSpeakerIcon:@0, SGKeyShaderPort:@0,
+        SGKeyShaderPortOptimize:@NO, SGKeyShaderPortDebugHUD:@0};
     NSDictionary *upper = @{SGKeyQueueToastStyle:@2, SGKeyQueueToastSeconds:@3, SGKeyLikedColor:@0xFFFFFF,
         SGKeyVisualMode:@9, SGKeyModePlayerBackground:@7, SGKeyOptimizeLowPower:@YES, SGRKeyPlayerControlsBlur:@YES,
         @"spotifyglass.accent.wash.1ED760":@YES,
         SGRKeyLook:@4, SGRKeyPlayerStyle:@4, SGRKeyAppLandscape:@1, SGRKeyLibraryPinnedRow:@YES, SGKeyLockScreenLyricsStyle:@4,
-        SGRKeyAlbumHeaderStyle:@2, SGRKeyPlaylistHeaderStyle:@2, SGRKeyAlbumDiscPrint:@3, SGRKeyArtistPhotoStyle:@2, SGRKeyArtistLogoEffect:@10,
+        SGRKeyAlbumHeaderStyle:@2, SGRKeyPlaylistHeaderStyle:@2, SGRKeyAlbumDiscPrint:@3, SGRKeyArtistPhotoStyle:@2, SGRKeyArtistLogoEffect:@13,
         SGRKeyReleaseLayout:@2, SGRKeyReleaseDetails:@2,
-        SGRKeyAlbumDiscEntrance:@1, SGRKeyAlbumDiscShine:@YES, SGRKeyAlbumDiscVideo:@1, SGRKeyArtistLogoTilt:@YES,
+        SGRKeyAlbumDiscEntrance:@1, SGRKeyAlbumDiscShine:@YES, SGRKeyAlbumDiscVideo:@1, SGRKeyAlbumLogoEffect:@YES, SGRKeyArtistLogoTilt:@YES,
         SGRKeyTabTintAccent:@1, SGRKeyTabTintCustom:@0xFFFFFF, SGRKeyDiscVinyl:@YES, SGRKeyPlaylistDisc:@2, SGRKeyRestingCovers:@1,
         SGKeyPictureInPicture:@1, SGKeySponsorBlockContribute:@YES,
         SGKeyQueueToastSwipe:@1, SGKeyLiveActivityExplicitBadge:@YES, SGRKeyPlayerHideDislike:@1,
         SGRKeyPlayerHideAIChat:@YES, SGRKeyPlayerHideLyricsRotate:@YES, SGRKeyLandscapeInset:@YES,
-        SGRKeyPlayerDeviceSymbols:@1, SGRKeyPlayerDeviceSpeakerIcon:@YES, SGKeyShaderPort:@YES};
+        SGRKeyPlayerDeviceSymbols:@1, SGRKeyPlayerDeviceSpeakerIcon:@YES, SGKeyShaderPort:@YES,
+        SGKeyShaderPortOptimize:@1, SGKeyShaderPortDebugHUD:@YES};
     NSDictionary *native = @{SGKeyRedesign:@NO, SGRKeyTabTint:@0x1ED760, SGRKeyTabTintAccent:@YES,
         SGRKeyTabTintCustom:@0x2255FF, SGRKeyDiscVinyl:@YES, SGRKeyPlaylistDisc:@1, SGRKeyRestingCovers:@YES};
     for (NSDictionary *snapshot in @[defaults, native, @{SGRKeyTabTint:@0x123456},
@@ -849,14 +851,15 @@ static void checkPlayerPreferenceBackups(NSUserDefaults *store, NSString *suite)
         SGKeyVisualMode:@10, SGKeyModePlayerBackground:@8, SGKeyOptimizeLowPower:@2, SGRKeyPlayerControlsBlur:@2,
         @"spotifyglass.accent.wash.1ED760":@2, @"spotifyglass.accent.wash.ZZZZZZ":@YES,
         SGRKeyLook:@5, SGRKeyPlayerStyle:@5, SGRKeyAppLandscape:@2, SGRKeyLibraryPinnedRow:@2, SGKeyLockScreenLyricsStyle:@5,
-        SGRKeyAlbumHeaderStyle:@3, SGRKeyPlaylistHeaderStyle:@3, SGRKeyAlbumDiscPrint:@4, SGRKeyArtistPhotoStyle:@3, SGRKeyArtistLogoEffect:@11,
+        SGRKeyAlbumHeaderStyle:@3, SGRKeyPlaylistHeaderStyle:@3, SGRKeyAlbumDiscPrint:@4, SGRKeyArtistPhotoStyle:@3, SGRKeyArtistLogoEffect:@14,
         SGRKeyReleaseLayout:@3, SGRKeyReleaseDetails:@3,
-        SGRKeyAlbumDiscEntrance:@2, SGRKeyAlbumDiscShine:@2, SGRKeyAlbumDiscVideo:@2, SGRKeyArtistLogoTilt:@2,
+        SGRKeyAlbumDiscEntrance:@2, SGRKeyAlbumDiscShine:@2, SGRKeyAlbumDiscVideo:@2, SGRKeyAlbumLogoEffect:@2, SGRKeyArtistLogoTilt:@2,
         SGRKeyTabTintAccent:@2, SGRKeyTabTintCustom:@0x1000000, SGRKeyDiscVinyl:@2, SGRKeyPlaylistDisc:@3, SGRKeyRestingCovers:@2,
         SGKeyPictureInPicture:@2, SGKeySponsorBlockContribute:@2,
         SGKeyQueueToastSwipe:@2, SGKeyLiveActivityExplicitBadge:@2, SGRKeyPlayerHideDislike:@2,
         SGRKeyPlayerHideAIChat:@2, SGRKeyPlayerHideLyricsRotate:@2, SGRKeyLandscapeInset:@2,
-        SGRKeyPlayerDeviceSymbols:@2, SGRKeyPlayerDeviceSpeakerIcon:@2, SGKeyShaderPort:@NO, SGKeyShaderPortPlayer:@"foreign"};
+        SGRKeyPlayerDeviceSymbols:@2, SGRKeyPlayerDeviceSpeakerIcon:@2, SGKeyShaderPort:@NO,
+        SGKeyShaderPortOptimize:@2, SGKeyShaderPortDebugHUD:@2, SGKeyShaderPortPlayer:@"foreign"};
     NSMutableDictionary *expected = [upper mutableCopy];
     expected[SGKeyShaderPort] = @NO;
     importSettings(mixed, store, upper);
@@ -865,9 +868,20 @@ static void checkPlayerPreferenceBackups(NSUserDefaults *store, NSString *suite)
 
     [store setObject:@123 forKey:@"spotifyglass.liveActivity.startedAt"];
     [store setObject:@"local" forKey:SGKeyShaderPortPlayer];
+    [store setObject:@{@"avgMs":@4.2} forKey:SGKeyShaderPortBenchmarkResult];
+    [store setObject:@[@"retrine.tab.ripple"] forKey:SGKeyShaderPortRecents];
     importSettings(@{SGKeyLegacyGlass:@YES}, store, [store persistentDomainForName:suite]);
     HARNESS_CHECK(([[store persistentDomainForName:suite] isEqual:@{SGKeyLegacyGlass:@YES,
-        @"spotifyglass.liveActivity.startedAt":@123, SGKeyShaderPortPlayer:@"local"}]));
+        @"spotifyglass.liveActivity.startedAt":@123, SGKeyShaderPortPlayer:@"local",
+        SGKeyShaderPortBenchmarkResult:@{@"avgMs":@4.2}, SGKeyShaderPortRecents:@[@"retrine.tab.ripple"]}]));
+    [store removePersistentDomainForName:suite];
+    NSDictionary *gallery = @{SGKeyShaderPortFavorites:@[@"retrine.tab.ripple", @"prism"],
+        SGKeyShaderPortCollections:@[@{@"id":@"c1", @"name":@"Chill", @"shaders":@[@"retrine.tab.ripple"]}]};
+    importSettings(exportSettings(gallery), store, @{});
+    HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:gallery]);
+    NSDictionary *badGallery = @{SGKeyShaderPortFavorites:@[@""],
+        SGKeyShaderPortCollections:@[@{@"id":@"c1", @"name":@"", @"shaders":@[]}]};
+    HARNESS_CHECK(!exportSettings(badGallery).count);
     [store removePersistentDomainForName:suite];
     puts("backup: player preferences, look, style, app rotation, pinned row and lyrics clips round-trip; invalid entries skipped");
 }
