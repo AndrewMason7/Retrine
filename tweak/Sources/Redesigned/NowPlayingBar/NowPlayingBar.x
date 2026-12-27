@@ -36,6 +36,7 @@
 #import "Shared/Player/TrackArtists.h"
 #import "Redesigned/Kit/SGRAnimatedCovers.h"
 #import "Redesigned/Navbar/Navbar.h"
+#import "Redesigned/Navbar/BarGeometry.h"
 #import "Redesigned/Navbar/BarVisualState.h"
 #import "Redesigned/Navbar/BarTint.h"
 #import "Core/SGAccentWash.h"
@@ -56,13 +57,12 @@
 #import "Shared/LyricsTranslation/LyricsTranslation.h"
 
 static const CGFloat kCardRadius = 24;
-static const CGFloat kCompactArtworkPt = 32;
+static const CGFloat kCompactArtworkPt = 34;
 // The strip's pane is this much smaller than the strip at each end, so a gap parts it from the card's glass.
 static const CGFloat kStripInset = 4;
 // Pressed, the card sinks to this and a veil this dark goes over it, as the Music app's mini player does.
 static const CGFloat kCardPressScale = 0.97, kCardPressDim = 0.22;
-// Rounded square's corners on the 40pt cover. The cover stands 8pt in from the card's 24pt corner, so a corner of
-// any radius stays inside the card's curve; 8pt is the Music app's mini player's.
+// Rounded square's corners on the phone cover.
 static const CGFloat kArtworkSquareRadius = 8;
 // The cover's largest side: the phone's card's is 40 pt, the iPad's 60 pt.
 static const CGFloat kCardArtworkMax = 48, kCapsuleArtworkMax = 64;
@@ -78,7 +78,7 @@ static void refreshMiniTint(void) {
     if (!pane) return;
     UIUserInterfaceStyle style = SGRBarStyle();
     if (pane.overrideUserInterfaceStyle != style) pane.overrideUserInterfaceStyle = style;
-    if ([pane isKindOfClass:UIVisualEffectView.class] && ![pane conformsToProtocol:@protocol(SGAdaptiveGlass)]) {
+    if (SGBelowiOS26() && [pane isKindOfClass:UIVisualEffectView.class] && ![pane conformsToProtocol:@protocol(SGAdaptiveGlass)]) {
         UIView *content = ((UIVisualEffectView *)pane).contentView;
         // Round the shade itself; clipping the native effect would cut off its shadow.
         content.layer.cornerCurve = kCACornerCurveContinuous;
@@ -223,7 +223,7 @@ static CGFloat cardRadius(CGFloat height) {
     if (SGCurrentVisualMode() == SGModePixelCity) return 2;
     if (SGAeroMode()) return MIN(16, height/2);
     if (SGRLookNow().square) return 2;
-    return sg_capsule || (SGBelowiOS26() && sg_inline) ? height / 2 : MIN(kCardRadius, height / 2);
+    return height / 2;
 }
 
 CGRect SGRNowPlayingCardFrameIn(UIView *host, CGFloat *radius) {
@@ -504,10 +504,15 @@ static void restyleCardContent(UIView *card) {
     }
 }
 
-static CGRect progressFrame(CGRect frame, CGFloat stroke, CGFloat radius) {
-    const CGFloat clearance = 1;
-    // Use the chord at the lower edge of the stroke so neither end of the timeline is clipped.
-    CGFloat inset = radius - sqrt(clearance * (2 * radius - clearance));
+static CGRect progressFrame(CGRect frame) {
+    const CGFloat stroke = 1, clearance = 2;
+    // The full-height inline pane can overhang Spotify's clipped track card.
+    if (sg_inline && sg_card && frame.size.height > sg_card.bounds.size.height)
+        frame = CGRectInset(frame, 0, (frame.size.height - sg_card.bounds.size.height) / 2);
+    CGFloat radius = cardRadius(frame.size.height);
+    // Round the lower chord inward and leave a point between each cap and the glass rim.
+    CGFloat depth = MIN(radius, clearance);
+    CGFloat inset = ceil(radius - sqrt(depth * (2 * radius - depth))) + 1;
     return CGRectMake(CGRectGetMinX(frame) + inset, CGRectGetMaxY(frame) - clearance - stroke,
                       CGRectGetWidth(frame) - 2 * inset, stroke);
 }
@@ -526,7 +531,9 @@ static UIView *unnamedProgress(UIView *card) {
 }
 
 static void placeUnnamedProgress(UIView *progress, UIView *host, CGRect frame) {
-    CGRect target = [progress.superview convertRect:progressFrame(frame, 2, cardRadius(frame.size.height)) fromView:host];
+    CGRect target = [progress.superview convertRect:progressFrame(frame) fromView:host];
+    progress.layer.cornerRadius = target.size.height / 2;
+    progress.clipsToBounds = YES;
     if (!CGRectEqualToRect(progress.frame, target)) {
         progress.frame = target;
         [progress setNeedsLayout];
@@ -983,11 +990,15 @@ static CGRect drawnLine(UIView *track, CGRect bounds) {
     CGFloat width = CGRectGetWidth(line), stroke = CGRectGetHeight(line);
     if (!isfinite(CGRectGetMidX(frame)) || !isfinite(CGRectGetMaxY(frame)) || width <= 0 || stroke <= 0 ||
         CGRectGetHeight(frame) < 20 || CGRectGetWidth(frame) < 40) return NO;
-    CGRect target = progressFrame(frame, stroke, cardRadius(frame.size.height));
-    CGFloat scale = target.size.width / width;
+    CGRect target = progressFrame(frame);
+    CGFloat scale = target.size.width / width, vertical = target.size.height / stroke;
+    if (CGRectEqualToRect(line, bounds)) {
+        track.layer.cornerRadius = stroke / 2;
+        track.clipsToBounds = YES;
+    }
     CGFloat dx = CGRectGetMidX(line) - CGRectGetMidX(bounds), dy = CGRectGetMidY(line) - CGRectGetMidY(bounds);
-    CGAffineTransform transform = CGAffineTransformMake(scale, 0, 0, 1,
-        CGRectGetMidX(target) - t.position.x - scale * dx, CGRectGetMidY(target) - t.position.y - dy);
+    CGAffineTransform transform = CGAffineTransformMake(scale, 0, 0, vertical,
+        CGRectGetMidX(target) - t.position.x - scale * dx, CGRectGetMidY(target) - t.position.y - vertical * dy);
     if (!CGAffineTransformEqualToTransform(track.transform, transform))
         [UIView performWithoutAnimation:^{ track.transform = transform; }];
     return YES;
@@ -2250,21 +2261,21 @@ static void styleNowPlayingBar(UIViewController *container) {
     frame.size.height = MIN(frame.size.height, 80);
     if (frame.size.height < 30 || frame.size.width < SGRBarMinimumWidthPt) return;
 
-    BOOL legacy = SGBelowiOS26();
     CGFloat compact = compactHeight(bar.window, frame.size.height, &sg_compact);
-    if (legacy && !capsule && sg_inline) compact = 2*kCardRadius;
-    if (compact) {
-        frame.origin.y = CGRectGetMidY(frame) - compact / 2;
-        frame.size.height = compact;
+    if (sg_inline || compact) {
+        CGFloat height = compact ?: SGRBarApartItemWidthPt;
+        CGFloat center = sg_inline ? CGRectGetMidY(bar.frame) : CGRectGetMidY(frame);
+        frame.origin.y = center - height / 2;
+        frame.size.height = height;
     }
-    BOOL roundCard = (capsule || compact) && !SGRLookNow().square && !SGAeroMode() && SGCurrentVisualMode() != SGModePixelCity;
     CGFloat radius = cardRadius(frame.size.height);
+    BOOL roundCard = radius == frame.size.height / 2;
     if (card) {
-        roundView(card, radius);
+        roundView(card, MIN(radius, card.bounds.size.height / 2));
         UIView *previous = sg_cardArtwork;
         restyleCardContent(card);
         if (previous && previous != sg_cardArtwork) SGRBarMotionStop();
-        if (compact) card.layer.cornerCurve = kCACornerCurveCircular;
+        if (roundCard) card.layer.cornerCurve = kCACornerCurveCircular;
         if (!duration && line && !line.hidden) placeUnnamedProgress(line, container.view, frame);
     }
     Class pagerClass = SGClassOnce(NSClassFromString(@"_TtC18NowPlaying_BarImpl25InformationCollectionView"));

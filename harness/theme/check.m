@@ -366,6 +366,7 @@ static void checkAutomaticBars(UIView *page) {
         refreshMiniTint();
         HARNESS_CHECK(bar.overrideUserInterfaceStyle == UIUserInterfaceStyleDark && mini.overrideUserInterfaceStyle == UIUserInterfaceStyleDark);
         HARNESS_CHECK(!platter.subviews.count && !mini.contentView.subviews.count);
+        HARNESS_CHECK(!mini.contentView.backgroundColor || CGColorGetAlpha(mini.contentView.backgroundColor.CGColor) == 0);
         HARNESS_CHECK([bar.tintColor getHue:&h saturation:&s brightness:NULL alpha:NULL]);
         HARNESS_CHECK(fabs(h-hue.doubleValue) < .02 && s > .25 && brightness(bar.tintColor)/.12 >= 4.5);
     }
