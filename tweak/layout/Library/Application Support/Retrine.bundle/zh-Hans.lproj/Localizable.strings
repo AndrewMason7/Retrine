@@ -562,6 +562,9 @@
 "menu.icons" = "显示菜单图标";
 
 "menu.icons_hint" = "在菜单条目旁显示图标。更改立即生效。";
+"menu.highlight" = "选中歌曲高亮";
+"menu.highlight_hint" = "打开歌曲菜单时环绕该歌曲的轮廓。更改立即生效。";
+"menu.highlight_keywords" = "轮廓\n颜色\n选择\n强调色";
 
 "menu.keywords" = "重新排序\n更多\n隐藏\nSpotify 选项";
 

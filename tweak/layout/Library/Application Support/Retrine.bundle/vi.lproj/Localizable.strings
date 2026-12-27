@@ -507,6 +507,9 @@
 "menu.hide" = "Ẩn bài hát";
 "menu.icons" = "Hiển thị biểu tượng menu";
 "menu.icons_hint" = "Hiển thị biểu tượng cạnh các mục menu. Thay đổi có hiệu lực ngay.";
+"menu.highlight" = "Làm nổi bật bài hát đã chọn";
+"menu.highlight_hint" = "Đường viền quanh bài hát khi menu của bài đang mở. Thay đổi có hiệu lực ngay.";
+"menu.highlight_keywords" = "đường viền\nmàu\nlựa chọn\nmàu nhấn";
 "menu.keywords" = "sắp xếp lại\nthêm\nẩn\ntùy chọn Spotify";
 "menu.lyrics_pip" = "Lời bài hát Hình trong Hình";
 "menu.main" = "Menu chính";

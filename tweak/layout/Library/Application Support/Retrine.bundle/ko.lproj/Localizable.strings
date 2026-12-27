@@ -38,6 +38,9 @@
 "menu.hide" = "곡 숨기기";
 "menu.icons" = "메뉴 아이콘 표시";
 "menu.icons_hint" = "메뉴 항목 옆에 아이콘을 표시해요. 변경 사항은 바로 적용돼요.";
+"menu.highlight" = "선택한 트랙 강조 표시";
+"menu.highlight_hint" = "트랙의 메뉴를 여는 동안 그 트랙 주위에 표시되는 외곽선이에요. 변경 사항은 바로 적용돼요.";
+"menu.highlight_keywords" = "외곽선\n색상\n선택\n강조 색상";
 "menu.keywords" = "순서 변경\n더 보기\n숨기기\nSpotify 옵션";
 "menu.lyrics_pip" = "가사 화면 속 화면";
 "menu.main" = "기본 메뉴";

@@ -287,6 +287,11 @@ void SGRPinnedMoreTaken(void) { sg_pinnedMore = nil; }
 void SGRAnimate(NSInteger motion, void (^animations)(void), void (^completion)(BOOL finished)) {
     [UIView animateWithDuration:0.2 animations:animations completion:completion];
 }
+// SGRAccent.x is not built (chapters-check.m colors the track highlight): Spotify's green, and the color as asked for.
+NSInteger SGRAccentRGB(void) { return 0x1ED760; }
+UIColor *SGRAccentLiteralColor(NSInteger rgb, CGFloat alpha) {
+    return [UIColor colorWithRed:((rgb >> 16) & 0xFF) / 255.0 green:((rgb >> 8) & 0xFF) / 255.0 blue:(rgb & 0xFF) / 255.0 alpha:alpha];
+}
 // SGRGlass.m is not built (group-check.sh runs the group's capsule for real): the source each menu told the Kit its
 // group's menu opened from and closed on.
 static __weak UIView *sg_groupOpened, *sg_groupClosed;

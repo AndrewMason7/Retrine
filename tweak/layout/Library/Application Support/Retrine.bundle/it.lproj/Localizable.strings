@@ -360,6 +360,9 @@
 "menu.icons" = "Mostra icone menu";
 
 "menu.icons_hint" = "Mostra icone accanto alle voci del menu. Le modifiche si applicano subito.";
+"menu.highlight" = "Evidenziazione del brano scelto";
+"menu.highlight_hint" = "Il contorno attorno a un brano mentre il suo menu è aperto. Le modifiche si applicano subito.";
+"menu.highlight_keywords" = "contorno\ncolore\nselezione\ncolore principale";
 
 "menu.keywords" = "riordina\naltro\nnascondi\nopzioni Spotify";
 

@@ -272,6 +272,9 @@
 "menu.hide" = "Ukryj utwór";
 "menu.icons" = "Pokaż ikony menu";
 "menu.icons_hint" = "Pokazuje ikony obok pozycji menu. Zmiany działają od razu.";
+"menu.highlight" = "Wyróżnienie wybranego utworu";
+"menu.highlight_hint" = "Obramowanie wokół utworu, gdy jego menu jest otwarte. Zmiany działają od razu.";
+"menu.highlight_keywords" = "obramowanie\nkolor\nzaznaczenie\nakcent";
 "menu.keywords" = "kolejność\nwięcej\nukryj\nopcje Spotify";
 "menu.lyrics_pip" = "Tekst w trybie Obraz w obrazie";
 "menu.main" = "Menu główne";

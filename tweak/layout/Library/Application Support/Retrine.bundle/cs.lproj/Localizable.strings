@@ -363,6 +363,9 @@
 "menu.icons" = "Zobrazit ikony v nabídce";
 
 "menu.icons_hint" = "Zobrazí ikony vedle položek nabídky. Změny se projeví hned.";
+"menu.highlight" = "Zvýraznění vybrané skladby";
+"menu.highlight_hint" = "Obrys kolem skladby, dokud je otevřená její nabídka. Změny se projeví hned.";
+"menu.highlight_keywords" = "obrys\nbarva\nvýběr\nzvýraznění";
 
 "menu.keywords" = "změnit pořadí\nvíce\nskrýt\nmožnosti Spotify";
 

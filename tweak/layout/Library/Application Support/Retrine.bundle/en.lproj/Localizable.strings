@@ -350,6 +350,12 @@
 
 "menu.hide" = "Hide song";
 
+"menu.highlight" = "Selected track highlight";
+
+"menu.highlight_hint" = "The outline around a track while its menu is open. Changes apply immediately.";
+
+"menu.highlight_keywords" = "outline\ncolor\nselection\naccent";
+
 "menu.icons" = "Show menu icons";
 
 "menu.icons_hint" = "Show icons beside menu items. Changes apply immediately.";

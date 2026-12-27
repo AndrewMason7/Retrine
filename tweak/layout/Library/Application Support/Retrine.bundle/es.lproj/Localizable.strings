@@ -562,6 +562,9 @@
 "menu.icons" = "Mostrar iconos del menú";
 
 "menu.icons_hint" = "Muestra iconos junto a los elementos del menú. Los cambios se aplican al instante.";
+"menu.highlight" = "Resaltado de la canción elegida";
+"menu.highlight_hint" = "El contorno alrededor de una canción mientras su menú está abierto. Los cambios se aplican al instante.";
+"menu.highlight_keywords" = "contorno\ncolor\nselección\nacento";
 
 "menu.keywords" = "reordenar\nmás\nocultar\nopciones de Spotify";
 
