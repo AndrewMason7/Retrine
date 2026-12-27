@@ -56,6 +56,7 @@ BOOL SGFlag(NSString *key, BOOL fallback) {
     return [key isEqual:SGRKeyPlayerDeviceSpeakerIcon] && speakerIcon ? speakerIcon.boolValue : fallback;
 }
 NSInteger SGInt(NSString *key, NSInteger fallback) { return fallback; }
+BOOL SGHidden(NSString *key) { return NO; }
 void SGRequireClasses(NSArray<NSString *> *names) {}
 #endif
 NSString *SGL(NSString *key, NSString *english) { return english; }

@@ -450,6 +450,9 @@ void SGRPlayerMusicIconsChanged(void);
 // builds without them), in portrait, previous and next move out from play (PlayerControls.x, spreadSkips).
 #define SGRKeyPlayerHideShuffle @"spotifyglass.redesign.player.hideShuffle"
 #define SGRKeyPlayerHideRepeat @"spotifyglass.redesign.player.hideRepeat"
+#define SGRKeyPlayerFooterHideLyrics @"spotifyglass.redesign.player.footer.hideLyrics"
+#define SGRKeyPlayerFooterHideDevices @"spotifyglass.redesign.player.footer.hideDevices"
+#define SGRKeyPlayerFooterHideQueue @"spotifyglass.redesign.player.footer.hideQueue"
 
 // The lyrics turn sideways with the phone onto a landscape screen of their own (PlayerLandscape.x). On
 // until switched off. Shown or put away by hand for the harness.
@@ -460,6 +463,22 @@ void SGRPlayerMusicIconsChanged(void);
 #define SGRKeyLandscapeCinema SGRKeyPlayerLandscape @".cinema"
 #define SGRKeyLandscapeRight SGRKeyPlayerLandscape @".right"
 #define SGRKeyLandscapeInset SGRKeyPlayerLandscape @".inset"
+#define SGRKeyLandscapeTurnMode @"spotifyglass.redesign.player.landscape.turnMode"
+typedef NS_ENUM(NSInteger, SGRLandscapeTurnMode) {
+    SGRLandscapeTurnPlayer,
+    SGRLandscapeTurnLyrics,
+    SGRLandscapeTurnNever,
+};
+SGRLandscapeTurnMode SGRLandscapeTurnModeNow(void);
+void SGRSetLandscapeTurnMode(SGRLandscapeTurnMode mode);
+#define SGRKeyLandscapeArtworkStyle @"spotifyglass.redesign.player.landscape.artworkStyle"
+typedef NS_ENUM(NSInteger, SGRLandscapeArtworkStyle) {
+    SGRLandscapeArtworkCentred,
+    SGRLandscapeArtworkFill,
+    SGRLandscapeArtworkNone,
+};
+SGRLandscapeArtworkStyle SGRLandscapeArtworkStyleNow(void);
+void SGRSetLandscapeArtworkStyle(SGRLandscapeArtworkStyle style);
 #define SGRKeyLandscapeClock SGRKeyPlayerLandscape @".clock"
 #define SGRKeyLandscapeProgress SGRKeyPlayerLandscape @".progress"
 #define SGRKeyLandscapeLyricsFirst SGRKeyPlayerLandscape @".lyricsFirst"

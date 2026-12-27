@@ -51,7 +51,9 @@
 #import "Redesigned/Lyrics/LyricsLook.h"
 #import "Redesigned/Theme/SGRThemeStore.h"
 #import "Redesigned/Player/Player.h"
+#import "Redesigned/Player/PlayerChorus.h"
 #import "Redesigned/Player/PlayerElements.h"
+#import "Redesigned/Player/PlayerLyricLine.h"
 #import "Redesigned/Podcast/Podcast.h"
 #import "Redesigned/Artist/ArtistHiddenReleases.h"
 #import "Redesigned/Artist/ArtistDiscography.h"
@@ -519,6 +521,8 @@ static BOOL importable(NSString *key, id value, NSDictionary *registered) {
     if ([key isEqual:SGKeyLaunchAnimationStyle]) return SGBackgroundValidNumber(value, SGLaunchAnimationStyleCount - 1);
     if ([key isEqual:SGRKeyBarControls] || [key isEqual:SGRKeyBarInlineControls])
         return SGBackgroundValidNumber(value, SGRBarPreviousPlayNext);
+    if ([key isEqual:SGRKeyLandscapeTurnMode]) return SGBackgroundValidNumber(value, SGRLandscapeTurnNever);
+    if ([key isEqual:SGRKeyLandscapeArtworkStyle]) return SGBackgroundValidNumber(value, SGRLandscapeArtworkNone);
     if ([key isEqual:SGKeyPictureInPicture] || [key isEqual:SGKeySponsorBlockContribute] ||
         [key isEqual:SGRKeyTabTintAccent] || [key isEqual:SGRKeyDiscVinyl] || [key isEqual:SGRKeyRestingCovers] ||
         [key isEqual:SGRKeyAlbumDiscEntrance] || [key isEqual:SGRKeyAlbumDiscShine] ||
@@ -526,6 +530,9 @@ static BOOL importable(NSString *key, id value, NSDictionary *registered) {
         [key isEqual:SGKeyQueueToastSwipe] || [key isEqual:SGKeyLiveActivityExplicitBadge] ||
         [key isEqual:SGRKeyPlayerHideDislike] || [key isEqual:SGRKeyPlayerHideAIChat] ||
         [key isEqual:SGRKeyPlayerHideLyricsRotate] || [key isEqual:SGRKeyLandscapeInset] ||
+        [key isEqual:SGRKeyPlayerFooterHideLyrics] || [key isEqual:SGRKeyPlayerFooterHideDevices] ||
+        [key isEqual:SGRKeyPlayerFooterHideQueue] || [key isEqual:SGRKeyPlayerLyricLineFullScreen] ||
+        [key isEqual:SGRKeyPlayerChorusMarks] || [key isEqual:SGRKeyPlayerChorusButton] ||
         [key isEqual:SGKeyOptimizeLowPower] || [key isEqual:SGRKeyPlayerControlsBlur] ||
         [key isEqual:SGRKeyPlayerDeviceSymbols] || [key isEqual:SGRKeyPlayerDeviceSpeakerIcon] ||
         [key isEqual:SGKeyShaderPort] || [key isEqual:SGKeyShaderPortHeatOverride] ||

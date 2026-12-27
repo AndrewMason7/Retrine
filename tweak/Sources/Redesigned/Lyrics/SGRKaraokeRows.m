@@ -94,7 +94,7 @@ static double smoothstep(double p) {
 - (void)land;     // back down from its float
 - (void)unglow;   // the glow off
 - (void)applyDrawingStyle:(SGRLyricsDrawingStyle)style voice:(UIColor *)voice palette:(SGRThemePalette *)palette tuned:(BOOL)tuned;
-- (void)underlineRhyme:(NSRange)range contrast:(BOOL)contrast;
+- (void)markRhyme:(NSRange)range group:(NSUInteger)group lightPalette:(BOOL)lightPalette contrast:(BOOL)contrast;
 @end
 
 @implementation SGRKaraokeWordView {
@@ -244,14 +244,48 @@ static void colorGlyphs(UIView *view, UIColor *color, BOOL outline) {
     for (UIView *child in view.subviews) colorGlyphs(child, color, outline);
 }
 
-- (void)underlineRhyme:(NSRange)range contrast:(BOOL)contrast {
+static UIColor *rhymePaletteColor(NSUInteger group, BOOL lightPalette) {
+    static const CGFloat kDark[6][3] = {
+        {1.00, 0.84, 0.42}, // warm gold
+        {1.00, 0.56, 0.64}, // coral rose
+        {0.44, 0.85, 1.00}, // sky cyan
+        {0.42, 0.92, 0.72}, // mint teal
+        {0.76, 0.64, 1.00}, // soft violet
+        {1.00, 0.70, 0.46}, // apricot peach
+    };
+    static const CGFloat kLight[6][3] = {
+        {0.76, 0.52, 0.00}, // warm gold
+        {0.84, 0.22, 0.34}, // coral rose
+        {0.00, 0.52, 0.78}, // sky cyan
+        {0.00, 0.58, 0.42}, // mint teal
+        {0.48, 0.30, 0.82}, // soft violet
+        {0.84, 0.40, 0.08}, // apricot peach
+    };
+    const CGFloat *rgb = (lightPalette ? kLight : kDark)[group % 6];
+    return [UIColor colorWithRed:rgb[0] green:rgb[1] blue:rgb[2] alpha:1];
+}
+
+- (void)markRhyme:(NSRange)range group:(NSUInteger)group lightPalette:(BOOL)lightPalette contrast:(BOOL)contrast {
     NSDictionary *font = @{NSFontAttributeName:_font};
     CGFloat x = [[_word.text substringToIndex:range.location] sizeWithAttributes:font].width;
     CGFloat end = [[_word.text substringToIndex:NSMaxRange(range)] sizeWithAttributes:font].width;
+    CGFloat width = end - x;
+    if (width <= 0) return;
+    UIColor *color = rhymePaletteColor(group, lightPalette);
+    // Subtle matching color tint behind glyphs so karaoke sweep progress stays intact.
+    CALayer *tint = [CALayer layer];
+    CGFloat padX = 2, padY = 1;
+    tint.frame = CGRectMake(x - padX, padY, width + 2 * padX, MAX(0, CGRectGetHeight(self.bounds) - 2 * padY));
+    tint.cornerRadius = 5;
+    tint.cornerCurve = kCACornerCurveContinuous;
+    CGFloat tintAlpha = contrast ? (lightPalette ? 0.22 : 0.24) : (lightPalette ? 0.14 : 0.16);
+    tint.backgroundColor = [color colorWithAlphaComponent:tintAlpha].CGColor;
+    [self.layer insertSublayer:tint atIndex:0];
     CALayer *mark = [CALayer layer];
-    mark.frame = CGRectMake(x, CGRectGetHeight(self.bounds) - kUnderlineWidth, end - x, kUnderlineWidth);
+    mark.frame = CGRectMake(x, CGRectGetHeight(self.bounds) - kUnderlineWidth, width, kUnderlineWidth);
     mark.cornerRadius = kUnderlineWidth / 2;
-    mark.backgroundColor = [UIColor colorWithRed:1 green:0.86 blue:0.47 alpha:contrast ? 1 : 0.72].CGColor;
+    CGFloat lineAlpha = contrast ? 1 : (lightPalette ? 0.88 : 0.82);
+    mark.backgroundColor = [color colorWithAlphaComponent:lineAlpha].CGColor;
     [self.layer addSublayer:mark];
 }
 
@@ -773,7 +807,8 @@ static double secant(SGSweepKnot *knots, NSUInteger i) {
 // start: NAN for words timed one by one, else when the run lights up whole. waiting: the words' brightness until sung.
 - (SGRKaraokeSweep *)sweepOf:(NSArray<SGKaraokeWord *> *)words font:(UIFont *)font waiting:(CGFloat)waiting sung:(CGFloat)sung
                       frames:(NSArray<NSValue *> *)frames offsets:(NSArray<NSNumber *> *)offsets spans:(NSArray<NSValue *> *)spans
-                   wholeFrom:(double)start drawingStyle:(SGRLyricsDrawingStyle)drawingStyle voice:(UIColor *)voice rhyme:(NSRange)rhyme {
+                   wholeFrom:(double)start drawingStyle:(SGRLyricsDrawingStyle)drawingStyle voice:(UIColor *)voice
+                      rhymes:(NSArray<SGRKaraokeRhymeMark *> *)rhymes {
     if (!words.count || frames.count != words.count) return nil;
     BOOL rightToLeft = SGRKaraokeReadsRightToLeft([[words valueForKey:@"text"] componentsJoinedByString:@""]);
     NSMutableArray<SGRKaraokeWordView *> *views = [NSMutableArray arrayWithCapacity:words.count];
@@ -783,12 +818,15 @@ static double secant(SGSweepKnot *knots, NSUInteger i) {
         if (i < spans.count) [spans[i] getValue:&span];
         SGRKaraokeWordView *view = [[SGRKaraokeWordView alloc] initWithWord:words[i] font:font waiting:waiting sung:sung rightToLeft:rightToLeft palette:_playerPalette span:span look:_look];
         [view applyDrawingStyle:drawingStyle voice:voice palette:_playerPalette tuned:_look.waitingInk != 1];
-        if (rhyme.length) {
+        if (rhymes.count) {
             if (offset && !words[i].joined) ++offset;
-            NSRange span = NSMakeRange(offset, words[i].text.length);
-            NSRange part = NSIntersectionRange(rhyme, span);
-            if (part.length) [view underlineRhyme:NSMakeRange(part.location - offset, part.length) contrast:_contrast];
-            offset = NSMaxRange(span);
+            NSRange wordSpan = NSMakeRange(offset, words[i].text.length);
+            for (SGRKaraokeRhymeMark *rhyme in rhymes) {
+                NSRange part = NSIntersectionRange(rhyme.range, wordSpan);
+                if (part.length) [view markRhyme:NSMakeRange(part.location - offset, part.length)
+                                           group:rhyme.group lightPalette:_playerPalette != nil contrast:_contrast];
+            }
+            offset = NSMaxRange(wordSpan);
         }
         CGRect frame = frames[i].CGRectValue;
         view.center = CGPointMake(CGRectGetMidX(frame), CGRectGetMidY(frame));
@@ -836,16 +874,16 @@ static double wholeFrom(SGKaraokeLine *run, BOOL sweepsEstimates) {
     CGFloat waiting = _contrast ? 0.7 : tinted ? 0.49 : kDimAlpha;
     if (mode == SGRLyricsColorCover && tinted) waiting = _contrast ? 0.88 : 0.78;
     waiting = MIN(kWaitingCeiling, waiting * _look.waitingInk);
-    NSRange rhyme = line.words.count ? style.rhymeRanges[line.words].rangeValue : NSMakeRange(0, 0);
+    NSArray<SGRKaraokeRhymeMark *> *rhymes = line.words.count ? style.rhymeMarks[line.words] : nil;
     SGRKaraokeSweep *sung = [self sweepOf:layout.lyricWords font:style.lyrics waiting:waiting sung:1 frames:layout.lyricFrames
                                   offsets:layout.lyricOffsets spans:layout.lyricSpans wholeFrom:wholeFrom(line, sweepsEstimates)
-                             drawingStyle:style.drawingStyle voice:voice rhyme:rhyme];
+                             drawingStyle:style.drawingStyle voice:voice rhymes:rhymes];
     SGLyricsPreparedExtras *extras = line.words.count ? style.extras[line.words] : nil;
     SGKaraokeLine *pronunciation = line.pronunciation ?: extras.pronunciation;
     SGRKaraokeSweep *spoken = [self sweepOf:layout.spokenWords font:style.pronunciation waiting:_spokenDim sung:style.spokenSung
                                      frames:layout.spokenFrames offsets:layout.spokenOffsets spans:layout.spokenSpans
                                   wholeFrom:wholeFrom(pronunciation, sweepsEstimates) drawingStyle:style.drawingStyle
-                                      voice:mode == SGRLyricsColorWhite ? UIColor.whiteColor : nil rhyme:NSMakeRange(0, 0)];
+                                      voice:mode == SGRLyricsColorWhite ? UIColor.whiteColor : nil rhymes:nil];
     if (sung) [sweeps addObject:sung];
     if (spoken) [sweeps addObject:spoken];
     _sweeps = sweeps;

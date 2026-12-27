@@ -98,6 +98,12 @@ BOOL SGRedesignedUI(void) { return YES; }
 NSInteger SGInt(NSString *key, NSInteger fallback) {
     return [NSUserDefaults.standardUserDefaults objectForKey:key] ? [NSUserDefaults.standardUserDefaults integerForKey:key] : fallback;
 }
+void SGSetInt(NSString *key, NSInteger value) {
+    [NSUserDefaults.standardUserDefaults setInteger:value forKey:key];
+}
+void SGSetEnabled(NSString *key, BOOL on) {
+    [NSUserDefaults.standardUserDefaults setBool:on forKey:key];
+}
 void SGPresentDark(UIViewController *controller) {}
 void SGPrefsChanged(void) {}
 BOOL SGEnabled(NSString *key) {

@@ -5145,7 +5145,7 @@ static void installSettingsWorkProbes(void) {
             }
             if ([row.title isEqual:@"Button 1"] || [row.title isEqual:@"Button 2"]) [slots addObject:row];
             if ([row.key isEqual:SGRKeyPlayerHideLyricsRotate]) rotate = row;
-            if ([row.key isEqual:SGRKeyLandscapeInset]) inset = row;
+            if ([row.searchIdentifier isEqual:SGRKeyLandscapeArtworkStyle]) inset = row;
             if ([row.title isEqual:@"Title and artist scrolling"]) marquee = row;
         }
     }
@@ -5165,7 +5165,7 @@ static void installSettingsWorkProbes(void) {
     HARNESS_CHECK((rotate != nil) == (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone));
     if (rotate) checkLyricsRotation(self.window, rotate);
     HARNESS_CHECK((inset != nil) == (rotate != nil));
-    if (inset) HARNESS_CHECK(!inset.defaultOn && !inset.needsRestart && inset.title.length);
+    if (inset) HARNESS_CHECK(inset.menu.count == 3 && !inset.needsRestart && inset.title.length && [inset.value() isEqual:@"Fill"]);
     for (NSUInteger slot = 0; slot < slots.count; ++slot) {
         NSString *key = slot ? SGRKeyLandscapeButton2 : SGRKeyLandscapeButton1;
         SGModRow *row = slots[slot];

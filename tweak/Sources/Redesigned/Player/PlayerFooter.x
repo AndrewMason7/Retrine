@@ -1359,42 +1359,129 @@ static void placeQueueGlyph(UIView *host, UIView *spotifyQueue, CGPoint center) 
     if (sharedBy.superview != row) SGRVanish(arrangedAround(sharedBy, host));
 
     UIView *queue = SGRFindByIdentifier(host, @"QueueButtonNowPlaying", &kQueueKey);
+    UIView *connect = SGRFindByIdentifier(host, @"Components.ConnectButtonOutputSwitcher", &kConnectKey);
+    BOOL hideLyrics = SGHidden(SGRKeyPlayerFooterHideLyrics);
+    BOOL hideDevices = SGHidden(SGRKeyPlayerFooterHideDevices);
+    BOOL hideQueue = SGHidden(SGRKeyPlayerFooterHideQueue);
+
+    NSInteger visibleCount = (!hideLyrics ? 1 : 0) + (!hideDevices ? 1 : 0) + (!hideQueue ? 1 : 0);
+    CGFloat (^slotShare)(NSInteger) = ^CGFloat(NSInteger slot) {
+        CGFloat s = kMiddle;
+        if (visibleCount == 3) s = slot == 0 ? kLeading : slot == 1 ? kMiddle : kTrailing;
+        else if (visibleCount == 2) s = slot == 0 ? 0.33 : 0.67;
+        return rtl ? (1.0 - s) : s;
+    };
+    NSInteger nextSlot = 0;
+    CGFloat lyricsShare = !hideLyrics ? slotShare(nextSlot++) : 0;
+    CGFloat devicesShare = !hideDevices ? slotShare(nextSlot++) : 0;
+    CGFloat queueShare = !hideQueue ? slotShare(nextSlot++) : 0;
+
     CGPoint queueMiddle = CGPointMake(CGRectGetMidX(queue.bounds), CGRectGetMidY(queue.bounds));
     // The Agent prompt adds height below the row. The queue only moves sideways, so its y stays on the row.
-    CGFloat rowY = queue.window ? round([queue convertPoint:queueMiddle toView:host].y) : middleY;
+    CGFloat rowY = queue.window && !queue.hidden ? round([queue convertPoint:queueMiddle toView:host].y) : middleY;
     SGRGlyphButton *lyrics = SGRPlayerLyricsGlyphIn(host);
-    lyrics.bounds = CGRectMake(0, 0, 44, 44);
-    lyrics.center = CGPointMake(round(width * (rtl ? kTrailing : kLeading)), rowY);
     SGRPlayerLyricsChanged();
+    if (hideLyrics) {
+        lyrics.hidden = YES;
+        lyrics.userInteractionEnabled = NO;
+        lyrics.accessibilityElementsHidden = YES;
+    } else {
+        lyrics.hidden = NO;
+        lyrics.userInteractionEnabled = YES;
+        lyrics.accessibilityElementsHidden = NO;
+        lyrics.bounds = CGRectMake(0, 0, 44, 44);
+        lyrics.center = CGPointMake(round(width * lyricsShare), rowY);
+    }
 
-    UIView *connect = SGRFindByIdentifier(host, @"Components.ConnectButtonOutputSwitcher", &kConnectKey);
-    UIView *glyph = SGRPlayerConnectGlyphIn(host, connect);
-    CGFloat connectFrom = glyph ? moveTo(arrangedAround(connect, host), glyph, CGPointMake(CGRectGetMidX(glyph.bounds), CGRectGetMidY(glyph.bounds)), host, round(width * kMiddle)) : -1;
+    UIView *connectHolder = arrangedAround(connect, host);
+    UIView *glyph = nil;
+    CGFloat connectFrom = -1;
+    if (hideDevices) {
+        if (connect) {
+            SGRVanish(connect);
+            connect.hidden = YES;
+        }
+        if (connectHolder) {
+            SGRVanish(connectHolder);
+            objc_setAssociatedObject(connectHolder, &kConnectHitKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+    } else {
+        if (connect) {
+            connect.hidden = NO;
+            if (connect.alpha == 0) connect.alpha = 1;
+            connect.userInteractionEnabled = YES;
+            connect.accessibilityElementsHidden = NO;
+        }
+        if (connectHolder) {
+            if (connectHolder.alpha == 0) connectHolder.alpha = 1;
+            connectHolder.userInteractionEnabled = YES;
+            connectHolder.accessibilityElementsHidden = NO;
+        }
+        glyph = SGRPlayerConnectGlyphIn(host, connect);
+        connectFrom = glyph ? moveTo(connectHolder, glyph, CGPointMake(CGRectGetMidX(glyph.bounds), CGRectGetMidY(glyph.bounds)), host, round(width * devicesShare)) : -1;
+    }
 
     UIView *queueIcon = SGRFindByIdentifier(queue, @"Encore.IconView", &kQueueIconKey);
-    standInForQueue((SPTEncoreIconView *)queueIcon);
-    CGFloat queueX = round(width * (rtl ? kLeading : kTrailing));
     UIView *queueHolder = arrangedAround(queue, host);
-    CGFloat queueFrom = moveTo(queueHolder, queue, queueMiddle, host, queueX);
-    placeQueueGlyph(host, queueHolder, CGPointMake(queueX, rowY));
-    UIView *queueGlyph = queueIcon ?: connectGlyphIn(queue);
-    if (CGRectIsEmpty(queueGlyph.bounds)) queueGlyph = nil;
-    coverQueue(queue, queueGlyph, queueHolder);
+    CGFloat queueX = round(width * queueShare);
+    CGFloat queueFrom = -1;
+    UIView *queueGlyph = nil;
+    if (hideQueue) {
+        if (queue) {
+            SGRVanish(queue);
+            queue.hidden = YES;
+        }
+        if (queueHolder) SGRVanish(queueHolder);
+        for (UIView *view = queue; view; view = view.superview) {
+            objc_setAssociatedObject(view, &kQueueHitKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            if (view == queueHolder) break;
+        }
+        SGRGlyphButton *redesignQueue = objc_getAssociatedObject(host, &kQueueGlyphKey);
+        if (redesignQueue) {
+            redesignQueue.hidden = YES;
+            redesignQueue.userInteractionEnabled = NO;
+            redesignQueue.accessibilityElementsHidden = YES;
+        }
+    } else {
+        if (queue) {
+            queue.hidden = NO;
+            if (queue.alpha == 0) queue.alpha = 1;
+            queue.userInteractionEnabled = YES;
+            queue.accessibilityElementsHidden = NO;
+        }
+        if (queueHolder && ![sg_queueStoodIn containsObject:queueHolder]) {
+            if (queueHolder.alpha == 0) queueHolder.alpha = 1;
+            queueHolder.userInteractionEnabled = YES;
+            queueHolder.accessibilityElementsHidden = NO;
+        }
+        SGRGlyphButton *redesignQueue = objc_getAssociatedObject(host, &kQueueGlyphKey);
+        if (redesignQueue) {
+            redesignQueue.hidden = NO;
+            redesignQueue.userInteractionEnabled = YES;
+            redesignQueue.accessibilityElementsHidden = NO;
+        }
+        standInForQueue((SPTEncoreIconView *)queueIcon);
+        queueFrom = moveTo(queueHolder, queue, queueMiddle, host, queueX);
+        placeQueueGlyph(host, queueHolder, CGPointMake(queueX, rowY));
+        queueGlyph = queueIcon ?: connectGlyphIn(queue);
+        if (CGRectIsEmpty(queueGlyph.bounds)) queueGlyph = nil;
+        coverQueue(queue, queueGlyph, queueHolder);
+    }
 
     SGRPlayerLowerRow(host);
-    SGRPlayerCoverConnect(arrangedAround(connect, host), glyph);
+    if (!hideDevices) SGRPlayerCoverConnect(connectHolder, glyph);
 
     // Lyrics and the redesign's queue glyph dim as the Music app's footer buttons do (footerPress). Connect and Spotify's
     // own queue button keep the platter under the row in the unit's view; their glyphs are Spotify's image views.
-    if (connect && glyph) SGRPressGlyph(connect, glyph, host, kFooterPlatter, SGRPressScale);
+    if (!hideDevices && connect && glyph) SGRPressGlyph(connect, glyph, host, kFooterPlatter, SGRPressScale);
     // Under Spotify's glyph, not the middle of its control: the control is wider and taller than the glyph, which it does
     // not center, so a platter at its middle stood off the glyph, down and toward the leading side.
-    if (queue) SGRPressGlyph(queue, queueGlyph ?: queue, host, kFooterPlatter, queueGlyph ? SGRPressScale : 0);
+    if (!hideQueue && queue) SGRPressGlyph(queue, queueGlyph ?: queue, host, kFooterPlatter, queueGlyph ? SGRPressScale : 0);
 
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         SGLog(@"redesign player: footer lyrics at %.0f,%.0f (unit middle %.0f), connect %.0f (%@) to %.0f, queue %.0f to %.0f, share %@", lyrics.center.x, lyrics.center.y, middleY,
-              connectFrom, glyph ? @"glyph" : @"button", round(width * kMiddle), queueFrom, queueX, share ? @"gone" : @"not found");
+              connectFrom, glyph ? @"glyph" : @"button", round(width * devicesShare), queueFrom, queueX, share ? @"gone" : @"not found");
     });
 }
 %end
