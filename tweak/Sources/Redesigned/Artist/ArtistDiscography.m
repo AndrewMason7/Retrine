@@ -592,7 +592,9 @@ NSNumber *SGRArtistReleaseFilter(UIView *chips) {
 - (void)overridesChanged:(NSNotification *)note {
     if ([note.name isEqual:SGLocalMusicIndexDidChangeNotification]) {
         if (!SGRArtistReleaseOverrides(_artist)[@"local"]) return;
-    } else if (![note.name isEqual:SGRReleasePresentationDidChange] && ![note.object isEqual:_artist]) return;
+    } else if (![note.name isEqual:SGRReleasePresentationDidChange] &&
+               ![note.name isEqual:SGRArtistLookDidChange] &&
+               ![note.object isEqual:_artist]) return;
     [self projectReleases];
     [self refresh];
 }
@@ -708,6 +710,8 @@ NSNumber *SGRArtistReleaseFilter(UIView *chips) {
     [self projectReleases];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(overridesChanged:)
         name:SGRReleasePresentationDidChange object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(overridesChanged:)
+        name:SGRArtistLookDidChange object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(overridesChanged:)
         name:SGRArtistReleaseOverridesDidChange object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(overridesChanged:)
@@ -1007,11 +1011,22 @@ NSNumber *SGRArtistReleaseFilter(UIView *chips) {
         if (!sections[key]) sections[key] = [NSMutableArray array];
         [sections[key] addObject:item];
     }
-    _showsLatest = featured;
-    if (featured) {
+    _showsLatest = featured && !SGHidden(SGRKeyArtistHideLatest);
+    if (_showsLatest) {
         sections[@(Latest)] = latest;
         SGSpotifyRelease *first = [sections[@(Latest)] firstObject];
         SGLog(@"artist disc: latest count=%lu featuredFirst=%d date=%@", (unsigned long)latest.count, first.featured, first.date);
+    } else if (SGHidden(SGRKeyArtistHideLatest)) {
+        [sections removeObjectForKey:@(Latest)];
+    }
+    if (!_fullList) {
+        if (SGHidden(SGRKeyArtistHideAlbums)) [sections removeObjectForKey:@(Albums)];
+        if (SGHidden(SGRKeyArtistHideSingles)) {
+            [sections removeObjectForKey:@(Singles)];
+            [sections removeObjectForKey:@(EPs)];
+        }
+        if (SGHidden(SGRKeyArtistHideCompilations)) [sections removeObjectForKey:@(Compilations)];
+        if (SGHidden(SGRKeyArtistHideAppears)) [sections removeObjectForKey:@(Appearances)];
     }
     if (!available) {
         _selection = nil;

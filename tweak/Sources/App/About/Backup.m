@@ -43,6 +43,7 @@
 #import "Redesigned/Kit/SGRMotionPolicy.h"
 #import "Redesigned/Kit/SGRSideways.h"
 #import "Redesigned/Library/Library.h"
+#import "Redesigned/Search/Search.h"
 #import "Redesigned/Theme/AppLook.h"
 #import "Redesigned/Theme/PlayerSkin.h"
 #import "Redesigned/Navbar/BarTint.h"
@@ -87,7 +88,7 @@ static BOOL isSetting(NSString *key) {
     if (![key hasPrefix:@"spotifyglass."]) return NO;
     if ([key isEqual:SGKeyTrimSilenceSaved] || [key isEqual:@"spotifyglass.home.savedWithoutPreviews"] ||
         [key isEqual:@"spotifyglass.redesign.home.savedWithoutPreviews"] || [key isEqual:@"spotifyglass.redesign.player.menuRows.glyphs"] ||
-        [key isEqual:SGRKeyHomeShelvesSeen] || [key isEqual:SGKeyLastTrack] ||
+        [key isEqual:SGRKeyHomeShelvesSeen] || [key isEqual:SGRKeyLibrarySavedFilter] || [key isEqual:SGKeyLastTrack] ||
         [key isEqual:SGKeyAudioOutputBalance] || [key isEqual:SGKeyHiddenVideos]) return NO;
     // Choosing a paid voice authorizes sending introductions with this install's key.
     if ([key isEqual:SGKeyVitrineDJElevenVoice]) return NO;
@@ -510,8 +511,18 @@ static BOOL importable(NSString *key, id value, NSDictionary *registered) {
     if ([key isEqual:SGKeyQueueToastSeconds]) return SGBackgroundValidNumber(value, SGQueueToastMaxSeconds);
     if ([key isEqual:SGKeyLikedColor]) return [value isEqual:@(-1)] || SGBackgroundValidNumber(value, 0xFFFFFF);
     if ([key isEqual:SGRKeyMenuHighlight] || [key isEqual:SGRKeyMenuHighlightRGB]) return SGRMenuHighlightValueValid(key, value);
-    if ([key isEqual:SGRKeyAlbumHeaderStyle] || [key isEqual:SGRKeyPlaylistHeaderStyle])
+    if ([key isEqual:SGRKeyAlbumHeaderStyle] || [key isEqual:SGRKeyPlaylistHeaderStyle] ||
+        [key isEqual:SGRKeyLikedHeaderStyle])
         return SGBackgroundValidNumber(value, SGRPageBeside);
+    if ([key isEqual:SGRKeyHomeSectionOrder]) return SGRHomeSectionOrderValid(value);
+    if ([key isEqual:SGRKeyHomeCustomShortcuts]) return SGRHomeCustomShortcutsValid(value);
+    if ([key isEqual:SGRKeyHomeShortcutRows]) return SGRHomeShortcutRowsValid(value);
+    if ([key isEqual:SGRKeyLibraryLayout]) return SGRLibraryLayoutValid(value);
+    if ([key isEqual:SGRKeyLibraryUnderName]) return SGRLibraryUnderNameValid(value);
+    if ([key isEqual:SGRKeyArtistLikedStyle]) return SGRArtistLikedStyleValid(value);
+    if ([key isEqual:SGRKeyPlaylistEdits]) return SGRPlaylistEditsValid(value);
+    if ([key isEqual:SGRKeyLikedRowLine]) return SGRLikedRowLineValid(value);
+    if ([key isEqual:SGRKeySearchSuggestions]) return SGRSearchSuggestionsModeValid(value);
     if ([key isEqual:SGRKeyAlbumDiscPrint]) return SGBackgroundValidNumber(value, SGRDiscNone);
     if ([key isEqual:SGRKeyPlaylistDisc]) return SGBackgroundValidNumber(value, SGRPlaylistVinyl);
     if ([key isEqual:SGRKeyArtistPhotoStyle]) return SGBackgroundValidNumber(value, SGRArtistPhotoStyleCount - 1);
@@ -536,7 +547,30 @@ static BOOL importable(NSString *key, id value, NSDictionary *registered) {
         [key isEqual:SGKeyOptimizeLowPower] || [key isEqual:SGRKeyPlayerControlsBlur] ||
         [key isEqual:SGRKeyPlayerDeviceSymbols] || [key isEqual:SGRKeyPlayerDeviceSpeakerIcon] ||
         [key isEqual:SGKeyShaderPort] || [key isEqual:SGKeyShaderPortHeatOverride] ||
-        [key isEqual:SGKeyShaderPortCardTrace] || [key isEqual:SGRKeyBarInlineTrackDepth])
+        [key isEqual:SGKeyShaderPortCardTrace] || [key isEqual:SGRKeyBarInlineTrackDepth] ||
+        [key isEqual:SGRKeyHomeHideCustomShortcuts] ||
+        [key isEqual:SGRKeyLibraryKeepFilter] || [key isEqual:SGRKeyLibrarySearchStays] ||
+        [key isEqual:SGRKeyLibraryHideLikedSongs] || [key isEqual:SGRKeyLibraryHideYourEpisodes] ||
+        [key isEqual:SGRKeyLibraryHideLocalFiles] ||
+        [key isEqual:SGRKeyAlbumHideType] || [key isEqual:SGRKeyAlbumHideYear] ||
+        [key isEqual:SGRKeyAlbumHideDate] || [key isEqual:SGRKeyAlbumHideCount] ||
+        [key isEqual:SGRKeyAlbumHideLength] || [key isEqual:SGRKeyAlbumHideLabel] ||
+        [key isEqual:SGRKeyArtistHideLikedPill] || [key isEqual:SGRKeyArtistHideListeners] ||
+        [key isEqual:SGRKeyArtistHideLatest] || [key isEqual:SGRKeyArtistHidePopular] ||
+        [key isEqual:SGRKeyArtistHideAlbums] || [key isEqual:SGRKeyArtistHideSingles] ||
+        [key isEqual:SGRKeyArtistHideCompilations] || [key isEqual:SGRKeyArtistHideAppears] ||
+        [key isEqual:SGRKeyPlaylistHideCount] || [key isEqual:SGRKeyPlaylistHideLength] ||
+        [key isEqual:SGRKeyPlaylistHideSaves] || [key isEqual:SGRKeyPlaylistHideRowCovers] ||
+        [key isEqual:SGRKeyPlaylistHideAddedByPicture] ||
+        [key isEqual:SGRKeyLikedHidePills] || [key isEqual:SGRKeyLikedFindStays] ||
+        [key isEqual:SGRKeyLikedHideCount] || [key isEqual:SGRKeyLikedHideLength] ||
+        [key isEqual:SGRKeyLikedHideRowCovers] || [key isEqual:SGRKeyLikedHideChecks] ||
+        [key isEqual:SGRKeySearchGlow] || [key isEqual:SGRKeySearchOpensKeyboard] ||
+        [key isEqual:SGRKeySearchHideRecents] || [key isEqual:SGRKeySearchHideSongs] ||
+        [key isEqual:SGRKeySearchHideArtists] || [key isEqual:SGRKeySearchHideAlbums] ||
+        [key isEqual:SGRKeySearchHidePlaylists] || [key isEqual:SGRKeySearchHidePodcasts] ||
+        [key isEqual:SGRKeySearchHideAudiobooks] || [key isEqual:SGRKeySearchHideProfiles] ||
+        [key isEqual:SGRKeySearchHideGenres] || [key isEqual:SGRKeySearchHideCards])
         return [value isEqual:@0] || [value isEqual:@1];
     Class kind = settingClass(key, registered);
     if (!kind || ![value isKindOfClass:kind]) return NO;

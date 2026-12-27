@@ -181,6 +181,8 @@ HARNESSES = [
      "run": "sh harness/home-top-picks/check.sh"},
     {"name": "Library and page headers", "dir": "library", "theos": True,
      "run": "sh harness/library/header-check.sh"},
+    {"name": "M6 page rules", "dir": "m6-pages",
+     "run": "sh harness/m6-pages/check.sh"},
     {"name": "Compact library layout", "dir": "library", "theos": True, "weight": 16, "simulator": True,
      "builders": ["harness/library/build.sh"], "run": "sh harness/library/compact-check.sh"},
     {"name": "Redesigned page previews", "dir": "page-previews", "theos": True, "weight": 8, "simulator": True,

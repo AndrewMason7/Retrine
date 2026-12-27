@@ -29,6 +29,8 @@
 #import "Redesigned/Theme/SGRTheme.h"
 #import "Redesigned/Player/Player.h"
 #import "Home.h"
+#import "HomeEditor.h"
+#import "HomeShortcuts.h"
 #import "Redesigned/Kit/SGRFocus.h"
 #import "Shared/Navigation/BarTabs.h"
 #import "HomeFollowing.h"
@@ -447,6 +449,16 @@ static NSArray<UIMenuElement *> *menuElements(void) {
         [more addObject:[UIAction actionWithTitle:title.length ? [NSString stringWithFormat:SGL(@"settings.home.show_all.titled", @"Show all · %@"), title] : SGL(@"settings.home.show_all", @"Show all")
                                             image:[UIImage systemImageNamed:@"rectangle.stack"] identifier:nil handler:^(UIAction *a) {
             if (weakShowAll) SGRActivate(weakShowAll);
+        }]];
+    }
+    Class editorClass = NSClassFromString(@"SGRHomeEditor");
+    if (editorClass && SGRHomeLook()) {
+        __weak UIView *weakHeader = sg_header;
+        [more addObject:[UIAction actionWithTitle:SGL(@"settings.home.edit.title", @"Edit Home")
+                                            image:[UIImage systemImageNamed:@"pencil"]
+                                       identifier:nil
+                                          handler:^(UIAction *a) {
+            [(id)editorClass presentFromView:weakHeader];
         }]];
     }
     if (more.count) [elements addObject:[UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:more]];
@@ -1456,7 +1468,7 @@ static void fadeRing(UIView *glass, CGFloat alpha) {
     turnRing(ring, YES);
 }
 
-static char kFirstTop, kWrittenInset, kExtraInset, kWritingInset, kLift, kFollowingShelf, kRadioShelf;
+static char kFirstTop, kWrittenInset, kExtraInset, kWritingInset, kLift, kFollowingShelf, kRadioShelf, kCustomShortcutsStrip;
 static const CGFloat kLegacyFeedGap = 12;
 
 static CGFloat feedAutoTopInset(UIScrollView *feed) {
@@ -1464,14 +1476,31 @@ static CGFloat feedAutoTopInset(UIScrollView *feed) {
 }
 
 static void insetFeed(UIScrollView *feed) {
-    if (objc_getAssociatedObject(feed, &kWritingInset)) return;
+    if (!feed || objc_getAssociatedObject(feed, &kWritingInset)) return;
     CGFloat extra = SGRHomeLook() ? 2 * SGRGrid : 0;
     if (SGBelowiOS26()) {
         NSNumber *first = objc_getAssociatedObject(feed, &kFirstTop);
         extra = first ? MAX(0, first.doubleValue - feedAutoTopInset(feed)) + kLegacyFeedGap : 0;
     }
-    UIView *shelf = objc_getAssociatedObject(feed, &kFollowingShelf) ?: objc_getAssociatedObject(feed, &kRadioShelf);
-    extra += shelf.bounds.size.height;
+    UIView *following = objc_getAssociatedObject(feed, &kFollowingShelf);
+    UIView *radio = following ? nil : objc_getAssociatedObject(feed, &kRadioShelf);
+    UIView *custom = following ? nil : objc_getAssociatedObject(feed, &kCustomShortcutsStrip);
+    NSNumber *embeddedY = custom ? objc_getAssociatedObject(feed, sel_registerName("sgr_customShortcutsY")) : nil;
+    CGFloat width = feed.bounds.size.width;
+    if (following) {
+        CGFloat h = following.bounds.size.height;
+        following.frame = CGRectMake(0, -h, width, h);
+        extra += h;
+    } else {
+        CGFloat radioH = radio ? radio.bounds.size.height : 0;
+        CGFloat customH = (custom && !embeddedY) ? custom.bounds.size.height : 0;
+        if (radio) radio.frame = CGRectMake(0, -radioH, width, radioH);
+        if (custom) {
+            CGFloat ch = custom.bounds.size.height;
+            custom.frame = CGRectMake(0, embeddedY ? embeddedY.doubleValue : -(radioH + ch), width, ch);
+        }
+        extra += radioH + customH;
+    }
     UIEdgeInsets inset = feed.contentInset;
     NSNumber *written = objc_getAssociatedObject(feed, &kWrittenInset);
     CGFloat prior = written && fabs(written.doubleValue - inset.top) < 0.5 ?
@@ -1492,6 +1521,9 @@ static void setFeedShelf(UICollectionView *list, UIView *shelf, const void *key)
     if (old != shelf) {
         [old removeFromSuperview];
         objc_setAssociatedObject(list, key, shelf, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (key == &kCustomShortcutsStrip) {
+            objc_setAssociatedObject(list, sel_registerName("sgr_customShortcutsStrip"), shelf, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
         if (shelf) [list addSubview:shelf];
     }
     if (shelf) {
@@ -1527,6 +1559,30 @@ static void syncRadioShelf(UIView *root, UIStackView *stack, UICollectionView *l
     setFeedShelf(list, shelf, &kRadioShelf);
 }
 
+static void syncCustomShortcuts(UIView *root, UIStackView *stack, UICollectionView *list) {
+    Class shortcutsClass = NSClassFromString(@"SGRHomeShortcuts");
+    UIView *strip = objc_getAssociatedObject(root, &kCustomShortcutsStrip);
+    if (!shortcutsClass || ![(id)shortcutsClass shouldShowStrip]) list = nil;
+    if (list && stack) {
+        NSArray *available = chips(stack);
+        NSString *filter = selectedChip(available, NULL).accessibilityIdentifier ?: kDefaultChip;
+        if (followingChosen(available) || ![filter isEqual:kDefaultChip]) list = nil;
+    }
+    UICollectionView *previous = (id)strip.superview;
+    if (previous && previous != list) setFeedShelf(previous, nil, &kCustomShortcutsStrip);
+    if (!list) {
+        if (strip) objc_setAssociatedObject(root, &kCustomShortcutsStrip, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return;
+    }
+    if (!strip) {
+        strip = [(id)shortcutsClass makeStrip];
+        objc_setAssociatedObject(root, &kCustomShortcutsStrip, strip, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    [(id)shortcutsClass refreshStrip:strip];
+    CGFloat height = [(id)shortcutsClass stripHeightForWidth:list.bounds.size.width];
+    strip.bounds = CGRectMake(0, 0, list.bounds.size.width, height);
+    setFeedShelf(list, strip, &kCustomShortcutsStrip);
+}
 static void liftFeed(UIView *page, UIView *element, UIScrollView *feed) {
     if (!feed || element.superview != page) return;
     UIView *container = feed;
@@ -1771,6 +1827,7 @@ static void publishFilter(UIView *root, UIStackView *stack, UICollectionView *li
     buttons.following.selected = following && !shortcuts;
     if (!list && following) return;
     syncRadioShelf(root, stack, list);
+    syncCustomShortcuts(root, stack, list);
     if (!SGRHomeLook()) return;
     NSDictionary *selection = following && !shortcuts ? @{SGRHomeFollowingListKey: list} : nil;
     if (list && stack) {
@@ -2169,6 +2226,18 @@ void SGRInstallHomeThemeAppearance(void) {
     if (!SGRedesignedUI()) return;
     [NSNotificationCenter.defaultCenter addObserverForName:SGRRadioPlacementChanged object:nil queue:nil usingBlock:^(NSNotification *note) {
         reconcileHome(sg_pageView);
+    }];
+    for (NSString *name in @[SGRHomeCustomShortcutsChanged, SGRHomeShelvesChanged]) {
+        [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *note) {
+            dispatch_block_t work = ^{ reconcileHome(sg_pageView); };
+            if (NSThread.isMainThread) work(); else dispatch_async(dispatch_get_main_queue(), work);
+        }];
+    }
+    [NSNotificationCenter.defaultCenter addObserverForName:@"SGRHomeCustomShortcutsPlacementChanged" object:nil queue:nil usingBlock:^(NSNotification *note) {
+        dispatch_block_t work = ^{
+            if ([note.object isKindOfClass:UIScrollView.class]) insetFeed(note.object);
+        };
+        if (NSThread.isMainThread) work(); else dispatch_async(dispatch_get_main_queue(), work);
     }];
     sg_followsPlayer = SGHidden(SGRKeyHomePlayingColour) && SGRHomeLook();
     if (SGRedesignAvailable() && SGRHomeLook() && !keepTitle()) {

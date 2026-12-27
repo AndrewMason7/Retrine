@@ -2209,7 +2209,7 @@ static NSArray *albumCoverPrefs(void) {
 // The defaults post their change on the writing thread: taken to main, where the headers are.
 static void followHeaderPrefs(UIView *header) {
     static NSHashTable<UIView *> *headers;
-    static BOOL shown, fullCover, compact, genre, countdown, downloadMenu;
+    static BOOL shown, fullCover, compact, genre, countdown, downloadMenu, hideType, hideYear;
     static NSArray *coverPrefs;
     static SGRAlbumNotesPlace notes;
     static dispatch_once_t once;
@@ -2223,6 +2223,8 @@ static void followHeaderPrefs(UIView *header) {
         genre = SGFlag(SGRKeyAlbumGenre, NO);
         countdown = SGEnabled(SGRKeyAlbumCountdown);
         downloadMenu = SGFlag(SGKeyAlbumDownloadMenu, NO);
+        hideType = SGHidden(SGRKeyAlbumHideType);
+        hideYear = SGHidden(SGRKeyAlbumHideYear);
         [NSNotificationCenter.defaultCenter addObserverForName:SGRArtistReleaseOverridesDidChange object:nil queue:nil
                                                     usingBlock:^(NSNotification *note) {
             for (UIView *known in headers.allObjects) {
@@ -2249,8 +2251,9 @@ static void followHeaderPrefs(UIView *header) {
                 BOOL concise = SGFlag(SGRKeyAlbumCompactMetadata, NO), prefix = SGFlag(SGRKeyAlbumGenre, NO);
                 BOOL timer = SGEnabled(SGRKeyAlbumCountdown);
                 BOOL move = SGFlag(SGKeyAlbumDownloadMenu, NO);
+                BOOL noType = SGHidden(SGRKeyAlbumHideType), noYear = SGHidden(SGRKeyAlbumHideYear);
                 NSArray *prefs = albumCoverPrefs();
-                if (on == shown && full == fullCover && [prefs isEqual:coverPrefs] && place == notes && compact == concise && genre == prefix && timer == countdown && move == downloadMenu) return;
+                if (on == shown && full == fullCover && [prefs isEqual:coverPrefs] && place == notes && compact == concise && genre == prefix && timer == countdown && move == downloadMenu && hideType == noType && hideYear == noYear) return;
                 coverPrefs = prefs;
                 downloadMenu = move;
                 countdown = timer;
@@ -2259,6 +2262,8 @@ static void followHeaderPrefs(UIView *header) {
                 shown = on;
                 fullCover = full;
                 notes = place;
+                hideType = noType;
+                hideYear = noYear;
                 for (UIView *known in headers.allObjects) {
                     if ([known.accessibilityIdentifier isEqual:kPrereleaseHeaderID]) {
                         applyPrerelease(known);

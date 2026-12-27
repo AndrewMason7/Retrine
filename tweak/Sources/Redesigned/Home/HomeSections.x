@@ -30,8 +30,9 @@
 #import "Shared/WireGuard/SGWGABI.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Home.h"
+#import "HomeEditor.h"
+#import "HomeShortcuts.h"
 #import "Shared/Home/SGHomeFeed.h"
-
 typedef NS_ENUM(NSInteger, SGRHomeKind) {
     SGRHomeKindPending,   // the section's root is not in the cell yet: left as it is
     SGRHomeKindKeep,
@@ -65,6 +66,11 @@ typedef NS_ENUM(NSInteger, SGRHomeModelRead) {
 @property CGFloat gridHeight;
 @property (nonatomic, strong) NSIndexSet *modelSections;
 @property (nonatomic, copy) NSArray *model;
+@property (nonatomic, strong) NSMutableDictionary<NSNumber *, NSString *> *measuredIdentities;
+@property (nonatomic, copy) NSArray<NSValue *> *origFrames, *movedFrames;
+@property (nonatomic, copy) NSArray<NSNumber *> *sectionDeltas;
+@property CGFloat orderedContentBottom, customShortcutsY;
+@property BOOL orderCacheValid, hasReorder, customShortcutsEmbedded;
 @property (nonatomic, strong) NSIndexPath *banner;
 @property (nonatomic, strong) NSHashTable<UICollectionViewCell *> *refit;
 @property (nonatomic, strong) CADisplayLink *link;
@@ -174,6 +180,10 @@ static SGRHomeSectionsState *listState(UICollectionView *list, BOOL allowRefitOn
         state.receipt = receipt;
         state.known = [NSMutableIndexSet indexSet];
         state.dropped = [NSMutableIndexSet indexSet];
+        state.measuredIdentities = [NSMutableDictionary dictionary];
+        state.orderCacheValid = NO;
+        state.hasReorder = NO;
+        state.customShortcutsEmbedded = NO;
         state.banner = nil;
         state.modelRead = SGRHomeModelUnread;
         state.hasModel = NO;
@@ -261,6 +271,8 @@ id SGRHomeArtworkSlots(UICollectionView *list, NSIndexPath **banner, NSIndexPath
     return state.receipt;
 }
 
+static void syncCustomShortcutsPlacement(UICollectionView *list, SGRHomeSectionsState *state);
+
 @implementation SGRHomeSectionsState
 - (instancetype)init {
     if (!(self = [super init])) return nil;
@@ -284,6 +296,12 @@ id SGRHomeArtworkSlots(UICollectionView *list, NSIndexPath **banner, NSIndexPath
     _shelfEstimate = 0;
     [_known removeAllIndexes];
     [_dropped removeAllIndexes];
+    _orderCacheValid = NO;
+    _hasReorder = NO;
+    _customShortcutsEmbedded = NO;
+    _customShortcutsY = 0;
+    // Without a saved order the layout hooks never rebuild the order cache, so release the strip's slot here.
+    if (!SGRHomeHasCustomSectionOrder()) syncCustomShortcutsPlacement(_list, self);
     _dirty = _refitVisible = YES;
     // A newer snapshot can already be in the renderer. Reclassify only this receipt's entries.
     classifyModel(self);
@@ -462,17 +480,268 @@ static UICollectionViewCompositionalLayoutSectionProvider withoutDroppedSections
     };
 }
 
+static _Thread_local BOOL sg_orderUnmoved;
+
+static NSString *sectionIdentityForModelEntry(id entry) {
+    if (![entry isKindOfClass:NSArray.class] || ![entry count]) return nil;
+    NSString *kind = entry[0];
+    if ([kind isEqualToString:@"shortcuts"]) return SGRHomeSectionIDShortcuts;
+    if ([kind isEqualToString:@"yourDJ"]) return SGRHomeSectionIDDJ;
+    if ([kind isEqualToString:@"shelf"] || [kind isEqualToString:@"recents"]) {
+        NSArray *heading = [entry count] > 1 && [entry[1] isKindOfClass:NSArray.class] ? entry[1] : nil;
+        if (heading.count == 2) {
+            NSString *ident = SGRHomeShelfIdentityFrom(heading[0], heading[1]);
+            return ident.length ? ident : nil;
+        }
+    }
+    return nil;
+}
+
+static void syncCustomShortcutsPlacement(UICollectionView *list, SGRHomeSectionsState *state) {
+    SEL placementKey = sel_registerName("sgr_customShortcutsY");
+    NSNumber *previous = objc_getAssociatedObject(list, placementKey);
+    NSNumber *next = state.customShortcutsEmbedded ? @(state.customShortcutsY) : nil;
+    BOOL changed = (previous != next) && ![previous isEqual:next];
+    if (!changed) return;
+    objc_setAssociatedObject(list, placementKey, next, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    UIView *strip = objc_getAssociatedObject(list, sel_registerName("sgr_customShortcutsStrip"));
+    if (strip && next) {
+        strip.frame = CGRectMake(0, next.doubleValue, list.bounds.size.width, strip.bounds.size.height);
+    }
+    __weak UICollectionView *weakList = list;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UICollectionView *strongList = weakList;
+        if (strongList) [NSNotificationCenter.defaultCenter postNotificationName:@"SGRHomeCustomShortcutsPlacementChanged" object:strongList];
+    });
+}
+
+static void ensureOrderCache(UICollectionViewCompositionalLayout *layout, SGRHomeSectionsState *state) {
+    if (state.orderCacheValid) return;
+    state.orderCacheValid = YES;
+    state.hasReorder = NO;
+    state.orderedContentBottom = 0;
+    state.customShortcutsEmbedded = NO;
+    state.customShortcutsY = 0;
+    UICollectionView *list = layout.collectionView;
+    if (!list || !SGRHomeHasCustomSectionOrder()) {
+        if (list) syncCustomShortcutsPlacement(list, state);
+        return;
+    }
+    Class editorClass = NSClassFromString(@"SGRHomeEditor");
+    if (!editorClass) {
+        syncCustomShortcutsPlacement(list, state);
+        return;
+    }
+    NSArray<NSString *> *savedOrder = [(id)editorClass storedSectionOrder];
+    NSInteger count = list.numberOfSections;
+    if (!savedOrder.count || count <= 0) {
+        syncCustomShortcutsPlacement(list, state);
+        return;
+    }
+    NSMutableArray *identities = [NSMutableArray arrayWithCapacity:(NSUInteger)count];
+    for (NSInteger s = 0; s < count; s++) {
+        if ([state.dropped containsIndex:(NSUInteger)s]) {
+            [identities addObject:NSNull.null];
+            continue;
+        }
+        NSString *ident = state.measuredIdentities[@(s)];
+        if (!ident.length && (NSUInteger)s < state.model.count) {
+            ident = sectionIdentityForModelEntry(state.model[(NSUInteger)s]);
+        }
+        [identities addObject:ident.length ? ident : NSNull.null];
+    }
+    NSArray<NSNumber *> *visualOrder = [(id)editorClass orderedSectionIndicesForIdentities:identities savedOrder:savedOrder];
+    if ((NSInteger)visualOrder.count != count) {
+        syncCustomShortcutsPlacement(list, state);
+        return;
+    }
+    BOOL orderChanged = NO;
+    for (NSInteger i = 0; i < count; i++) {
+        if (visualOrder[(NSUInteger)i].integerValue != i) {
+            orderChanged = YES;
+            break;
+        }
+    }
+    Class shortcutsClass = NSClassFromString(@"SGRHomeShortcuts");
+    BOOL showCustom = shortcutsClass && [(id)shortcutsClass shouldShowStrip];
+    NSUInteger customSlot = showCustom ? [(id)editorClass customShortcutsSlotIndexForIdentities:identities savedOrder:savedOrder] : 0;
+    CGFloat customHeight = (showCustom && customSlot > 0) ? [(id)shortcutsClass stripHeightForWidth:list.bounds.size.width] : 0;
+    if (!orderChanged && customHeight <= 0) {
+        syncCustomShortcutsPlacement(list, state);
+        return;
+    }
+
+    NSMutableArray<NSValue *> *orig = [NSMutableArray arrayWithCapacity:(NSUInteger)count];
+    BOOL wasUnmoved = sg_orderUnmoved;
+    sg_orderUnmoved = YES;
+    CGFloat firstMinY = CGFLOAT_MAX;
+    CGFloat prevMaxY = CGFLOAT_MAX;
+    CGFloat gapSum = 0;
+    NSUInteger gapSamples = 0;
+    for (NSInteger s = 0; s < count; s++) {
+        if ([state.dropped containsIndex:(NSUInteger)s] || [list numberOfItemsInSection:s] < 1) {
+            [orig addObject:[NSValue valueWithCGRect:CGRectNull]];
+            continue;
+        }
+        UICollectionViewLayoutAttributes *a = [layout layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:s]];
+        if (!a || a.frame.size.height <= 0.5) {
+            [orig addObject:[NSValue valueWithCGRect:CGRectNull]];
+            continue;
+        }
+        [orig addObject:[NSValue valueWithCGRect:a.frame]];
+        if (CGRectGetMinY(a.frame) < firstMinY) firstMinY = CGRectGetMinY(a.frame);
+        if (prevMaxY < CGFLOAT_MAX) {
+            CGFloat g = CGRectGetMinY(a.frame) - prevMaxY;
+            if (g >= 0 && g <= 32) {
+                gapSum += g;
+                gapSamples++;
+            }
+        }
+        prevMaxY = CGRectGetMaxY(a.frame);
+    }
+    sg_orderUnmoved = wasUnmoved;
+
+    if (firstMinY == CGFLOAT_MAX) {
+        syncCustomShortcutsPlacement(list, state);
+        return;
+    }
+    CGFloat gap = gapSamples ? round(gapSum / gapSamples) : 0;
+    NSMutableArray<NSValue *> *moved = [NSMutableArray arrayWithCapacity:(NSUInteger)count];
+    NSMutableArray<NSNumber *> *deltas = [NSMutableArray arrayWithCapacity:(NSUInteger)count];
+    for (NSInteger i = 0; i < count; i++) {
+        [moved addObject:[NSValue valueWithCGRect:CGRectNull]];
+        [deltas addObject:@0];
+    }
+
+    CGFloat cursorY = firstMinY;
+    NSUInteger visiblePlaced = 0;
+    BOOL placedCustom = NO;
+    for (NSInteger slot = 0; slot < count; slot++) {
+        NSInteger s = visualOrder[(NSUInteger)slot].integerValue;
+        if (s < 0 || s >= count) continue;
+        CGRect f = orig[(NSUInteger)s].CGRectValue;
+        if (CGRectIsNull(f)) continue;
+        if (customHeight > 0 && !placedCustom && visiblePlaced == customSlot) {
+            state.customShortcutsEmbedded = YES;
+            state.customShortcutsY = cursorY;
+            cursorY += customHeight + gap;
+            placedCustom = YES;
+        }
+        CGFloat d = cursorY - f.origin.y;
+        deltas[(NSUInteger)s] = @(d);
+        CGRect mf = CGRectOffset(f, 0, d);
+        moved[(NSUInteger)s] = [NSValue valueWithCGRect:mf];
+        cursorY = CGRectGetMaxY(mf) + gap;
+        visiblePlaced++;
+    }
+    if (customHeight > 0 && !placedCustom) {
+        state.customShortcutsEmbedded = YES;
+        state.customShortcutsY = cursorY;
+        cursorY += customHeight;
+    }
+    state.origFrames = orig;
+    state.movedFrames = moved;
+    state.sectionDeltas = deltas;
+    state.orderedContentBottom = MAX(0, cursorY - gap);
+    state.hasReorder = YES;
+    syncCustomShortcutsPlacement(list, state);
+}
+
 %hook UICollectionViewCompositionalLayout
+- (void)prepareLayout {
+    %orig;
+    SGRHomeSectionsState *state = stateForLayout(self);
+    if (state) state.orderCacheValid = NO;
+}
+- (CGSize)collectionViewContentSize {
+    CGSize size = %orig;
+    if (!sg_orderUnmoved && SGRHomeHasCustomSectionOrder()) {
+        SGRHomeSectionsState *state = stateForLayout(self);
+        if (state) {
+            ensureOrderCache(self, state);
+            if (state.hasReorder && state.orderedContentBottom > size.height) {
+                size.height = state.orderedContentBottom;
+            }
+        }
+    }
+    return size;
+}
+- (NSArray<UICollectionViewLayoutAttributes *> *)layoutAttributesForElementsInRect:(CGRect)rect {
+    if (sg_orderUnmoved) return %orig;
+    SGRHomeSectionsState *state = stateForLayout(self);
+    if (!state || !SGRHomeHasCustomSectionOrder()) return %orig;
+    ensureOrderCache(self, state);
+    if (!state.hasReorder) return %orig;
+
+    NSMutableArray<UICollectionViewLayoutAttributes *> *result = [NSMutableArray array];
+    NSMutableSet<NSString *> *seen = [NSMutableSet set];
+    NSArray<NSValue *> *orig = state.origFrames;
+    NSArray<NSValue *> *moved = state.movedFrames;
+    NSArray<NSNumber *> *deltas = state.sectionDeltas;
+    NSUInteger count = MIN(orig.count, MIN(moved.count, deltas.count));
+
+    BOOL wasUnmoved = sg_orderUnmoved;
+    sg_orderUnmoved = YES;
+    for (NSUInteger s = 0; s < count; s++) {
+        CGRect mf = moved[s].CGRectValue;
+        if (CGRectIsNull(mf) || !CGRectIntersectsRect(mf, rect)) continue;
+        CGRect of = orig[s].CGRectValue;
+        if (CGRectIsNull(of)) continue;
+        CGFloat d = deltas[s].doubleValue;
+        NSArray<UICollectionViewLayoutAttributes *> *chunk = %orig(of);
+        for (UICollectionViewLayoutAttributes *attr in chunk) {
+            if (attr.indexPath.section != (NSInteger)s) continue;
+            NSString *token = [NSString stringWithFormat:@"%lu:%@:%ld:%ld",
+                (unsigned long)attr.representedElementCategory, attr.representedElementKind ?: @"",
+                (long)attr.indexPath.section, (long)attr.indexPath.item];
+            if ([seen containsObject:token]) continue;
+            UICollectionViewLayoutAttributes *copy = fabs(d) > 0.5 ? [attr copy] : attr;
+            if (fabs(d) > 0.5) copy.frame = CGRectOffset(copy.frame, 0, d);
+            if (CGRectIntersectsRect(copy.frame, rect)) {
+                [seen addObject:token];
+                [result addObject:copy];
+            }
+        }
+    }
+    NSArray<UICollectionViewLayoutAttributes *> *base = %orig(rect);
+    sg_orderUnmoved = wasUnmoved;
+    for (UICollectionViewLayoutAttributes *attr in base) {
+        NSInteger s = attr.indexPath.section;
+        if (s >= 0 && (NSUInteger)s < count && !CGRectIsNull(moved[(NSUInteger)s].CGRectValue)) continue;
+        NSString *token = [NSString stringWithFormat:@"%lu:%@:%ld:%ld",
+            (unsigned long)attr.representedElementCategory, attr.representedElementKind ?: @"",
+            (long)attr.indexPath.section, (long)attr.indexPath.item];
+        if ([seen containsObject:token]) continue;
+        [seen addObject:token];
+        [result addObject:attr];
+    }
+    return result;
+}
 - (UICollectionViewLayoutAttributes *)layoutAttributesForItemAtIndexPath:(NSIndexPath *)path {
     UICollectionViewLayoutAttributes *attributes = %orig;
-    if (attributes || ![stateForLayout(self).dropped containsIndex:path.section]) return attributes;
-    // UIKit can omit even a standard item when its entire group has zero extent.
-    // Diffable transitions still query it by index path, outside the visible rect.
-    UICollectionView *list = ((UICollectionViewLayout *)self).collectionView;
-    if (path.section >= list.numberOfSections || path.item >= [list numberOfItemsInSection:path.section]) return nil;
-    attributes = [UICollectionViewLayoutAttributes layoutAttributesForCellWithIndexPath:path];
-    attributes.frame = CGRectMake(0, 0, list.bounds.size.width, 0);
-    attributes.hidden = YES;
+    if (!attributes && [stateForLayout(self).dropped containsIndex:path.section]) {
+        // UIKit can omit even a standard item when its entire group has zero extent.
+        // Diffable transitions still query it by index path, outside the visible rect.
+        UICollectionView *list = ((UICollectionViewLayout *)self).collectionView;
+        if (path.section >= list.numberOfSections || path.item >= [list numberOfItemsInSection:path.section]) return nil;
+        attributes = [UICollectionViewLayoutAttributes layoutAttributesForCellWithIndexPath:path];
+        attributes.frame = CGRectMake(0, 0, list.bounds.size.width, 0);
+        attributes.hidden = YES;
+        return attributes;
+    }
+    if (!sg_orderUnmoved && attributes && SGRHomeHasCustomSectionOrder()) {
+        SGRHomeSectionsState *state = stateForLayout(self);
+        if (state) {
+            ensureOrderCache(self, state);
+            if (state.hasReorder && path.section >= 0 && (NSUInteger)path.section < state.sectionDeltas.count) {
+                CGFloat d = state.sectionDeltas[(NSUInteger)path.section].doubleValue;
+                if (fabs(d) > 0.5) {
+                    attributes = [attributes copy];
+                    attributes.frame = CGRectOffset(attributes.frame, 0, d);
+                }
+            }
+        }
+    }
     return attributes;
 }
 - (instancetype)initWithSectionProvider:(UICollectionViewCompositionalLayoutSectionProvider)provider
@@ -781,6 +1050,20 @@ static void restoreFollowingCell(UICollectionViewCell *cell) {
     } else if (kind == SGRHomeKindKeep) {
         // Cells are reused across kinds: one collapsed before holds a section to keep now.
         if (collapsed) SGRRestoreCell(cell, &kCollapsedKey);
+        if (state && root) {
+            NSString *measuredID = nil;
+            if (containsDJCard(root)) measuredID = SGRHomeSectionIDDJ;
+            else if ([root isKindOfClass:SGHomeShelfClass()]) measuredID = SGRHomeShelfIdentity(root);
+            else if ([root isKindOfClass:UICollectionView.class] && !root.accessibilityIdentifier.length) measuredID = SGRHomeSectionIDShortcuts;
+            if (measuredID.length && ![state.measuredIdentities[@(section)] isEqualToString:measuredID]) {
+                state.measuredIdentities[@(section)] = measuredID;
+                if (SGRHomeHasCustomSectionOrder()) {
+                    state.orderCacheValid = NO;
+                    state.dirty = YES;
+                    [state requestDrain];
+                }
+            }
+        }
         if (state && result.size.height > 0 && [root isKindOfClass:UICollectionView.class]) {
             if ([root isKindOfClass:SGHomeShelfClass()]) {
                 state.shelfHeights[@(section)] = @(result.size.height);

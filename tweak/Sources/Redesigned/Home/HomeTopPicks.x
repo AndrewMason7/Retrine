@@ -149,6 +149,7 @@ static NSInteger sg_blocksGridSection, sg_blocksShelfSection;
 
 static BOOL blocks(UICollectionViewLayout *layout, CGRect *grid, CGRect *shelf, CGFloat *before) {
     if (!objc_getAssociatedObject(layout, &kListKey) || layout.collectionView != sg_topList) return NO;
+    if (SGRHomeHasCustomSectionOrder()) return NO;
     if (sg_blocksKnown && sg_blocksLayout == layout) {
         *grid = sg_blocksGrid;
         *shelf = sg_blocksShelf;
