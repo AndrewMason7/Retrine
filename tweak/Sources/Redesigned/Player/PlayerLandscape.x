@@ -65,6 +65,8 @@ static const CGFloat kLinesHeadRow = 0.135, kLinesTop = 0.235, kLinesBottom = 0.
 static const CGFloat kSidesAnchor = 0.36, kLyricsButtons = 34, kVolumeInset = 7, kLineGap = 4;
 static const CGFloat kCoverShare = 0.93;   // of the column's left: the picture is no wider than this
 static const CGFloat kCardGap = 8;
+static const CGFloat kArtworkShadePadding = 12;
+static const CGFloat kArtworkShadeOpacity = 0.62;
 static const CGFloat kButton = 44, kBarTouch = 52, kVolumeHeight = 32, kHeadGap = 46, kCloseDrag = 60;
 static const CGFloat kFooterGap = 4;
 static const CGFloat kPlaySize = 38, kSkipSize = 28, kJumpSize = 26, kModeSize = 18, kFootSize = 20, kMoreSize = 20, kAddSize = 22;
@@ -270,7 +272,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     [view addSubview:_cover];
     _scrim = [[UIView alloc] initWithFrame:view.bounds];
     _scrim.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    _scrim.backgroundColor = [UIColor colorWithWhite:0 alpha:0.62];
+    _scrim.backgroundColor = [UIColor colorWithWhite:0 alpha:kArtworkShadeOpacity];
     _scrim.userInteractionEnabled = NO;
     [view addSubview:_scrim];
     [self artworkChanged];
@@ -302,6 +304,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     _clock.textColor = UIColor.whiteColor;
     _clock.adjustsFontSizeToFitWidth = YES;
     [view addSubview:_clock];
+    _close.layer.cornerRadius = _clock.layer.cornerRadius = kButton / 2;
     _hide = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(rest)];
     _hide.delegate = self;
     [self.view addGestureRecognizer:_hide];
@@ -616,7 +619,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
         CGFloat leading = (outer + inner - side) / 2;
         slot = CGRectMake(_right ? wide - leading - side : leading, (upper + lower - side) / 2, side, side);
         _cover.frame = slot;
-    } else _cover.frame = _cinema ? self.view.bounds : decorate ? slot : CGRectMake(x + picture * (1 - scale) / 2, tall * (1 - scale) / 2, picture * scale, tall * scale);
+    } else _cover.frame = _cinema ? self.view.bounds : decorate ? slot : CGRectMake(x, 0, picture, tall);
     [_cover fadeFromRight:_right enabled:!_cover.framed && !_cinema && !decorate];
     if (decorate) {
         if (!_cd) {
@@ -647,7 +650,14 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     CGFloat top = self.view.safeAreaInsets.top + kButton / 2;
     if (!_cover.framed) top = MAX(top, headMiddle);
     put(_close, start + kButton / 2, top);
-    _clock.frame = CGRectMake(start + kButton, top - kButton / 2, MAX(0, end - start - kButton), kButton);
+    // Keep the white controls legible over artwork, including a CD sleeve. Cinema already has a scrim.
+    BOOL shade = !_cover.framed && !_cinema;
+    _close.layer.backgroundColor = _clock.layer.backgroundColor = shade ? _scrim.backgroundColor.CGColor : NULL;
+    _clock.textAlignment = shade ? NSTextAlignmentCenter : NSTextAlignmentNatural;
+    CGFloat clockLeft = start + kButton + (shade ? kCardGap : 0);
+    CGFloat clockWidth = MAX(0, end - clockLeft);
+    if (shade) clockWidth = MIN(clockWidth, ceil(_clock.intrinsicContentSize.width) + 2 * kArtworkShadePadding);
+    _clock.frame = CGRectMake(clockLeft, top - kButton / 2, clockWidth, kButton);
     put(_more, right - kMoreSize / 2, headMiddle);
     put(_add, right - kMoreSize / 2 - kHeadGap, headMiddle);
     UIView *last = _add.hidden ? _more : _add;
@@ -967,7 +977,10 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
 }
 
 - (void)updateClock {
-    _clock.text = [NSDateFormatter localizedStringFromDate:NSDate.date dateStyle:NSDateFormatterNoStyle timeStyle:NSDateFormatterShortStyle];
+    NSString *time = [NSDateFormatter localizedStringFromDate:NSDate.date dateStyle:NSDateFormatterNoStyle timeStyle:NSDateFormatterShortStyle];
+    if ([_clock.text isEqual:time]) return;
+    _clock.text = time;
+    [self.view setNeedsLayout];
 }
 
 - (void)syncActivity {
