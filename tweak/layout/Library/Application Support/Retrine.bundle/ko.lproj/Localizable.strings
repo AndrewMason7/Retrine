@@ -234,6 +234,9 @@
 "settings.onboarding.tabbar.note" = "탭을 “오른쪽에 별도로”로 이동하면 별도의 막대가 생깁니다.\n모양 및 탐색 › 탭 막대 및 미니 플레이어";
 "settings.player.cards" = "플레이어 아래 카드";
 "settings.player.chat_button" = "AI 채팅 버튼";
+"settings.player.landscape.rotate" = "가로 모드 버튼";
+"settings.player.landscape.rotate.subtitle" = "가사 옵션 옆에 표시돼요. 버튼을 숨겨도 자동 회전 설정은 그대로예요.";
+"settings.player.landscape.rotate.keywords" = "확대 전체 화면 회전 가사";
 "settings.player.dislike_button" = "싫어요 버튼";
 "settings.player.like_dislike.note" = "별 버튼이 아트워크와 가사를 전환하는 동안 꺼지고 잠깁니다";
 "settings.player.model.forget" = "지정 안 함";

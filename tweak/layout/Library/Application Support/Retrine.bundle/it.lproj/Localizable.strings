@@ -4133,6 +4133,9 @@
 "settings.player.buttons.video" = "Video";
 "settings.player.cards" = "Schede sotto il lettore";
 "settings.player.chat_button" = "Pulsante Chat AI";
+"settings.player.landscape.rotate" = "Pulsante per la modalità orizzontale";
+"settings.player.landscape.rotate.subtitle" = "Accanto alle opzioni del testo. Nasconderlo non influisce sulla rotazione automatica.";
+"settings.player.landscape.rotate.keywords" = "Espandi schermo intero ruota testo";
 "settings.player.chorus.subtitle" = "Segna ogni ritornello sulla barra di avanzamento e salta al successivo quando il testo indica il ritornello.";
 "settings.player.chorus.title" = "Mostra ritornelli";
 "settings.player.connect_bottom_sheet.title" = "Connetti come foglio inferiore";

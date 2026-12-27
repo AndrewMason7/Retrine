@@ -396,6 +396,7 @@ void SGRPlayerPaintCover(UIView *stack);
 #define SGRKeyPlayerHideContext @"spotifyglass.redesign.player.hideContext"
 #define SGRKeyPlayerHideDislike @"spotifyglass.redesign.player.hideDislike"
 #define SGRKeyPlayerHideAIChat @"spotifyglass.redesign.player.hideAIChat"
+#define SGRKeyPlayerHideLyricsRotate @"spotifyglass.redesign.player.hideLyricsRotate"
 #define SGRPlayerDislikeIdentifier @"feedback_headunit_right_ban_button_accessibility_identifier"
 #define SGRPlayerContextChangedNotification @"SGRPlayerContextChanged"
 // The Music app's glyphs in the footer row (PlayerFooter.x) and the AI DJ's (DJPlayer.x): AirPlay audio for Connect and a

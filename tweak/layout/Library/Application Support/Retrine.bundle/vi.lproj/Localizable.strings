@@ -336,6 +336,9 @@
 "settings.onboarding.tabbar.note" = "Di chuyển một tab sang “Riêng biệt, ở bên phải” để tạo thanh riêng.\nGiao diện & điều hướng › Thanh tab & trình phát thu gọn";
 "settings.player.cards" = "Thẻ bên dưới trình phát";
 "settings.player.chat_button" = "Nút trò chuyện AI";
+"settings.player.landscape.rotate" = "Nút xoay ngang";
+"settings.player.landscape.rotate.subtitle" = "Bên cạnh các tùy chọn lời bài hát. Ẩn nút này không ảnh hưởng đến tính năng tự động xoay màn hình.";
+"settings.player.landscape.rotate.keywords" = "Mở rộng toàn màn hình xoay lời bài hát";
 "settings.player.dislike_button" = "Nút không thích";
 "settings.player.like_dislike.note" = "Tắt và bị khóa khi nút ngôi sao chuyển đổi ảnh bìa và lời bài hát";
 "settings.player.on_player" = "Trên trình phát";

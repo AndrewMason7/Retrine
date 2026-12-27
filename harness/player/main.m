@@ -194,6 +194,71 @@ static void driveTailLinks(void) {
 - (CGPoint)locationInView:(UIView *)view { return self.at; }
 @end
 
+@interface SGRKaraokeView (RotationCheck)
+- (BOOL)gestureOverControls:(UIGestureRecognizer *)gesture;
+- (CGFloat)bottomAboveControls:(CGFloat)bottom;
+@end
+
+static void checkLyricsRotation(UIView *host, SGModRow *row) {
+    HARNESS_CHECK(row.inverted && !row.defaultOn && !row.needsRestart && row.changed);
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    id saved = [defaults objectForKey:row.key];
+    [defaults removeObjectForKey:row.key];
+    SGPrefsChanged();
+    void (^show)(BOOL) = ^(BOOL on) {
+        SGSetEnabled(row.key, on != row.inverted);
+        row.changed(on);
+    };
+    SGRKaraokeView *(^makeView)(void) = ^{
+        SGRKaraokeView *view = [[SGRKaraokeView alloc] initWithFrame:CGRectMake(0, 0, 390, 600)];
+        view.sizePlace = SGRLyricsPlacePlayer;
+        [view addRotationAction:[UIAction actionWithHandler:^(UIAction *action) {}]];
+        return view;
+    };
+    for (NSNumber *rtl in @[@NO, @YES]) {
+        SGRKaraokeView *view = makeView();
+        view.semanticContentAttribute = rtl.boolValue ? UISemanticContentAttributeForceRightToLeft : UISemanticContentAttributeForceLeftToRight;
+        [host addSubview:view];
+        UIView *box = [view valueForKey:@"rotateBox"], *button = [view valueForKey:@"rotate"];
+        UIView *status = [view valueForKey:@"statusBox"], *empty = [view valueForKey:@"empty"];
+        ((UIView *)[view valueForKey:@"sing"]).hidden = YES;
+        ((UIView *)[view valueForKey:@"extrasBox"]).hidden = YES;
+        empty.hidden = NO;
+        [view setNeedsLayout];
+        [view layoutIfNeeded];
+        SGRHarnessTouch *touch = [SGRHarnessTouch new];
+        touch.at = CGPointMake(CGRectGetMidX(box.frame), CGRectGetMidY(box.frame));
+        void (^checkShown)(void) = ^{
+            [view layoutIfNeeded];
+            HARNESS_CHECK(!box.hidden && box.userInteractionEnabled && button.alpha == 1);
+            HARNESS_CHECK([view.accessibilityElements containsObject:box] && [view gestureOverControls:(id)touch]);
+            HARNESS_CHECK([view bottomAboveControls:600] == 530 && empty.bounds.size.height == 530);
+            HARNESS_CHECK(CGRectEqualToRect(status.frame, CGRectMake(rtl.boolValue ? 32 : 78, 530, 280, 38)));
+        };
+        checkShown();
+        show(NO);
+        SGRKaraokeView *fresh = makeView();
+        UIView *freshBox = [fresh valueForKey:@"rotateBox"];
+        HARNESS_CHECK(freshBox.hidden && !freshBox.userInteractionEnabled);
+        HARNESS_CHECK(box.hidden && !box.userInteractionEnabled && button.alpha == 0);
+        view.extrasHidden = YES;
+        view.extrasHidden = NO;
+        [view refreshGlass];
+        [view layoutIfNeeded];
+        HARNESS_CHECK(box.hidden && !box.userInteractionEnabled && button.alpha == 0 && box.subviews.count == 1);
+        HARNESS_CHECK(![view.accessibilityElements containsObject:box] && ![view gestureOverControls:(id)touch]);
+        HARNESS_CHECK([view bottomAboveControls:600] == 600 && empty.bounds.size.height == 600);
+        HARNESS_CHECK(CGRectEqualToRect(status.frame, CGRectMake(32, 530, 326, 38)));
+        show(YES);
+        HARNESS_CHECK(!freshBox.hidden && freshBox.userInteractionEnabled);
+        checkShown();
+        [view removeFromSuperview];
+    }
+    if (saved) [defaults setObject:saved forKey:row.key];
+    else [defaults removeObjectForKey:row.key];
+    SGPrefsChanged();
+}
+
 // A drag moves the bar by as much as the finger moves, seeks once at the end, and is left alone by the player's old
 // position until the player has caught up.
 static void checkScrubber(SGRPlayerScrubber *bar) {
@@ -3038,7 +3103,8 @@ static void checkPreviewFade(UIView *host, UIView *tilt, UIImageView *bitmap) {
     else if ([scenario() isEqualToString:@"cover"]) [self runCoverChecks];
     else if ([scenario() isEqualToString:@"immersive"]) [self runImmersiveChecks];
     else if ([scenario() hasPrefix:@"lyrics-wake"]) [self runLyricsWakeChecks];
-    else if ([scenario() isEqualToString:@"settings"]) [self runSettingsChecks];
+    else if ([scenario() isEqualToString:@"settings"])
+        afterState(PLAYER_GATE(SGViewForegroundActive(self.window.rootViewController.view)), ^{ [self runSettingsChecks]; });
     else if ([scenario() hasPrefix:@"cold-"]) [self runColdBackground];
     else if ([scenario() isEqual:@"background-sheet"]) [self runBackgroundSheet];
     else if ([scenario() hasPrefix:@"sheet-photo"]) [self runPhotoOrdering];
@@ -4881,6 +4947,7 @@ static void installSettingsWorkProbes(void) {
     extern NSString *const SGRKeyPlayerPullUp;
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     NSMutableArray<SGModRow *> *slots = [NSMutableArray array];
+    SGModRow *rotate = nil;
     NSMutableSet *live = [NSMutableSet set];
     NSArray *playerSections = ((SGModPage *)SGRPlayerSettingsPage(@[])).sections;
     for (SGModSection *section in [playerSections arrayByAddingObject:SGSection(nil, SGRNowPlayingBarRows(nil))]) {
@@ -4890,10 +4957,13 @@ static void installSettingsWorkProbes(void) {
                 [live addObject:row.key];
             }
             if ([row.title isEqual:@"Button 1"] || [row.title isEqual:@"Button 2"]) [slots addObject:row];
+            if ([row.key isEqual:SGRKeyPlayerHideLyricsRotate]) rotate = row;
         }
     }
     HARNESS_CHECK(live.count == 3);
     HARNESS_CHECK(slots.count == (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone ? 2 : 0));
+    HARNESS_CHECK((rotate != nil) == (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone));
+    if (rotate) checkLyricsRotation(self.window, rotate);
     for (NSUInteger slot = 0; slot < slots.count; ++slot) {
         NSString *key = slot ? SGRKeyLandscapeButton2 : SGRKeyLandscapeButton1;
         SGModRow *row = slots[slot];

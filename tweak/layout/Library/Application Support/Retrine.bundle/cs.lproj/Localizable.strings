@@ -3860,6 +3860,9 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.player.background.fluid" = "Tekuté";
 "settings.player.cards" = "Karty pod přehrávačem";
 "settings.player.chat_button" = "Tlačítko AI chatu";
+"settings.player.landscape.rotate" = "Tlačítko pro otočení na šířku";
+"settings.player.landscape.rotate.subtitle" = "Vedle možností textu skladby. Skrytí tlačítka nemá vliv na automatické otáčení.";
+"settings.player.landscape.rotate.keywords" = "Rozbalit celá obrazovka otočit text skladby";
 "settings.player.chorus.subtitle" = "Označí každý refrén na ukazateli průběhu a přeskočí na další, když text refrén pojmenuje.";
 "settings.player.chorus.title" = "Zobrazit refrény";
 "settings.player.cover.rounded" = "Zaoblený";

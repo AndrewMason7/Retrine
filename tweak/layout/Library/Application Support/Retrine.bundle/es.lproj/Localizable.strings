@@ -361,6 +361,9 @@
 "settings.onboarding.tabbar.note" = "Mueve una pestaña a “Aparte, a la derecha” para darle una barra separada.\nAspecto y navegación › Barra de pestañas y minirreproductor";
 "settings.player.cards" = "Tarjetas debajo del reproductor";
 "settings.player.chat_button" = "Botón de chat IA";
+"settings.player.landscape.rotate" = "Botón de modo horizontal";
+"settings.player.landscape.rotate.subtitle" = "Junto a las opciones de la letra. Ocultarlo no afecta al giro automático.";
+"settings.player.landscape.rotate.keywords" = "Ampliar pantalla completa girar letra";
 "settings.player.dislike_button" = "Botón de no me gusta";
 "settings.player.like_dislike.note" = "Desactivado y bloqueado mientras el botón de estrella alterna carátula y letra";
 "settings.player.on_player" = "En el reproductor";

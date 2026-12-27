@@ -361,6 +361,9 @@
 "settings.onboarding.tabbar.note" = "Переместите вкладку в «Отдельно, справа», чтобы выделить ей отдельную панель.\nВнешний вид и навигация › Панель вкладок и мини-плеер";
 "settings.player.cards" = "Карточки под плеером";
 "settings.player.chat_button" = "Кнопка ИИ-чата";
+"settings.player.landscape.rotate" = "Кнопка перехода в альбомный режим";
+"settings.player.landscape.rotate.subtitle" = "Рядом с настройками текста песни. Если скрыть кнопку, автоповорот экрана не изменится.";
+"settings.player.landscape.rotate.keywords" = "Развернуть на весь экран повернуть текст песни";
 "settings.player.dislike_button" = "Кнопка «Не нравится»";
 "settings.player.like_dislike.note" = "Выключено и заблокировано, пока кнопка звезды переключает обложку и текст";
 "settings.player.on_player" = "На плеере";

@@ -1471,8 +1471,15 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
                        SGL(@"settings.player.elements.timestamp.keywords", @"Time while scrolling"))
         ])]];
     if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone) {
+        SGModRow *rotate = SGShownRow(SGL(@"settings.player.landscape.rotate", @"Landscape button"),
+            SGL(@"settings.player.landscape.rotate.subtitle", @"Next to the lyrics options. Hiding it won’t change automatic rotation."),
+            SGRKeyPlayerHideLyricsRotate);
+        SGSearchKeywords(rotate, SGL(@"settings.player.landscape.rotate.keywords", @"Expand full screen rotate lyrics"));
+        rotate.changed = ^(BOOL on) {
+            [NSNotificationCenter.defaultCenter postNotificationName:SGRKeyPlayerHideLyricsRotate object:nil];
+        };
         [sections addObject:SGSection(SGL(@"settings.player.landscape.title", @"Landscape player"), @[
-            landscape,
+            landscape, rotate,
             SGChoiceRow(SGL(@"settings.player.landscape.button1", @"Button 1"), nil, SGRKeyLandscapeButton1,
                 SGRLandscapeActionNames(), SGRLandscapeNone),
             SGChoiceRow(SGL(@"settings.player.landscape.button2", @"Button 2"), nil, SGRKeyLandscapeButton2,

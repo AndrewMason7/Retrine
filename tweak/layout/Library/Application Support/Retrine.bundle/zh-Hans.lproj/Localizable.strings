@@ -361,6 +361,9 @@
 "settings.onboarding.tabbar.note" = "将标签移至“单独置于右侧”即可为其提供独立栏。\n外观与导航 › 标签栏与迷你播放器";
 "settings.player.cards" = "播放器下方的卡片";
 "settings.player.chat_button" = "AI 聊天按钮";
+"settings.player.landscape.rotate" = "横屏按钮";
+"settings.player.landscape.rotate.subtitle" = "位于歌词选项旁。隐藏此按钮不会影响自动旋转。";
+"settings.player.landscape.rotate.keywords" = "展开 全屏 旋转 歌词";
 "settings.player.dislike_button" = "不喜欢按钮";
 "settings.player.like_dislike.note" = "当星标按钮切换封面与歌词时关闭并锁定";
 "settings.player.on_player" = "播放器界面";

@@ -3817,6 +3817,9 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.player.background.fluid" = "Плинний";
 "settings.player.cards" = "Картки під плеєром";
 "settings.player.chat_button" = "Кнопка ШІ-чату";
+"settings.player.landscape.rotate" = "Кнопка переходу в альбомний режим";
+"settings.player.landscape.rotate.subtitle" = "Поруч із параметрами тексту пісні. Приховування кнопки не впливає на автоматичне обертання екрана.";
+"settings.player.landscape.rotate.keywords" = "Розгорнути на весь екран повернути текст пісні";
 "settings.player.chorus.subtitle" = "Позначає кожен приспів на смужці прогресу й переходить до наступного, коли в тексті вказано приспів.";
 "settings.player.chorus.title" = "Показувати приспіви";
 "settings.player.cover.rounded" = "Заокруглена";
