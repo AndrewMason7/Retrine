@@ -1570,9 +1570,9 @@ static UIColor *artistsInk(void) {
     [sg_barTexts addObject:self];
     self.userInteractionEnabled = NO;
     self.accessibilityElementsHidden = YES;
-    _title = [SGMarqueeLabel new];
+    _title = [SGMarqueeLabel playerLabel];
     _title.textColor = SGRLookNow().barInk ?: SGRBarTextInk(NO);
-    _artists = [SGMarqueeLabel new];
+    _artists = [SGMarqueeLabel playerLabel];
     _artists.textColor = artistsInk();
     [self addSubview:_title];
     [self addSubview:_artists];

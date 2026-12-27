@@ -152,6 +152,7 @@ UIColor *SGRInkFor(UIView *view, CGFloat alpha, CGFloat lightAlpha, BOOL *plusL)
     return [UIColor.whiteColor colorWithAlphaComponent:alpha];
 }
 BOOL SGFlag(NSString *key, BOOL fallback) {
+    if ([key isEqual:SGKeyPlayerMarqueeLoop]) return [NSUserDefaults.standardUserDefaults boolForKey:key];
     if ([key hasPrefix:SGRKeyPlayerLandscape]) return [NSUserDefaults.standardUserDefaults boolForKey:key];
     if ([key isEqual:SGRKeyPlayerCoverCD]) return [[NSUserDefaults.standardUserDefaults objectForKey:key] ?: @YES boolValue];
     if ([key isEqual:SGKeyLyricsSimplifyTitles]) return simplify;

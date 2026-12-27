@@ -4326,6 +4326,9 @@
 "settings.player.remember_speed.subtitle" = "Ripristina gli ultimi valori dei cursori alla riapertura di Spotify.";
 "settings.player.remember_speed.title" = "Ricorda velocità e tonalità";
 "settings.player.rolling_digits.subtitle" = "Le cifre che cambiano sotto la barra di avanzamento scorrono in posizione.";
+"settings.player.marquee.title" = "Scorrimento di titolo e artista";
+"settings.player.marquee.bounce" = "Avanti e indietro";
+"settings.player.marquee.loop" = "Ciclo continuo";
 "settings.player.rolling_digits.title" = "Cifre del tempo scorrevoli";
 "settings.player.sheet_style.title" = "Lettore stile foglio";
 "settings.player.shrink_on_pause.title" = "Riduci copertina in pausa";

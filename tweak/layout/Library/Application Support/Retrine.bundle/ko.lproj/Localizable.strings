@@ -3751,6 +3751,9 @@ Premium, 광고 및 개인정보 페이지에서 포팅된 기능: 광고 숨기
 "settings.player.queue_flip.title" = "대기열 뒤집기 전환 효과";
 "settings.player.redesigned_header.title" = "재설계 헤더";
 "settings.player.rolling_digits.subtitle" = "진행 막대 아래에서 바뀌는 숫자가 롤링 효과로 제자리에 표시됩니다.";
+"settings.player.marquee.title" = "곡 제목과 아티스트 스크롤";
+"settings.player.marquee.bounce" = "좌우 왕복";
+"settings.player.marquee.loop" = "한 방향 반복";
 "settings.player.rolling_digits.title" = "롤링 시간 숫자";
 "settings.player.sheet_style.title" = "시트 스타일 플레이어";
 "settings.player.shrink_on_pause.title" = "일시 정지 시 커버 축소";

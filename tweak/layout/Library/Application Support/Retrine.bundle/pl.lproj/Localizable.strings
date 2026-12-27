@@ -3952,6 +3952,9 @@ Przeniesione z niego na stronę Premium, reklamy i prywatność: Ukryj reklamy (
 "settings.player.remember_speed.subtitle" = "Przywróć ostatnie wartości suwaków po ponownym otwarciu Spotify.";
 "settings.player.remember_speed.title" = "Pamiętaj prędkość i wysokość dźwięku";
 "settings.player.rolling_digits.subtitle" = "Cyfry zmieniające się pod paskiem postępu przewijają się na swoje miejsce.";
+"settings.player.marquee.title" = "Przewijanie tytułu i wykonawcy";
+"settings.player.marquee.bounce" = "Tam i z powrotem";
+"settings.player.marquee.loop" = "Ciągła pętla";
 "settings.player.rolling_digits.title" = "Przewijane cyfry czasu";
 "settings.player.sheet_style.title" = "Odtwarzacz w stylu panelu";
 "settings.player.shrink_on_pause.title" = "Zmniejsz okładkę podczas pauzy";

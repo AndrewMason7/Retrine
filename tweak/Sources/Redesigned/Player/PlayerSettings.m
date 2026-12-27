@@ -293,9 +293,9 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
     [_canvas addSubview:_chip];
 
     // The words glide as the player's own do.
-    _title = [SGMarqueeLabel new];
+    _title = [SGMarqueeLabel playerLabel];
     _title.textColor = SGRPrimary();
-    _artist = [SGMarqueeLabel new];
+    _artist = [SGMarqueeLabel playerLabel];
     _artist.textColor = SGRSecondary();
     _more = glyphView(@"ellipsis", kMoreGlyph, UIImageSymbolWeightSemibold);
     _star = glyphView(@"star", kMoreGlyph, UIImageSymbolWeightSemibold);
@@ -1422,6 +1422,16 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
     choruses.changed = ^(BOOL on) { SGRChorusRead(); };
 
     queueStyle.needsRestart = YES;
+    NSArray *scrollStyles = @[SGL(@"settings.player.marquee.bounce", @"Bounce"),
+                              SGL(@"settings.player.marquee.loop", @"Continuous loop")];
+    SGModRow *marquee = SGMenuRow(SGL(@"settings.player.marquee.title", @"Title and artist scrolling"), scrollStyles,
+        ^NSString *{ return scrollStyles[SGPlayerMarqueeLoops()]; }, ^(NSInteger index) {
+            SGSetEnabled(SGKeyPlayerMarqueeLoop, index == 1);
+            [NSNotificationCenter.defaultCenter postNotificationName:SGPlayerMarqueeDidChange object:nil];
+        });
+    SGSearchIdentified(marquee, SGKeyPlayerMarqueeLoop);
+    SGSearchKeywords(marquee, @"marquee");
+    marquee.appliesAtOnce = YES;
     SGModRow *controlsBlur = SGOptionRow(SGL(@"settings.player.controls_blur", @"Blur behind controls"), nil, SGRKeyPlayerControlsBlur);
     controlsBlur.changed = ^(BOOL on) {
         SGRPlayerRefreshControlsBlur();
@@ -1447,7 +1457,7 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
                                       size, progressLine, choruses, shrink,
                                       SGSwitchRow(SGL(@"settings.player.skip_animation.title", @"Animate song changes"),
                                                   SGL(@"settings.player.skip_animation.subtitle", @"The title follows your finger when you swipe the cover."), SGRKeyPlayerTrackDepth),
-                                      coverCD, SGSimplifyTitlesRow(),
+                                      coverCD, SGSimplifyTitlesRow(), marquee,
                                       SGWithNew(SGNeedsRestart(SGSwitchRow(SGL(@"settings.player.rolling_digits.title", @"Rolling time digits"),
                                                   SGL(@"settings.player.rolling_digits.subtitle", @"The digits that change under the progress bar roll into place."),
                                                   SGRKeyPlayerRollingDigits)), @"playerRollingDigits"),

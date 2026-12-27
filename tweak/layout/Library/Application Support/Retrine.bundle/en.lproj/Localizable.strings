@@ -4282,6 +4282,9 @@
 "settings.player.lyrics_line.choice.translation" = "Translation";
 "settings.player.lyrics_line.subtitle" = "A line without a translation shows the original";
 "settings.player.lyrics_line.title" = "Lyrics line";
+"settings.player.marquee.bounce" = "Bounce";
+"settings.player.marquee.loop" = "Continuous loop";
+"settings.player.marquee.title" = "Title and artist scrolling";
 "settings.player.mini_player.header" = "Mini player";
 "settings.player.model.forget" = "Don't Specify";
 "settings.player.model.title" = "Model of %@";

@@ -4113,6 +4113,9 @@
 "settings.player.remember_speed.subtitle" = "Spotify 再次打开时恢复上次的滑块值。";
 "settings.player.remember_speed.title" = "记住速度与音高";
 "settings.player.rolling_digits.subtitle" = "进度条下方变化的数字会滚动切换。";
+"settings.player.marquee.title" = "歌名和艺人名滚动方式";
+"settings.player.marquee.bounce" = "往返滚动";
+"settings.player.marquee.loop" = "循环滚动";
 "settings.player.rolling_digits.title" = "滚动时间数字";
 "settings.player.sheet_style.title" = "面板样式播放器";
 "settings.player.shrink_on_pause.title" = "暂停时缩小封面";

@@ -4117,6 +4117,9 @@
 "settings.player.remember_speed.subtitle" = "Восстанавливать последние значения ползунков при повторном открытии Spotify.";
 "settings.player.remember_speed.title" = "Запоминать скорость и тон";
 "settings.player.rolling_digits.subtitle" = "Цифры времени под шкалой прогресса плавно прокручиваются при смене.";
+"settings.player.marquee.title" = "Прокрутка названия и исполнителя";
+"settings.player.marquee.bounce" = "Туда и обратно";
+"settings.player.marquee.loop" = "По кругу";
 "settings.player.rolling_digits.title" = "Прокручивающиеся цифры времени";
 "settings.player.sheet_style.title" = "Плеер в виде листа";
 "settings.player.shrink_on_pause.title" = "Уменьшать обложку на паузе";

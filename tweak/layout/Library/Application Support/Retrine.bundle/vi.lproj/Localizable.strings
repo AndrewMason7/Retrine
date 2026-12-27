@@ -4035,6 +4035,9 @@
 "settings.player.remember_speed.subtitle" = "Khôi phục giá trị thanh trượt gần nhất khi mở lại Spotify.";
 "settings.player.remember_speed.title" = "Nhớ Tốc độ & Cao độ";
 "settings.player.rolling_digits.subtitle" = "Các chữ số thay đổi bên dưới thanh tiến trình cuộn vào vị trí.";
+"settings.player.marquee.title" = "Cuộn tên bài hát và nghệ sĩ";
+"settings.player.marquee.bounce" = "Qua lại";
+"settings.player.marquee.loop" = "Lặp liên tục";
 "settings.player.rolling_digits.title" = "Chữ số thời gian cuộn";
 "settings.player.sheet_style.title" = "Trình phát kiểu bảng";
 "settings.player.shrink_on_pause.title" = "Thu nhỏ ảnh bìa khi tạm dừng";

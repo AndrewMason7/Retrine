@@ -104,6 +104,7 @@ extern BOOL HarnessLyricsMoving(void);
 #import "Core/SGViewTree.h"
 #import "Redesigned/Kit/SGRFluid.h"
 #import "Settings/SGModPage.h"
+#import "Settings/SGMarquee.h"
 #import "Redesigned/Lyrics/LyricsLook.h"
 #import "Redesigned/Lyrics/LyricsText.h"
 #import "Shared/Player/PlayerSettings.h"
@@ -4973,7 +4974,9 @@ static void installSettingsWorkProbes(void) {
     NSMutableArray<SGModRow *> *slots = [NSMutableArray array];
     SGModRow *rotate = nil, *inset = nil;
     NSMutableSet *live = [NSMutableSet set];
-    NSArray *playerSections = ((SGModPage *)SGRPlayerSettingsPage(@[])).sections;
+    SGModPage *playerPage = (id)SGRPlayerSettingsPage(@[]);
+    NSArray *playerSections = playerPage.sections;
+    SGModRow *marquee = nil;
     for (SGModSection *section in [playerSections arrayByAddingObject:SGSection(nil, SGRNowPlayingBarRows(nil))]) {
         for (SGModRow *row in section.rows) {
             if ([row.key isEqual:SGRKeyPlayerTrackDepth] || [row.key isEqual:SGRKeyBarTrackDepth] || [row.key isEqual:SGRKeyPlayerPullUp]) {
@@ -4983,9 +4986,21 @@ static void installSettingsWorkProbes(void) {
             if ([row.title isEqual:@"Button 1"] || [row.title isEqual:@"Button 2"]) [slots addObject:row];
             if ([row.key isEqual:SGRKeyPlayerHideLyricsRotate]) rotate = row;
             if ([row.key isEqual:SGRKeyLandscapeInset]) inset = row;
+            if ([row.title isEqual:@"Title and artist scrolling"]) marquee = row;
         }
     }
     HARNESS_CHECK(live.count == 3);
+    UIView *preview = [playerPage valueForKey:@"preview"];
+    SGMarqueeLabel *previewTitle = [preview valueForKey:@"title"], *previewArtist = [preview valueForKey:@"artist"];
+    HARNESS_CHECK(marquee.chosen && marquee.appliesAtOnce && [marquee.searchKeywords containsString:@"marquee"] &&
+                  [marquee.value() isEqual:@"Bounce"] && previewTitle.bounces && previewArtist.bounces);
+    marquee.chosen(1);
+    HARNESS_CHECK([defaults boolForKey:SGKeyPlayerMarqueeLoop] && [marquee.value() isEqual:@"Continuous loop"] &&
+                  !previewTitle.bounces && !previewArtist.bounces);
+    marquee.chosen(0);
+    HARNESS_CHECK(![defaults boolForKey:SGKeyPlayerMarqueeLoop] && previewTitle.bounces && previewArtist.bounces);
+    [defaults removeObjectForKey:SGKeyPlayerMarqueeLoop];
+    SGPrefsChanged();
     HARNESS_CHECK(slots.count == (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone ? 2 : 0));
     HARNESS_CHECK((rotate != nil) == (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone));
     if (rotate) checkLyricsRotation(self.window, rotate);

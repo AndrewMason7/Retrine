@@ -4073,6 +4073,9 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.player.remember_speed.subtitle" = "Při dalším otevření Spotify obnoví poslední hodnoty posuvníků.";
 "settings.player.remember_speed.title" = "Pamatovat rychlost a výšku tónu";
 "settings.player.rolling_digits.subtitle" = "Měnící se číslice pod ukazatelem průběhu se plynule přetočí.";
+"settings.player.marquee.title" = "Posouvání názvu a interpreta";
+"settings.player.marquee.bounce" = "Tam a zpět";
+"settings.player.marquee.loop" = "Plynulá smyčka";
 "settings.player.rolling_digits.title" = "Přetáčení číslic času";
 "settings.player.sheet_style.title" = "Přehrávač jako okno";
 "settings.player.shrink_on_pause.title" = "Zmenšit obal při pozastavení";

@@ -4030,6 +4030,9 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.player.remember_speed.subtitle" = "Відновлювати останні значення повзунків, коли Spotify відкриється знову.";
 "settings.player.remember_speed.title" = "Запам'ятовувати швидкість і висоту тону";
 "settings.player.rolling_digits.subtitle" = "Цифри, що змінюються під смугою прогресу, прокручуються на місце.";
+"settings.player.marquee.title" = "Прокручування назви й виконавця";
+"settings.player.marquee.bounce" = "Туди й назад";
+"settings.player.marquee.loop" = "По колу";
 "settings.player.rolling_digits.title" = "Прокручування цифр часу";
 "settings.player.sheet_style.title" = "Плеєр у стилі панелі";
 "settings.player.shrink_on_pause.title" = "Зменшувати обкладинку під час паузи";

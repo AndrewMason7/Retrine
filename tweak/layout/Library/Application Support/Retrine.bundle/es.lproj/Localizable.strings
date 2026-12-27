@@ -4113,6 +4113,9 @@ Portado de él, en la página Premium, anuncios y privacidad: Ocultar anuncios (
 "settings.player.remember_speed.subtitle" = "Restaura tus últimos valores de los deslizadores al volver a abrir Spotify.";
 "settings.player.remember_speed.title" = "Recordar velocidad y tono";
 "settings.player.rolling_digits.subtitle" = "Los dígitos que cambian bajo la barra de progreso ruedan a su posición.";
+"settings.player.marquee.title" = "Desplazamiento del título y del artista";
+"settings.player.marquee.bounce" = "Ida y vuelta";
+"settings.player.marquee.loop" = "Bucle continuo";
 "settings.player.rolling_digits.title" = "Dígitos de tiempo rodantes";
 "settings.player.sheet_style.title" = "Reproductor estilo hoja";
 "settings.player.shrink_on_pause.title" = "Reducir la portada al pausar";
