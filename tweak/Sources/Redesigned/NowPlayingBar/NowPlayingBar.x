@@ -1313,7 +1313,10 @@ static char kTextKey;
 static const CGFloat kRowLinesGap = 1, kRowLinesMargin = 6;
 
 @interface SGRBarText : UIView
+@property (nonatomic, copy) NSString *ownerURI;
+@property (nonatomic) BOOL requiresOwner;
 @property (nonatomic, readonly) SGMarqueeLabel *title, *artists;
+@property (nonatomic) CGRect pageFrame;
 @property (nonatomic, copy) NSString *titleFamily, *artistsFamily;
 @property (nonatomic) BOOL inRow;
 // The Player page's Artist under the title when minimized (SGRKeyBarInlineArtist), as placeText read it.
@@ -1661,8 +1664,9 @@ static UIFont *barFont(UIFontTextStyle style, UIFontWeight weight, NSString *fam
     // are parted by a point.
     CGFloat overlap = _inRow ? -kRowLinesGap : 2;
     CGFloat top = round((size.height - titleHeight - (two ? artistsHeight - overlap : 0)) / 2);
-    _title.frame = CGRectMake(0, top, size.width, titleHeight);
-    _artists.frame = CGRectMake(0, top + titleHeight - overlap, size.width, artistsHeight);
+    CGRect line = CGRectIsEmpty(_pageFrame) ? self.bounds : _pageFrame;
+    _title.frame = CGRectMake(line.origin.x, top, line.size.width, titleHeight);
+    _artists.frame = CGRectMake(line.origin.x, top + titleHeight - overlap, line.size.width, artistsHeight);
     _artists.alpha = two ? 1 : 0;
     [self updateScrolling];
 }
@@ -1834,6 +1838,41 @@ static void layoutBarText(SGRBarText *text, CGRect frame) {
     [text layoutIfNeeded];
 }
 
+@interface SGStoredField : NSObject
++ (NSString *)stringField:(NSString *)name on:(id)value;
+@end
+
+static BOOL matchesCredits(NSString *artists, NSString *primary) {
+    return primary.length && ([artists isEqual:primary] ||
+        [artists hasPrefix:[primary stringByAppendingString:@", "]] ||
+        [artists hasPrefix:[primary stringByAppendingString:@" & "]]);
+}
+
+static NSString *pageOwner(UIView *page, NSString *line, NSString *shown, BOOL *requiresOwner) {
+    if (![page isKindOfClass:UICollectionViewCell.class]) return nil;
+    UIView *parent = page.superview;
+    while (parent && ![parent isKindOfClass:UICollectionView.class]) parent = parent.superview;
+    UICollectionView *pager = (id)parent;
+    id source = pager.dataSource;
+    if (![source respondsToSelector:@selector(itemIdentifierForIndexPath:)]) return nil;
+    *requiresOwner = YES;
+    if (!line.length) return nil;
+    NSIndexPath *path = [pager indexPathForCell:(id)page];
+    id item = path ? [source itemIdentifierForIndexPath:path] : nil;
+    if (!item) return nil;
+    NSString *title = [SGStoredField stringField:@"title" on:item];
+    if (!title.length || (![line isEqual:title] && ![line hasPrefix:[title stringByAppendingString:kBullet]])) return nil;
+    // Compare both native lines before translation, lead-only formatting or hiding artists.
+    NSString *artists = line.length > title.length ? [line substringFromIndex:title.length + kBullet.length] : shown;
+    NSString *subtitle = [SGStoredField stringField:@"subtitle" on:item];
+    if (!subtitle || (subtitle.length ? !matchesCredits(artists, subtitle) : artists.length != 0)) return nil;
+    NSString *identifier = [SGStoredField stringField:@"id" on:item];
+    for (NSString *prefix in @[@"current:", @"next:", @"previous:"])
+        if ([identifier hasPrefix:prefix] && identifier.length > prefix.length)
+            return [identifier substringFromIndex:prefix.length];
+    return nil;
+}
+
 static void placeText(UIView *page) {
     ensureBarActivityObserver();
     BOOL active = barIsActiveForView(page);
@@ -1849,11 +1888,15 @@ static void placeText(UIView *page) {
     UIView *unit = SGFirstView(page, ^BOOL(UIView *v) {
         return isBarInfoUnit(v);
     });
-    if (!unit) return;
+    if (!unit) {
+        text.ownerURI = nil;
+        return;
+    }
     // The overlay slides with the unit but centers on the page. A device-line
     // change can move the unit even while metadata updates are suspended.
     CGRect frame = CGRectMake(0, -SGFrameIn(unit, page).origin.y, unit.bounds.size.width, page.bounds.size.height);
     if (!foreground && text.superview == unit && text.title.text.length) {
+        text.ownerURI = nil;
         [UIView performWithoutAnimation:^{ layoutBarText(text, frame); }];
         return;
     }
@@ -1925,11 +1968,16 @@ static void placeText(UIView *page) {
     }
     BOOL inRow = sg_inline != nil;
     BOOL moving = text.superview == unit && text.inRow != inRow;
+    BOOL requiresOwner = NO;
+    NSString *owner = pageOwner(page, line, shown, &requiresOwner);
     [UIView performWithoutAnimation:^{
         if (text.superview != unit) [unit addSubview:text];
         else if (unit.subviews.lastObject != text) [unit bringSubviewToFront:text];
         BOOL inlineArtist = SGHidden(SGRKeyBarInlineArtist);
-        if (![text.title.text isEqual:title] || ![text.artists.text isEqual:artists ?: @""] ||
+        BOOL rebound = text.requiresOwner != requiresOwner || (text.ownerURI != owner && ![text.ownerURI isEqual:owner]);
+        text.requiresOwner = requiresOwner;
+        text.ownerURI = owner;
+        if (rebound || ![text.title.text isEqual:title] || ![text.artists.text isEqual:artists ?: @""] ||
             text.inRow != inRow || text.artistInRow != inlineArtist) {
             text.title.text = title;
             text.artists.text = artists ?: @"";
@@ -1951,16 +1999,6 @@ static SGRBarText *textAtPage(UIScrollView *pager, CGFloat pageX) {
     });
 }
 
-BOOL SGRBarShowsPreview(UIScrollView *pager, UIView *preview) {
-    SGRBarText *source = textAtPage(pager, pager.contentOffset.x), *wanted = (id)preview;
-    return [source.title.text isEqual:wanted.title.text] && [source.artists.text isEqual:wanted.artists.text];
-}
-
-SGRBarLabels SGRBarRenderedLabels(UIScrollView *pager) {
-    SGRBarText *source = textAtPage(pager, pager.contentOffset.x);
-    return (SGRBarLabels){source.title.text, source.artists.text ?: @""};
-}
-
 static UIView *barTextCopy(SGRBarText *source, NSString *title, NSString *artists) {
     SGRBarText *text = [SGRBarText new];
     text.titleFamily = source.titleFamily;
@@ -1973,8 +2011,17 @@ static UIView *barTextCopy(SGRBarText *source, NSString *title, NSString *artist
     return text;
 }
 
+CGRect SGRBarTextFrame(UIScrollView *pager, CGFloat pageX) {
+    SGRBarText *source = textAtPage(pager, pageX);
+    if (!source) return (CGRect){CGPointZero, pager.bounds.size};
+    return CGRectOffset([source convertRect:source.bounds toView:pager], -pageX, 0);
+}
+
 UIView *SGRBarLeavingText(UIScrollView *pager, SGRBarLabels labels) {
-    return barTextCopy(textAtPage(pager, pager.contentOffset.x), labels.title, labels.artists);
+    CGFloat x = pager.contentOffset.x;
+    SGRBarText *text = (id)barTextCopy(textAtPage(pager, x), labels.title, labels.artists);
+    text.pageFrame = SGRBarTextFrame(pager, x);
+    return text;
 }
 
 SGRBarLabels SGRBarTrackLabels(SPTPlayerTrack *track) {
@@ -1987,15 +2034,38 @@ SGRBarLabels SGRBarTrackLabels(SPTPlayerTrack *track) {
     return (SGRBarLabels){title, artists ?: @""};
 }
 
+static BOOL showsTrack(SGRBarText *source, SPTPlayerTrack *track, BOOL allowMissingCredits) {
+    if (!source.title.text.length) return NO;
+    if (source.requiresOwner) return [source.ownerURI isEqual:SGURIString(track.URI)];
+    SGRBarLabels expected = SGRBarTrackLabels(track);
+    if (![source.title.text isEqual:expected.title]) return NO;
+    NSString *artists = source.artists.text;
+    if ([artists isEqual:expected.artists] || (allowMissingCredits && !artists.length)) return YES;
+    return SGInt(SGRKeyBarArtists, SGRBarArtistsAll) == SGRBarArtistsAll && matchesCredits(artists, track.artistName);
+}
+
+SGRBarLabels SGRBarRenderedLabels(UIScrollView *pager, SPTPlayerTrack *track) {
+    SGRBarText *source = textAtPage(pager, pager.contentOffset.x);
+    if (!showsTrack(source, track, YES)) return (SGRBarLabels){0};
+    return (SGRBarLabels){source.title.text, source.artists.text ?: @""};
+}
+
 UIView *SGRBarPreviewText(SPTPlayerTrack *track, UIScrollView *pager, CGFloat pageX) {
-    SGRBarLabels labels = SGRBarTrackLabels(track);
-    if (!labels.title.length) return nil;
     SGRBarText *source = textAtPage(pager, pageX);
-    NSString *artist = track.artistName;
-    if (SGInt(SGRKeyBarArtists, SGRBarArtistsAll) == SGRBarArtistsAll && [source.title.text isEqual:labels.title] &&
-        artist.length && [source.artists.text hasPrefix:[artist stringByAppendingString:@", "]])
-        labels.artists = source.artists.text;
-    return barTextCopy(source, labels.title, labels.artists);
+    if (showsTrack(source, track, NO)) return barTextCopy(source, source.title.text, source.artists.text);
+    SGRBarLabels labels = SGRBarTrackLabels(track);
+    return labels.title.length ? barTextCopy(source, labels.title, labels.artists) : nil;
+}
+
+BOOL SGRBarSyncPreview(UIView *preview, UIScrollView *pager, CGFloat pageX, SPTPlayerTrack *track) {
+    SGRBarText *source = textAtPage(pager, pageX), *copy = (id)preview;
+    if (!showsTrack(source, track, NO)) return NO;
+    if (![source.title.text isEqual:copy.title.text] || ![source.artists.text isEqual:copy.artists.text]) {
+        copy.title.text = source.title.text;
+        copy.artists.text = source.artists.text;
+        [copy setNeedsLayout];
+    }
+    return YES;
 }
 
 // In the minimized tab bar's row (TabBar.x): the bar narrowed to the slot by its edges, so Spotify's content

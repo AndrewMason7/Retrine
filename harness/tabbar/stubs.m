@@ -141,6 +141,11 @@ id SGPlayerInstance(void) { return nil; }
 @end
 void SGRProgressVisibilityChanged(void) {}
 NSString *SGURIString(id uri) { return [uri description]; }
+@interface SGStoredField : NSObject
+@end
+@implementation SGStoredField
++ (NSString *)stringField:(NSString *)name on:(id)value { return nil; }
+@end
 // The player the card's next button skips on (NowPlayingBar.x): none here, so a tap on it does nothing.
 id SGPlayer(void) { return nil; }
 // Shared/Player/PlayerState.x's observers and repeat, which NowPlayingBar.x reaches for: no player here, so nothing
