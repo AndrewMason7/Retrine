@@ -1400,6 +1400,9 @@ static BOOL noIcons(UIMenuElement *item) {
 
 - (void)runSongs:(dispatch_block_t)finish {
     SGSetEnabled(SGKeySongMenuAlbum, is(@"songs"));
+    if (is(@"songs")) [NSUserDefaults.standardUserDefaults setObject:
+        @{@"main":@[SGMenuTrackColors, @"spotify.id:1", @"spotify"], @"more":@[], @"hidden":@[@"spotify.id:9"]}
+        forKey:SGKeyTrackMenuLayout];
     NSMutableArray<UIButton *> *buttons = [NSMutableArray array];
     for (NSInteger i = 0; i < 3; i++) {
         UIView *row = i == 0 ? [_TtCE16Encore_LayoutKitO16EncoreFoundation6Encore7ListRow new] : [UIView new];
@@ -1484,9 +1487,21 @@ static BOOL noIcons(UIMenuElement *item) {
             });
             return;
         }
+        HarnessWhen(@"album artist request with an existing header", ^BOOL { return giveSong != nil; }, ^{
+            check(!openMenu(), @"playlist waits for the final album artist before opening");
+            giveSong();
+            giveSong = nil;
+        });
         HarnessWhen(@"Spotify's live song rows", ^BOOL { return menuShows(@"Go to album"); }, ^{
-            check(lit(one) && !self.sheetShown && menuShowsAll(@[@"A, B • Playlist", @"Song text colors"]),
-                  @"first playlist menu already has joint credits and track colors");
+            void (^checkOrder)(void) = ^{
+                NSMutableArray *titles = [NSMutableArray array];
+                for (UIMenuElement *child in visibleMenu((UIButton *)sg_groupOpened).children) flatten(child, titles);
+                check([titles.firstObject isEqual:@"Song text colors"] && [titles indexOfObject:@"Go to album"] == 1 &&
+                      ![titles containsObject:@"Share"], @"the first track menu applies the configured order and hidden item");
+            };
+            checkOrder();
+            check(lit(one) && !self.sheetShown && menuShowsAll(@[@"A • Playlist", @"Song text colors"]),
+                  @"first playlist menu already has final album credits and track colors");
             CFTimeInterval shown = CACurrentMediaTime();
             HarnessWhen(@"playlist opening double-tap interval elapsed", ^BOOL { return CACurrentMediaTime() - shown > 0.5; }, ^{
                 pick(@"Song text colors");
@@ -1506,7 +1521,8 @@ static BOOL noIcons(UIMenuElement *item) {
                     giveSong();
                     giveSong = nil;
                     HarnessWhen(@"first Search menu", ^BOOL { return menuShows(@"Go to album"); }, ^{
-                        check(menuShowsAll(@[@"A • Record", @"Song text colors"]) && !menuShows(@"A, B • Playlist"),
+                        checkOrder();
+                        check(menuShowsAll(@[@"A • Record", @"Song text colors"]) && !menuShows(@"A • Playlist"),
                               @"Search opens with its own header and track colors");
                         CFTimeInterval opened = CACurrentMediaTime();
                         HarnessWhen(@"Search opening double-tap interval elapsed", ^BOOL { return CACurrentMediaTime() - opened > 0.5; }, ^{
@@ -1847,8 +1863,15 @@ static BOOL noIcons(UIMenuElement *item) {
         pinned.frame = CGRectMake(self.view.bounds.size.width - 60, 62, 44, 44);
         [self.view addSubview:pinned];
         sg_pinnedMore = pinned;
+        if (is(@"pinned-icons")) sg_rowsHeld = YES;
         CFTimeInterval tapped = CACurrentMediaTime();
         [self presentMenuSheet];
+        if (is(@"pinned-icons")) HarnessWhen(@"album sheet presented without rows", ^BOOL {
+            return self.sheetWindow && !self.sheet.isBeingPresented;
+        }, ^{
+            check(!openMenu(), @"album takeover does not present a short loading menu");
+            [self.mockSheet giveRows];
+        });
         waitFor(^BOOL { return openMenu() != nil; }, 3, ^{
             check(openMenu() && !self.sheetShown, @"the pinned ⋯'s sheet is taken over: its menu is up, the sheet unseen");
             UIButton *anchor = nil;
@@ -2907,6 +2930,8 @@ static void resetMenuPrefs(void) {
     [defaults removeObjectForKey:SGRKeyMenuIcons];
     [defaults removeObjectForKey:SGKeySongMenuAlbum];
     [defaults removeObjectForKey:SGRKeyPlayerMenuLayout];
+    [defaults removeObjectForKey:SGKeyTrackMenuLayout];
+    [defaults removeObjectForKey:SGKeyTrackMenuCatalog];
     for (NSString *key in defaults.dictionaryRepresentation.allKeys) {
         if ([key hasPrefix:@"spotifyglass.redesign.player.menuRows"]) [defaults removeObjectForKey:key];
     }

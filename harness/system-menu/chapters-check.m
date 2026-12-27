@@ -1261,6 +1261,23 @@ static void checkTrackDropdown(void) {
     UIMenu *live = [session menu];
     check([actionTitles(live.children) isEqual:@[@"Credits", @"Add to queue", @"New", @"Song text colors", @"View Track Releases", @"Block This Song"]],
           @"first track menu keeps drag and hide, new Spotify rows and track actions");
+    SGRMenuSession *playlist = [SGRMenuSession new];
+    playlist.direct = YES;
+    playlist.song = @"Playlist track";
+    playlist.presented = sheet;
+    [playlist setValue:@[@[liveRow(@"Other", nil), liveRow(@"New", nil), liveRow(@"Share", @"9"),
+                            liveRow(@"Add to queue", @"11"), liveRow(@"Credits", @"39")]] forKey:@"groups"];
+    [playlist storeRows];
+    check([actionTitles(playlist.menu.children) isEqual:@[@"Credits", @"Add to queue", @"New", @"Other",
+           @"Song text colors", @"View Track Releases", @"Block This Song"]],
+          @"playlist follows the track editor even when newly discovered options arrive in reverse order");
+    SGRMenuSession *album = [SGRMenuSession new];
+    album.presented = sheet;
+    [sheet loadViewIfNeeded];
+    [sheet.tableView reloadData];
+    [album rowsChanged];
+    check([actionTitles(album.menu.children) isEqual:@[@"Credits", @"Add to queue", @"Song text colors",
+           @"View Track Releases", @"Block This Song"]], @"a track sheet taken over without a row front uses the track layout and actions");
     [prefs setObject:@{@"main":@[SGMenuTrackReleases, @"spotify"], @"more":@[],
                        @"hidden":@[@"spotify.id:11", @"spotify.id:9", @"spotify.id:39", @"spotify.title:New",
                                    SGMenuTrackColors, SGMenuBlockSong]} forKey:SGKeyTrackMenuLayout];
@@ -1274,7 +1291,41 @@ static void checkTrackDropdown(void) {
     [next storeRows];
     check([actionTitles([next menu].children) isEqual:@[@"View Track Releases"]],
           @"the first live menu offers only the configured track action");
+    [playlist setValue:@[@[liveRow(@"Share", @"9")], @[liveRow(@"Share", @"9"), liveRow(@"Credits", @"39")]] forKey:@"groups"];
+    [playlist storeRows];
+    check([actionTitles(playlist.menu.children) isEqual:@[@"View Track Releases"]],
+          @"a hidden option repeated across Spotify sections stays hidden in both");
     for (NSString *key in keys) [prefs removeObjectForKey:key];
+}
+
+static void checkWrappedTrackHighlight(void) {
+    UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 390, 600)];
+    window.traitOverrides.displayScale = 3;
+    UICollectionViewCell *cell = [[UICollectionViewCell alloc] initWithFrame:CGRectMake(0, 100, 390, 112)];
+    [window addSubview:cell];
+    UIView *row = [[UIView alloc] initWithFrame:CGRectMake(0, 28, 390, 56)];
+    row.accessibilityIdentifier = @"Components.UI.TrackRowSearch";
+    [cell.contentView addSubview:row];
+    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(16, -20, 180, 56)];
+    title.numberOfLines = 3;
+    title.text = @"Apple featuring\nthe japanese\nhouse";
+    UILabel *artist = [[UILabel alloc] initWithFrame:CGRectMake(16, 38, 180, 36)];
+    artist.numberOfLines = 2;
+    artist.text = @"Charli xcx, The\nJapanese House";
+    [row addSubview:title];
+    [row addSubview:artist];
+    UIButton *button = [UIButton new];
+    [row addSubview:button];
+    SGRMenuAnchor *front = (id)SGRSystemMenuButtonIn(button, button, nil, nil, nil);
+    [front setValue:@YES forKey:@"row"];
+    [front beginSession];
+    UIView *light = [front.session valueForKey:@"light"];
+    CGRect selection = [light convertRect:light.bounds toView:cell];
+    check(light && CGRectContainsRect(cell.bounds, selection) &&
+          CGRectContainsRect(selection, [title convertRect:title.bounds toView:cell]) &&
+          CGRectContainsRect(selection, [artist convertRect:artist.bounds toView:cell]),
+          @"selection surrounds all wrapped title and artist lines without painting a neighbor");
+    [front.session menuEnded];
 }
 
 static NSUInteger visibleActionRows(UITableView *table, NSString *identifier) {
@@ -1684,6 +1735,7 @@ static void runChecks(UIWindowScene *scene) {
     checkSheet();
     checkExpandedTrackSheet();
     checkTrackDropdown();
+    checkWrappedTrackHighlight();
     checkAbandonedPage();
     checkSpotifyOptions();
     checkSpotifyIDShift();
