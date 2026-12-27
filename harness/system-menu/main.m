@@ -194,6 +194,13 @@ double SGPlayerSpeed(void) { return sg_speed; }
 BOOL SGPlayerSpeedAllowed(void) { return YES; }
 void SGSetPlayerSpeed(double speed) { sg_speed = speed; NSLog(@"[harness] speed %.2f", speed); }
 void SGPlayerShowSpeedPitchPanel(UIView *from) { NSLog(@"[harness] speed and pitch panel requested"); }
+NSString *const SGDJMark = @"spotify:internal:vitrine-dj:";
+static BOOL sg_singOn;
+BOOL SGSingMenuOffered(void) { return [NSProcessInfo.processInfo.arguments containsObject:@"karaoke"]; }
+BOOL SGSingOn(void) { return sg_singOn; }
+NSInteger SGSingCurrentState(void) { return sg_singOn ? 7 : 3; }
+NSString *SGSingStatusText(void) { return @"Too slow"; }
+UIViewController *SGKaraokePanelController(void) { UIViewController *panel = [UIViewController new]; panel.title = @"Karaoke"; return panel; }
 float SGPlayerPitch(void) { return sg_pitch; }
 void SGSetPlayerPitch(float semitones) { sg_pitch = semitones; NSLog(@"[harness] pitch %.0f", semitones); }
 BOOL SGPlayerPitchAvailable(void) { return YES; }

@@ -183,6 +183,8 @@ static void deliverFades(NSUInteger count) {
     }
 }
 
+static UIView *transcriptIn(UIView *host) { return nil; }
+
 #include "lyrics-layout-production.inc"
 
 // Issue #71: the AI DJ's header keeps its buttons on screen over the lyrics. With its live row reaching under where the

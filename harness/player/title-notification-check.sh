@@ -28,12 +28,16 @@ xcrun clang -target $(uname -m)-apple-ios17.0-macabi -fobjc-arc -DSG_CLOVER=1 -g
     "$SRC/Diagnostics/SGPlayerLayout.m" "$SRC/Core/SGDataRoot.m" \
     "$HERE/../shared/settings-bars.m" \
     "$SRC/Redesigned/Player/PlayerLandscapeCover.m" "$SRC/Redesigned/Player/PlayerScrubber.m" \
-    "$SRC/Redesigned/Player/PlayerChorus.m" \
+    "$SRC/Redesigned/Player/PlayerChorus.m" "$SRC/Redesigned/Player/PlayerDeviceName.m" \
+    "$SRC/Core/SGAppMark.m" \
     "$SRC/Redesigned/Player/SGRLyricLine.m" "$SRC/Redesigned/Player/LyricLineTiming.m" \
     "$SRC/Shared/Lyrics/KaraokeTiming.m" "$SRC/Shared/AdBlock/Protobuf.m" \
-    "$HERE/skin-check.m" "$SRC/Redesigned/Theme/SkinView.m" "$SRC/Redesigned/Theme/SkinControls.m" \
+    "$HERE/skin-check.m" "$SRC/Redesigned/Theme/SkinArt.m" "$SRC/Redesigned/Theme/SkinRetro.m" "$SRC/Redesigned/Theme/SkinVis.m" \
+    "$SRC/Redesigned/Theme/SkinView.m" "$SRC/Redesigned/Theme/SkinControls.m" \
     "$SRC/Redesigned/Theme/SkinTextures.m" "$SRC/Redesigned/Theme/SkinPrint.m" "$SRC/Redesigned/Theme/SkinRecord.m" \
     "$SRC/Redesigned/Theme/SkinHandheld.m" "$SRC/Redesigned/Theme/SkinWater.m" \
+    "$SRC/Redesigned/Theme/SkinAmp.m" "$SRC/Redesigned/Theme/SkinMedia9.m" "$SRC/Redesigned/Theme/SkinMedia11.m" \
+    "$SRC/Shared/Player/AudioQualityRules.m" -framework Metal \
     "$SRC/Redesigned/Kit/SGRGlyph.m" "$SRC/Redesigned/Kit/SGROrientation.m" "$OUT/AppLandscape.m" -framework AVFoundation -framework Symbols \
     "$HERE/landscape-lifecycle.m" "$SRC/Settings/SGMarquee.m" "$SRC/Redesigned/Kit/SGRTokens.m" "$SRC/Settings/SGPageStyle.m" "$SRC/Core/SGViewTree.m" "$SRC/Core/SGLocalize.m" \
     "$SRC/Core/SGLog.m" "$HERE/../no-restart.m" -framework UIKit -framework QuartzCore -framework CoreGraphics -framework Foundation \

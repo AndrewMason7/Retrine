@@ -21,6 +21,7 @@
 #import "Redesigned/Theme/SGRTheme.h"
 
 static const CGFloat kRowSize = 16, kCardSize = 22, kPlayerSize = 24;
+static const CGFloat kStarScale = 0.92;
 static const CGFloat kDotSize = 10, kSavedHeartSize = 18, kStarSize = 22, kSavedInCircleSize = 22;
 static const CGFloat kSavedInDisabledAlpha = 0.4;
 static const CGFloat kSearchHeartOpticalDrop = 1;
@@ -35,7 +36,13 @@ SGRSavedMark SGRSavedMarkChosen(void) {
 }
 
 BOOL SGRPlainCheckOn(void) {
-    return SGRSavedMarkChosen() == SGRSavedMarkPlainCheck;
+    SGRSavedMark mark = SGRSavedMarkChosen();
+    return mark == SGRSavedMarkPlainCheck || mark == SGRSavedMarkStar;
+}
+
+NSString *SGRSaveSymbol(BOOL saved) {
+    if (SGRSavedMarkChosen() == SGRSavedMarkStar) return saved ? @"star.fill" : @"star";
+    return saved ? @"checkmark" : @"plus";
 }
 
 SGRPlayerAddStyle SGRPlayerAddStyleChosen(void) {
@@ -130,7 +137,8 @@ static UIImageView *glyphOver(UIView *button, NSString *symbol, CGFloat size) {
     BOOL created = objc_getAssociatedObject(button, &kGlyphKey) == nil;
     UIImageView *glyph = glyphViewFor(button);
     if (created) glyph.tintColor = restColor(size);
-    setGlyphImage(glyph, symbol, size, UIImageSymbolWeightBold);
+    BOOL star = [symbol hasPrefix:@"star"];
+    setGlyphImage(glyph, symbol, star ? size * kStarScale : size, star ? UIImageSymbolWeightSemibold : UIImageSymbolWeightBold);
     if (glyph.superview != button) [button addSubview:glyph];
     if (!CGRectEqualToRect(glyph.frame, button.bounds)) glyph.frame = button.bounds;
     glyph.alpha = 1;
@@ -186,6 +194,11 @@ static UIImageView *showSavedInMark(UIControl *button, UIView *host, BOOL saved,
         size = kSavedHeartSize;
         weight = UIImageSymbolWeightMedium;
         tint = saved ? accent : secondary;
+    } else if (mark == SGRSavedMarkStar) {
+        symbol = saved ? @"star.fill" : @"star";
+        size = plainSize * kStarScale;
+        weight = UIImageSymbolWeightSemibold;
+        tint = saved ? accent : secondary;
     } else {
         symbol = saved ? @"checkmark.circle.fill" : @"circle";
         size = kSavedInCircleSize;
@@ -214,7 +227,7 @@ static UIImageView *showSavedInMark(UIControl *button, UIView *host, BOOL saved,
 }
 
 static UIImageView *showCheck(UIControl *button, UIView *host, BOOL saved, CGFloat size) {
-    UIImageView *check = glyphOver(host, saved ? @"checkmark" : @"plus", size);
+    UIImageView *check = glyphOver(host, SGRSaveSymbol(saved), size);
     NSNumber *shown = objc_getAssociatedObject(host, &kSavedKey);
     if (shown && shown.boolValue == saved) {
         if (!saved && check.tintColor != restColor(size)) check.tintColor = restColor(size);
@@ -255,8 +268,10 @@ static void showState(UIButton *button) {
     if (animation.superview && animation.superview != button && animation.superview.alpha == 0) animation.superview.alpha = 1;
     UIImageView *view = objc_getAssociatedObject(button, &kGlyphKey);
     SGRPlayerAddStyle style = SGRPlayerAddStyleChosen();
-    SGRAddGlyph glyph = SGRAddGlyphFor(button.isSelected, button.isEnabled, style != SGRPlayerAddStyleOff && inPlayer(button), style, SGRSavedMarkChosen());
-    if (glyph == SGRAddGlyphPlainCheck || glyph == SGRAddGlyphPlainPlus) {
+    BOOL playerOverride = style != SGRPlayerAddStyleOff && inPlayer(button);
+    SGRAddGlyph glyph = SGRAddGlyphFor(button.isSelected, button.isEnabled, playerOverride, style, SGRSavedMarkChosen());
+    if (glyph == SGRAddGlyphPlainCheck || glyph == SGRAddGlyphPlainPlus ||
+        (!playerOverride && SGRSavedMarkChosen() == SGRSavedMarkStar && (glyph == SGRAddGlyphStarFilled || glyph == SGRAddGlyphStarOutline))) {
         CGFloat width = animation.superview.bounds.size.width;
         if (width <= 0) return;
         animation.alpha = 0;

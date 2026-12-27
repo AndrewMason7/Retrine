@@ -25,6 +25,8 @@
 #define SGKeyOtherPlays @"spotifyglass.stats.others"
 
 SGPlayLog *SGListeningLog(void);
+void SGListeningReplayPending(BOOL pending);
+void SGListeningReplayed(int64_t at);
 SGPlayLog *SGListeningChosenLog(void);
 void SGListeningSetDJChoice(BOOL (^chosen)(SPTPlayerTrack *track, NSString *uri));
 NSString *SGListeningStatsSummary(void);

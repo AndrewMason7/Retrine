@@ -36,7 +36,9 @@
 #import "Shared/SGMediaClock.h"
 #import "Shared/SponsorBlock/SponsorBlock.h"
 #import "Player.h"
+#import "PlayerChip.h"
 #import "PlayerChorus.h"
+#import "PlayerQuality.h"
 #import "PlayerMix.h"
 #import "Shared/AutoMix/AutoMixPreview.h"
 
@@ -568,10 +570,10 @@ BOOL SGRSeekTapLands(UIView *unit, UISlider *slider, CGPoint point) {
     CGRect bounds = slider.bounds;
     CGRect thumb = [slider thumbRectForBounds:bounds trackRect:[slider trackRectForBounds:bounds] value:slider.value];
     if (CGRectContainsPoint(CGRectInset([unit convertRect:thumb fromView:slider], -kThumbSlop, -kThumbSlop), point)) return NO;
-    // The audio quality badge between the times opens its details.
+    // The audio quality badge or chorus button between the times takes its own taps.
     UIView *badge = SGAudioQualityShownBadge(unit);
     if (badge && [badge pointInside:[unit convertPoint:point toView:badge] withEvent:nil]) return NO;
-    if (SGRChorusTakes(unit, point)) return NO;
+    if (SGRChipAt(unit, point) || SGRChorusTakes(unit, point)) return NO;
     for (UIView *time in @[SGRFindByIdentifier(unit, @"now-playing-time-take-label", &kTakeTimeKey) ?: NSNull.null,
                            SGRFindByIdentifier(unit, @"now-playing-time-remaning-label", &kRemainingTimeKey) ?: NSNull.null]) {
         if ([time isKindOfClass:UIView.class] && !time.hidden && CGRectContainsPoint([unit convertRect:time.bounds fromView:time], point)) return NO;
@@ -2056,6 +2058,7 @@ static Class sg_episodeSlider, sg_episodeAudio;
 %ctor {
     if (!SGRedesignedUI()) return;
     SGAudioQualitySetRedesignedGlass(SGRGlassEffect, SGRStoredGlassMaterial() == SGRGlassMaterialClear);
+    SGAudioQualitySetRedesignedMenu(SGRQualityMenu, SGRQualityNextText, SGRChorusFitsBeside, SGRChipTakesTouches);
     SGRChorusStart();
     sg_mixProgress = SGFlag(SGKeyAutoMixShowProgress, NO);
     [NSNotificationCenter.defaultCenter addObserverForName:UIAccessibilityDarkerSystemColorsStatusDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *note) {

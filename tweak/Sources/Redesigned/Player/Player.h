@@ -198,6 +198,9 @@ NSInteger SGRPlayerCoverSize(void);
 CGFloat SGRPlayerCoverRadius(void);
 // Corners in screen points at the expanded or lyric-thumbnail endpoint.
 CGFloat SGRPlayerCoverRadiusFor(CGFloat displayedSide, BOOL thumbnail);
+// Full width is picked, on an iPhone; and whether that is for what `uri` names: a song, a local file's too.
+BOOL SGRPlayerCoverFills(void);
+BOOL SGRPlayerCoverFillsFor(NSString *uri);
 void SGRPlayerCoverLookChanged(void);
 CGFloat SGRPlayerCoverScale(void);
 void SGRPlayerBindColumnCover(UIImageView *cover);
@@ -517,6 +520,8 @@ NSURL *SGRPlayerMotionClip(UIImage **poster);
 extern NSNotificationName const SGRPlayerMotionDidChangeNotification;
 UIView *SGRPlayerMakeVolumeRow(void);
 UIView *SGRPlayerVolumeRowInked(UIColor *ink, UIColor *empty);
+void SGRPlayerVolumeRowKnob(UIView *row, UIImage *picture);
+void SGRPlayerVolumeRowBar(UIView *row, CGFloat height, UIImage *full, UIImage *empty);
 // A row made by SGRPlayerMakeVolumeRow painted in fixed colors -- the bar's fill and track and the speaker glyphs -- in
 // place of the theme's and the backdrop's, its glyphs and thumbless bar kept, for a screen whose own backdrop the theme
 // does not paint. Called again with new colors, it paints them.
@@ -525,8 +530,20 @@ UIColor *SGRPlayerLitColor(void);
 UIButton *SGRPlayerMenuIn(UIView *host, dispatch_block_t turnBack);
 void SGRPlayerOpenConnect(void);
 NSString *SGRPlayerRouteName(void);
+BOOL SGRPlayerPlaysElsewhere(void);   // on another Connect device
 extern NSNotificationName const SGRPlayerRouteDidChangeNotification;
 
+// Device name (PlayerDeviceName.m): that name under the device button of the upright player and of the player styles that
+// have one. Off until switched on; SGRPlayerDeviceNameChanged after the switch applies it at once.
+#define SGRKeyPlayerDeviceName @"spotifyglass.redesign.player.deviceName"
+void SGRPlayerDeviceNameChanged(void);
+@interface SGRDeviceName : UIControl
+@property (nonatomic) UIFont *font;
+@property (nonatomic) UIColor *textColor;
+- (void)refresh;
+@end
+void SGRPlayerPlaceDeviceName(UIView *row, UIView *glyph, CGFloat spacing);
+SGRDeviceName *SGRPlayerDeviceNameIn(UIView *row);
 // Animated's full-screen cover (PlayerMotion.x): a track with no clip shows its cover behind the player the way a clip
 // is shown, as a still, in place of the ordinary cover. Off until switched on; the open player follows the switch at
 // once (SGRPlayerStillChanged, from the Player page).
@@ -580,9 +597,12 @@ void SGRPlayerInkHidden(BOOL hidden);
 void SGRPlayerMotionCoverLaidOut(void);
 // A clip is playing in place of the cover, which is then hidden.
 BOOL SGRPlayerMotionShowing(void);
+// A clip or a full width cover is in the card's place, which is then hidden.
+BOOL SGRPlayerCoverReplaced(void);
+void SGRPlayerMotionFollowCover(void);
+UIView *SGRPlayerCoverPreview(UIView *last, UIImage *cover);
 BOOL SGRPlayerNativeVideoShowing(void);
 BOOL SGRPlayerMotionMoving(void);
-// The Visualizer's Poster or Cut shows a line (PlayerVisualiser.m): the cover fades away by the clip's own mask so the
 // type owns its place, and fades back when `takes` is NO, unless a clip holds it.
 void SGRPlayerLyricStageTakesCover(BOOL takes);
 // The player's cover card is hidden by a clip or a lyric stage's line; there is no sleeve to fly.

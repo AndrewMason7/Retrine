@@ -834,7 +834,7 @@ static void checkPlayerPreferenceBackups(NSUserDefaults *store, NSString *suite)
     NSDictionary *upper = @{SGKeyQueueToastStyle:@2, SGKeyQueueToastSeconds:@3, SGKeyLikedColor:@0xFFFFFF,
         SGKeyVisualMode:@(SGModeCount - 1), SGKeyModePlayerBackground:@7, SGKeyOptimizeLowPower:@YES, SGRKeyPlayerControlsBlur:@YES,
         @"spotifyglass.accent.wash.1ED760":@YES,
-        SGRKeyLook:@4, SGRKeyPlayerStyle:@4, SGRKeyAppLandscape:@1, SGRKeyLibraryPinnedRow:@YES, SGKeyLockScreenLyricsStyle:@4,
+        SGRKeyLook:@4, SGRKeyPlayerStyle:@7, SGRKeyAppLandscape:@1, SGRKeyLibraryPinnedRow:@YES, SGKeyLockScreenLyricsStyle:@4,
         SGRKeyAlbumHeaderStyle:@2, SGRKeyPlaylistHeaderStyle:@2, SGRKeyAlbumDiscPrint:@3, SGRKeyArtistPhotoStyle:@2, SGRKeyArtistLogoEffect:@13,
         SGRKeyReleaseLayout:@2, SGRKeyReleaseDetails:@2,
         SGRKeyAlbumDiscEntrance:@1, SGRKeyAlbumDiscShine:@YES, SGRKeyAlbumDiscVideo:@1, SGRKeyAlbumLogoEffect:@YES, SGRKeyArtistLogoTilt:@YES,
@@ -847,6 +847,7 @@ static void checkPlayerPreferenceBackups(NSUserDefaults *store, NSString *suite)
     NSDictionary *native = @{SGKeyRedesign:@NO, SGRKeyTabTint:@0x1ED760, SGRKeyTabTintAccent:@YES,
         SGRKeyTabTintCustom:@0x2255FF, SGRKeyDiscVinyl:@YES, SGRKeyPlaylistDisc:@1, SGRKeyRestingCovers:@YES};
     for (NSDictionary *snapshot in @[defaults, native, @{SGRKeyTabTint:@0x123456},
+                                     @{SGRKeyPlayerStyle:@5}, @{SGRKeyPlayerStyle:@6},
                                      @{SGRKeyPlayerDeviceSpeakerIcon:@NO}, @{SGRKeyPlayerDeviceSpeakerIcon:@1},
                                      @{SGKeyLockScreenLyricsStyle:@2}, @{SGKeyLockScreenLyricsStyle:@3}, upper]) {
         NSData *json = [NSJSONSerialization dataWithJSONObject:exportSettings(snapshot) options:0 error:nil];
@@ -874,7 +875,7 @@ static void checkPlayerPreferenceBackups(NSUserDefaults *store, NSString *suite)
     NSDictionary *mixed = @{SGKeyQueueToastStyle:@3, SGKeyQueueToastSeconds:@4, SGKeyLikedColor:@0x1000000,
         SGKeyVisualMode:@(SGModeCount), SGKeyModePlayerBackground:@8, SGKeyOptimizeLowPower:@2, SGRKeyPlayerControlsBlur:@2,
         @"spotifyglass.accent.wash.1ED760":@2, @"spotifyglass.accent.wash.ZZZZZZ":@YES,
-        SGRKeyLook:@5, SGRKeyPlayerStyle:@5, SGRKeyAppLandscape:@2, SGRKeyLibraryPinnedRow:@2, SGKeyLockScreenLyricsStyle:@5,
+        SGRKeyLook:@5, SGRKeyPlayerStyle:@8, SGRKeyAppLandscape:@2, SGRKeyLibraryPinnedRow:@2, SGKeyLockScreenLyricsStyle:@5,
         SGRKeyAlbumHeaderStyle:@3, SGRKeyPlaylistHeaderStyle:@3, SGRKeyAlbumDiscPrint:@4, SGRKeyArtistPhotoStyle:@3, SGRKeyArtistLogoEffect:@14,
         SGRKeyReleaseLayout:@3, SGRKeyReleaseDetails:@3,
         SGRKeyAlbumDiscEntrance:@2, SGRKeyAlbumDiscShine:@2, SGRKeyAlbumDiscVideo:@2, SGRKeyAlbumLogoEffect:@2, SGRKeyArtistLogoTilt:@2,

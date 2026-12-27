@@ -217,14 +217,30 @@ BOOL SGRPlayerOverlayFaded(UIView *view) {
     return view && (view == sg_replacedCoverList || view == sg_fadedFloating);
 }
 
+// Where an episode's transcript is on screen in place of a cover.
+static char kTranscriptListKey;
+static UIView *transcriptIn(UIView *host) {
+    static Class cell;
+    if (!cell) cell = NSClassFromString(@"_TtC24Transcript_ReadAlongImpl25ReadAlongContentLayerCell");
+    if (!cell || !host) return nil;
+    UIView *list = SGRFindByIdentifier(host, @"nowplaying-contentlayer-collectionview", &kTranscriptListKey);
+    for (UIView *view in list.subviews)
+        if ([view isKindOfClass:cell] && !view.hidden && CGRectIntersectsRect(view.frame, list.bounds)) return list;
+    return nil;
+}
+
 // Restore the actual list we faded to full visibility, not a transient alpha captured during presentation.
 static void replaceCoverList(BOOL replaced) {
-    UIView *list = replaced ? SGRPlayerCoverList() : nil;
+    UIView *list = replaced ? (SGRPlayerCoverList() ?: transcriptIn(sg_host)) : nil;
     if (list != sg_replacedCoverList) {
         sg_replacedCoverList.alpha = 1;
+        sg_replacedCoverList.accessibilityElementsHidden = NO;
         sg_replacedCoverList = list;
     }
-    if (list) list.alpha = 0;
+    if (list) {
+        list.alpha = 0;
+        list.accessibilityElementsHidden = YES;
+    }
 #if SG_CLOVER
     SGRPlayerMotionCoverReplaced(replaced);
 #endif
@@ -572,6 +588,7 @@ typedef struct {
     CGFloat shift;    // how far the title slides right to clear the thumbnail, 0 when it sits under it
     CGFloat head;     // the queue page: the room from the stage's top down to its toggles, the thumbnail and title in it
     CGFloat clear;    // how far up the thumbnail and title can go before a live header row's bottom; CGFLOAT_MAX with none
+    __unsafe_unretained UIView *words;   // the list of covers while it shows an episode's transcript, with no cover anywhere
 } SGRLyricsLayout;
 
 static char kControlsUpBottomKey;
@@ -588,6 +605,13 @@ static SGRLyricsLayout layoutIn(UIView *host, BOOL wide) {
     UIView *info = sg_info.viewIfLoaded, *duration = sg_duration.viewIfLoaded, *title = sg_titleElement;
     if (!host || host.bounds.size.height < kLivingHeight || !info || !duration) return l;
     CGRect area = SGRPlayerArtworkAreaIn(host), cover = SGRPlayerCoverFrameIn(host);
+    if (!wide && (CGRectIsNull(area) || CGRectIsNull(cover))) {
+        l.words = transcriptIn(host);
+        if (l.words) {
+            area = SGFrameIn(l.words, host);
+            cover = CGRectZero;
+        }
+    }
     if (CGRectIsNull(area) || CGRectIsNull(cover)) return l;
     UIView *header = sg_header.viewIfLoaded;
     CGFloat contentTop = CGRectGetMinY(area);
@@ -625,6 +649,10 @@ static SGRLyricsLayout layoutIn(UIView *host, BOOL wide) {
     BOOL rtl = host.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
     CGRect titleFrame = title ? untransformed(title, host) : CGRectInset(area, SGRSideMargin, 0);
     CGFloat leading = rtl ? CGRectGetMaxX(titleFrame) - kThumbSide : CGRectGetMinX(titleFrame);
+    if (l.words) {
+        CGFloat side = MIN(area.size.width - 2 * SGRSideMargin, CGRectGetMinY(row) - contentTop);
+        cover = CGRectMake(CGRectGetMidX(area) - side / 2, contentTop, side, side);
+    }
     l.cover = cover;
     CGFloat thumbTop = contentTop + kThumbTop;
     if (host.window) {

@@ -29,6 +29,8 @@ static BOOL sg_litDevice = YES, sg_quoteAvailable = YES, sg_deviceSymbols = YES;
 static BOOL sg_lyricsAvailable = YES;
 static NSURL *openedURI;
 BOOL SGOpenSpotifyURI(NSURL *uri) { openedURI = uri; return YES; }
+SGRDeviceName *SGRPlayerDeviceNameIn(UIView *row) { return nil; }
+void SGRPlayerPlaceDeviceName(UIView *row, UIView *glyph, CGFloat spacing) {}
 #ifndef SGR_PLAYER_ACCENT_CHECK
 @implementation SPTPlayerTrack
 @end

@@ -607,7 +607,7 @@ static BOOL importable(NSString *key, id value, NSDictionary *registered) {
     }
     if ([key isEqual:SGRKeyLyricsBackground]) return SGBackgroundValidNumber(value, SGRLyricsBackgroundColours);
     if ([key isEqual:SGRKeyLook]) return SGBackgroundValidNumber(value, SGRLookBubbles);
-    if ([key isEqual:SGRKeyPlayerStyle]) return SGBackgroundValidNumber(value, SGRPlayerStyleWater);
+    if ([key isEqual:SGRKeyPlayerStyle]) return SGBackgroundValidNumber(value, SGRPlayerStyleMedia11);
     if ([key isEqual:SGKeyLockScreenLyricsStyle]) return SGBackgroundValidNumber(value, SGLyricsClipChat);
     if ([key isEqual:SGKeyAppBackgroundMode]) return SGBackgroundValidNumber(value, SGBackgroundArtwork);
     if ([key isEqual:SGKeyAppBackgroundRGB]) return SGBackgroundValidNumber(value, 0xFFFFFF);

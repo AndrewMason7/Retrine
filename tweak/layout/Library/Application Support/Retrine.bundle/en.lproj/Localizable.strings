@@ -302,6 +302,7 @@
 
 "common.save" = "Save";
 
+"common.share" = "Share";
 "common.undo" = "Undo";
 
 "dj.change_failed" = "Couldn't change DJ set";
@@ -513,10 +514,20 @@
 "player.audio_quality.hardware_rate" = "Output";
 "player.audio_quality.hint" = "Shows the details";
 "player.audio_quality.khz" = "%@ kHz";
+"player.audio_quality.menu.cellular" = "Streaming quality on cellular";
+"player.audio_quality.menu.data_saver" = "Data Saver is on";
+"player.audio_quality.menu.higher_now" = "Higher starts right away, lower with the next song. Downloaded songs stay as they are.";
+"player.audio_quality.menu.hint" = "Opens a menu to change it";
+"player.audio_quality.menu.next" = "Next: %@";
+"player.audio_quality.menu.next_only" = "Applies from the next song, unless it is downloaded or saved in a higher quality";
+"player.audio_quality.menu.other_device" = "Playing on another device";
+"player.audio_quality.menu.settings" = "Quality Settings";
+"player.audio_quality.menu.wifi" = "Streaming quality on Wi-Fi";
 "player.audio_quality.no" = "No";
 "player.audio_quality.playing_rate" = "Sample rate";
 "player.audio_quality.quality" = "Quality";
 "player.audio_quality.resampled" = "Resampled";
+"player.audio_quality.setting.automatic" = "Automatic";
 "player.audio_quality.source" = "Source";
 "player.audio_quality.source.cached" = "Cached";
 "player.audio_quality.source.downloaded" = "Downloaded";
@@ -551,6 +562,24 @@
 
 "player.menu.add.save" = "Save to Your Library";
 "player.menu.add.saved" = "Change Where It's Saved";
+"player.menu.go_to_album" = "Go to Album";
+"player.menu.repeat.context" = "Playlist or Album";
+"player.menu.repeat.track" = "This Song";
+
+"player.skin.add_to_library" = "Add to Library";
+"player.skin.menu.tools" = "Tools";
+"player.skin.menu.view" = "View";
+"player.skin.minimize" = "Minimize";
+"player.skin.seek.back_10" = "Back 10 seconds";
+"player.skin.seek.forward_10" = "Forward 10 seconds";
+"player.skin.skin_chooser" = "Skin Chooser";
+"player.skin.streaming_quality" = "Streaming quality";
+"player.skin.vis.next" = "Next visualization";
+"player.skin.vis.previous" = "Previous visualization";
+"player.skin.vis.ripples" = "Ripples";
+"player.skin.vis.sound_waves" = "Sound waves";
+"player.skin.vis.starburst" = "Starburst";
+"player.skin.vis.whirlpool" = "Whirlpool";
 
 "player.sleep_timer.chapter" = "End of Chapter";
 
@@ -945,6 +974,7 @@
 "settings.appearance.saved_mark.plain_checkmark" = "Plain checkmark";
 "settings.appearance.saved_mark.plain_plus" = "Plain checkmark also removes the circle around the plus.";
 "settings.appearance.saved_mark.spotify" = "Spotify's";
+"settings.appearance.saved_mark.star" = "Star";
 "settings.appearance.saved_mark.subtitle" = "Show Spotify's circled tick on saved songs, or a checkmark, dot, or heart in the accent color";
 "settings.appearance.saved_mark.title" = "Saved mark";
 "settings.appearance.scroll_veil.subtitle" = "Album, playlist and artist pictures blur and dim into the page's color as you scroll, and the title is cut off under the top bar";
@@ -4470,10 +4500,14 @@
 "settings.player.connect_sheet_switcher.title" = "Connect sheet from the video switcher";
 "settings.player.controls.header" = "Controls";
 "settings.player.controls_blur" = "Blur behind controls";
+"settings.player.cover.full_width" = "Full width";
+"settings.player.cover.full_width.note" = "Fills the top of the player and fades into the background. Only for songs, on an upright iPhone.";
 "settings.player.cover.rounded" = "Rounded";
+"settings.player.cover.rounded.note" = "A card with rounded corners.";
 "settings.player.cover.shape" = "Cover shape";
 "settings.player.cover.size" = "Cover size";
 "settings.player.cover.square" = "Square";
+"settings.player.cover.square.note" = "A card with square corners.";
 "settings.player.cover.styled" = "This style has its own background and cover";
 "settings.player.cover_cd.subtitle" = "Spinning CD beside the album cover";
 "settings.player.cover_cd.title" = "With CD";
@@ -4481,6 +4515,8 @@
 "settings.player.customize.tab.artwork" = "Artwork";
 "settings.player.customize.tab.controls" = "Controls";
 "settings.player.customize.tab.lyrics" = "Lyrics";
+"settings.player.device_name.subtitle" = "Under the device button, on headphones, a speaker or another device. Always shown in landscape.";
+"settings.player.device_name.title" = "Device name";
 "settings.player.device_speaker_icon.keywords" = "AirPlay iPhone iPad receiver audio output";
 "settings.player.device_speaker_icon.subtitle" = "Show an iPhone or iPad instead of AirPlay when using the built-in speaker or earpiece.";
 "settings.player.device_speaker_icon.title" = "Built-in speaker icon";
@@ -4635,23 +4671,37 @@
 "settings.player.preview.demo" = "Without a clip";
 "settings.player.preview.demo.a11y" = "Preview without a clip";
 "settings.player.preview.demo_value.format" = "%@, without a clip: %@";
+"settings.player.queue.add" = "Add to Queue";
+"settings.player.queue.add_failed" = "Could not add to the queue";
+"settings.player.queue.added" = "Added to Queue";
 "settings.player.queue.autoplay" = "Autoplay";
+"settings.player.queue.autoplay.not_saved" = "Autoplay was not saved";
+"settings.player.queue.autoplay.refused" = "Could not change Autoplay";
+"settings.player.queue.autoplay.revert_detail" = "It can change back later.";
 "settings.player.queue.autoplaying" = "Autoplaying similar music";
 "settings.player.queue.blend.crossfade" = "Crossfade, %ld s";
 "settings.player.queue.blend.spotify" = "Spotify AutoMix";
 "settings.player.queue.clear" = "Clear";
 "settings.player.queue.clear_history.message" = "Hide the history shown on this page? Your Spotify history and upcoming songs won't change.";
+"settings.player.queue.clear_queue" = "Clear queue";
+"settings.player.queue.clear_queue.message" = "The songs you queued are removed. The album or playlist plays on.";
+"settings.player.queue.clear_queue.title" = "Clear queue?";
 "settings.player.queue.continue" = "Continue Playing";
 "settings.player.queue.empty" = "Nothing is playing next.";
 "settings.player.queue.empty_music" = "No songs are in the queue.";
 "settings.player.queue.from" = "From %@";
+"settings.player.queue.go_album" = "Go to Album";
+"settings.player.queue.go_artist" = "Go to Artist";
+"settings.player.queue.go_show" = "Go to Show";
 "settings.player.queue.header" = "Queue";
 "settings.player.queue.history" = "History";
 "settings.player.queue.jump" = "Jump to Now Playing";
 "settings.player.queue.menu" = "Playing Next";
+"settings.player.queue.move_top" = "Move to Top";
 "settings.player.queue.no_matches" = "No matching tracks.";
 "settings.player.queue.now" = "Now Playing";
 "settings.player.queue.playing_next" = "Playing Next";
+"settings.player.queue.remove" = "Remove";
 "settings.player.queue.search" = "Search queue";
 "settings.player.queue.sleep" = "Sleep Timer";
 "settings.player.queue.sleep.album" = "End of Album or Playlist";
@@ -4692,7 +4742,10 @@
 "settings.player.sleep_fade.note" = "When Spotify’s own fade out is on in Labs, Spotify controls its own timer.";
 "settings.player.song_card.menu" = "Share Song Card";
 "settings.player.sound_menu" = "Speed, Pitch & Reverb";
+"settings.player.style.amp" = "Classic Amp";
 "settings.player.style.handheld" = "Handheld";
+"settings.player.style.media11" = "Media 11";
+"settings.player.style.media9" = "Media 9";
 "settings.player.style.print" = "Print";
 "settings.player.style.record" = "Record";
 "settings.player.style.subtitle" = "For songs on an upright iPhone. The lyrics page and everything else keep the Standard player";

@@ -199,6 +199,7 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
 // its clip and hills off it.
 - (void)setActive:(BOOL)active;
 - (void)reloadBackgroundAnimated:(BOOL)animated;
+- (void)reloadCover;
 // The header's glass, the add button and the buttons left out, read again.
 - (void)reloadLook;
 - (void)setDemo:(BOOL)demo;
@@ -208,7 +209,8 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
     UIView *_canvas;   // everything the card draws: one element for VoiceOver, the demo's button beside it
     UIView *_background; // fixed-height render surface, bottom-aligned and clipped as the card collapses
     SGRArtworkField *_field;
-    UIView *_motion, *_visualiser, *_backdrop;
+    UIView *_motion, *_visualiser, *_backdrop, *_fill;
+    UIImage *_artwork;
     UIImageView *_still;          // the full-screen cover, the demo's
     CAGradientLayer *_stillDim;
     UILabel *_context;
@@ -442,8 +444,29 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
     _cover.image = image ?: placeholder;
     _still.image = _cover.image;
     _cd.artwork = _cover.image;
+    _artwork = image;
     if (image) [_field setArtwork:image identity:identity animated:self.window != nil];
     else [_field clearArtwork];
+    [self reloadFill];
+}
+
+- (void)reloadCover {
+    [self reloadFill];
+    [self setNeedsLayout];
+}
+
+- (void)reloadFill {
+    BOOL fills = _artwork && SGRPlayerCoverFillsFor(SGShownTrackNow().uri);
+    _cover.hidden = fills;
+    _cd.hidden = fills;
+    if (fills && !_motion && _still.hidden) {
+        _fill = SGRPlayerCoverPreview(_fill, _artwork);
+        [_background insertSubview:_fill aboveSubview:_field];
+    } else {
+        [_fill removeFromSuperview];
+        _fill = nil;
+    }
+    [self setNeedsLayout];
 }
 
 - (void)readFonts {
@@ -638,6 +661,7 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
         self->_still.hidden = shows != SGRNoClipFullScreen;
         self->_cover.alpha = self->_still.hidden ? 1 : 0;
         self->_cd.alpha = self->_cover.alpha;
+        [self reloadFill];
         [self holdField];
         [self updateDemoButton];
         [self setNeedsLayout];
@@ -780,6 +804,7 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
     _chipLabel.frame = CGRectMake(labelX, 0, MAX(0, _chip.bounds.size.width - labelX - 8), chipHeight);
     _title.frame = mixRect(smallTitle, bigTitle, words);
     _artist.frame = mixRect(smallArtist, bigArtist, words);
+    if (_fill) _fill.frame = CGRectMake(0, backgroundBounds.size.height - h, w, CGRectGetMidY(_title.frame));
     if (_active) SGRPlayerPlaceControlsBlur(_still, CGRectGetMinY(_title.frame), h);
     _more.center = CGPointMake(w - p - kMoreSlot / 2, round((CGRectGetMinY(_title.frame) + CGRectGetMaxY(_artist.frame)) / 2));
     _star.center = CGPointMake(_more.center.x - kMoreSlot, _more.center.y);
@@ -1308,16 +1333,32 @@ static NSArray<SGModSection *> *backgroundSections(SGModPage *(^host)(void), dis
     return sections;
 }
 
-static SGModSection *coverSection(BOOL (^visible)(void), SGRPlayerPreview *preview) {
+static SGModSection *coverSection(BOOL (^visible)(void), SGRPlayerPreview *preview, dispatch_block_t refresh) {
     __weak SGRPlayerPreview *card = preview;
-    SGModRow *shape = SGPictureRow(SGL(@"settings.player.cover.shape", @"Cover shape"),
-        @[SGL(@"settings.player.cover.rounded", @"Rounded"), SGL(@"settings.player.cover.square", @"Square")],
-        ^NSInteger { return SGRPlayerCoverRadius() == 0; }, ^(NSInteger index) {
+    BOOL phone = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone;
+    NSArray<NSString *> *choices = phone
+        ? @[SGL(@"settings.player.cover.rounded", @"Rounded"), SGL(@"settings.player.cover.square", @"Square"), SGL(@"settings.player.cover.full_width", @"Full width")]
+        : @[SGL(@"settings.player.cover.rounded", @"Rounded"), SGL(@"settings.player.cover.square", @"Square")];
+    SGModRow *shape = SGPictureRow(SGL(@"settings.player.cover.shape", @"Cover shape"), choices,
+        ^NSInteger { return SGRPlayerCoverFills() ? 2 : SGRPlayerCoverRadius() == 0; }, ^(NSInteger index) {
             SGSetInt(SGRKeyPlayerCoverShape, index);
             SGRPlayerCoverLookChanged();
-            [card setNeedsLayout];
+            [card reloadCover];
+            if (refresh) refresh();
         }, ^UIImage *(NSInteger index, CGSize size) {
             return [[[UIGraphicsImageRenderer alloc] initWithSize:size] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+                BOOL full = index == 2;
+                if (full) {
+                    [[UIColor colorWithWhite:0.16 alpha:1] setFill];
+                    UIRectFill((CGRect){CGPointZero, size});
+                    CGRect cover = CGRectMake(0, 0, size.width, size.height * 0.8);
+                    UIColor *top = SGColorRGB(0x6A55C8), *foot = SGColorRGB(0xEE7E5C);
+                    NSArray *colors = @[(id)top.CGColor, (id)foot.CGColor, (id)[foot colorWithAlphaComponent:0].CGColor];
+                    CGGradientRef drawn = CGGradientCreateWithColors(NULL, (__bridge CFArrayRef)colors, (CGFloat[]){0, 0.6, 1});
+                    CGContextDrawLinearGradient(context.CGContext, drawn, cover.origin, CGPointMake(cover.origin.x, CGRectGetMaxY(cover)), 0);
+                    CGGradientRelease(drawn);
+                    return;
+                }
                 CGRect sleeve = CGRectInset((CGRect){CGPointZero, size}, size.width * 0.15, size.height * 0.15);
                 [[UIBezierPath bezierPathWithRoundedRect:sleeve cornerRadius:index ? 0 : size.width * 0.14] addClip];
                 SGRPlayerBackgroundDraw(SGRPlayerBackgroundColours, size);
@@ -1325,6 +1366,12 @@ static SGModSection *coverSection(BOOL (^visible)(void), SGRPlayerPreview *previ
         });
     shape.pictureSize = CGSizeMake(56, 56);
     shape.searchIdentifier = SGRKeyPlayerCoverShape;
+    if (phone) {
+        shape.choiceNotes = @[SGL(@"settings.player.cover.rounded.note", @"A card with rounded corners."),
+                              SGL(@"settings.player.cover.square.note", @"A card with square corners."),
+                              SGL(@"settings.player.cover.full_width.note", @"Fills the top of the player and fades into the background. Only for songs, on an upright iPhone.")];
+        SGSearchKeywords(shape, @"Edge to edge Full screen cover");
+    }
     SGModRow *size = SGSliderRow(SGL(@"settings.player.cover.size", @"Cover size"), nil, SGRPlayerCoverSizeLeast, 100, 5,
         ^double { return SGRPlayerCoverSize(); }, ^(double value) {
             SGSetInt(SGRKeyPlayerCoverSize, lround(value));
@@ -1332,7 +1379,8 @@ static SGModSection *coverSection(BOOL (^visible)(void), SGRPlayerPreview *previ
             [card setNeedsLayout];
         }, ^NSString *(double value) { return [NSString stringWithFormat:@"%.0f%%", value]; });
     size.searchIdentifier = SGRKeyPlayerCoverSize;
-    shape.visible = size.visible = visible;
+    shape.visible = visible;
+    size.visible = ^BOOL { return (!visible || visible()) && !SGRPlayerCoverFills(); };
     return SGSection(nil, @[shape, size]);
 }
 
@@ -1511,7 +1559,7 @@ NSArray<SGModSection *> *SGRPlayerCustomizeSectionsForTab(NSInteger tab, SGModPa
     BOOL (^showCover)(void) = ^BOOL {
         return !sideways() && !SGRPlayerPageOpen() && !SGRPlayerSkinShowing() && !SGRPlayerVideoShowing();
     };
-    SGModSection *cover = coverSection(showCover, nil);
+    SGModSection *cover = coverSection(showCover, nil, ^{ [host() refreshVisibility]; });
     SGModRow *coverCD = SGOptionRow(SGL(@"settings.player.cover_cd.title", @"With CD"), nil, SGRKeyPlayerCoverCD);
     coverCD.changed = ^(BOOL on) { SGRPlayerCoverStyleChanged(); };
     SGModRow *shrink = SGSwitchRow(SGL(@"settings.player.shrink_on_pause.title", @"Shrink cover when paused"), nil, SGRKeyPlayerShrinkOnPause);
@@ -1553,7 +1601,10 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
         SGL(@"settings.player.lit_device.subtitle", @"Use the accent color for the active device in Music app icons."), SGRKeyPlayerLitDevice);
     litDevice.changed = ^(BOOL on) { SGRPlayerRefreshConnect(); };
     SGSearchKeywords(litDevice, SGL(@"settings.player.lit_device.keywords", @"AirPlay Connect output speaker route tint"));
-    // Where the footer's queue button shows the queue: Spotify's own screen, or the Music app's page in the player
+    SGModRow *deviceName = SGOptionRow(SGL(@"settings.player.device_name.title", @"Device name"),
+        SGL(@"settings.player.device_name.subtitle", @"Under the device button, on headphones, a speaker or another device. Always shown in landscape."),
+        SGRKeyPlayerDeviceName);
+    deviceName.changed = ^(BOOL on) { SGRPlayerDeviceNameChanged(); };
     // (PlayerQueue.m, PlayerLyrics.x). Both choices keep the two-column player's side list.
     SGModRow *queueStyle = SGWithNew(SGChoiceRow(SGL(@"settings.player.queue_style.title", @"Queue"),
                                                  SGL(@"settings.player.queue_style.subtitle", @"Choose how the queue opens after restart. The two-column iPad player always shows it in the side column."),
@@ -1627,14 +1678,14 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
         ^{ [weakPlayerPage backgroundChanged]; }, ^{ [weakPlayerPage noClipPicked]; }, ^{ [weakPlayerPage.preview holdField]; }) mutableCopy];
     [sections insertObject:SGSection(nil, @[SGRPlayerStyleRow()]) atIndex:1];
     [sections insertObject:coverSection(^BOOL {
-        return SGInt(SGRKeyPlayerStyle, SGRPlayerStyleStandard) == SGRPlayerStyleStandard;
-    }, preview) atIndex:2];
+        return SGRPlayerStylePicked() == SGRPlayerStyleStandard;
+    }, preview, ^{ [weakPlayerPage refreshVisibility]; }) atIndex:2];
     NSMutableArray<SGModRow *> *controlsRows = [@[headerGlass, hideContext, controlsBlur,
         SGNeedsRestart(SGSwitchRow(SGL(@"settings.player.volume_slider", @"Volume slider"),
             SGL(@"settings.player.volume_slider.subtitle", @"Under the controls, for the device that is playing"), SGRKeyPlayerVolume)),
         SGNeedsRestart(SGOptionRow(SGL(@"settings.player.tint_buttons", @"Buttons in the cover’s color"),
             SGL(@"settings.player.tint_buttons.subtitle", @"Like, shuffle and repeat"), SGRKeyPlayerFollowsCover)),
-        addButton, hideDislike, hideChat, musicIcons, deviceSymbols, speakerIcon, litDevice] mutableCopy];
+        addButton, hideDislike, hideChat, musicIcons, deviceSymbols, speakerIcon, litDevice, deviceName] mutableCopy];
     [controlsRows addObjectsFromArray:footerVisibilityRows()];
     [sections addObjectsFromArray:@[
         SGSection(SGL(@"settings.player.controls.header", @"Controls"), controlsRows),

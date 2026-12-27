@@ -248,7 +248,7 @@ static void checkLayout(CGSize size, UIEdgeInsets insets, BOOL cinema, BOOL righ
     }
     NSMutableArray *views = [@[@"title", @"artist", @"close"] mutableCopy];
     if (details) [views addObjectsFromArray:@[@"clock", @"scrubber"]];
-    if (!bare) HARNESS_CHECK(CGRectGetMinY(stage.frame) >= CGRectGetMaxY([field(@"artist") frame]));
+    if (!bare) HARNESS_CHECK(CGRectGetMinY(stage.frame) >= CGRectGetMaxY([field(@"artist") convertRect:[field(@"artist") bounds] toView:view]));
     if (cinema) {
         SGRArtworkField *background = field(@"field");
         HARNESS_CHECK(background.backdropCovered && !field(@"cd") &&
@@ -256,15 +256,18 @@ static void checkLayout(CGSize size, UIEdgeInsets insets, BOOL cinema, BOOL righ
         UIView *scrim = field(@"scrim");
         HARNESS_CHECK(!scrim.hidden && CGRectEqualToRect(cover.frame, view.bounds) && CGRectEqualToRect(scrim.frame, view.bounds));
     } else {
-        HARNESS_CHECK(right ? CGRectGetMinX(cover.frame) > CGRectGetMaxX(title.frame) : CGRectGetMaxX(cover.frame) < CGRectGetMinX(title.frame));
+        CGRect titleRect = [title convertRect:title.bounds toView:view];
+        HARNESS_CHECK(right ? CGRectGetMinX(cover.frame) > CGRectGetMaxX(titleRect) : CGRectGetMaxX(cover.frame) < CGRectGetMinX(titleRect));
         HARNESS_CHECK(CGRectContainsRect(view.bounds, cover.frame));
     }
     for (NSString *key in views) {
         UIView *item = field(key);
-        HARNESS_CHECK(!item.hidden && [item isDescendantOfView:view] && !CGRectIsEmpty(item.frame) && CGRectContainsRect(safe, item.frame));
+        CGRect itemRect = [item convertRect:item.bounds toView:view];
+        HARNESS_CHECK(!item.hidden && [item isDescendantOfView:view] && !CGRectIsEmpty(itemRect) && CGRectContainsRect(safe, itemRect));
         for (NSString *other in views) {
             if ([other isEqual:key]) break;
-            if (CGRectIntersectsRect(item.frame, [field(other) frame])) HARNESS_FAIL(@"%@ overlaps %@", key, other);
+            UIView *otherView = field(other);
+            if (CGRectIntersectsRect(itemRect, [otherView convertRect:otherView.bounds toView:view])) HARNESS_FAIL(@"%@ overlaps %@", key, other);
         }
     }
     screen = nil;
@@ -451,8 +454,9 @@ static void runChecks(void) {
     SGTitleHarnessMissingLines = NO;
     SGTitleHarnessState(@"spotify:track:A", @"Song A", @"Artist A", NO);
     [screen.view layoutIfNeeded];
+    UIView *titleView = field(@"title");
     HARNESS_CHECK(!disc.superview && CGRectGetHeight(cover.frame) == 390 &&
-                  CGRectGetMaxX(cover.frame) < CGRectGetMinX([field(@"title") frame]));
+                  CGRectGetMaxX(cover.frame) < CGRectGetMinX([titleView convertRect:titleView.bounds toView:screen.view]));
     checkVoice(still);
     CGRect split = cover.frame;
     UIView *stage = field(@"stage");

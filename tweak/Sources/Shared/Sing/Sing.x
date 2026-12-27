@@ -318,14 +318,18 @@ static NSString *const kElsewhere = @"Spotify plays, but this iPhone has not pla
                                     @"what this iPhone plays itself. It starts once the song plays here.";
 static NSString *const kNotASong = @"Karaoke works on songs, and what plays now is not one, so it plays as it is.";
 static BOOL sg_elsewhere;         // Spotify plays and its music output has not rendered for 3 s (tick)
-static BOOL readRefusal(void) {
-    NSString *refused = nil;
+static BOOL overAirPlay(void) {
     for (AVAudioSessionPortDescription *port in AVAudioSession.sharedInstance.currentRoute.outputs) {
-        if ([port.portType isEqualToString:AVAudioSessionPortAirPlay]) refused = kOverAirPlay;
+        if ([port.portType isEqualToString:AVAudioSessionPortAirPlay]) return YES;
     }
-    if (!refused && sg_elsewhere) refused = kElsewhere;
+    return NO;
+}
+static BOOL playsASong(void) {
     NSString *uri = SGURIString(SGPlayerState().track.URI);
-    if (!refused && uri && ![uri hasPrefix:@"spotify:track:"] && ![uri hasPrefix:@"spotify:local:"]) refused = kNotASong;
+    return !uri || [uri hasPrefix:@"spotify:track:"] || [uri hasPrefix:@"spotify:local:"];
+}
+static BOOL readRefusal(void) {
+    NSString *refused = overAirPlay() ? kOverAirPlay : sg_elsewhere ? kElsewhere : playsASong() ? nil : kNotASong;
     if (refused == sg_refused || [refused isEqualToString:sg_refused]) return NO;
     sg_refused = refused;
     SGLog(@"sing: %@", refused ?: @"runs again: what plays is a song, on this iPhone, not over AirPlay");
@@ -478,11 +482,12 @@ static void prepareAhead(void) {
         SGLog(@"sing: the Neural Engine copy %@ ahead of the mic in %.0f s, and is let go (thermal state now %s)",
               loaded ? @"is prepared" : @"was not prepared", CFAbsoluteTimeGetCurrent() - began, SGSingThermalName());
         reconcileWatch();
+        announce();
     });
-    if (started) {
-        SGLog(@"sing: prepares the Neural Engine copy ahead of the mic, for this install");
-        reconcileWatch();
-    }
+    if (!started) return;
+    SGLog(@"sing: prepares the Neural Engine copy ahead of the mic, for this install");
+    reconcileWatch();
+    announce();   // Off says so meanwhile
 }
 
 // Main thread. One look at a time, however many pauses and changes ask for it.
@@ -706,6 +711,7 @@ static void takeOverSpatialVoice(void) {
 static const CFTimeInterval kLinesGoneAfter = 1;
 static CFAbsoluteTime sg_linesReadAt;
 static int sg_stagesShown;
+static int sg_instrumentsShown;   // SGSingInstrumentsShown
 static BOOL sg_resting;
 
 // Whether nothing but the vocals' level needs the model: nothing on the stage, no level for an instrument, no page
@@ -901,6 +907,11 @@ void SGStageShown(BOOL shown) {
     reconcileWatch();
 }
 
+void SGSingInstrumentsShown(BOOL shown) {
+    sg_instrumentsShown += shown ? 1 : -1;
+    updateRest();
+}
+
 BOOL SGSingOn(void) {
     return SGHidden(SGKeySing);
 }
@@ -1030,6 +1041,19 @@ NSString *SGSingMissing(void) {
     return nil;
 }
 
+static SGSingState stateNow(void);
+static NSString *textOf(SGSingState state);
+
+// Not sg_refused, which is read only while Karaoke or the stage is on, and not sg_elsewhere, which only the watch keeps true.
+NSString *SGSingRefusedText(void) {
+    if (SGSingMissing()) return textOf(stateNow());
+    return overAirPlay() ? SGL(@"settings.karaoke.status.off_airplay", @"Off over AirPlay") : SGPlayerPlaybackIsRemote() ? SGL(@"settings.karaoke.status.not_on_iphone", @"Not on this iPhone") : playsASong() ? nil : SGL(@"settings.karaoke.status.songs_only", @"Songs only");
+}
+
+BOOL SGSingMenuOffered(void) {
+    return !SGSingRefusedText();
+}
+
 // What the engine is doing, for Karaoke, the stage or both.
 static SGSingState stateNow(void) {
     if (!SGSingOSSupported()) return SGSingStateUnavailable;
@@ -1145,6 +1169,10 @@ static NSString *runsOnNote(BOOL stage) {
 
 NSString *SGSingStatusText(void) {
     return textOf(SGSingCurrentState());
+}
+
+NSString *SGSingShortStatusText(void) {
+    return SGSingCurrentState() == SGSingStateSinging ? SGL(@"common.on", @"On") : SGSingStatusText();
 }
 
 NSString *SGStageStatusText(void) {

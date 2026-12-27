@@ -82,7 +82,7 @@ xcrun clang -target $(uname -m)-apple-ios17.0-macabi -fobjc-arc -O0 -isysroot "$
     "$SRC/Redesigned/Kit/SGRSideways.m" \
     "$SRC/Redesigned/Kit/SGRStretchHero.m" "$SRC/Redesigned/Kit/SGRHeroVeil.m" \
     "$SRC/Redesigned/Theme/SGRThemeStore.m" "$SRC/Redesigned/Theme/SGRThemePalette.m" "$SRC/Redesigned/Theme/SGRThemeSettings.m" \
-    "$SRC/Redesigned/Theme/SkinPictures.m" \
+    "$SRC/Core/SGAppMark.m" "$SRC/Redesigned/Theme/SkinPictures.m" \
     "$OUT/LookPages.m" "$SRC/Redesigned/Theme/AppLook.m" "$SRC/Redesigned/Theme/LookKit.m" \
     "$SRC/Redesigned/Theme/LookTextures.m" "$SRC/Redesigned/Theme/SkinTextures.m" \
     "$SRC/Redesigned/Kit/SGRPalette.m" "$SRC/Redesigned/Kit/SGRAccentContext.m" \

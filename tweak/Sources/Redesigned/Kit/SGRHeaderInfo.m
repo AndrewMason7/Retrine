@@ -3,6 +3,7 @@
 #import "Core/SGCore.h"
 #import "Shared/ArtistProfile/SGArtistAIBadge.h"
 #import "SGRHeaderInfo.h"
+#import "SGRAccent.h"
 #import "SGRHeroVeil.h"
 #import "SGRBarTitle.h"
 #import "SGRActionRow.h"
@@ -1129,7 +1130,7 @@ BOOL SGRCoverBesideEligible(UIView *space) {
 
 - (void)showShuffle:(UIView *)shuffle play:(UIView *)play add:(UIView *)add
            download:(UIControl *)download playColor:(UIColor *)playColor {
-    [self sgr_showShuffle:shuffle play:play trailing:add trailingFallback:[UIImage systemImageNamed:@"plus"]
+    [self sgr_showShuffle:shuffle play:play trailing:add trailingFallback:[UIImage systemImageNamed:SGRSaveSymbol(NO)]
                  download:download.enabled || !add ? download : nil centered:YES playColor:playColor];
 }
 

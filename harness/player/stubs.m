@@ -13,6 +13,11 @@
 #import "Shared/Lyrics/PixieLyricsQueue.h"
 #import "Shared/Player/SGMusicSpectrum.h"
 #import "Shared/Player/SleepTimer.h"
+#import "Shared/Haptics/Haptics.h"
+#import "Shared/AutoMix/AutoMix.h"
+#import "Shared/SpotifyPrefs/SpotifyPrefs.h"
+#import "Shared/AlbumQueue/AlbumQueueNotice.h"
+#import "Shared/SpotifyMetadata/SGSpotifyMetadata.h"
 
 // No Spotify audio unit in the UI mock.
 static NSUInteger spectrumReaders;
@@ -210,8 +215,8 @@ void SGRHarnessSetTrack(NSString *uri, NSString *imageURI, BOOL paused) {
 #pragma mark - Shared/Haptics
 
 void SGPlayFeedback(NSInteger feedback) {}
-void SGScrubBegan(float position) {}
-void SGScrubMoved(float position) {}
+void SGScrubBarBegan(SGScrub *scrub, float position, BOOL song) {}
+void SGScrubBarMoved(SGScrub *scrub, float position) {}
 BOOL SGRSystemMenuHolds(UIViewController *sheet) { return NO; }
 BOOL SGRSystemMenuShowsSheet(void) { return NO; }
 NSNotificationName const SGTrackColorsChanged = @"harness.ink";
@@ -219,6 +224,26 @@ NSNumber *SGTrackColorRGB(NSString *field, NSString *track, NSString *album) { r
 NSString *const SGDJMark = @"fixture.dj:";
 void SGGestureAttach(UIView *host) {}
 SGRSavedMark SGRSavedMarkChosen(void) { return SGRSavedMarkSpotify; }
+NSString *SGRSaveSymbol(BOOL saved) {
+    SGRSavedMark mark = SGRSavedMarkChosen();
+    if (mark == SGRSavedMarkStar) return saved ? @"star.fill" : @"star";
+    if (mark == SGRSavedMarkPlainCheck) return saved ? @"checkmark" : @"plus";
+    return saved ? @"checkmark.circle.fill" : @"plus.circle";
+}
+void SGListeningReplayPending(BOOL pending) {}
+void SGListeningReplayed(int64_t at) {}
+NSString *SGAccountAttribute(NSString *key) { return nil; }
+SPTCoreProductState *SGProductState(void) { return nil; }
+dispatch_queue_t SGSpotifyPreferencesQueue(void) { return dispatch_get_main_queue(); }
+SPTPreferences *SGSpotifyPreferences(void) { return nil; }
+SGSpotifyBlends SGSpotifyKeptBlends(void) { return (SGSpotifyBlends){0}; }
+dispatch_block_t SGSpotifyMetadataRequest(NSString *path, NSData *body, SGSpotifyMetadataReply done) {
+    if (done) done(nil, 0, nil);
+    return ^{};
+}
+@implementation SGGlassNotice
++ (void)showIn:(UIWindow *)window title:(NSString *)title detail:(NSString *)detail symbol:(NSString *)symbol {}
+@end
 BOOL SGPlayerIsOpen(void) { return SGRPlayerIsVisible(); }
 UIButton *SGRPlayerMenuIn(UIView *host, dispatch_block_t turnBack) {
     UIButton *button = [UIButton new];

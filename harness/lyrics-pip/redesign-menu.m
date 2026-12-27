@@ -4,6 +4,11 @@
 UIAction *SGRPlayerSkinDeviceItem(void) { return nil; }
 BOOL SGRIsLandscapePlayer(UIWindow *window) { return NO; }
 UIView *SGRPlayerSpotifyView(void) { return nil; }
+BOOL SGSingOn(void) { return NO; }
+NSInteger SGSingCurrentState(void) { return 0; }
+NSString *SGSingStatusText(void) { return nil; }
+NSString *const SGDJMark = @"fixture.dj:";
+id SGPlayer(void) { return nil; }
 
 // ContextMenu.x's button beside the title, kept with the items it was handed; the title row's buttons are not under test.
 // The button stands in the player's window, as Spotify's ⋯ (the test source) does. It is not put in the row: UIKit

@@ -927,8 +927,10 @@ static BOOL mirrorSceneBackgrounded(UIView *view) {
         return NO;
     }
     BOOL plain = SGRPlainCheckOn();
-    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithWeight:plain ? UIImageSymbolWeightBold : UIImageSymbolWeightSemibold];
-    [self sgr_showOn:added image:[UIImage systemImageNamed:added ? @"checkmark" : @"plus" withConfiguration:config]
+    NSString *symbol = SGRSaveSymbol(added);
+    UIImageSymbolWeight weight = plain && ![symbol hasPrefix:@"star"] ? UIImageSymbolWeightBold : UIImageSymbolWeightSemibold;
+    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithWeight:weight];
+    [self sgr_showOn:added image:[UIImage systemImageNamed:symbol withConfiguration:config]
                 tint:nil source:source plain:plain];
     return YES;
 }

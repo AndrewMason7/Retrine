@@ -98,6 +98,10 @@ void SGRGlassGroupSetAlpha(UIView *control, CGFloat alpha);
 // The alpha a control stands at for its layout: its own, or, while a menu of its group holds it out, the one it comes
 // back at, so a caller that leaves faded controls out of a row keeps the held one's place.
 CGFloat SGRGlassGroupAlpha(UIView *control);
+// The answer to _contextMenuInteraction:styleForMenuWithConfiguration:, UIKit's own hook, which UIButton answers for its menus:
+// without it a held view's menu takes the system's appearance and not `view`'s, light on a phone in light mode. `style` is
+// what UIKit's own class answers, nil where it has none.
+id SGRMenuStyle(id style, UIView *view);
 
 // Shows or hides a shape of the Kit's by its effect, never by an alpha on it or on a view above it
 // (Redesigned/Player/PlayerMotion.x): UIKit draws the material wrongly or not at all under a fading alpha.

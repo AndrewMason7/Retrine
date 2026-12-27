@@ -491,6 +491,14 @@ CGFloat SGRGlassGroupAlpha(UIView *control) {
     return held ? held.doubleValue : control.alpha;
 }
 
+id SGRMenuStyle(id style, UIView *view) {
+    SEL make = NSSelectorFromString(@"defaultStyle"), follow = NSSelectorFromString(@"set_parentTraitEnvironmentForUserInterfaceStyle:");
+    Class menuStyle = NSClassFromString(@"_UIContextMenuStyle");
+    if (!style && [menuStyle respondsToSelector:make]) style = ((id (*)(id, SEL))objc_msgSend)(menuStyle, make);
+    if ([style respondsToSelector:follow]) ((void (*)(id, SEL, id))objc_msgSend)(style, follow, view);
+    return style;
+}
+
 void SGRShowGlass(UIView *shape, BOOL shown) {
     if ([shape isKindOfClass:SGRGlassShape.class] && ((SGRGlassShape *)shape).palette) {
         SGRGlassShape *glass = (id)shape;

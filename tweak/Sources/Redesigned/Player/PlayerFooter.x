@@ -451,6 +451,10 @@ NSString *SGRPlayerRouteName(void) {
     return [output.portType isEqual:AVAudioSessionPortBuiltInSpeaker] ? nil : output.portName;
 }
 
+BOOL SGRPlayerPlaysElsewhere(void) {
+    return SGRConnectIsPlayingRemotely();
+}
+
 // Spotify's Connect holder listens to a tap recognizer; its nested control ignores activation.
 static BOOL fireTapRecognizers(UIView *view) {
     Ivar targetsIvar = class_getInstanceVariable(UIGestureRecognizer.class, "_targets");
@@ -551,6 +555,9 @@ static void standInForQueue(SPTEncoreIconView *icon) {
     UIView *row = self.row;
     // Its own band only: lifted back on top (placeReach), it is over views that take the touches elsewhere.
     if (![self pointInside:point withEvent:event] || !row.window || row.alpha < 0.01 || row.hidden) return nil;
+    UIView *name = SGRPlayerDeviceNameIn(row);   // outside the row's own bounds
+    UIView *named = [name hitTest:[name convertPoint:point fromView:self] withEvent:event];
+    if (named) return named;
     UIView *hit = [row hitTest:[row convertPoint:point fromView:self] withEvent:event];
     return hit == row ? nil : hit;
 }
@@ -1270,7 +1277,8 @@ void SGRPlayerLowerRow(UIView *row) {
     }
 
     CGRect stackFrame = [stack convertRect:stack.bounds toView:player];
-    CGRect drawn = [row convertRect:row.bounds toView:player];
+    UIView *name = SGRPlayerDeviceNameIn(row);
+    CGRect drawn = [row convertRect:name && !name.hidden ? CGRectUnion(row.bounds, name.frame) : row.bounds toView:player];
     CGFloat from = CGRectGetMaxY(stackFrame);
     CGRect band = CGRectMake(CGRectGetMinX(drawn), from, drawn.size.width, MAX(0, CGRectGetMaxY(drawn) - from));
     placeReach(row, stack, player, band, window.traitCollection.displayScale);
@@ -1468,6 +1476,7 @@ static void placeQueueGlyph(UIView *host, UIView *spotifyQueue, CGPoint center) 
         coverQueue(queue, queueGlyph, queueHolder);
     }
 
+    SGRPlayerPlaceDeviceName(host, glyph, width * (kMiddle - kLeading));
     SGRPlayerLowerRow(host);
     if (!hideDevices) SGRPlayerCoverConnect(connectHolder, glyph);
 

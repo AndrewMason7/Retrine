@@ -27,4 +27,5 @@ extern const CGFloat SGRChorusSoftEdge;
 @end
 
 void SGRChorusPlaceBetween(UIView *unit, UILabel *taken, UILabel *remaining, UIView *badge, CGFloat drop);
+BOOL SGRChorusFitsBeside(UIView *unit, CGFloat beside, CGFloat room);
 BOOL SGRChorusTakes(UIView *unit, CGPoint point);

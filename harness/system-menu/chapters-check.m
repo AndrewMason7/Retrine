@@ -21,6 +21,7 @@
 #import "Shared/Lyrics/Lyrics.h"
 #import "Shared/LyricsSources/LyricsSources.h"
 #import "Shared/LyricsTranslation/LyricsTranslation.h"
+#import "Shared/Sing/Sing.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/ContextMenu/ContextMenu.h"
 #import "Shared/ContextMenu/MenuLayout.h"
@@ -148,6 +149,13 @@ double SGPlayerSpeed(void) { return 1.0; }
 BOOL SGPlayerSpeedAllowed(void) { return YES; }
 void SGSetPlayerSpeed(double speed) {}
 void SGPlayerShowSpeedPitchPanel(UIView *from) {}
+NSString *const SGDJMark = @"spotify:internal:vitrine-dj:";
+id SGPlayer(void) { return nil; }
+BOOL SGSingMenuOffered(void) { return NO; }
+BOOL SGSingOn(void) { return NO; }
+SGSingState SGSingCurrentState(void) { return SGSingStateOff; }
+NSString *SGSingStatusText(void) { return @"Off"; }
+UIViewController *SGKaraokePanelController(void) { return [UIViewController new]; }
 float SGPlayerPitch(void) { return 0; }
 void SGSetPlayerPitch(float semitones) {}
 BOOL SGPlayerPitchAvailable(void) { return NO; }

@@ -214,10 +214,24 @@ CGFloat SGRPlayerCoverRadius(void) {
     return [NSUserDefaults.standardUserDefaults integerForKey:SGRKeyPlayerCoverShape] ? 0 : SGRRadiusArtwork;
 }
 SGRSavedMark SGRSavedMarkChosen(void) { return SGInt(SGRKeySavedMark, SGRSavedMarkSpotify); }
+NSString *SGRSaveSymbol(BOOL saved) {
+    SGRSavedMark mark = SGRSavedMarkChosen();
+    if (mark == SGRSavedMarkStar) return saved ? @"star.fill" : @"star";
+    if (mark == SGRSavedMarkPlainCheck) return saved ? @"checkmark" : @"plus";
+    return saved ? @"checkmark.circle.fill" : @"plus.circle";
+}
+#import "Redesigned/Theme/PlayerSkin.h"
+BOOL SGRFilterHitTest(UIView *view, UIView *(^filter)(UIView *hit, CGPoint point)) { return NO; }
+BOOL SGPlayerPlaybackIsLocal(void) { return YES; }
+void SGRNeedSpectrumReader(BOOL need) {}
+BOOL SGRSpectrumRead(float *bins, NSUInteger count) { return NO; }
+BOOL SGRSpectrumReadWave(float *samples, NSUInteger count) { return NO; }
+void SGRPlayerSkinFollowStyle(void) {}
+NSInteger SGRPlayerStylePicked(void) { return SGInt(SGRKeyPlayerStyle, 0); }
 SGSingState SGSingCurrentState(void) { return 0; }
 void SGPlayFeedback(SGFeedback feedback) {}
-void SGScrubBegan(float position) {}
-void SGScrubMoved(float position) {}
+void SGScrubBarBegan(SGScrub *scrub, float position, BOOL song) {}
+void SGScrubBarMoved(SGScrub *scrub, float position) {}
 NSURL *SGRPlayerMotionClip(UIImage **poster) { return nil; }
 NSNotificationName const SGRPlayerMotionDidChangeNotification = @"harness.motion";
 NSNotificationName const SGRPlayerRouteDidChangeNotification = @"harness.route";

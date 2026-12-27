@@ -17,4 +17,8 @@ BOOL SGPlayerMarqueeLoops(void);
 @property (nonatomic, strong) UIColor *textColor;
 // The owner can freeze the glide without restarting it at the leading edge on reveal.
 @property (nonatomic) BOOL scrollingPaused;
+// For a line that is not up for long, as a lyric's: the rest before each turn and the points a second. 0 is the usual.
+@property (nonatomic) CFTimeInterval rest;
+@property (nonatomic) CGFloat speed;
+- (void)startOver;
 @end

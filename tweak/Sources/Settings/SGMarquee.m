@@ -279,12 +279,13 @@ static void ensureMarqueeActivityObserver(void) {
     [CATransaction commit];
     if (_layerPaused) return;
 
-    CFTimeInterval glide = fabs(travel) / kSpeed;
+    CFTimeInterval rest = _rest > 0 ? _rest : kRest;
+    CFTimeInterval glide = fabs(travel) / (_speed > 0 ? _speed : kSpeed);
     CAAnimation *scroll;
     CAKeyframeAnimation *start = [CAKeyframeAnimation animationWithKeyPath:@"locations"];
     CFTimeInterval duration = glide;
     if (_bounces) {
-        duration = 2 * glide + kRest;
+        duration = 2 * glide + rest;
         CGFloat end = glide / duration, fade = MIN(kStartFade, glide / 3) / duration;
         CAKeyframeAnimation *bounce = [CAKeyframeAnimation animationWithKeyPath:@"transform.translation.x"];
         bounce.values = @[@0, @(travel), @(travel), @0];
@@ -308,7 +309,7 @@ static void ensureMarqueeActivityObserver(void) {
         SGMarqueeLabel *title = weakSelf;
         if (title.window && ![title effectivelyPaused]) [title setNeedsLayout];
     }];
-    CFTimeInterval begin = [layer convertTime:CACurrentMediaTime() fromLayer:nil] + kRest;
+    CFTimeInterval begin = [layer convertTime:CACurrentMediaTime() fromLayer:nil] + rest;
     for (CAAnimation *animation in @[scroll, start]) {
         animation.beginTime = begin;
         animation.duration = duration;

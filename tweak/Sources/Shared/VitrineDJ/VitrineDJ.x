@@ -541,7 +541,7 @@ static void lookUp(NSArray<NSString *> *songs, NSString *leftOut, NSSet<NSString
                 if (field.number != kTrackArtist) continue;
                 NSArray<SGPBField *> *artist = SGPBParse(field.payload);
                 if (name.length && [SGLyricsFoldedText(SGPBText(SGPBFirst(artist, kArtistName))) isEqualToString:name]) unwanted = YES;
-                NSString *address = SGDJArtistURI(SGPBFirst(artist, kArtistID).payload);
+                NSString *address = SGMetadataURI(@"artist", SGPBFirst(artist, kArtistID).payload);
                 if ((main || featured) && [blocked containsObject:address ?: @""]) [skipped addObject:uri];
                 if (main) artists[uri] = address;
                 main = NO;
@@ -599,7 +599,7 @@ static void readArtists(SGDJSource *source, void (^done)(void)) {
         NSMutableArray<NSString *> *artists = [NSMutableArray array];
         SGSpotifyVisitTracks(data, [NSSet setWithArray:songs], ^BOOL(NSString *uri, NSArray<SGPBField *> *track) {
             NSArray<SGPBField *> *artist = SGPBParse(SGPBFirst(track, kTrackArtist).payload);
-            NSString *address = SGDJArtistURI(SGPBFirst(artist, kArtistID).payload);
+            NSString *address = SGMetadataURI(@"artist", SGPBFirst(artist, kArtistID).payload);
             names[uri] = SGDJSpokenTitle(SGPBText(SGPBFirst(track, kTrackName)));
             by[uri] = SGPBText(SGPBFirst(artist, kArtistName));
             if (!address) return NO;
@@ -2121,7 +2121,7 @@ static void saved(SGDJSave *save, uint64_t generation) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 commit(^{
                     keepSongs(sounds);
-                    for (NSString *song in save.songs) learnt(song, artist ?: SGDJArtistURI(SGPBFirst(artists[song], kArtistID).payload), name ?: SGPBText(SGPBFirst(artists[song], kArtistName)), titles[song]);
+                    for (NSString *song in save.songs) learnt(song, artist ?: SGMetadataURI(@"artist", SGPBFirst(artists[song], kArtistID).payload), name ?: SGPBText(SGPBFirst(artists[song], kArtistName)), titles[song]);
                 });
             });
         });

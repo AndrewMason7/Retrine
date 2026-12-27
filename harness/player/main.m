@@ -5615,6 +5615,12 @@ static void installSettingsWorkProbes(void) {
         [page().view setNeedsLayout];
         [page().view layoutIfNeeded];
         [table() layoutIfNeeded];
+        rowFrame = [table() rectForRowAtIndexPath:markerPath];
+        belowPreview = CGRectGetMaxY(card().superview.frame) - table().bounds.origin.y + 40;
+        [table() setContentOffset:CGPointMake(0, CGRectGetMidY(rowFrame) - belowPreview) animated:NO];
+        [page().view setNeedsLayout];
+        [page().view layoutIfNeeded];
+        [table() layoutIfNeeded];
         // cellOf scrolls to the bottom; resolve the cell at the measurement offset instead.
         UITableViewCell *cell = [table() cellForRowAtIndexPath:markerPath];
         HARNESS_CHECK(cell.window);
@@ -7514,7 +7520,7 @@ static id recordGlassStyle(id self, SEL _cmd, NSInteger style) {
     CGFloat track = CGRectGetMaxY([unit convertRect:[slider trackRectForBounds:slider.bounds] fromView:slider]);
     CGFloat baseline = uikitBaseline(elapsed, unit);
     CGFloat (^badgeBaseline)(void) = ^CGFloat {
-        UIFont *font = [badge valueForKey:@"font"];
+        UIFont *font = [badge valueForKey:@"badgeFont"];
         return CGRectGetMinY(badge.frame) + badge.bounds.size.height / 2 - font.lineHeight / 2 + font.ascender;
     };
     [self expect:badge != nil step:@"the badge shows" detail:badge ? NSStringFromCGRect(badge.frame) : @"none"];
