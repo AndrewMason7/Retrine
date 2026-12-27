@@ -856,6 +856,19 @@ static void runStar(UIWindow *window) {
         check(fabs(trailOf(element, rtl) - leadOf(star, rtl)) < 0.5,
               [NSString stringWithFormat:@"with Star add button %@ a short title's view reaches the star (%@, star %@)", name,
                NSStringFromCGRect(element), NSStringFromCGRect(star)]);
+        UIImageView *outgoing = [[UIImageView alloc] initWithFrame:element];
+        [r.row insertSubview:outgoing aboveSubview:r.element];
+        outgoing.transform = CGAffineTransformMakeScale(0.8, 0.8);
+        r.title.label.text = @"Do I Wanna Know?";
+        r.artist.label.text = @"Arctic Monkeys";
+        settle();
+        [outgoing removeFromSuperview];
+        [r.row layoutIfNeeded];
+        CGRect incoming = inRow(r, r.title), subtitle = inRow(r, r.artist), add = inRow(r, r.addSlot);
+        check(incoming.size.width == 242 && subtitle.size.width == 234 &&
+              trailOf(incoming, rtl) == leadOf(add, rtl) && trailOf(add, rtl) == leadOf(more, rtl),
+              [NSString stringWithFormat:@"after the outgoing track snapshot leaves %@, title %@ and artist %@ fill up to Add %@ beside ⋯ %@",
+               name, NSStringFromCGRect(incoming), NSStringFromCGRect(subtitle), NSStringFromCGRect(add), NSStringFromCGRect(more)]);
         [r.unit removeFromSuperview];
 
         r = buildRow(window, @"Holy Wars... The Punishment Due (Remastered 2004)", rtl, RowStar,
