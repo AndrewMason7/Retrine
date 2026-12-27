@@ -22,23 +22,27 @@ static BOOL isText(UIView *view, UIView *row) {
     return YES;
 }
 
-// Search uses a swipeable stack, not Encore.Layout's named track slots. Read its two text lines
-// in visual order, excluding the separate age badge and the swipe actions behind the content.
 static UILabel *searchCredit(UIView *content, UILabel *replaced) {
-    __block UILabel *title, *credit;
+    NSMutableArray<UILabel *> *labels = [NSMutableArray array];
     SGForEachView(content, ^(UIView *v) {
         if (!isText(v, content) || !((UILabel *)v).text.length || CGRectIsEmpty(v.bounds)) return;
         // Only the credit we replaced may be transparent, never its enclosing column.
         for (UIView *part = v; part && part != content; part = part.superview)
             if (!part.alpha && part != replaced) return;
-        CGFloat y = CGRectGetMidY(SGFrameIn(v, content));
-        if (!title || y < CGRectGetMidY(SGFrameIn(title, content))) {
-            credit = title;
-            title = (id)v;
-        } else if (y > CGRectGetMidY(SGFrameIn(title, content)) &&
-                   (!credit || y < CGRectGetMidY(SGFrameIn(credit, content)))) credit = (id)v;
+        [labels addObject:(id)v];
     });
-    return credit;
+    [labels sortUsingComparator:^NSComparisonResult(UILabel *a, UILabel *b) {
+        CGFloat y = CGRectGetMidY(SGFrameIn(a, content)), other = CGRectGetMidY(SGFrameIn(b, content));
+        return y < other ? NSOrderedAscending : y > other ? NSOrderedDescending : NSOrderedSame;
+    }];
+    UILabel *first = labels.firstObject, *second = nil;
+    for (UILabel *label in labels) {
+        if (CGRectGetMidY(SGFrameIn(label, content)) <= CGRectGetMaxY(SGFrameIn(second ?: first, content))) continue;
+        // An eyebrow can share the title's font. Only advance past it if a third line exists.
+        if (second) return first.font.pointSize > second.font.pointSize ? second : label;
+        second = label;
+    }
+    return second;
 }
 
 UILabel *SGSongTitleLabel(UIView *row) {

@@ -123,6 +123,54 @@ static void checkSearchStreams(void) {
            @"releasing the top card returns the count to the native credit without changing playback ink");
     SGShowStreams(swipe, nil);
     expect(credit.alpha == 1 && !line.superview, @"Search detachment restores the original credit");
+
+    UILabel *eyebrow = [[UILabel alloc] initWithFrame:CGRectMake(76, 0, 160, 14)];
+    eyebrow.font = [UIFont systemFontOfSize:12];
+    eyebrow.text = @"가사 일치";
+    [host addSubview:eyebrow];
+    title.frame = CGRectMake(76, 15, 200, 19);
+    title.attributedText = [[NSAttributedString alloc] initWithString:@"Aquecimento"
+        attributes:@{NSFontAttributeName:[UIFont boldSystemFontOfSize:16]}];
+    credit.text = @"곡 · Pop Andrade";
+    credit.frame = CGRectMake(92, 35, 170, 16);
+    badge.frame = CGRectMake(76, 37, 12, 12);
+    SGShowStreams(SGSearchStreamRow(cell), @"4,607,185");
+    line = streamLine(host, @"4,607,185");
+    expect([line.text isEqual:@"▶︎ 4,607,185 · 곡 · Pop Andrade"] && eyebrow.alpha && title.alpha && !credit.alpha &&
+           badge.alpha && CGRectGetMinX(line.frame) > CGRectGetMaxX(badge.frame) &&
+           CGRectGetMinY(line.frame) == CGRectGetMinY(credit.frame) && CGRectGetMaxX(line.frame) < CGRectGetMinX(menu.frame) &&
+           !CGRectIntersectsRect(line.frame, save.frame) && line.intrinsicContentSize.width <= line.bounds.size.width,
+           @"lyrics match leaves the header and title visible and fits the credit between 19 and the actions");
+    badge.hidden = YES;
+    UIFont *smallFont = eyebrow.font;
+    eyebrow.font = title.font;
+    credit.frame = CGRectMake(76, 35, 170, 16);
+    SGShowStreams(swipe, @"4,607,186");
+    line = streamLine(host, @"4,607,186");
+    expect([line.text isEqual:@"▶︎ 4,607,186 · 곡 · Pop Andrade"] && eyebrow.alpha && title.alpha && !credit.alpha &&
+           CGRectGetMinY(line.frame) == CGRectGetMinY(credit.frame) &&
+           CGRectGetMinX(line.frame) == CGRectGetMinX(credit.frame) && CGRectGetMaxX(line.frame) < CGRectGetMinX(menu.frame) &&
+           !CGRectIntersectsRect(line.frame, title.frame) && !streamLine(host, @"4,607,185"),
+           @"equal-sized lyrics eyebrow and title stay visible above the unbadged count");
+    eyebrow.font = smallFont;
+    UILabel *caption = [[UILabel alloc] initWithFrame:CGRectMake(76, 52, 200, 12)];
+    caption.font = eyebrow.font;
+    caption.text = @"Vai no Trem…";
+    [host addSubview:caption];
+    SGShowStreams(swipe, @"4,607,187");
+    line = streamLine(host, @"4,607,187");
+    expect([line.text hasSuffix:@"곡 · Pop Andrade"] && caption.alpha && !CGRectIntersectsRect(line.frame, caption.frame),
+           @"a later caption does not take the credit's count");
+    caption.hidden = eyebrow.hidden = YES;
+    title.font = credit.font;
+    SGShowStreams(swipe, @"4,607,188");
+    line = streamLine(host, @"4,607,188");
+    expect([line.text hasSuffix:@"곡 · Pop Andrade"] && title.alpha && !credit.alpha,
+           @"two equal-sized lines still place the count on the second line");
+    credit.hidden = YES;
+    SGShowStreams(swipe, @"4,607,189");
+    expect(!line.superview && credit.alpha && title.alpha && !streamLine(host, @"4,607,189"),
+           @"reuse as a title-only result detaches the count and restores the credit");
     swipe.accessibilityIdentifier = @"Components.UI.TrackRowSearchOffline";
     expect(!SGSearchStreamRow(cell), @"offline rows do not match the online track identifier");
 
