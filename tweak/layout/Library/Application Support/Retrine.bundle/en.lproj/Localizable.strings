@@ -4186,6 +4186,8 @@
 "settings.player.device_symbols.subtitle" = "Show the connected device instead of the AirPlay icon.";
 "settings.player.device_symbols.title" = "Audio output icons";
 "settings.player.disable_canvas.title" = "Disable Canvas";
+"settings.player.disable_jam.subtitle" = "Hide buttons and menu items for starting or joining a Jam throughout Spotify.";
+"settings.player.disable_jam.title" = "Disable Jam";
 "settings.player.dislike_button" = "Dislike button";
 "settings.player.elements.header" = "Player elements";
 "settings.player.elements.hidden" = "Hidden";

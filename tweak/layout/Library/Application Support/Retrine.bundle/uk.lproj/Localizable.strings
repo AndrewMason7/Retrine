@@ -3975,6 +3975,8 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.player.photo.choose" = "Вибрати фото";
 "settings.player.picture_in_picture.subtitle" = "Відео Spotify продовжуватимуть відтворюватися у маленькому вікні, коли ви вийдете зі Spotify. Застосовується з наступного відео.";
 "settings.player.picture_in_picture.title" = "Картинка в картинці";
+"settings.player.disable_jam.title" = "Вимкнути Jam";
+"settings.player.disable_jam.subtitle" = "Приховати в усьому Spotify кнопки й пункти меню для запуску Jam і приєднання до нього.";
 "settings.player.play_next_menu.title" = "«Відтворити наступним» у контекстному меню";
 "settings.player.player_screen.header" = "Екран плеєра";
 "settings.player.preview.a11y" = "Попередній перегляд плеєра";

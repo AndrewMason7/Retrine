@@ -4064,6 +4064,8 @@ Portado de él, en la página Premium, anuncios y privacidad: Ocultar anuncios (
 "settings.player.photo.choose" = "Elegir foto";
 "settings.player.picture_in_picture.subtitle" = "Mantén los vídeos de Spotify reproduciéndose en una ventana pequeña al salir de Spotify. Se aplica a partir del siguiente vídeo.";
 "settings.player.picture_in_picture.title" = "Imagen en imagen";
+"settings.player.disable_jam.title" = "Desactivar Jam";
+"settings.player.disable_jam.subtitle" = "Oculta en todo Spotify los botones y las opciones de menú para iniciar una Jam o unirte a una.";
 "settings.player.play_next_menu.title" = "Reproducir a continuación en el menú contextual";
 "settings.player.player_screen.header" = "Pantalla del reproductor";
 "settings.player.preview.a11y" = "Vista previa del reproductor";

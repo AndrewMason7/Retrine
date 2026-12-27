@@ -16,6 +16,7 @@
 #import <objc/message.h>
 #import <objc/runtime.h>
 #import "Redesigned/ContextMenu/ContextMenu.h"
+BOOL SGJamDisabledAtLaunch(void) { return NO; }
 UIAction *SGRPlayerSkinDeviceItem(void) { return nil; }
 BOOL SGRIsLandscapePlayer(UIWindow *window) { return NO; }
 UIView *SGRPlayerSpotifyView(void) { return nil; }

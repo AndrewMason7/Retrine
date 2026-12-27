@@ -4018,6 +4018,8 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.player.photo.choose" = "Vybrat fotku";
 "settings.player.picture_in_picture.subtitle" = "Přehrávej videa ze Spotify v malém okně, když Spotify opustíš. Platí od dalšího videa.";
 "settings.player.picture_in_picture.title" = "Obraz v obraze";
+"settings.player.disable_jam.title" = "Vypnout Jam";
+"settings.player.disable_jam.subtitle" = "Skrýt v celém Spotify tlačítka a položky nabídky pro zahájení Jamu nebo připojení k němu.";
 "settings.player.play_next_menu.title" = "Přehrát jako další v kontextové nabídce";
 "settings.player.player_screen.header" = "Obrazovka přehrávače";
 "settings.player.preview.a11y" = "Náhled přehrávače";

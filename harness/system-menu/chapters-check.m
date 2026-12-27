@@ -54,6 +54,8 @@ static void check(BOOL ok, NSString *what) {
 // Stubs for external modules not linked into this focused menu+floating check.
 BOOL SGRedesignedUI(void) { return YES; }
 BOOL SGNativeUI(void) { return NO; }
+static BOOL disableJam;
+BOOL SGJamDisabledAtLaunch(void) { return disableJam; }
 static BOOL dropdown;
 BOOL SGRedesignAvailable(void) { return !dropdown; }
 SGPaneKind SGGlassPaneKind(void) { return SGPaneSystem; }
@@ -593,6 +595,32 @@ static TestPlayerSession *playerSession(void) {
     session.direct = YES;
     session.items = ^NSArray *(UIButton *button) { return @[]; };
     return session;
+}
+
+static void checkJamCache(void) {
+    NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
+    NSString *track = SGRKeyPlayerMenuRows @".track";
+    [prefs setObject:@[@[@{@"title": @"Jam 시작하기"}]] forKey:track];
+    check([actionTitles([playerSession() menu].children) containsObject:@"Jam 시작하기"], @"Jam available by default");
+    disableJam = YES;
+    TestPlayerSession *session = playerSession();
+    check(![actionTitles([session menu].children) containsObject:@"Jam 시작하기"], @"no stale Jam action before Spotify supplies rows");
+    SGRSheetRow *connect = liveRow(@"기기에 연결", @"42");
+    [session setValue:@[@[connect]] forKey:@"groups"];
+    [session storeRows];
+    TestPlayerSession *next = playerSession();
+    UIMenu *menu = [next menu];
+    UIAction *action = findAction(menu.children, @"spotify.id:42");
+    invokeAction(action);
+    if (next.pick) next.pick();
+    [next setValue:@[@[connect]] forKey:@"groups"];
+    [next completeRowWaiters];
+    check([action.title isEqual:@"기기에 연결"] && next.fired == connect && ![actionTitles(menu.children) containsObject:@"Jam 시작하기"],
+          @"Connect still fires without Jam on the next menu");
+    disableJam = NO;
+    [prefs removeObjectForKey:track];
+    [prefs removeObjectForKey:SGRKeyPlayerMenuRows @".withoutJam.track"];
+    [prefs removeObjectForKey:SGRKeyPlayerMenuCatalog];
 }
 
 static void checkCachedIdentity(void) {
@@ -1739,6 +1767,7 @@ static void runChecks(UIWindowScene *scene) {
     checkAbandonedPage();
     checkSpotifyOptions();
     checkSpotifyIDShift();
+    checkJamCache();
     checkCachedIdentity();
     checkOpenMigration();
     checkSharedIdentifier();

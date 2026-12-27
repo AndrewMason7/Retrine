@@ -37,6 +37,7 @@
 #import "Shared/ListeningStats/ListeningStats.h"
 #import "ContextMenu.h"
 #import "Shared/ContextMenu/MenuLayout.h"
+#import "Shared/Flags/Flags.h"
 #import "Shared/ContextMenu/SheetMenu.h"
 #import "Shared/TrackColors/TrackColorSettings.h"
 #import "Settings/SGPageStyle.h"
@@ -1416,7 +1417,9 @@ static NSString *menuActionID(NSString *layoutKey, NSString *title, NSString *id
 }
 
 static NSString *storedKey(NSString *kind) {
-    return [NSString stringWithFormat:@"%@.%@", SGRKeyPlayerMenuRows, kind.length ? kind : @"track"];
+    // Cached actions can predate the Jam capability change and need not have an identifier.
+    NSString *prefix = SGJamDisabledAtLaunch() ? SGRKeyPlayerMenuRows @".withoutJam" : SGRKeyPlayerMenuRows;
+    return [NSString stringWithFormat:@"%@.%@", prefix, kind.length ? kind : @"track"];
 }
 
 // The rows the last sheet of this kind had, as stored: title, subtitle, enabled and glyph, but for the quick ones.

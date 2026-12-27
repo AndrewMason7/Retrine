@@ -3986,6 +3986,8 @@
 "settings.player.photo.choose" = "Chọn ảnh";
 "settings.player.picture_in_picture.subtitle" = "Giữ video Spotify phát trong cửa sổ nhỏ khi bạn rời khỏi Spotify. Áp dụng từ video tiếp theo.";
 "settings.player.picture_in_picture.title" = "Hình trong hình";
+"settings.player.disable_jam.title" = "Tắt Jam";
+"settings.player.disable_jam.subtitle" = "Ẩn các nút và mục menu để bắt đầu hoặc tham gia Jam trên toàn bộ Spotify.";
 "settings.player.play_next_menu.title" = "Phát tiếp theo trong menu ngữ cảnh";
 "settings.player.player_screen.header" = "Màn hình trình phát";
 "settings.player.preview.a11y" = "Xem trước trình phát";

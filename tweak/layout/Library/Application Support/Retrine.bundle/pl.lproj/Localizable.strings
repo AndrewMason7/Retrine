@@ -3897,6 +3897,8 @@ Przeniesione z niego na stronę Premium, reklamy i prywatność: Ukryj reklamy (
 "settings.player.photo.choose" = "Wybierz zdjęcie";
 "settings.player.picture_in_picture.subtitle" = "Odtwarzaj wideo Spotify w małym oknie po wyjściu ze Spotify. Działa od następnego wideo.";
 "settings.player.picture_in_picture.title" = "Obraz w obrazie";
+"settings.player.disable_jam.title" = "Wyłącz Jam";
+"settings.player.disable_jam.subtitle" = "Ukryj w całym Spotify przyciski i opcje menu służące do rozpoczynania sesji Jam i dołączania do nich.";
 "settings.player.play_next_menu.title" = "„Odtwórz jako następny” w menu kontekstowym";
 "settings.player.player_screen.header" = "Ekran odtwarzacza";
 "settings.player.preview.a11y" = "Podgląd odtwarzacza";

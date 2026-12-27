@@ -4068,6 +4068,8 @@
 "settings.player.photo.choose" = "Выбрать фото";
 "settings.player.picture_in_picture.subtitle" = "Видео Spotify продолжат воспроизводиться в маленьком окне при выходе из Spotify. Применяется со следующего видео.";
 "settings.player.picture_in_picture.title" = "Картинка в картинке";
+"settings.player.disable_jam.title" = "Отключить Jam";
+"settings.player.disable_jam.subtitle" = "Скрыть во всём Spotify кнопки и пункты меню для запуска Jam и присоединения к нему.";
 "settings.player.play_next_menu.title" = "«Воспроизвести далее» в контекстном меню";
 "settings.player.player_screen.header" = "Экран плеера";
 "settings.player.preview.a11y" = "Предпросмотр плеера";

@@ -4064,6 +4064,8 @@
 "settings.player.photo.choose" = "选择照片";
 "settings.player.picture_in_picture.subtitle" = "离开 Spotify 时在小窗口中继续播放 Spotify 视频。从下一个视频开始生效。";
 "settings.player.picture_in_picture.title" = "画中画";
+"settings.player.disable_jam.title" = "停用 Jam";
+"settings.player.disable_jam.subtitle" = "在整个 Spotify 中隐藏用于发起或加入 Jam 的按钮和菜单项。";
 "settings.player.play_next_menu.title" = "上下文菜单中的下一首播放";
 "settings.player.player_screen.header" = "播放器页面";
 "settings.player.preview.a11y" = "播放器预览";

@@ -452,6 +452,8 @@ UIViewController *SGPlayerSettingsPage(void) {
         SGWithTile(remember, @"speedometer", UIColor.systemOrangeColor),
         SGWithTile(SGAppliesAtOnce(SGSwitchRow(SGL(@"settings.player.picture_in_picture.title", @"Picture in Picture"),
             SGL(@"settings.player.picture_in_picture.subtitle", @"Keep Spotify videos playing in a small window when you leave Spotify. Applies from the next video."), SGKeyPictureInPicture)), @"pip", UIColor.systemTealColor),
+        SGWithTile(SGNeedsRestart(SGHideRow(SGL(@"settings.player.disable_jam.title", @"Disable Jam"),
+            SGL(@"settings.player.disable_jam.subtitle", @"Hide buttons and menu items for starting or joining a Jam throughout Spotify."), SGKeyHideJam)), @"person.2.slash", UIColor.systemIndigoColor),
     ])];
     if (native) {
         [sections addObject:SGSection(nil, @[

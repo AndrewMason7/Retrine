@@ -3725,6 +3725,8 @@ Premium, 광고 및 개인정보 페이지에서 포팅된 기능: 광고 숨기
 "settings.player.photo.choose" = "사진 선택";
 "settings.player.picture_in_picture.subtitle" = "Spotify를 나가도 동영상을 작은 창에서 계속 재생합니다. 다음 동영상부터 적용됩니다.";
 "settings.player.picture_in_picture.title" = "화면 속 화면";
+"settings.player.disable_jam.title" = "Jam 끄기";
+"settings.player.disable_jam.subtitle" = "Spotify 전체에서 Jam을 시작하거나 참여하는 버튼과 메뉴 항목을 숨겨요.";
 "settings.player.play_next_menu.title" = "컨텍스트 메뉴의 다음에 재생";
 "settings.player.player_screen.header" = "플레이어 화면";
 "settings.player.preview.a11y" = "플레이어 미리보기";
