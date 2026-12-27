@@ -862,6 +862,11 @@
 "settings.artist.releases.featured.subtitle" = "Pokazuje gościnne występy w Najnowszych wydaniach na stronach wykonawców i w Home › Obserwowane.";
 "settings.artist.releases.featured.title" = "Uwzględnij wydania gościnne";
 "settings.artist.releases.header" = "Wydania";
+"settings.artist.releases.layout" = "Układ listy wydań";
+"settings.artist.releases.selecting" = "Kompaktowy podczas zaznaczania";
+"settings.artist.releases.compact" = "Kompaktowy";
+"settings.artist.releases.details" = "Szczegóły wydania";
+"settings.artist.releases.both" = "Data i typ";
 "settings.artist.releases.latest" = "Najnowsze wydania";
 "settings.artist.share_in_header.title" = "Przycisk udostępniania w nagłówku";
 "settings.artist.spotify_own.header" = "Elementy Spotify";
@@ -2143,12 +2148,12 @@
 "settings.localmusic.albums" = "Albumy";
 "settings.localmusic.artists" = "Wykonawcy";
 "settings.localmusic.browse" = "Tylko przeglądanie. Odtwarzanie i dodawanie do kolejki nie są zweryfikowane dla tych plików w tej wersji Spotify.";
-"settings.localmusic.empty" = "Brak zaimportowanych plików";
+"settings.localmusic.empty" = "Nie znaleziono lokalnych plików audio";
 "settings.localmusic.failed" = "Spotify nie mógł tego odtworzyć.";
 "settings.localmusic.folders" = "Foldery";
 "settings.localmusic.free_limit" = "Spotify Free ogranicza odtwarzanie wybranych utworów. Udawanie Premium w Ustawieniach Retrine znosi ten limit.";
 "settings.localmusic.go_artist" = "Przejdź do wykonawcy";
-"settings.localmusic.imported" = "Zaimportowane";
+"settings.localmusic.documents" = "Dokumenty";
 "settings.localmusic.library" = "Biblioteka lokalna";
 "settings.localmusic.loading" = "Wczytywanie plików lokalnych…";
 "settings.localmusic.play" = "Odtwórz";

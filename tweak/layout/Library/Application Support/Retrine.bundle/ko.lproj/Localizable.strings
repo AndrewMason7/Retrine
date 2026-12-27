@@ -1051,6 +1051,11 @@
 "settings.artist.releases.featured.subtitle" = "아티스트 페이지와 홈 › 팔로잉의 최신 릴리스에 피처링으로 참여한 작품도 표시합니다.";
 "settings.artist.releases.featured.title" = "피처링 참여작 포함";
 "settings.artist.releases.header" = "릴리스";
+"settings.artist.releases.layout" = "릴리스 목록 레이아웃";
+"settings.artist.releases.selecting" = "선택할 때만 작게";
+"settings.artist.releases.compact" = "항상 작게";
+"settings.artist.releases.details" = "릴리스 아래 표시할 정보";
+"settings.artist.releases.both" = "발매일과 유형";
 "settings.artist.releases.latest" = "최신 릴리스";
 "settings.artist.logo.choose" = "로고 선택";
 "settings.artist.logo.edit" = "로고 편집";
@@ -2055,12 +2060,12 @@
 "settings.localmusic.albums" = "앨범";
 "settings.localmusic.artists" = "아티스트";
 "settings.localmusic.browse" = "둘러보기만 가능합니다. 이 Spotify 버전에서는 이 파일들의 재생과 대기열 추가가 확인되지 않았습니다.";
-"settings.localmusic.empty" = "가져온 파일 없음";
+"settings.localmusic.empty" = "로컬 오디오 파일을 찾을 수 없습니다";
 "settings.localmusic.failed" = "Spotify에서 재생할 수 없습니다.";
 "settings.localmusic.folders" = "폴더";
 "settings.localmusic.free_limit" = "Spotify 무료 계정에서는 고른 곡을 재생하는 데 제한이 있습니다. Retrine 설정에서 'Premium 위장'을 켜면 풀립니다.";
 "settings.localmusic.go_artist" = "아티스트로 이동";
-"settings.localmusic.imported" = "가져온 파일";
+"settings.localmusic.documents" = "문서";
 "settings.localmusic.library" = "로컬 보관함";
 "settings.localmusic.loading" = "로컬 파일을 불러오는 중…";
 "settings.localmusic.play" = "재생";

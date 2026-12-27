@@ -1100,6 +1100,11 @@
 "settings.artist.releases.featured.subtitle" = "Показывать релизы с участием исполнителя в новинках на его странице и в разделе «Главная › Подписки».";
 "settings.artist.releases.featured.title" = "Включать гостевые участия";
 "settings.artist.releases.header" = "Релизы";
+"settings.artist.releases.layout" = "Вид списка релизов";
+"settings.artist.releases.selecting" = "Компактный при выборе";
+"settings.artist.releases.compact" = "Компактный";
+"settings.artist.releases.details" = "Сведения о релизе";
+"settings.artist.releases.both" = "Дата и тип";
 "settings.artist.releases.latest" = "Новые релизы";
 "settings.artist.share_in_header.title" = "Кнопка «Поделиться» в шапке";
 "settings.artist.spotify_own.header" = "Из Spotify";
@@ -2312,12 +2317,12 @@
 "settings.localmusic.albums" = "Альбомы";
 "settings.localmusic.artists" = "Исполнители";
 "settings.localmusic.browse" = "Только просмотр. Воспроизведение и добавление в очередь для этих файлов не проверены в этой версии Spotify.";
-"settings.localmusic.empty" = "Нет импортированных файлов";
+"settings.localmusic.empty" = "Локальные аудиофайлы не найдены";
 "settings.localmusic.failed" = "Spotify не удалось воспроизвести это.";
 "settings.localmusic.folders" = "Папки";
 "settings.localmusic.free_limit" = "Spotify Free ограничивает выбор конкретных песен. «Подмена Premium» в настройках Retrine снимает это ограничение.";
 "settings.localmusic.go_artist" = "Перейти к исполнителю";
-"settings.localmusic.imported" = "Импортировано";
+"settings.localmusic.documents" = "Документы";
 "settings.localmusic.library" = "Локальная медиатека";
 "settings.localmusic.loading" = "Загрузка локальных файлов…";
 "settings.localmusic.play" = "Воспроизвести";

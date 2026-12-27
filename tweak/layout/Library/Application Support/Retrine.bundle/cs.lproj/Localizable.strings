@@ -943,6 +943,11 @@
 "settings.artist.releases.featured.subtitle" = "Zobrazit hostování mezi nejnovějšími vydáními na stránkách interpretů a v části Domů › Sledovaní.";
 "settings.artist.releases.featured.title" = "Zahrnout vydání s hostováním";
 "settings.artist.releases.header" = "Vydání";
+"settings.artist.releases.layout" = "Rozložení seznamu vydání";
+"settings.artist.releases.selecting" = "Kompaktní při výběru";
+"settings.artist.releases.compact" = "Kompaktní";
+"settings.artist.releases.details" = "Podrobnosti o vydání";
+"settings.artist.releases.both" = "Datum a typ";
 "settings.artist.releases.latest" = "Nejnovější vydání";
 "settings.artist.share_in_header.title" = "Tlačítko sdílení v záhlaví";
 "settings.artist.spotify_own.header" = "Funkce samotného Spotify";
@@ -2240,12 +2245,12 @@
 "settings.localmusic.albums" = "Alba";
 "settings.localmusic.artists" = "Interpreti";
 "settings.localmusic.browse" = "Jen k prohlížení. Přehrávání a řazení do fronty není u těchto souborů v této verzi Spotify ověřené.";
-"settings.localmusic.empty" = "Žádné importované soubory";
+"settings.localmusic.empty" = "Nebyly nalezeny žádné místní zvukové soubory";
 "settings.localmusic.failed" = "Spotify to nedokázalo přehrát.";
 "settings.localmusic.folders" = "Složky";
 "settings.localmusic.free_limit" = "Spotify Free omezuje přehrávání vybraných skladeb. Předstírat Premium v nastavení Retrine toto omezení ruší.";
 "settings.localmusic.go_artist" = "Přejít na interpreta";
-"settings.localmusic.imported" = "Importované";
+"settings.localmusic.documents" = "Dokumenty";
 "settings.localmusic.library" = "Místní knihovna";
 "settings.localmusic.loading" = "Načítají se místní soubory…";
 "settings.localmusic.play" = "Přehrát";

@@ -1022,6 +1022,11 @@
 "settings.artist.releases.featured.subtitle" = "Hiện cả các bản có nghệ sĩ góp giọng trong mục Bản phát hành mới nhất trên trang nghệ sĩ và ở Trang chủ › Đang theo dõi.";
 "settings.artist.releases.featured.title" = "Bao gồm các bản góp giọng";
 "settings.artist.releases.header" = "Bản phát hành";
+"settings.artist.releases.layout" = "Bố cục danh sách bản phát hành";
+"settings.artist.releases.selecting" = "Thu gọn khi chọn";
+"settings.artist.releases.compact" = "Thu gọn";
+"settings.artist.releases.details" = "Thông tin bản phát hành";
+"settings.artist.releases.both" = "Ngày và loại";
 "settings.artist.releases.latest" = "Bản phát hành mới nhất";
 "settings.artist.share_in_header.title" = "Nút Chia sẻ ở phần đầu";
 "settings.artist.spotify_own.header" = "Mặc định của Spotify";
@@ -2233,12 +2238,12 @@
 "settings.localmusic.albums" = "Album";
 "settings.localmusic.artists" = "Nghệ sĩ";
 "settings.localmusic.browse" = "Chỉ để duyệt. Phát lại và thêm vào hàng chờ chưa được xác minh cho các tệp này trên phiên bản Spotify này.";
-"settings.localmusic.empty" = "Chưa có tệp nào được nhập";
+"settings.localmusic.empty" = "Không tìm thấy tệp âm thanh cục bộ";
 "settings.localmusic.failed" = "Spotify không thể phát bài này.";
 "settings.localmusic.folders" = "Thư mục";
 "settings.localmusic.free_limit" = "Spotify Free giới hạn việc phát các bài đã chọn. Bật Giả lập Premium trong Cài đặt Retrine để gỡ bỏ giới hạn này.";
 "settings.localmusic.go_artist" = "Đi tới nghệ sĩ";
-"settings.localmusic.imported" = "Đã nhập";
+"settings.localmusic.documents" = "Tài liệu";
 "settings.localmusic.library" = "Thư viện cục bộ";
 "settings.localmusic.loading" = "Đang tải tệp cục bộ…";
 "settings.localmusic.play" = "Phát";

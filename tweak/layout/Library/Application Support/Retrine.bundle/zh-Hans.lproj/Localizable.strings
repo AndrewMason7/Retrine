@@ -1100,6 +1100,11 @@
 "settings.artist.releases.featured.subtitle" = "在艺人页面和「首页 › 正在关注」的最新发行中显示艺人客串参与的作品。";
 "settings.artist.releases.featured.title" = "包含客串作品";
 "settings.artist.releases.header" = "发行作品";
+"settings.artist.releases.layout" = "发行作品列表布局";
+"settings.artist.releases.selecting" = "仅在选择时使用紧凑布局";
+"settings.artist.releases.compact" = "紧凑";
+"settings.artist.releases.details" = "发行信息";
+"settings.artist.releases.both" = "日期和类型";
 "settings.artist.releases.latest" = "最新发行";
 "settings.artist.share_in_header.title" = "页头中的分享按钮";
 "settings.artist.spotify_own.header" = "Spotify 自带";
@@ -2311,12 +2316,12 @@
 "settings.localmusic.albums" = "专辑";
 "settings.localmusic.artists" = "艺人";
 "settings.localmusic.browse" = "仅可浏览。在此 Spotify 版本中，这些文件的播放和加入播放队列未经验证。";
-"settings.localmusic.empty" = "没有导入的文件";
+"settings.localmusic.empty" = "未找到本地音频文件";
 "settings.localmusic.failed" = "Spotify 无法播放此内容。";
 "settings.localmusic.folders" = "文件夹";
 "settings.localmusic.free_limit" = "Spotify 免费版限制播放指定歌曲。在 Retrine 设置中模拟 Premium 可解除此限制。";
 "settings.localmusic.go_artist" = "前往艺人";
-"settings.localmusic.imported" = "已导入";
+"settings.localmusic.documents" = "文稿";
 "settings.localmusic.library" = "本地音乐库";
 "settings.localmusic.loading" = "正在加载本地文件…";
 "settings.localmusic.play" = "播放";
