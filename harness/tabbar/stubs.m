@@ -1,6 +1,7 @@
 // What the harness does not compile: the accent hook (SGRAccent.x), the repaint hook (SGRRepaint.x), the
 // tab bar's composition (Navbar.x) and Mod Settings. Spotify's order of tabs stays as the mock has it.
 #import <UIKit/UIKit.h>
+#import <objc/runtime.h>
 #import "Core/SGLog.h"
 #import "Shared/Fonts/Fonts.h"
 #import "Shared/Gestures/TapActions.h"
@@ -105,7 +106,14 @@ SGRLook *SGRLookNow(void) { return nil; }
 void SGRLookDressTabBar(UITabBar *bar, UIView *platter, UITabBarItem *chosen) {}
 void SGRLookDressCard(UIView *glass, UIView *bar, CGFloat radius) {}
 UIFont *SGRLookFont(UIFont *font) { return font; }
-void SGRObserveVisibility(UIView *view, dispatch_block_t changed) {}
+static char visibilityKey;
+void SGRObserveVisibility(UIView *view, dispatch_block_t changed) {
+    objc_setAssociatedObject(view, &visibilityKey, changed, OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+void SGHarnessVisibilityChanged(UIView *view) {
+    dispatch_block_t changed = objc_getAssociatedObject(view, &visibilityKey);
+    if (changed) changed();
+}
 
 #import "../shared/placeholder-artwork.m"
 #include "../shared/bar-title-notifications.inc"

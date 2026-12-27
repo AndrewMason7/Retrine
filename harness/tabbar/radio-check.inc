@@ -83,6 +83,32 @@ static void radioPick(UIView *browser, NSString *title, NSString *value) {
     HARNESS_FAIL(@"Missing radio menu item %@ in %@", value, title);
 }
 
+static void checkRadioClearance(UIView *browser, UIView *mini, CGFloat expectedGap) {
+    UIScrollView *grid = (id)radioView(browser, @"radio.grid");
+    CGFloat top = CGRectGetMinY([browser convertRect:mini.bounds fromView:mini]);
+    CGFloat end = CGRectGetMaxY(grid.frame) - grid.contentInset.bottom;
+    HARNESS_CHECK(mini.window && !CGRectIsEmpty(mini.bounds) && fabs(top - end - expectedGap) < .5);
+}
+
+static void checkRadioHost(UIView *root, UIView *browser) {
+    extern void SGHarnessVisibilityChanged(UIView *view);
+    UIView *mini = radioView(root, @"radio.mini");
+    HARNESS_CHECK(viewsNamed(root, @"SGRRadioMini").count == 1 && !radioView(browser, @"radio.mini"));
+    checkRadioClearance(browser, mini, 16);
+    UIView *host = mini.superview;
+    host.hidden = YES;
+    SGHarnessVisibilityChanged(mini);
+    [browser layoutIfNeeded];
+    UIView *fallback = radioView(browser, @"radio.mini");
+    checkRadioClearance(browser, fallback, 8);
+    radioControl(fallback, @"Pause");
+    host.hidden = NO;
+    SGHarnessVisibilityChanged(mini);
+    [browser layoutIfNeeded];
+    HARNESS_CHECK(!fallback.superview && radioView(root, @"radio.mini") == mini);
+    checkRadioClearance(browser, mini, 16);
+}
+
 static void radioHome(UIViewController *owner, UIStackView *row, NSArray *saved, NSArray *split) {
     SGSetInt(SGRKeyRadioPlacement, SGRRadioHome);
     [row.arrangedSubviews.firstObject layoutSubviews];
@@ -98,7 +124,19 @@ static void radioHome(UIViewController *owner, UIStackView *row, NSArray *saved,
     HarnessWhen(@"Home opens the full radio browser", ^BOOL {
         return owner.presentedViewController.viewIfLoaded.window && !owner.presentedViewController.isBeingPresented;
     }, ^{
-        HARNESS_CHECK([owner.presentedViewController.view.accessibilityIdentifier isEqual:@"radio.browser"]);
+        UIView *browser = owner.presentedViewController.view;
+        HARNESS_CHECK([browser.accessibilityIdentifier isEqual:@"radio.browser"]);
+        [browser layoutIfNeeded];
+        UIView *fallback = radioView(browser, @"radio.mini");
+        checkRadioClearance(browser, fallback, 8);
+        radioTap(fallback, @"Pause");
+        HARNESS_CHECK(SGRRadioPlayer.shared.state == SGRRadioPaused);
+        [SGRRadioPlayer.shared stop];
+        [browser layoutIfNeeded];
+        UIScrollView *grid = (id)radioView(browser, @"radio.grid");
+        HARNESS_CHECK(!fallback.superview && grid.contentInset.bottom == 16);
+        radioTap(browser, @"WWOZ New Orleans");
+        checkRadioClearance(browser, radioView(browser, @"radio.mini"), 8);
         SGSetInt(SGRKeyRadioPlacement, SGRRadioDisabled);
         HarnessWhen(@"disabling stops radio and closes Home radio", ^BOOL {
             return !owner.presentedViewController && SGRRadioPlayer.shared.state == SGRRadioStopped;
@@ -198,8 +236,9 @@ static void checkRadioFilters(UIViewController *owner, UIStackView *row, UITabBa
                 radioTap(browser, @"WWOZ New Orleans");
                 HARNESS_CHECK(SGRRadioPlayer.shared.state == SGRRadioBuffering);
                 HarnessWhen(@"now playing metadata", ^BOOL {
-                    return radioText(radioView(browser, @"radio.mini"), @"Quartet");
+                    return radioText(radioView(owner.view, @"radio.mini"), @"Quartet");
                 }, ^{
+                    checkRadioHost(owner.view, browser);
                     selectItem(bar, 0);
                     UIView *mini = radioView(owner.view, @"radio.mini");
                     HARNESS_CHECK(!browser.window && mini.window && radioText(mini, @"WWOZ New Orleans") && radioText(mini, @"Quartet"));

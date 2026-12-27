@@ -123,7 +123,16 @@ static BOOL sg_cardPressed;
 static __weak UIView *sg_radioMini;
 static __weak UIView *sg_radioHiddenContent;
 
+UIView *SGRNowPlayingRadioMini(void) {
+    return sg_radioMini;
+}
+
+static void radioBarChanged(void) {
+    [NSNotificationCenter.defaultCenter postNotificationName:SGRRadioBarDidChange object:nil];
+}
+
 static void placeRadioMini(UIView *host, UIView *bar, UIView *mini, CGRect frame, CGFloat radius) {
+    if (mini && mini != sg_radioMini) SGRObserveVisibility(mini, ^{ radioBarChanged(); });
     if (sg_radioMini.superview != host || sg_radioMini != mini) [sg_radioMini removeFromSuperview];
     if (sg_radioHiddenContent != bar || !mini) {
         sg_radioHiddenContent.accessibilityElementsHidden = NO;
@@ -137,8 +146,10 @@ static void placeRadioMini(UIView *host, UIView *bar, UIView *mini, CGRect frame
     }
     if (mini.superview != host) [host addSubview:mini];
     else if (host.subviews.lastObject != mini) [host bringSubviewToFront:mini];
+    BOOL moved = !CGRectEqualToRect(mini.frame, frame);
     mini.frame = frame;
     mini.layer.cornerRadius = radius;
+    if (moved) radioBarChanged();
 }
 
 static void pressCard(BOOL pressed, BOOL animated) {

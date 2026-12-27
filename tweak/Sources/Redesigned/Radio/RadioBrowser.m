@@ -12,6 +12,8 @@
 #import "Core/SGVisualMode.h"
 #import "Redesigned/Kit/SGRTokens.h"
 #import "Redesigned/Kit/SGRGlass.h"
+#import "Redesigned/Kit/SGRRestyle.h"
+#import "Settings/SGPageStyle.h"
 
 NSString *SGRRadioFilterName(SGRRadioFilter filter) {
     switch (filter) {
@@ -283,6 +285,8 @@ static CGFloat lastOffset;
     _heading = label(_grid, UIFontTextStyleHeadline, UIFontWeightBold);
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh:) name:SGRRadioDidChange object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh:) name:SGRRadioPlacementChanged object:nil];
+    for (NSString *name in @[SGRRadioBarDidChange, SGPlayerBarMovedNotification])
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(barChanged:) name:name object:nil];
     [self reload];
     _restoring = YES;
     [self refresh:nil];
@@ -290,6 +294,7 @@ static CGFloat lastOffset;
 
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
+    [self.view setNeedsLayout];
     [self discover];
 }
 
@@ -432,12 +437,11 @@ static CGFloat lastOffset;
 
 - (void)refresh:(NSNotification *)note {
     if (self.fromHome && SGRRadioLocation() != SGRRadioHome) { [self close]; return; }
-    UIView *mini = SGRRadioMiniPlayer(_controls);
-    if (_controls == mini) return;
-    [_controls removeFromSuperview];
-    _controls = mini;
-    if (mini) [self.view addSubview:mini];
     [self.view setNeedsLayout];
+}
+
+- (void)barChanged:(NSNotification *)note {
+    if (self.viewIfLoaded.window && !self.presentingViewController) [self.view setNeedsLayout];
 }
 
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView {
@@ -470,10 +474,24 @@ static CGFloat lastOffset;
     if (!_done.hidden) SGRGlassInside(_done, &closeGlass, side);
     _search.frame = CGRectMake(left + margin, CGRectGetMaxY(_title.frame) + gap, inner, side);
     CGFloat gridTop = CGRectGetMaxY(_search.frame) + margin, bottom = CGRectGetMaxY(bounds);
-    if (self.view.window && !self.presentingViewController) {
-        CGRect row = SGRTabBarGlassRow(self.view), card = SGRNowPlayingCardFrameIn(self.view, NULL);
+    BOOL hosted = NO;
+    UIWindow *window = self.view.window;
+    if (window && !self.presentingViewController) {
+        CGRect row = SGRTabBarGlassRow(self.view);
         if (CGRectIntersectsRect(row, bounds)) bottom = MIN(bottom, CGRectGetMinY(row));
-        if (CGRectIntersectsRect(card, bounds)) bottom = MIN(bottom, CGRectGetMinY(card));
+        UIView *card = SGRNowPlayingRadioMini();
+        hosted = card.window == window && !CGRectIsEmpty(SGRVisibleRectInWindow(card));
+        if (!hosted) SGRNowPlayingCardSource(&card);
+        if (hosted || (card.window == window && !CGRectIsEmpty(SGRVisibleRectInWindow(card)))) {
+            CGRect frame = [self.view convertRect:card.bounds fromView:card];
+            if (CGRectIntersectsRect(frame, bounds)) bottom = MIN(bottom, CGRectGetMinY(frame));
+        }
+    }
+    UIView *fallback = hosted ? nil : SGRRadioMiniPlayer(_controls);
+    if (_controls != fallback) {
+        [_controls removeFromSuperview];
+        _controls = fallback;
+        if (fallback) [self.view addSubview:fallback];
     }
     CGFloat controlHeight = side + 2 * gap;
     if (_controls) {
