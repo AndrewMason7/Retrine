@@ -2173,6 +2173,9 @@
 "settings.karaoke.note.download_waiting_wifi" = "Завантаження голосової моделі чекає на Wi-Fi, бо %@ — це багато для мобільного тарифу, і продовжиться з %.0f%%, коли iPhone буде на Wi-Fi. Рядок «Голосова модель» на сторінці караоке може дозволити мобільні дані.";
 "settings.karaoke.note.elsewhere" = "Spotify грає, але цей iPhone не відтворював нічого з цього 3 с (грає на іншому пристрої), а караоке працює з тим, що цей iPhone відтворює сам. Воно запуститься, коли пісня заграє тут.";
 "settings.karaoke.note.error_toggle_hint" = " Вимкніть і знову увімкніть караоке, щоб спробувати ще раз.";
+"settings.karaoke.note.instruments_failed_suffix" = " Вокал працює й без неї, а ударні, бас і решта звучать як у записі. Вимкніть і знову увімкніть караоке, щоб спробувати ще раз.";
+"settings.karaoke.note.instruments_loading" = "Модель інструментів завантажується поруч із голосовою моделлю. Рівні та розташування ударних, баса й інших інструментів стануть чутними за кілька секунд.";
+"settings.player.lyrics.looking" = "Пошук тексту";
 "settings.karaoke.note.loads_on_open" = "Голосова модель завантажується, коли Spotify відкрито.";
 "settings.karaoke.note.low_memory_cpu" = "Для копії Neural Engine замало пам'яті, тож караоке працює лише на ЦП.";
 "settings.karaoke.note.neural_engine_failed" = "Копія голосової моделі для Neural Engine %@, тож караоке працює на ЦП, доки Spotify не відкриють знову.";
@@ -2493,6 +2496,7 @@
 "settings.lockscreen.translations.subtitle" = "Під рядком, коли в текстів є переклад або його робить автоматичний переклад";
 "settings.lockscreen.translations.title" = "Переклади";
 "settings.look.areas" = "Для Головної, Бібліотеки, панелі вкладок і мініплеєра";
+"settings.look.areas.below26" = "Для Головної, Бібліотеки й мініплеєра";
 "settings.look.bubbles" = "Бульбашки";
 "settings.look.day" = "Глянцевий день";
 "settings.look.night" = "Глянцева ніч";
@@ -5467,6 +5471,10 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.karaoke.error.abandoned" = "Попереднє завантаження досі займає пам’ять. %@ Перезапустіть Spotify, щоб завантажити голосову модель.";
 "settings.karaoke.error.available" = "Доступно пам’яті: %.2f ГБ.";
 "settings.karaoke.error.insufficient" = "Голосовій моделі потрібно %.1f ГБ пам’яті. %@ Перезапуск Spotify може звільнити пам’ять.";
+"settings.karaoke.error.instruments_insufficient" = "Моделі інструментів потрібно %.1f ГБ пам’яті. %@";
+"settings.karaoke.error.instruments_load" = "Не вдалося завантажити модель інструментів: %@";
+"settings.karaoke.error.instruments_memory" = "Не вдалося виділити пам’ять для моделі інструментів.";
+"settings.karaoke.error.instruments_timeout" = "Модель інструментів не завантажилася за %.0f с. Завантаження зупинено.";
 "settings.karaoke.error.load" = "Не вдалося завантажити голосову модель: %@";
 "settings.karaoke.error.model_memory" = "Не вдалося виділити пам’ять для голосової моделі.";
 "settings.karaoke.error.no_reason" = "Core ML не вказав причину.";

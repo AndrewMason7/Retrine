@@ -549,6 +549,7 @@ SGLyricsResult *SGKaraokeCommunityProjection(NSString *track, SGLyricsResult *an
 }
 
 static void translate(NSString *track, SGLyricsInterest *interest) {
+    if (interest.upNext) return;
     NSString *language = SGRedesignedUI() ? SGLyricsTranslationLanguage() : nil;
     NSArray *sheet = sg_lyrics[track];
     if (!language || !sheet.count) return;
@@ -1044,17 +1045,20 @@ static BOOL resumeSourceRetries(NSString *trackID) {
 }
 
 // Whether a loaded image has this file name; EeveeSpotify's Reincarnated fork also loads EeveeSwiftProtobuf.
-static BOOL imageLoaded(NSString *wanted) {
-    const char initial = wanted.UTF8String[0]; // Both known image names start with an ASCII capital.
+static BOOL imageLoaded(const char *wanted) {
     for (uint32_t i = 0; i < _dyld_image_count(); i++) {
         const char *image = _dyld_get_image_name(i);
         if (!image) continue;
         const char *slash = strrchr(image, '/');
-        unsigned char first = (slash ? slash + 1 : image)[0];
-        if (first && first < 128 && first != initial && first != initial + ('a' - 'A')) continue;
-        if ([@(image).lastPathComponent caseInsensitiveCompare:wanted] == NSOrderedSame) return YES;
+        const char *name = slash ? slash + 1 : image;
+        if (strcasecmp(name, wanted) == 0) return YES;
     }
     return NO;
+}
+
+// A jailbreak keeps its tweaks in /usr/lib/TweakInject.
+static BOOL fromApple(const char *image) {
+    return strstr(image, "/System/Library/") || (strstr(image, "/usr/lib/") && !strstr(image, "/TweakInject/"));
 }
 
 // Only loaded code counts, never a file's name: an IPA can keep EeveeSpotify's icons
@@ -1068,7 +1072,16 @@ BOOL SGEeveeSpotifyInjected(void) {
     uint32_t images = _dyld_image_count();
     if (found || images == looked) return found;
     looked = images;
-    if (imageLoaded(@"EeveeSpotify.dylib") || objc_getClass("_TtC12EeveeSpotify27EeveeSettingsViewController")) {
+    // Apple's libraries go on loading all through a launch, and asking for a class that is not there takes 2 to 3 ms.
+    static uint32_t lookedOthers;
+    uint32_t others = 0;
+    for (uint32_t i = 0; i < images; i++) {
+        const char *image = _dyld_get_image_name(i);
+        if (image && !fromApple(image)) others++;
+    }
+    if (others == lookedOthers) return NO;
+    lookedOthers = others;
+    if (imageLoaded("EeveeSpotify.dylib") || objc_getClass("_TtC12EeveeSpotify27EeveeSettingsViewController")) {
         found = YES;
         SGLog(@"lyrics: EeveeSpotify is injected");
     }
@@ -1086,7 +1099,7 @@ static BOOL eeveeLyricsOn(void) {
         id source = [defaults objectForKey:@"lyricsSource"];      // 4 is "Do not replace lyrics"
         id patch = [defaults objectForKey:@"patchType"];          // Reincarnated: 0 not set, 1 off, 2 on
         BOOL sourceOff = [source isKindOfClass:NSNumber.class] && [source integerValue] == 4;
-        BOOL unpatched = imageLoaded(@"EeveeSwiftProtobuf") && [patch isKindOfClass:NSNumber.class]
+        BOOL unpatched = imageLoaded("EeveeSwiftProtobuf") && [patch isKindOfClass:NSNumber.class]
                       && ([patch integerValue] == 0 || [patch integerValue] == 1);
         on = !(getenv("EEVEE_DISABLE_ALL") || sourceOff || unpatched);
         SGLog(@"lyrics: EeveeSpotify's lyrics are %@ (lyricsSource %@, patchType %@)", on ? @"on" : @"off", source, patch);
@@ -1664,7 +1677,8 @@ NSInteger SGKaraokeDelayMs(void) {
 
 void SGKaraokeSeek(NSInteger ms) {
     ms = MAX(0, ms);
-    id player = sg_player;
+    // Karaoke seeks too when nothing reads the lyrics, and then no player was caught here (the %ctor).
+    id player = sg_player ?: SGPlayer();
     if (![player respondsToSelector:@selector(seekTo:)]) {
         SGLog(@"seek: to %ld ms, but no player to seek", (long)ms);
         return;
@@ -1862,6 +1876,8 @@ static void seen(SPTPlayerState *state) {
 @interface SGKaraokeTrackWatcher : NSObject <SGPlayerStateObserver>
 @property (nonatomic, copy) NSString *ahead;
 @property (nonatomic) BOOL waitingForRecovery;
+@property (nonatomic) NSTimeInterval aheadAfter;
+@property (nonatomic) BOOL waitingForDelay;
 @property (atomic, strong) SGLyricsInterest *advance, *current;
 @property (nonatomic, copy) NSString *translationLanguage;
 @end
@@ -1873,7 +1889,8 @@ static BOOL recoveryBusy(NSString *playing) {
 
 static BOOL mayLoadAhead(void) {
     BOOL foreground = UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
-    return SGOptionalWorkMayRun(foreground && !recoveryBusy(SGKaraokePlayingTrack()));
+    NSString *playing = SGKaraokePlayingTrack();
+    return !SGLyricsFetching(playing) && SGOptionalWorkMayRun(foreground && !recoveryBusy(playing));
 }
 
 @implementation SGKaraokeTrackWatcher
@@ -1884,6 +1901,7 @@ static BOOL mayLoadAhead(void) {
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(background:) name:UIApplicationDidEnterBackgroundNotification object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(pathChanged:) name:SGOptionalWorkPathChanged object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(recoveryChanged:) name:SGLyricsRecoveryDidChange object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(recoveryChanged:) name:SGLyricsPlaybackRequestsDidIdleNotification object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(recoveryChanged:) name:SGKaraokeLinesKeptNotification object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(powerChanged:) name:NSProcessInfoPowerStateDidChangeNotification object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(powerChanged:) name:NSProcessInfoThermalStateDidChangeNotification object:nil];
@@ -1905,7 +1923,7 @@ static BOOL mayLoadAhead(void) {
 - (void)recoveryChanged:(NSNotification *)note {
     if (!self.waitingForRecovery && (!self.advance || [note.name isEqual:SGKaraokeLinesKeptNotification])) return;
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (![note.object isEqual:SGKaraokePlayingTrack()]) return;
+        if (note.object && ![note.object isEqual:SGKaraokePlayingTrack()]) return;
         if ((self.advance && !mayLoadAhead()) || (self.waitingForRecovery && mayLoadAhead()))
             [self playerUpNextDidChange:playerState()];
     });
@@ -1975,6 +1993,9 @@ static BOOL mayLoadAhead(void) {
 }
 - (void)assignCurrent:(NSString *)track {
     if (SGLyricsInterestForTrack(self.current, track)) return;
+    static const NSTimeInterval loadAheadDelaySeconds = 3;
+    self.aheadAfter = NSProcessInfo.processInfo.systemUptime + loadAheadDelaySeconds;
+    self.waitingForDelay = NO;
     self.current = track ? SGLyricsPlaybackInterest(track) : nil;
     if ([track isEqual:self.ahead]) SGLyricsPrefetchReportedTrack(self.current);
 }
@@ -1990,12 +2011,27 @@ static BOOL mayLoadAhead(void) {
     SGKaraokeRequestLyrics(key);
 }
 - (void)playerUpNextDidChange:(SPTPlayerState *)state {
+    NSString *playing = idOf(state.track);
+    // The player publishes the queue before the track change that promotes the previous successor.
+    if (playing && !SGLyricsInterestForTrack(self.current, playing)) return;
     SPTPlayerTrack *next = SGPlayerUpNextIn(state);
     NSString *nextID = idOf(next);
-    BOOL eligible = sg_ownSources && nextID && SGLyricsMayStartRequest() &&
+    BOOL eligible = sg_ownSources && playing && nextID && SGLyricsMayStartRequest() &&
         !SGImportedLRCLinkedTo(nextID) && !SGLocalFileIs(nextID);
-    BOOL allowed = eligible && mayLoadAhead();
-    self.waitingForRecovery = eligible && !allowed && recoveryBusy(idOf(state.track));
+    NSTimeInterval remaining = self.aheadAfter - NSProcessInfo.processInfo.systemUptime;
+    if (eligible && remaining > 0 && !self.waitingForDelay && SGEnabled(SGKeyLoadAhead)) {
+        self.waitingForDelay = YES;
+        __weak SGKaraokeTrackWatcher *watcher = self;
+        SGLyricsInterest *visit = self.current;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(remaining * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (watcher.current != visit) return;
+            watcher.waitingForDelay = NO;
+            watcher.aheadAfter = 0;
+            [watcher playerUpNextDidChange:playerState()];
+        });
+    }
+    BOOL allowed = eligible && remaining <= 0 && mayLoadAhead();
+    self.waitingForRecovery = eligible && !allowed && (SGLyricsFetching(playing) || recoveryBusy(playing));
     if (!allowed) {
         BOOL retire = self.advance != nil;
         self.ahead = nil;
@@ -2014,6 +2050,7 @@ static BOOL mayLoadAhead(void) {
     self.advance = assignment = SGLyricsNewInterest(nextID, [NSObject new], ^BOOL {
         return watcher.advance == assignment && assignment && mayLoadAhead();
     });
+    self.advance.upNext = YES;
     SGLyricsPrefetchReportedTrack(self.advance);
     SGKaraokeReconcile(nextID, self.advance);
 }

@@ -88,6 +88,7 @@ UIColor *SGRPlayerLitColor(void) { return SGRAccent(); }
 void SGRPlayerVisualiserUpdate(void) {}
 void SGRShownTitleRestyle(void) {}
 BOOL SGRPlayerLyricsAvailable(void) { return sg_lyricsAvailable; }
+BOOL SGRPlayerLyricsComing(void) { return NO; }
 BOOL SGRPlayerLyricsOpen(void) { return sg_lyricsOpen; }
 BOOL SGRPlayerIsTransitioning(void) { return YES; }
 static BOOL queuePage, queueSide, twoColumns;

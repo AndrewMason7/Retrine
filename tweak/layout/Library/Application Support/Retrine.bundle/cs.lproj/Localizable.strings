@@ -2195,6 +2195,9 @@
 "settings.karaoke.note.download_waiting_wifi" = "Stahování hlasového modelu čeká na Wi-Fi, protože %@ je na mobilní data hodně. Po připojení k Wi-Fi bude pokračovat od %.0f %%. Mobilní data mu můžeš povolit v řádku Hlasový model na stránce Karaoke.";
 "settings.karaoke.note.elsewhere" = "Spotify hraje, ale z tohoto iPhonu už 3 s nic nezní (hraje na jiném zařízení) a Karaoke pracuje jen s tím, co hraje přímo tento iPhone. Spustí se, až bude skladba hrát tady.";
 "settings.karaoke.note.error_toggle_hint" = " Vypni a zapni Karaoke a zkus to znovu.";
+"settings.karaoke.note.instruments_failed_suffix" = " Vokály fungují i bez něj, bicí, basa a zbytek zůstávají jako v nahrávce. Vypni a zapni Karaoke a zkus to znovu.";
+"settings.karaoke.note.instruments_loading" = "Model nástrojů se načítá vedle hlasového modelu. Úrovně a umístění bicích, basy a ostatních nástrojů budou slyšet za pár sekund.";
+"settings.player.lyrics.looking" = "Hledám text skladby";
 "settings.karaoke.note.loads_on_open" = "Hlasový model se načte, až bude Spotify otevřené.";
 "settings.karaoke.note.low_memory_cpu" = "Na kopii pro Neural Engine zbývá málo paměti, takže Karaoke běží jen na procesoru.";
 "settings.karaoke.note.neural_engine_failed" = "Kopie hlasového modelu pro Neural Engine %@, takže Karaoke do dalšího otevření Spotify běží na procesoru.";
@@ -2525,6 +2528,7 @@
 "settings.lockscreen.translations.title" = "Překlady";
 
 "settings.look.areas" = "Pro Domů, Knihovnu, panel karet a minipřehrávač";
+"settings.look.areas.below26" = "Pro Domů, Knihovnu a minipřehrávač";
 "settings.look.bubbles" = "Bubliny";
 "settings.look.day" = "Lesklý den";
 "settings.look.night" = "Lesklá noc";
@@ -5558,6 +5562,10 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.karaoke.error.abandoned" = "Předchozí načítání stále zabírá paměť. %@ Pro načtení hlasového modelu restartujte Spotify.";
 "settings.karaoke.error.available" = "Dostupná paměť: %.2f GB.";
 "settings.karaoke.error.insufficient" = "Hlasový model vyžaduje %.1f GB paměti. %@ Restartování Spotify může uvolnit paměť.";
+"settings.karaoke.error.instruments_insufficient" = "Model nástrojů potřebuje %.1f GB paměti. %@";
+"settings.karaoke.error.instruments_load" = "Model nástrojů se nepodařilo načíst: %@";
+"settings.karaoke.error.instruments_memory" = "Pro model nástrojů se nepodařilo vyhradit paměť.";
+"settings.karaoke.error.instruments_timeout" = "Model nástrojů se nenačetl do %.0f s. Načítání bylo zastaveno.";
 "settings.karaoke.error.load" = "Hlasový model se nepodařilo načíst: %@";
 "settings.karaoke.error.model_memory" = "Pro hlasový model se nepodařilo vyhradit paměť.";
 "settings.karaoke.error.no_reason" = "Core ML neuvedlo důvod.";

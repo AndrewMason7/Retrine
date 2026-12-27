@@ -339,6 +339,9 @@ BOOL SGSingModelUpdateAvailable(void) { return NO; }
 NSString *SGSingModelSizeText(void) { return @"31 MB"; }
 NSURL *SGSingModelURL(void) { return [NSURL fileURLWithPath:@"/tmp/fake-model"]; }
 void SGSingRemoveOldModel(void) {}
+void SGObservePrefs(void (^changed)(void)) {
+    [NSNotificationCenter.defaultCenter addObserverForName:NSUserDefaultsDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *note) { changed(); }];
+}
 double SGSingLoaderCPUDeadline = 30, SGSingLoaderNeuralDeadline = 60, SGSingLoaderKeepSeconds = 60;
 static SGSingLoaderState sg_loaderState = SGSingLoaderReady;
 SGSingLoaderState SGSingLoaderCurrentState(void) { return sg_loaderState; }
@@ -348,6 +351,9 @@ NSString *SGSingModelIdentity(NSArray<NSURL *> *urls) { return urls.firstObject.
 NSArray<NSURL *> *SGSingLoaderURLs(void) { return SGSingModelURLs(); }
 SGSingSeparator *SGSingLoaderSeparator(void) { return sg_testSep; }
 NSString *SGSingLoaderError(void) { return nil; }
+NSString *SGSingLoaderPartsError(void) { return nil; }
+NSTimeInterval SGSingLoaderPartsSeconds(void) { return -1; }
+SGSingFastState SGSingLoaderPartsFastState(void) { return SGSingFastNone; }
 NSTimeInterval SGSingLoaderSeconds(void) { return 0; }
 SGSingFastState SGSingLoaderFastState(void) { return SGSingFastNone; }
 NSTimeInterval SGSingLoaderFastSeconds(void) { return 0; }
@@ -357,6 +363,7 @@ void SGSingLoaderSetForeground(BOOL fg) {}
 void SGSingLoaderWant(NSArray<NSURL *> *urls, BOOL neural) {}
 BOOL SGSingLoaderPrepareNeural(NSArray<NSURL *> *urls, void (^done)(BOOL loaded)) { return NO; }
 void SGSingLoaderRelease(void) {}
+void SGSingLoaderReleaseParts(void) {}
 void SGSingLoaderPurge(NSString *why) {}
 void SGSingLoaderDropFast(NSString *why) {}
 

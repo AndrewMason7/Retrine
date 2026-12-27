@@ -488,6 +488,7 @@
 "settings.lockscreen.star_toggle" = "Кнопка звезды переключает обложку и текст";
 "settings.lockscreen.star_toggle.note" = "Вместо кнопок «Нравится» и «Не нравится» в Spotify";
 "settings.look.areas" = "Для Главной, Медиатеки, панели вкладок и мини-плеера";
+"settings.look.areas.below26" = "Для Главной, Медиатеки и мини-плеера";
 "settings.look.bubbles" = "Пузыри";
 "settings.look.day" = "Глянец: день";
 "settings.look.night" = "Глянец: ночь";
@@ -2284,6 +2285,9 @@
 "settings.karaoke.note.download_waiting_wifi" = "Загрузка голосовой модели ждёт Wi-Fi, так как %@ — большой объём для сотовой сети, и продолжится с %.0f%% после подключения. Разрешить сотовую сеть можно в строке «Голосовая модель» на странице Караоке.";
 "settings.karaoke.note.elsewhere" = "Spotify воспроизводит музыку, но на этом iPhone звук не шёл 3 с (играет на другом устройстве), а Караоке обрабатывает звук только на этом iPhone. Оно включится, когда песня заиграет здесь.";
 "settings.karaoke.note.error_toggle_hint" = " Выключите и снова включите Караоке, чтобы повторить.";
+"settings.karaoke.note.instruments_failed_suffix" = " Вокал работает и без неё, а ударные, бас и остальное звучат как в записи. Выключите и снова включите Караоке, чтобы повторить.";
+"settings.karaoke.note.instruments_loading" = "Модель инструментов загружается вместе с голосовой моделью. Уровни и расположение ударных, баса и остальных инструментов появятся через несколько секунд.";
+"settings.player.lyrics.looking" = "Поиск текста";
 "settings.karaoke.note.loads_on_open" = "Голосовая модель загружается при открытии Spotify.";
 "settings.karaoke.note.low_memory_cpu" = "Недостаточно свободной памяти для копии на Neural Engine, поэтому Караоке работает только на CPU.";
 "settings.karaoke.note.neural_engine_failed" = "Копия голосовой модели для Neural Engine: %@, поэтому Караоке работает на CPU до следующего запуска Spotify.";
@@ -5501,6 +5505,10 @@
 "settings.karaoke.error.abandoned" = "Предыдущая загрузка всё ещё занимает память. %@ Перезапустите Spotify, чтобы загрузить голосовую модель.";
 "settings.karaoke.error.available" = "Доступно памяти: %.2f ГБ.";
 "settings.karaoke.error.insufficient" = "Голосовой модели нужно %.1f ГБ памяти. %@ Перезапуск Spotify может освободить память.";
+"settings.karaoke.error.instruments_insufficient" = "Модели инструментов нужно %.1f ГБ памяти. %@";
+"settings.karaoke.error.instruments_load" = "Не удалось загрузить модель инструментов: %@";
+"settings.karaoke.error.instruments_memory" = "Не удалось выделить память для модели инструментов.";
+"settings.karaoke.error.instruments_timeout" = "Модель инструментов не загрузилась за %.0f с. Загрузка остановлена.";
 "settings.karaoke.error.load" = "Не удалось загрузить голосовую модель: %@";
 "settings.karaoke.error.model_memory" = "Не удалось выделить память для голосовой модели.";
 "settings.karaoke.error.no_reason" = "Core ML не указал причину.";

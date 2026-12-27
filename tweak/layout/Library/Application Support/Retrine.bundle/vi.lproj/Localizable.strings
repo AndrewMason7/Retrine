@@ -463,6 +463,7 @@
 "settings.lockscreen.star_toggle" = "Nút ngôi sao chuyển đổi ảnh bìa và lời bài hát";
 "settings.lockscreen.star_toggle.note" = "Thay cho nút thích và không thích của Spotify";
 "settings.look.areas" = "Cho Trang chủ, Thư viện, thanh tab và trình phát thu gọn";
+"settings.look.areas.below26" = "Cho Trang chủ, Thư viện và trình phát thu gọn";
 "settings.look.bubbles" = "Bong bóng";
 "settings.look.day" = "Bóng ban ngày";
 "settings.look.night" = "Bóng ban đêm";
@@ -2205,6 +2206,9 @@
 "settings.karaoke.note.download_waiting_wifi" = "Quá trình tải mô hình giọng hát đang chờ Wi-Fi vì %@ khá lớn cho gói di động, và sẽ tiếp tục từ %.0f%% khi iPhone kết nối Wi-Fi. Mục Mô hình giọng hát trên trang Karaoke có thể cho phép dùng mạng di động.";
 "settings.karaoke.note.elsewhere" = "Spotify đang phát nhưng iPhone này không phát trong 3 giây qua (đang phát trên thiết bị khác), còn Karaoke chỉ xử lý âm thanh phát trên chính iPhone này. Tính năng sẽ chạy khi bài hát phát tại đây.";
 "settings.karaoke.note.error_toggle_hint" = " Hãy tắt rồi bật lại Karaoke để thử lại.";
+"settings.karaoke.note.instruments_failed_suffix" = " Giọng hát vẫn hoạt động không cần mô hình này; trống, bass và các nhạc cụ khác giữ nguyên như bản gốc. Hãy tắt rồi bật lại Karaoke để thử lại.";
+"settings.karaoke.note.instruments_loading" = "Mô hình nhạc cụ đang được tải cùng với mô hình giọng hát. Âm lượng và vị trí của trống, bass cùng các nhạc cụ khác sẽ xuất hiện sau vài giây.";
+"settings.player.lyrics.looking" = "Đang tìm lời bài hát";
 "settings.karaoke.note.loads_on_open" = "Mô hình giọng hát sẽ tải khi mở Spotify.";
 "settings.karaoke.note.low_memory_cpu" = "Không đủ bộ nhớ trống cho bản Neural Engine, nên Karaoke chỉ chạy trên CPU.";
 "settings.karaoke.note.neural_engine_failed" = "Bản Neural Engine của mô hình giọng hát %@, nên Karaoke chạy trên CPU cho đến khi mở lại Spotify.";
@@ -5418,6 +5422,10 @@
 "settings.karaoke.error.abandoned" = "Lần tải trước vẫn đang chiếm bộ nhớ. %@ Hãy khởi động lại Spotify để tải mô hình giọng hát.";
 "settings.karaoke.error.available" = "Bộ nhớ khả dụng: %.2f GB.";
 "settings.karaoke.error.insufficient" = "Mô hình giọng hát cần %.1f GB bộ nhớ. %@ Khởi động lại Spotify có thể giải phóng bộ nhớ.";
+"settings.karaoke.error.instruments_insufficient" = "Mô hình nhạc cụ cần %.1f GB bộ nhớ. %@";
+"settings.karaoke.error.instruments_load" = "Không tải được mô hình nhạc cụ: %@";
+"settings.karaoke.error.instruments_memory" = "Không thể cấp phát bộ nhớ cho mô hình nhạc cụ.";
+"settings.karaoke.error.instruments_timeout" = "Mô hình nhạc cụ không tải xong trong %.0f giây. Đã dừng tải.";
 "settings.karaoke.error.load" = "Không tải được mô hình giọng hát: %@";
 "settings.karaoke.error.model_memory" = "Không thể cấp phát bộ nhớ cho mô hình giọng hát.";
 "settings.karaoke.error.no_reason" = "Core ML không cho biết lý do.";

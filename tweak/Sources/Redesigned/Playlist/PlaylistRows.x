@@ -352,6 +352,13 @@ static void fitLine(UIView *cell, const void *key, UIView *row, UILabel *label, 
     objc_setAssociatedObject(cell, key, fit, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
+static void roundThumb(UIView *view, CGFloat radius) {
+    if (view.layer.cornerRadius == radius) return;
+    view.layer.cornerRadius = radius;
+    view.layer.cornerCurve = kCACornerCurveContinuous;
+    view.clipsToBounds = YES;
+}
+
 // YES when the cell holds a track row.
 static BOOL applyRow(UIView *cell) {
     restoreRowCustomizations(cell);
@@ -372,7 +379,7 @@ static BOOL applyRow(UIView *cell) {
     CGFloat leading = SGRSideMargin + kArtSide + kHairlineGap;
     if (UIContentSizeCategoryIsAccessibilityCategory(cell.traitCollection.preferredContentSizeCategory))
         [row layoutIfNeeded];
-    UIView *art = SGRFindByIdentifier(row, @"Encore.ImageView", &kArtKey) ?: artHolderIn(row);
+    UIView *cover = SGRFindByIdentifier(row, @"Encore.ImageView", &kArtKey), *art = cover ?: artHolderIn(row);
     CGFloat coverShift = 0;
     if (art) {
         CGRect frame = [row convertRect:art.bounds fromView:art];
@@ -389,10 +396,11 @@ static BOOL applyRow(UIView *cell) {
         } else {
             CGFloat radius = SGRFocus() ? 5 : SGRRadiusThumb;
             if (SGCurrentVisualMode()) SGRModeFinishCover(art);
-            else if (art.layer.cornerRadius != radius) {
-                art.layer.cornerRadius = radius;
-                art.layer.cornerCurve = kCACornerCurveContinuous;
-                art.clipsToBounds = YES;
+            else if (cover.subviews.count) {
+                // Rounding the image and placeholder separately avoids offscreen compositing of the holder while scrolling.
+                for (UIView *part in cover.subviews) roundThumb(part, radius);
+            } else {
+                roundThumb(art, radius);
             }
         }
     }

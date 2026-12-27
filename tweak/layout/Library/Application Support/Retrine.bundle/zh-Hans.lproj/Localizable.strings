@@ -488,6 +488,7 @@
 "settings.lockscreen.star_toggle" = "星标按钮切换封面与歌词";
 "settings.lockscreen.star_toggle.note" = "替代 Spotify 的喜欢和不喜欢按钮";
 "settings.look.areas" = "用于主页、资料库、标签栏与迷你播放器";
+"settings.look.areas.below26" = "用于主页、资料库与迷你播放器";
 "settings.look.bubbles" = "气泡";
 "settings.look.day" = "光泽·白天";
 "settings.look.night" = "光泽·夜晚";
@@ -2283,6 +2284,9 @@
 "settings.karaoke.note.download_waiting_wifi" = "人声模型的下载会等待 Wi-Fi，因为 %@ 对蜂窝流量套餐来说很大；一旦 iPhone 连上 Wi-Fi，就会从 %.0f%% 继续。卡拉 OK 页面中的“人声模型”一项可让其使用蜂窝网络。";
 "settings.karaoke.note.elsewhere" = "Spotify 正在播放，但此 iPhone 已连续 3 秒未播放任何内容（正在其他设备上播放），而卡拉 OK 只对 iPhone 自身播放的内容生效。歌曲在此播放后即会开始。";
 "settings.karaoke.note.error_toggle_hint" = " 将卡拉 OK 关闭后再开启，然后重试。";
+"settings.karaoke.note.instruments_failed_suffix" = " 没有它人声分离仍可正常工作，鼓、贝斯与其他乐器保持原曲效果。将卡拉 OK 关闭后再开启，然后重试。";
+"settings.karaoke.note.instruments_loading" = "乐器模型正与人声模型一同加载，几秒后即可听到鼓、贝斯与其他乐器的音量与声场变化。";
+"settings.player.lyrics.looking" = "正在查找歌词";
 "settings.karaoke.note.loads_on_open" = "人声模型会在 Spotify 打开后加载。";
 "settings.karaoke.note.low_memory_cpu" = "剩余内存不足以运行神经网络引擎版本，因此卡拉 OK 仅使用 CPU。";
 "settings.karaoke.note.neural_engine_failed" = "人声模型的神经网络引擎副本%@，因此在再次打开 Spotify 前，卡拉 OK 在 CPU 上运行。";
@@ -5496,6 +5500,10 @@
 "settings.karaoke.error.abandoned" = "上次加载仍在占用内存。%@请重启 Spotify 以加载人声模型。";
 "settings.karaoke.error.available" = "可用内存：%.2f GB。";
 "settings.karaoke.error.insufficient" = "人声模型需要 %.1f GB 内存。%@重启 Spotify 或许能释放一些内存。";
+"settings.karaoke.error.instruments_insufficient" = "乐器模型需要 %.1f GB 内存。%@";
+"settings.karaoke.error.instruments_load" = "无法加载乐器模型：%@";
+"settings.karaoke.error.instruments_memory" = "无法为乐器模型分配内存。";
+"settings.karaoke.error.instruments_timeout" = "乐器模型未能在 %.0f 秒内加载完成，已停止加载。";
 "settings.karaoke.error.load" = "无法加载人声模型：%@";
 "settings.karaoke.error.model_memory" = "无法为人声模型分配内存。";
 "settings.karaoke.error.no_reason" = "Core ML 未说明原因。";

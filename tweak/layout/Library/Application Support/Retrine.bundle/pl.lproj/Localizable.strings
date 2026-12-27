@@ -2014,6 +2014,10 @@
 "settings.karaoke.error.available" = "Dostępna pamięć: %.2f GB.";
 "settings.karaoke.error.format_not_stereo" = "Format dźwięku Spotify nie jest obsługiwany przez Karaoke, więc utwór gra bez zmian.";
 "settings.karaoke.error.insufficient" = "Model głosu potrzebuje %.1f GB pamięci. %@ Ponowne uruchomienie Spotify może zwolnić pamięć.";
+"settings.karaoke.error.instruments_insufficient" = "Model instrumentów potrzebuje %.1f GB pamięci. %@";
+"settings.karaoke.error.instruments_load" = "Nie udało się wczytać modelu instrumentów: %@";
+"settings.karaoke.error.instruments_memory" = "Nie udało się przydzielić pamięci dla modelu instrumentów.";
+"settings.karaoke.error.instruments_timeout" = "Model instrumentów nie wczytał się w %.0f s. Wczytywanie zatrzymano.";
 "settings.karaoke.error.load" = "Nie udało się wczytać modelu głosu: %@";
 "settings.karaoke.error.model_memory" = "Nie udało się przydzielić pamięci dla modelu głosu.";
 "settings.karaoke.error.needs_model" = "Karaoke wymaga modelu głosu, który pobiera się w Ustawienia moda > Karaoke (%@).";
@@ -2087,6 +2091,9 @@
 "settings.karaoke.note.download_waiting_wifi" = "Pobieranie modelu głosu czeka na Wi-Fi, ponieważ %@ to dużo dla planu komórkowego, i będzie kontynuowane od %.0f%% po połączeniu z Wi-Fi. Wiersz Model głosu na stronie Karaoke pozwala użyć danych komórkowych.";
 "settings.karaoke.note.elsewhere" = "Spotify gra, ale ten iPhone nie odtwarzał nic od 3 s (gra na innym urządzeniu), a Karaoke działa na tym, co odtwarza ten iPhone. Ruszy, gdy utwór zagra tutaj.";
 "settings.karaoke.note.error_toggle_hint" = " Wyłącz i włącz Karaoke ponownie, aby spróbować jeszcze raz.";
+"settings.karaoke.note.instruments_failed_suffix" = " Wokal działa bez niego, a perkusja, bas i reszta pozostają bez zmian. Wyłącz i włącz Karaoke ponownie, aby spróbować jeszcze raz.";
+"settings.karaoke.note.instruments_loading" = "Model instrumentów wczytuje się obok modelu głosu. Poziomy i rozmieszczenie perkusji, basu oraz reszty będą słyszalne za kilka sekund.";
+"settings.player.lyrics.looking" = "Szukam tekstu";
 "settings.karaoke.note.loads_on_open" = "Model głosu wczyta się po otwarciu Spotify.";
 "settings.karaoke.note.low_memory_cpu" = "Zostało zbyt mało pamięci dla kopii Neural Engine, więc Karaoke działa wyłącznie na CPU.";
 "settings.karaoke.note.neural_engine_failed" = "Kopia modelu głosu dla Neural Engine %@, więc Karaoke działa na CPU do ponownego otwarcia Spotify.";
@@ -2231,6 +2238,7 @@
 "settings.lockscreen.star_toggle" = "Przycisk gwiazdki przełącza okładkę i tekst";
 "settings.lockscreen.star_toggle.note" = "Zamiast przycisków Lubię i Nie lubię w Spotify";
 "settings.look.areas" = "Dla Strony głównej, Biblioteki, paska kart i miniodtwarzacza";
+"settings.look.areas.below26" = "Dla Strony głównej, Biblioteki i miniodtwarzacza";
 "settings.look.title" = "Wygląd aplikacji";
 "settings.look.bubbles" = "Bąbelki";
 "settings.look.day" = "Lśniący dzień";

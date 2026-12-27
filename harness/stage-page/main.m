@@ -406,7 +406,7 @@ static double linear(double c) { return c <= 0.04045 ? c / 12.92 : pow((c + 0.05
         // Exercise Saved Karaoke subpage + SGRPlayerSingStagePanelView at portrait (390x460) and compact landscape (340x185).
         NSURL *tmpCache = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString]];
         SGSingCacheUse(tmpCache, 500LL * 1000 * 1000);
-        SGSingCacheOpenWithMetadata(@"spotify:track:m9ui", @"UI Track", @"UI Artist", @"m9model", @"Instruments", 3, YES, YES, ^(SGSingSong *song) {
+        SGSingCacheOpenWithMetadata(@"spotify:track:m9ui", @"UI Track", @"UI Artist", @"m9model", @"Instruments", 3, nil, YES, YES, ^(SGSingSong *song) {
             static uint8_t p[16 * kSGSingPrintBytes], m[16 * kSGSingMaskBands * 2 * 3];
             [song addFrames:16 from:0 to:[song addSegmentAt:0] prints:p masks:m];
             [song flush];

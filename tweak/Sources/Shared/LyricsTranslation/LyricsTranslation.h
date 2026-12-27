@@ -3,6 +3,12 @@
 #import <UIKit/UIKit.h>
 #import "TranslationInventory.h"
 
+// The SF Symbol of a translation. Before iOS 17.4 there is no "translate", and UIKit draws nothing for a name it lacks.
+static inline NSString *SGTranslateSymbol(void) {
+    if (@available(iOS 17.4, *)) return @"translate";
+    return @"character.bubble";
+}
+
 @class SGKaraokeLine, SGModRow;
 typedef NS_ENUM(NSInteger, SGLyricsAI) { SGLyricsAIGemini = 0, SGLyricsAIClaude, SGLyricsAIOpenAI };
 

@@ -310,10 +310,14 @@ id SGPlayerState(void) {
     return state;
 }
 
-id SGKaraokePlayer(void) {
+id SGPlayer(void) {
     static FakePlayer *player;
     if (!player) player = [FakePlayer new];
     return player;
+}
+
+id SGKaraokePlayer(void) {
+    return SGPlayer();
 }
 
 #pragma mark - the head

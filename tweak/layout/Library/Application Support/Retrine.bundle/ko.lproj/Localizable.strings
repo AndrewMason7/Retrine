@@ -354,6 +354,7 @@
 "settings.lockscreen.star_toggle" = "별 버튼으로 아트워크 및 가사 전환";
 "settings.lockscreen.star_toggle.note" = "Spotify의 좋아요 및 싫어요 버튼 대신 사용";
 "settings.look.areas" = "홈, 라이브러리, 탭 막대 및 미니 플레이어용";
+"settings.look.areas.below26" = "홈, 라이브러리 및 미니 플레이어용";
 "settings.look.bubbles" = "거품";
 "settings.look.day" = "광택 낮";
 "settings.look.night" = "광택 밤";
@@ -2019,6 +2020,9 @@
 "settings.karaoke.note.download_progress" = "음성 모델을 다운로드하는 중입니다(%2$@ 중 %1$.0f%%). 다운로드가 확인되면 노래방 기능이 시작됩니다.";
 "settings.karaoke.note.download_waiting_wifi" = "음성 모델의 다운로드는 Wi-Fi 연결을 대기합니다. %@ 용량은 셀룰러 요금제에 부담이 될 수 있으며, iPhone이 Wi-Fi에 연결되면 %.0f%%부터 다시 시작됩니다. 노래방 페이지의 '음성 모델' 행에서 셀룰러 사용을 허용할 수 있습니다.";
 "settings.karaoke.note.error_toggle_hint" = " 노래방 스위치를 껐다가 다시 켜서 재시도해 보세요.";
+"settings.karaoke.note.instruments_failed_suffix" = " 없이도 보컬 분리는 계속 동작하며 드럼·베이스·기타 악기는 원곡 그대로 재생돼요. 다시 시도하려면 노래방을 껐다가 켜 주세요.";
+"settings.karaoke.note.instruments_loading" = "악기 모델을 보컬 모델과 함께 불러오고 있어요. 몇 초 뒤 드럼·베이스·기타 악기의 음량과 배치가 반영돼요.";
+"settings.player.lyrics.looking" = "가사 찾는 중";
 "settings.karaoke.note.loads_on_open" = "음성 모델은 Spotify가 열리면 로드됩니다.";
 "settings.karaoke.note.low_memory_cpu" = "Neural Engine 복사본을 로드하기에 메모리가 부족하여 노래방 기능이 CPU에서만 실행됩니다.";
 "settings.karaoke.note.neural_engine_failed" = "음성 모델의 Neural Engine 복사본을 사용할 수 없어(%@) Spotify를 다시 열 때까지 노래방 기능이 CPU에서 실행됩니다.";
@@ -5423,6 +5427,10 @@ Premium, 광고 및 개인정보 페이지에서 포팅된 기능: 광고 숨기
 "settings.karaoke.error.abandoned" = "이전에 불러오던 모델이 아직 메모리를 사용 중입니다. %@ 음성 모델을 불러오려면 Spotify를 다시 시작하세요.";
 "settings.karaoke.error.available" = "사용 가능한 메모리: %.2fGB.";
 "settings.karaoke.error.insufficient" = "음성 모델에 메모리 %.1fGB가 필요합니다. %@ Spotify를 다시 시작하면 메모리를 확보할 수 있습니다.";
+"settings.karaoke.error.instruments_insufficient" = "악기 모델은 %.1f GB의 메모리가 필요해요. %@";
+"settings.karaoke.error.instruments_load" = "악기 모델을 불러오지 못했어요: %@";
+"settings.karaoke.error.instruments_memory" = "악기 모델의 메모리를 할당하지 못했어요.";
+"settings.karaoke.error.instruments_timeout" = "%.0f초 안에 악기 모델을 불러오지 못해 중단했어요.";
 "settings.karaoke.error.load" = "음성 모델을 불러오지 못했습니다. %@";
 "settings.karaoke.error.model_memory" = "음성 모델에 필요한 메모리를 확보하지 못했습니다.";
 "settings.karaoke.error.no_reason" = "Core ML에서 원인을 알려 주지 않았습니다.";

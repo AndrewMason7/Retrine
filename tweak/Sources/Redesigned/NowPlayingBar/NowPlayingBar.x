@@ -1000,6 +1000,7 @@ static NSHashTable<SGRBarText *> *sg_barTexts;
 static void styleNowPlayingBar(UIViewController *container);
 static void placeText(UIView *page);
 static void placeTexts(UIView *bar);
+static void updateBarTextsForTrack(BOOL newTrack);
 
 static id barWindowScene(UIWindow *window) {
     return [window respondsToSelector:@selector(windowScene)] ? window.windowScene : nil;
@@ -1147,18 +1148,22 @@ static void showPlayerOptions(void) {
 @interface SGRBarOptionsWatcher : NSObject <SGPlayerStateObserver>
 @end
 
-@implementation SGRBarOptionsWatcher
+@implementation SGRBarOptionsWatcher {
+    NSString *_uri;
+}
 - (void)appDidBecomeActive {
     showPlayerOptions();
 }
-static void updateBarTextScrolling(void);
 - (void)playerStateDidChange:(SPTPlayerState *)state {
     showPlayerOptions();
-    updateBarTextScrolling();
     UIWindow *window = sg_cardArtwork.window;
     BOOL visible = window && barIsActiveForView(sg_cardArtwork) && !SGRPlayerLandscapeCovers(window) &&
         !CGRectContainsRect(SGRSettledPlayerRect(window), [sg_cardArtwork convertRect:sg_cardArtwork.bounds toView:window]);
     [sg_swipe trackChanged:state.track visible:visible];
+    NSString *uri = SGURIString(state.track.URI);
+    BOOL newTrack = uri && ![uri isEqualToString:_uri];
+    if (uri) _uri = uri;
+    updateBarTextsForTrack(newTrack);
 }
 // Repeat is not among what a change is reported for: every report is looked at.
 - (void)playerStateDidReport:(SPTPlayerState *)state {
@@ -1656,6 +1661,13 @@ static void setBarMask(CALayer *line, CALayer *mask) {
 static BOOL isBarInfoUnit(UIView *view);
 static char kUnitLayers;
 
+static void updateBarTextsForTrack(BOOL newTrack) {
+    for (SGRBarText *text in [sg_barTexts allObjects]) {
+        [text updateScrolling];
+        if (newTrack) [text.title scrollAgain];
+    }
+}
+
 static UIColor *artistsInk(void) {
     UIColor *look = SGRLookNow().barDim;
     if (look) return look;
@@ -1684,6 +1696,8 @@ static UIColor *artistsInk(void) {
     _wrappedTitle.alpha = 0;
     _artists = [SGMarqueeLabel playerLabel];
     _artists.textColor = artistsInk();
+    _title.partner = _artists;
+    _artists.partner = _title;
     [self addSubview:_title];
     [self addSubview:_wrappedTitle];
     [self addSubview:_artists];
@@ -1741,10 +1755,6 @@ static UIColor *artistsInk(void) {
     _artists.scrollingPaused = paused || _artists.alpha == 0;
 }
 
-static void updateBarTextScrolling(void) {
-    for (SGRBarText *text in [sg_barTexts allObjects]) [text updateScrolling];
-}
-
 // Capped at Large, so a bar made at one text size and shown at another needs them made again.
 static UIFont *barFont(UIFontTextStyle style, UIFontWeight weight, NSString *family) {
     UIFont *font = SGCategoryCappedFont(style, weight, UIContentSizeCategoryLarge);
@@ -1782,10 +1792,14 @@ static UIFont *barFont(UIFontTextStyle style, UIFontWeight weight, NSString *fam
         : has;
     BOOL wrapTwo = !_inRow && _titleLines == SGRBarTitleLinesTwo && !(beside && showArtists);
     CGRect line = CGRectIsEmpty(_pageFrame) ? self.bounds : _pageFrame;
+    CGFloat artistsAlpha = showArtists ? 1 : 0;
+    if (_artists.alpha != artistsAlpha) {
+        _artists.alpha = artistsAlpha;
+        if (showArtists) [_title scrollAgain];
+    }
     if (beside && showArtists) {
         _title.alpha = 1;
         _wrappedTitle.alpha = 0;
-        _artists.alpha = 1;
         static const CGFloat kBesideGap = 6;
         CGFloat natural = _title.text.length ? ceil([_title.text sizeWithAttributes:@{NSFontAttributeName: _title.font}].width) : 0;
         CGFloat maxTitle = MAX(0, line.size.width * 0.62 - kBesideGap);
@@ -1815,7 +1829,6 @@ static UIFont *barFont(UIFontTextStyle style, UIFontWeight weight, NSString *fam
         _artists.frame = CGRectMake(line.origin.x, top + wrappedHeight - overlap, line.size.width, artistsHeight);
         _wrappedTitle.alpha = 1;
         _title.alpha = 0;
-        _artists.alpha = showArtists ? 1 : 0;
         [self updateScrolling];
         return;
     }
@@ -1824,7 +1837,6 @@ static UIFont *barFont(UIFontTextStyle style, UIFontWeight weight, NSString *fam
     CGFloat top = round((size.height - titleHeight - (showArtists ? artistsHeight - overlap : 0)) / 2);
     _title.frame = CGRectMake(line.origin.x, top, line.size.width, titleHeight);
     _artists.frame = CGRectMake(line.origin.x, top + titleHeight - overlap, line.size.width, artistsHeight);
-    _artists.alpha = showArtists ? 1 : 0;
     [self updateScrolling];
 }
 @end

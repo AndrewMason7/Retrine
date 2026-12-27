@@ -2281,6 +2281,10 @@
 "settings.karaoke.error.abandoned" = "上次載入仍在佔用記憶體。%@請重新啟動 Spotify 以載入人聲模型。";
 "settings.karaoke.error.available" = "可用記憶體：%.2f GB。";
 "settings.karaoke.error.format_not_stereo" = "Spotify 的音訊格式不受卡拉 OK 支援，因此歌曲將原樣播放。";
+"settings.karaoke.error.instruments_insufficient" = "樂器模型需要 %.1f GB 記憶體。%@";
+"settings.karaoke.error.instruments_load" = "無法載入樂器模型：%@";
+"settings.karaoke.error.instruments_memory" = "無法為樂器模型配置記憶體。";
+"settings.karaoke.error.instruments_timeout" = "未能在 %.0f 秒內載入樂器模型，已停止載入。";
 "settings.karaoke.error.insufficient" = "人聲模型需要 %.1f GB 記憶體。%@重新啟動 Spotify 或許能釋放一些記憶體。";
 "settings.karaoke.error.load" = "無法載入人聲模型：%@";
 "settings.karaoke.error.model_memory" = "無法為人聲模型分配記憶體。";
@@ -2355,6 +2359,8 @@
 "settings.karaoke.note.download_waiting_wifi" = "人聲模型的下載會等待 Wi-Fi，因為 %@ 對行動數據方案來說很大；一旦 iPhone 連上 Wi-Fi，就會從 %.0f%% 繼續。卡拉 OK 頁面中的「人聲模型」一項可讓其使用行動網路。";
 "settings.karaoke.note.elsewhere" = "Spotify 正在播放，但此 iPhone 已連續 3 秒未播放任何內容（正在其他裝置上播放），而卡拉 OK 只對 iPhone 自身播放的內容生效。歌曲在此播放後即會開始。";
 "settings.karaoke.note.error_toggle_hint" = " 將卡拉 OK 關閉後再開啟，然後重試。";
+"settings.karaoke.note.instruments_failed_suffix" = " 仍可調整人聲，鼓、貝斯和其他樂器則維持原錄音的效果。若要重試，請關閉卡拉 OK 再重新開啟。";
+"settings.karaoke.note.instruments_loading" = "正在同時載入樂器模型和人聲模型。再過幾秒，就能聽到調整鼓、貝斯和其他樂器音量與位置後的效果。";
 "settings.karaoke.note.loads_on_open" = "人聲模型會在 Spotify 開啟後載入。";
 "settings.karaoke.note.low_memory_cpu" = "剩餘記憶體不足以執行神經網路引擎版本，因此卡拉 OK 僅使用 CPU。";
 "settings.karaoke.note.neural_engine_failed" = "人聲模型的神經網路引擎副本%@，因此在再次開啟 Spotify 前，卡拉 OK 在 CPU 上執行。";
@@ -2722,6 +2728,7 @@
 "settings.lockscreen.translations.title" = "翻譯";
 
 "settings.look.areas" = "用於首頁、音樂庫、分頁列和迷你播放器";
+"settings.look.areas.below26" = "用於首頁、音樂庫和迷你播放器";
 "settings.look.bubbles" = "氣泡";
 "settings.look.day" = "光澤·白天";
 "settings.look.night" = "光澤·夜晚";
@@ -4492,6 +4499,7 @@
 "settings.player.lyric_line.size_19" = "19 pt";
 "settings.player.lyric_line.subtitle" = "精簡模式在進度列上方顯示一行歌詞。較大尺寸會在封面下方顯示歌詞。輕點歌詞行即可開啟完整歌詞。";
 "settings.player.lyric_line.title" = "歌詞行";
+"settings.player.lyrics.looking" = "正在搜尋歌詞";
 "settings.player.lyrics.thumb_a11y" = "顯示播放器";
 "settings.player.lyrics_line.choice.original" = "原始";
 "settings.player.lyrics_line.choice.translation" = "翻譯";

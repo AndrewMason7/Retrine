@@ -934,13 +934,33 @@ static BOOL tailAppActive(SGRBarRail *rail) {
     return !rail.appBackground && UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
 }
 @implementation SGRBarRail
-- (void)markChoruses {
+- (void)placeMarks:(CGSize)size played:(CGFloat)width {
+    _marks.affineTransform = _paintedRTL ? CGAffineTransformMakeScale(-1, 1) : CGAffineTransformIdentity;
+    [_marks placeOn:CGRectMake(_paintedRTL ? 0 : -width, 0, size.width, size.height)];
+}
+- (void)updateMarks {
+    if (!SGRChorusHasMarks()) {
+        [_marks removeFromSuperlayer];
+        _marks = nil;
+        _remaining.masksToBounds = NO;
+        return;
+    }
+    if (_marks) return;
     _marks = [SGRChorusMarks layer];
     _remaining.masksToBounds = YES;
     [_remaining addSublayer:_marks];
+    // A paused bar can keep its painted split without another layout.
+    CGFloat played = _fill.bounds.size.width;
+    [self placeMarks:CGSizeMake(played + _remaining.bounds.size.width, _remaining.bounds.size.height) played:played];
+}
+- (void)markChoruses {
+    [self updateMarks];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(chorusChanged) name:SGRChorusDidChangeNotification object:nil];
 }
-- (void)chorusChanged { [self.host setNeedsLayout]; }
+- (void)chorusChanged {
+    [self updateMarks];
+    [self.host setNeedsLayout];
+}
 - (void)themeChanged:(NSNotification *)note {
     UISlider *slider = (id)self.superview;
     if (![slider isKindOfClass:UISlider.class]) return;
@@ -1011,10 +1031,8 @@ static BOOL tailAppActive(SGRBarRail *rail) {
     CGFloat width = size.width * share, remaining = size.width - width;
     _fill.frame = CGRectMake(rtl ? remaining : 0, 0, width, size.height);
     _remaining.frame = CGRectMake(rtl ? 0 : width, 0, remaining, size.height);
-    if (_marks) {
-        _marks.affineTransform = rtl ? CGAffineTransformMakeScale(-1, 1) : CGAffineTransformIdentity;
-        [_marks placeOn:CGRectMake(rtl ? 0 : -width, 0, size.width, size.height)];
-    }
+    _paintedRTL = rtl;
+    if (_marks) [self placeMarks:size played:width];
 }
 @end
 
@@ -1264,7 +1282,6 @@ static void placeRestingRail(UISlider *slider, SGRBarRail *rail) {
     rail.paintedSource = split.source;
     rail.paintedScale = scale;
     rail.paintedPixel = pixel;
-    rail.paintedRTL = rtl;
     rail.paintedEnd = end;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];

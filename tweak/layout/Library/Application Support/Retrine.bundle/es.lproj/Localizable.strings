@@ -488,6 +488,7 @@
 "settings.lockscreen.star_toggle" = "El botón de estrella alterna carátula y letra";
 "settings.lockscreen.star_toggle.note" = "En lugar de los botones de me gusta y no me gusta de Spotify";
 "settings.look.areas" = "Para Inicio, Biblioteca, la barra de pestañas y el minirreproductor";
+"settings.look.areas.below26" = "Para Inicio, Biblioteca y el minirreproductor";
 "settings.look.bubbles" = "Burbujas";
 "settings.look.day" = "Brillante día";
 "settings.look.night" = "Brillante noche";
@@ -2283,6 +2284,9 @@
 "settings.karaoke.note.download_waiting_wifi" = "La descarga del modelo de voz espera al Wi-Fi, ya que %@ es mucho para datos móviles, y continuará desde el %.0f%% cuando el iPhone tenga Wi-Fi. La fila Modelo de voz en la página de Karaoke permite usar datos móviles.";
 "settings.karaoke.note.elsewhere" = "Spotify está reproduciendo, pero este iPhone no ha reproducido nada durante 3 s (suena en otro dispositivo), y Karaoke trabaja sobre lo que reproduce este iPhone. Comenzará cuando la canción suene aquí.";
 "settings.karaoke.note.error_toggle_hint" = " Desactiva y vuelve a activar Karaoke para reintentar.";
+"settings.karaoke.note.instruments_failed_suffix" = " Las voces funcionan sin él; la batería, el bajo y el resto quedan tal como se grabaron. Desactiva y vuelve a activar Karaoke para reintentar.";
+"settings.karaoke.note.instruments_loading" = "El modelo de instrumentos se carga junto con el modelo de voz. Los niveles y la posición de la batería, el bajo y el resto se escucharán en unos segundos.";
+"settings.player.lyrics.looking" = "Buscando letra";
 "settings.karaoke.note.loads_on_open" = "El modelo de voz se carga cuando Spotify está abierto.";
 "settings.karaoke.note.low_memory_cpu" = "Queda muy poca memoria para la copia del Neural Engine, así que Karaoke se ejecuta solo en la CPU.";
 "settings.karaoke.note.neural_engine_failed" = "La copia de Neural Engine del modelo de voz %@, así que Karaoke se ejecuta en la CPU hasta que se vuelva a abrir Spotify.";
@@ -5496,6 +5500,10 @@ Portado de él, en la página Premium, anuncios y privacidad: Ocultar anuncios (
 "settings.karaoke.error.abandoned" = "Una carga anterior sigue ocupando memoria. %@ Reinicia Spotify para cargar el modelo de voz.";
 "settings.karaoke.error.available" = "Memoria disponible: %.2f GB.";
 "settings.karaoke.error.insufficient" = "El modelo de voz necesita %.1f GB de memoria. %@ Reiniciar Spotify puede liberar memoria.";
+"settings.karaoke.error.instruments_insufficient" = "El modelo de instrumentos necesita %.1f GB de memoria. %@";
+"settings.karaoke.error.instruments_load" = "No se pudo cargar el modelo de instrumentos: %@";
+"settings.karaoke.error.instruments_memory" = "No se pudo reservar memoria para el modelo de instrumentos.";
+"settings.karaoke.error.instruments_timeout" = "El modelo de instrumentos no se cargó en %.0f s. Se detuvo la carga.";
 "settings.karaoke.error.load" = "No se pudo cargar el modelo de voz: %@";
 "settings.karaoke.error.model_memory" = "No se pudo reservar memoria para el modelo de voz.";
 "settings.karaoke.error.no_reason" = "Core ML no indicó el motivo.";

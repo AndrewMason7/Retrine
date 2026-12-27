@@ -544,7 +544,7 @@ void SGRRefreshTabBar(void) {
         SGRRefreshTabBar();
     }];
     %init;
-    Class list = NSClassFromString(@"_TtC28NavigationUI_TabBarItemsImpl29TabBarItemsNavigationListImpl");
+    Class list = SGFindClass(@"_TtC28NavigationUI_TabBarItemsImpl29TabBarItemsNavigationListImpl");
     if (SGWGMethodMatches(class_getInstanceMethod(list, @selector(items)), "@", @[])) {
         %init(SGRStockItems);
     } else if (list) {

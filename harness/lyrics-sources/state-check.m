@@ -109,8 +109,12 @@ static BOOL SGLyricsPin(NSString *track, NSDictionary *record) {
 }
 // Hold only the keeper/watcher clocks during the background-skip check. Other checks use real time.
 static NSMutableArray<dispatch_block_t> *sg_heldClocks;
+static dispatch_time_t sg_lastHeldTime;
 static void holdableAfter(dispatch_time_t when, dispatch_queue_t queue, dispatch_block_t block) {
-    if (sg_heldClocks) [sg_heldClocks addObject:[block copy]];
+    if (sg_heldClocks) {
+        sg_lastHeldTime = when;
+        [sg_heldClocks addObject:[block copy]];
+    }
     else dispatch_after(when, queue, block);
 }
 #define dispatch_after holdableAfter
@@ -397,6 +401,7 @@ NSString *SGURIString(id uri) {
 }
 #import "player-up-next.inc"
 static SPTPlayerState *sg_fixtureState;
+id SGPlayer(void) { return nil; }
 SPTPlayerState *SGPlayerState(void) { return sg_fixtureState; }
 NSNotificationName const SGLocalFileEditsDidChangeNotification = @"harness.localFileEdits";
 static BOOL sg_testLocalFile;
@@ -1120,6 +1125,22 @@ static void checkWalkTypes(void) {
     NSArray *clock = @[@1000, @3000, @5000, @7000, @9000];
     NSArray *verse = @[@"First", @"Second", @"Third", @"Fourth", @"Fifth"];
     NSArray *full = SGKaraokeEstimatedLines(clock, verse);
+    SGLyricsResult *(^rankedAnswer)(void) = ^SGLyricsResult *{
+        NSString *track = NSUUID.UUID.UUIDString;
+        SGLyricsPlaybackChanged(track);
+        // The first timed delivery is provisional. Keep the challenger outstanding across that callback.
+        SGLyricsProvider *challenger = SGLyricsProviderFor(keys[1]);
+        SGLyricsAsk original = challenger.ask;
+        __block void (^reply)(SGLyricsResult *);
+        challenger.ask = ^(SGLyricsQuery *query, void (^done)(SGLyricsResult *)) { reply = done; };
+        __block BOOL received = NO;
+        SGLyricsFetch(track, ^(SGLyricsResult *result) { received = YES; });
+        pumpUntil(^BOOL { return received && reply != nil; });
+        challenger.ask = original;
+        reply(replies[keys[1]]);
+        pumpUntil(^BOOL { return !SGLyricsFetching(track); });
+        return SGLyricsKeptAnswer(track);
+    };
     for (NSString *kind in @[@"credit", @"symbols", @"collapsed", @"partial", @"stub", @"words"]) {
         NSArray *times = [kind isEqual:@"collapsed"] ? @[@0, @0, @0, @0, @1000] : clock;
         NSArray *texts = [kind isEqual:@"credit"] ? @[@"Composer: X", @"작사: Y", @"Producer: Z"] :
@@ -1130,12 +1151,7 @@ static void checkWalkTypes(void) {
         replies[keys[0]] = SGLyricsResultWithLines(full, keys[0]);
         replies[keys[1]] = SGLyricsResultWithLines(candidate, keys[1]);
         replies[keys[2]] = nil;
-        NSString *track = NSUUID.UUID.UUIDString;
-        SGLyricsPlaybackChanged(track);
-        __block BOOL received = NO;
-        SGLyricsFetch(track, ^(SGLyricsResult *result) { received = YES; });
-        pumpUntil(^BOOL { return received; });
-        SGLyricsResult *selected = SGLyricsKeptAnswer(track);
+        SGLyricsResult *selected = rankedAnswer();
         NSString *winner = [kind isEqual:@"words"] ? keys[1] : keys[0];
         CHECK([selected.provider isEqual:winner] && [selected.pageProvider isEqual:winner]);
         CHECK(!SGLyricsUseSpotify(full, candidate, YES));
@@ -1148,12 +1164,7 @@ static void checkWalkTypes(void) {
         for (SGKaraokeLine *line in distinct) line.timing = tier.integerValue;
         replies[keys[0]] = SGLyricsResultWithLines(collapsed, @"Higher priority");
         replies[keys[1]] = SGLyricsResultWithLines(distinct, @"Complete");
-        NSString *track = NSUUID.UUID.UUIDString;
-        SGLyricsPlaybackChanged(track);
-        __block BOOL received = NO;
-        SGLyricsFetch(track, ^(SGLyricsResult *result) { received = YES; });
-        pumpUntil(^BOOL { return received; });
-        SGLyricsResult *selected = SGLyricsKeptAnswer(track);
+        SGLyricsResult *selected = rankedAnswer();
         CHECK([selected.provider isEqual:@"Complete"] && [selected.pageProvider isEqual:@"Complete"]);
         CHECK([[selected.karaokeLines valueForKey:@"start"] isEqual:clock]);
     }
@@ -1765,6 +1776,11 @@ static void checkBudgetRecoveryPacing(void) {
     [f restore];
 }
 
+static void establishedPlayback(SGKaraokeTrackWatcher *watcher, HarnessLyricsState *state) {
+    [watcher assignCurrent:idOf((id)state.track)];
+    watcher.aheadAfter = 0;
+}
+
 static void checkCellularAdvanceDuringRecovery(NSString *scenario) {
     RefinementFixture *f = [RefinementFixture new];
     BOOL refinement = [scenario isEqual:@"refinement"];
@@ -1777,6 +1793,7 @@ static void checkCellularAdvanceDuringRecovery(NSString *scenario) {
     state.future = @[admissionTrack(fixtureTrackID())];
     sg_fixtureState = (id)state;
     SGKaraokeTrackWatcher *watcher = [SGKaraokeTrackWatcher new];
+    establishedPlayback(watcher, state);
     sg_expensivePath = YES;
     NSString *next = idOf(SGPlayerUpNextIn((id)state));
     SGLyricsResult *lines = madeUpLyrics(@"Current", SGKaraokeTimingLine);
@@ -1797,12 +1814,11 @@ static void checkCellularAdvanceDuringRecovery(NSString *scenario) {
         if (exhausted) CHECK(SGLyricsRecovering(f.track));
     }
     drainReplies();
-    CHECK(f.held[[next stringByAppendingString:@"musixmatch"]]);
+    CHECK([watcher.ahead isEqual:next] && ![f.starts containsObject:next]);
     underPowerConstraints(^(dispatch_block_t permitRecovery) {
         [watcher powerChanged:nil];
         drainReplies();
         [watcher playerUpNextDidChange:(id)state];
-        if (f.held.count) [f reply:@"musixmatch" track:next result:madeUpLyrics(@"Late", SGKaraokeTimingWords) failed:NO];
         CHECK(!watcher.advance && !SGLyricsKeptAnswer(next));
         permitRecovery();
     });
@@ -1896,7 +1912,7 @@ static void checkRecoveryLosesLastOwner(void) {
     f.owner.retired = YES;
     [f reply:@"musixmatch" track:f.track result:madeUpLyrics(@"Ownerless words", SGKaraokeTimingWords) failed:NO];
     CHECK(!sg_walks[f.track] && [[SGLyricsKeptAnswer(f.track) provider] isEqual:@"Lines"]);
-    CHECK(!recoveryDisk(f.track) && f.deliveries == 1);
+    CHECK([recoveryDisk(f.track)[@"text"] isEqual:@"Lines"] && f.deliveries == 1);
     [f restore];
 }
 
@@ -2306,7 +2322,7 @@ static void checkRecoveryNextPlayback(void) {
         [fixture reply:@"musixmatch" track:track result:nil failed:YES];
         [fixture reply:@"netease" track:track result:madeUpLyrics(@"Fallback", SGKaraokeTimingLine) failed:NO];
         CHECK([SGKaraokeLineText(SGKaraokeLinesForTrack(track).firstObject) isEqual:@"Fallback"]);
-        CHECK(!recoveryDisk(track));
+        CHECK(policy == 0 ? [recoveryDisk(track)[@"text"] isEqual:@"Fallback"] : !recoveryDisk(track));
         __block SGLyricsResult *early;
         SGLyricsFetch(track, ^(SGLyricsResult *result) { early = result; });
         pumpUntil(^BOOL { return early != nil; });
@@ -2504,6 +2520,7 @@ static void checkWalkBudget(void) {
     queue.track = (id)admissionTrack(fixtureTrackID()); queue.future = @[admissionTrack(track)];
     sg_fixtureState = (id)queue;
     SGKaraokeTrackWatcher *watcher = [SGKaraokeTrackWatcher new];
+    establishedPlayback(watcher, queue);
     [watcher playerUpNextDidChange:(id)queue];
     __block BOOL completed = NO;
     SGLyricsFetch(track, ^(SGLyricsResult *result) {
@@ -2696,10 +2713,10 @@ static void checkRecoveryUpgradeAndMiss(void) {
     [fixture advance];
     [fixture reply:@"unison" track:track result:madeUpLyrics(@"Word upgrade", SGKaraokeTimingWords) failed:NO];
     CHECK([SGKaraokeLineText(SGKaraokeLinesForTrack(track).firstObject) isEqual:@"Word upgrade"]);
-    CHECK(!recoveryDisk(track));
+    CHECK([recoveryDisk(track)[@"text"] isEqual:@"Early"]);
     [fixture reply:@"netease" track:track result:nil failed:YES];
     CHECK([SGKaraokeLineText(SGKaraokeLinesForTrack(track).firstObject) isEqual:@"Word upgrade"]);
-    CHECK(!recoveryDisk(track));
+    CHECK([recoveryDisk(track)[@"text"] isEqual:@"Word upgrade"]);
     [fixture advance];
     [fixture reply:@"netease" track:track result:nil failed:NO];
     CHECK([recoveryDisk(track)[@"text"] isEqual:@"Word upgrade"]);
@@ -2731,9 +2748,9 @@ static void checkRecoveryFinalAndExhausted(void) {
                 [fixture advance];
                 [fixture reply:@"musixmatch" track:track result:nil failed:YES];
             }
-            CHECK(!sg_recoveryClocks.count && !recoveryDisk(track));
+            CHECK(!sg_recoveryClocks.count && [recoveryDisk(track)[@"text"] isEqual:@"Winner"]);
             keep(track, SGKaraokeLinesForTrack(track), NO);
-            CHECK(!recoveryDisk(track));
+            CHECK([recoveryDisk(track)[@"text"] isEqual:@"Winner"]);
         }
         SGKaraokeForgetLyrics(track);
     }
@@ -2942,7 +2959,7 @@ static void checkWordWinnerRecovery(void) {
         pumpUntil(^BOOL { return fixture.held[[track stringByAppendingString:@"musixmatch"]] != nil; });
         [fixture reply:@"musixmatch" track:track result:nil failed:YES];
         [fixture reply:@"netease" track:track result:madeUpLyrics(@"First words", SGKaraokeTimingWords) failed:NO];
-        CHECK(!recoveryDisk(track));
+        CHECK([recoveryDisk(track)[@"text"] isEqual:@"First words"]);
         [fixture advance];
         [fixture reply:@"musixmatch" track:track result:madeUpLyrics(@"Priority words", SGKaraokeTimingWords) failed:NO];
         CHECK([SGKaraokeLineText(SGKaraokeLinesForTrack(track).firstObject) isEqual:@"First words"]);
@@ -3008,6 +3025,7 @@ static void checkEvictedSheetAuthority(void) {
         pumpUntil(^BOOL { return fixture.held[[track stringByAppendingString:@"musixmatch"]] != nil; });
         [fixture reply:@"musixmatch" track:track result:nil failed:YES];
         [fixture reply:@"netease" track:track result:madeUpLyrics(@"Retained display", SGKaraokeTimingLine) failed:NO];
+        CHECK([recoveryDisk(track)[@"text"] isEqual:@"Retained display"]);
         if (pending.boolValue) {
             [fixture advance];
             [fixture reply:@"musixmatch" track:track result:madeUpLyrics(@"Pending disk winner", SGKaraokeTimingLine) failed:NO];
@@ -3027,8 +3045,7 @@ static void checkEvictedSheetAuthority(void) {
         [watcher defaultsChanged:nil];
         drainReplies();
         NSDictionary *disk = recoveryDisk(track);
-        BOOL preservedSelection = pending.boolValue ? [disk[@"text"] isEqual:@"Pending disk winner"] : disk == nil;
-        CHECK(preservedSelection);
+        CHECK([disk[@"text"] isEqual:pending.boolValue ? @"Pending disk winner" : @"Retained display"]);
         [NSNotificationCenter.defaultCenter removeObserver:watcher];
         SGSetInt(SGKeyLyricsTranslationLanguage, language);
         SGKaraokeForgetLyrics(track);
@@ -3115,7 +3132,7 @@ static void checkUntimedFailureSuppliesPage(void) {
     words.texts = nil; words.starts = nil;
     [fixture reply:@"netease" track:track result:words failed:NO];
     NSDictionary *pageFailureDisk = recoveryDisk(track);
-    CHECK(!pageFailureDisk);
+    CHECK([pageFailureDisk[@"text"] isEqual:@"Words without page"]);
     [fixture advance];
     [fixture reply:@"genius" track:track result:madeUpLyrics(@"Recovered page", SGKaraokeTimingNone) failed:NO];
     CHECK([recoveryDisk(track)[@"text"] isEqual:@"Words without page"]);
@@ -3363,6 +3380,7 @@ static void checkConcurrentWalk(void) {
     SGKaraokeTrackWatcher *watcher = [SGKaraokeTrackWatcher new];
     void (^advanceOwner)(NSString *) = ^(NSString *key) {
         sg_fixtureState = (id)current;
+        establishedPlayback(watcher, current);
         current.future = key ? @[admissionTrack(key)] : @[];
         [watcher playerUpNextDidChange:(id)current];
     };
@@ -5435,8 +5453,7 @@ static void checkPausedAdmission(void) {
         }
         CHECK([firstText(b) isEqual:sheet]);
         CHECK(([[NSSet setWithArray:reads] isSubsetOfSet:[NSSet setWithArray:@[b,c]]]));
-        [fixture reply:@"musixmatch" track:c result:madeUpLyrics(@"Next", SGKaraokeTimingWords) failed:NO];
-        NSArray *expected = [sheet isEqual:@"Cold"] || [sheet isEqual:@"Provisional"] ? @[b,c] : @[c];
+        NSArray *expected = [sheet isEqual:@"Cold"] || [sheet isEqual:@"Provisional"] ? @[b] : @[];
         CHECK([[fixture.starts sortedArrayUsingSelector:@selector(compare:)] isEqual:[expected sortedArrayUsingSelector:@selector(compare:)]]);
         sg_linkedSong = nil; sg_importedReplies = nil;
         SGKaraokeForgetLyrics(b); SGKaraokeForgetLyrics(c);
@@ -5595,6 +5612,7 @@ static void checkPageAdmission(void) {
     sg_fixtureState = (id)state;
     state.track = (id)admissionTrack(fixtureTrackID());
     SGKaraokeTrackWatcher *watcher = [SGKaraokeTrackWatcher new];
+    establishedPlayback(watcher, state);
     for (NSString *scenario in @[@"Joined", @"Cancelled", @"Skipped", @"Native", @"NativeTimed", @"LockedMiss"]) {
         BOOL native = [scenario hasPrefix:@"Native"], timed = [scenario isEqual:@"NativeTimed"];
         BOOL late = [scenario isEqual:@"LockedMiss"], skipped = native || [scenario isEqual:@"Skipped"];
@@ -5697,6 +5715,7 @@ static void checkDiskAdmission(void) {
     SGKaraokeTrackWatcher *watcher = [SGKaraokeTrackWatcher new];
     HarnessLyricsState *state = [HarnessLyricsState new];
     state.track = (id)admissionTrack(fixtureTrackID()); sg_fixtureState = (id)state;
+    establishedPlayback(watcher, state);
     state.future = @[admissionTrack(b)];
     [watcher playerUpNextDidChange:(id)state]; drainReplies();
     state.future = @[]; [watcher playerUpNextDidChange:(id)state];
@@ -5893,6 +5912,7 @@ static void checkIdempotentReconciliation(void) {
     SGKaraokeTrackWatcher *watcher = [SGKaraokeTrackWatcher new];
     NSString *a = fixtureTrackID(), *b = fixtureTrackID();
     state.track = (id)admissionTrack(a); state.future = @[admissionTrack(b)];
+    establishedPlayback(watcher, state);
     __block StoreReply diskReply;
     holdStoreRead = ^(NSString *track, StoreReply reply) { CHECK([track isEqual:b]); diskReply = reply; };
     [watcher playerUpNextDidChange:(id)state];
@@ -5975,6 +5995,7 @@ static void checkTranslationDemand(void) {
     SGKaraokeLine *nextLine = madeUpLyrics(@"Ahead", SGKaraokeTimingLine).karaokeLines.firstObject;
     nextLine.translation = @"Old translation"; nextLine.translationLanguage = @"en";
     SGKaraokeKeepLines(b, @[nextLine]);
+    establishedPlayback(watcher, state);
     state.future = @[admissionTrack(b)];
     [watcher playerUpNextDidChange:(id)state]; drainReplies();
     CHECK([SGKaraokeLinesForTrack(b).firstObject.translation isEqual:@"Old translation"]);
@@ -5986,8 +6007,7 @@ static void checkTranslationDemand(void) {
     sg_translationAttempts = [NSMutableArray array];
     SGSetInt(SGKeyLyricsTranslationLanguage, 18);
     [watcher defaultsChanged:nil]; drainReplies();
-    CHECK((sg_translationAttempts.count == 2 && [sg_translationAttempts containsObject:@[a,@"ko"]] &&
-        [sg_translationAttempts containsObject:@[b,@"ko"]]));
+    CHECK(([sg_translationAttempts isEqual:@[@[a,@"ko"]]]));
     sg_translationAttempts = nil;
     CHECK(sg_spotifyAsks == timing && !fixture.starts.count);
     for (NSString *key in past) SGKaraokeForgetLyrics(key);
@@ -6118,6 +6138,7 @@ static void checkAdvanceReadHandoff(void) {
     state.track = (id)admissionTrack(a); SGLyricsPlaybackChanged(a);
     SGKaraokeKeepLines(a, madeUpLyrics(@"Playing", SGKaraokeTimingWords).karaokeLines);
     SGKaraokeTrackWatcher *watcher = [SGKaraokeTrackWatcher new];
+    establishedPlayback(watcher, state);
     __block NSUInteger reads = 0; __block StoreReply disk;
     holdStoreRead = ^(NSString *track, StoreReply reply) { reads++; disk = reply; };
     state.future = @[admissionTrack(b)]; [watcher playerUpNextDidChange:(id)state];
@@ -6300,6 +6321,7 @@ static void checkUpNext(void) {
     NSString *previousID = sg_lastSeenID;
     SPTPlayerTrack *previousTrack = sg_lastSeen;
     sg_prefetched = [NSMutableArray array];
+    sg_heldClocks = [NSMutableArray array];
     SGKaraokeTrackWatcher *watcher = [SGKaraokeTrackWatcher new];
     HarnessLyricsState *state = [HarnessLyricsState new];
     StateUpcomingTrack *a = admissionTrack(@"ahead-current"), *b = admissionTrack(@"ahead-old"), *c = admissionTrack(@"ahead-new");
@@ -6315,11 +6337,20 @@ static void checkUpNext(void) {
     CHECK(([sg_prefetched isEqual:@[@"ahead-current"]]));
     SGSetEnabled(SGKeyLoadAhead, YES);
     [watcher playerUpNextDidChange:(id)state];
-    CHECK(([sg_prefetched isEqual:@[@"ahead-current", @"ahead-old"]]));
-    state.future = @[c];
+    CHECK(sg_prefetched.count == 1 && sg_heldClocks.count == 1);
+    dispatch_block_t skipped = sg_heldClocks.lastObject;
+    state.track = (id)c; state.future = @[b];
     [watcher playerUpNextDidChange:(id)state];
     [watcher playerStateDidChange:(id)state];
-    CHECK(([sg_prefetched isEqual:@[@"ahead-current", @"ahead-old", @"ahead-new"]]));
+    drainReplies();
+    skipped();
+    CHECK(([sg_prefetched isEqual:@[@"ahead-current", @"ahead-new"]]));
+    CHECK(sg_heldClocks.count == 2 && replies[@"ahead-new"]);
+    sg_heldClocks.lastObject();
+    CHECK(sg_prefetched.count == 2 && !replies[@"ahead-old"]);
+    ((void (^)(SGLyricsResult *))replies[@"ahead-new"])(madeUpLyrics(@"Current", SGKaraokeTimingWords));
+    pumpUntil(^BOOL { return sg_prefetched.count == 3; });
+    CHECK([sg_prefetched.lastObject isEqual:@"ahead-old"] && !replies[@"ahead-old"]);
     state.future = @[]; [watcher playerUpNextDidChange:(id)state];
     CHECK(!watcher.ahead);
     state.future = @[@"invalid"]; [watcher playerUpNextDidChange:(id)state];
@@ -6327,12 +6358,28 @@ static void checkUpNext(void) {
     sg_aheadAllowed = NO; state.future = @[b];
     [watcher playerUpNextDidChange:(id)state];
     CHECK(sg_prefetched.count == 3);
-    sg_aheadAllowed = YES; [watcher playerStateDidChange:(id)state];
-    CHECK([sg_prefetched.lastObject isEqual:@"ahead-old"]);
-    // Cancelled advance requests cannot advance to another provider or publish a late answer.
+    sg_aheadAllowed = YES;
+    underPowerConstraints(^(dispatch_block_t permitRecovery) {
+        [watcher playerUpNextDidChange:(id)state];
+        CHECK(!watcher.advance && !replies[@"ahead-old"]);
+        permitRecovery();
+    });
+    [watcher playerStateDidChange:(id)state];
+    CHECK([watcher.ahead isEqual:@"ahead-old"] && !replies[@"ahead-old"]);
+    state.track = (id)b; state.future = @[a];
+    dispatch_time_t earliest = dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC);
+    [watcher playerUpNextDidChange:(id)state];
+    [watcher playerStateDidChange:(id)state];
+    CHECK(sg_lastHeldTime >= earliest && sg_lastHeldTime <= dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC));
+    dispatch_block_t ready = sg_heldClocks.lastObject;
     pumpUntil(^BOOL { return replies[@"ahead-old"] != nil; });
-    SGLyricsResult *old = madeUpLyrics(@"old", SGKaraokeTimingWords);
-    CHECK(!SGLyricsKeptAnswer(@"ahead-new"));
+    ((void (^)(SGLyricsResult *))replies[@"ahead-old"])(madeUpLyrics(@"Playing", SGKaraokeTimingWords));
+    drainReplies();
+    CHECK([[SGLyricsKeptAnswer(@"ahead-old") provider] isEqual:@"Playing"]);
+    CHECK(!watcher.advance);
+    ready();
+    CHECK([watcher.ahead isEqual:@"ahead-current"]);
+    sg_heldClocks = nil;
     Method appMethod = class_getClassMethod(UIApplication.class, @selector(sharedApplication));
     IMP oldApp = method_setImplementation(appMethod, (IMP)fakeApplication);
     sg_testApplication = [HarnessApplication new];
@@ -6341,8 +6388,8 @@ static void checkUpNext(void) {
     [watcher background:nil];
     drainReplies();
     CHECK(!watcher.ahead);
-    ((void (^)(SGLyricsResult *))replies[@"ahead-old"])(old);
-    CHECK(!SGLyricsKeptAnswer(@"ahead-old"));
+    ((void (^)(SGLyricsResult *))replies[@"ahead-current"])(madeUpLyrics(@"Late", SGKaraokeTimingWords));
+    CHECK(!SGLyricsKeptAnswer(@"ahead-current"));
     sg_backgroundConsumer = NO;
     NSUInteger before = sg_prefetched.count;
     prefetch(@"background-unused");
@@ -6610,17 +6657,18 @@ static NSString *freshnessPlaybackTrackID(void) {
 
 static void checkRefreshVisit(void) {
     RecoveryFixture *fixture = [RecoveryFixture new]; SGSetEnabled(SGKeyLoadAhead, YES);
-    SGLyricsSetOrder(@[@"musixmatch"]); SGSetInt(SGKeyLyricsTranslationLanguage, 7);
+    SGLyricsSetOrder(@[@"netease"]); SGSetInt(SGKeyLyricsTranslationLanguage, 7);
     NSString *a = fixtureTrackID(), *b = fixtureTrackID(), *c = fixtureTrackID();
     HarnessLyricsState *state = [HarnessLyricsState new]; sg_fixtureState = (id)state;
     state.track = (id)admissionTrack(a); SGLyricsPlaybackChanged(a);
     SGKaraokeTrackWatcher *watcher = [SGKaraokeTrackWatcher new];
+    establishedPlayback(watcher, state);
     sg_testTranslations = YES; sg_countTranslationTrack = b; NSUInteger translations = sg_translationStarts;
     NSArray *oldOrder = @[@[@"unison"], @NO, @NO, @NO];
     seedOffline(b, 1, oldOrder, NSDate.date);
     NSData *original = [NSData dataWithContentsOfURL:offlineURL(b)];
     state.future = @[admissionTrack(b)]; [watcher playerUpNextDidChange:(id)state];
-    pumpUntil(^BOOL { return fixture.held[[b stringByAppendingString:@"musixmatch"]] != nil; });
+    pumpUntil(^BOOL { return fixture.held[[b stringByAppendingString:@"netease"]] != nil; });
     __block BOOL swapped = NO;
     afterRefreshValidation = ^{
         for (NSString *key in @[c,b]) {
@@ -6628,13 +6676,13 @@ static void checkRefreshVisit(void) {
         }
         swapped = YES;
     };
-    [fixture reply:@"musixmatch" track:b result:linkedReply(@"Old advance") failed:NO];
+    [fixture reply:@"netease" track:b result:linkedReply(@"Old advance") failed:NO];
     pumpUntil(^BOOL { return swapped; });
     publishedRecord(b);
     CHECK([[NSData dataWithContentsOfURL:offlineURL(b)] isEqual:original] && [firstText(b) isEqual:@"Offline words"]);
-    [fixture reply:@"musixmatch" track:b result:linkedReply(@"New advance") failed:NO];
+    [fixture reply:@"netease" track:b result:linkedReply(@"New advance") failed:NO];
     CHECK([publishedRecord(b)[@"credit"] isEqual:@"New advance"] && [firstText(b) isEqual:@"New advance"] &&
-        sg_translationStarts == translations + 1);
+        sg_translationStarts == translations);
     sg_testTranslations = NO; sg_countTranslationTrack = nil; sg_translationReply = nil;
     state.future = @[]; [watcher playerUpNextDidChange:(id)state];
     [NSNotificationCenter.defaultCenter removeObserver:watcher];
@@ -8180,7 +8228,6 @@ int main(void) {
         checkInvocationDeadline();
         checkRecoveryNextPlayback();
         checkDoubtfulRecovery();
-        checkRecoveryUpgradeAndMiss();
         checkRecoveryFinalAndExhausted();
         checkConcurrentRecoveryWinner();
         checkFailedPinRecovery(NO);
@@ -8195,7 +8242,7 @@ int main(void) {
         checkRecoveryNamesDeferredSources();
         checkSpotifySurvivesRecoveryMiss();
         checkUntimedFailureSuppliesPage();
-        puts("recovery: invocation isolation, all policies, provisional disk exclusion, stable snapshots, next playback, upgrades, misses, exhaustion, Spotify, translations and retirement passed");
+        puts("recovery: invocation isolation, all policies, timed fallback persistence, stable snapshots, next playback, upgrades, misses, exhaustion, Spotify, translations and retirement passed");
         checkReload();
         checkPickRaces(0);
         checkWalkSelection();

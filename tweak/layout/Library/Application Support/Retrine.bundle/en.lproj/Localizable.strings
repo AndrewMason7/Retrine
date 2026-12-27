@@ -2415,6 +2415,10 @@
 "settings.karaoke.error.abandoned" = "A previous load is still using memory. %@ Restart Spotify to load the voice model.";
 "settings.karaoke.error.available" = "Available memory: %.2f GB.";
 "settings.karaoke.error.format_not_stereo" = "Spotify's audio format isn't supported by Karaoke, so the song plays as it is.";
+"settings.karaoke.error.instruments_insufficient" = "The Instruments model needs %.1f GB of memory. %@";
+"settings.karaoke.error.instruments_load" = "The Instruments model did not load: %@";
+"settings.karaoke.error.instruments_memory" = "Could not allocate memory for the Instruments model.";
+"settings.karaoke.error.instruments_timeout" = "The Instruments model did not load in %.0f s. Loading stopped.";
 "settings.karaoke.error.insufficient" = "The voice model needs %.1f GB of memory. %@ Restarting Spotify may free up memory.";
 "settings.karaoke.error.load" = "The voice model did not load: %@";
 "settings.karaoke.error.model_memory" = "Could not allocate memory for the voice model.";
@@ -2490,6 +2494,8 @@
 "settings.karaoke.note.download_waiting_wifi" = "The voice model's download waits for Wi-Fi, as %@ is a lot of a cellular plan, and carries on from %.0f%% once the iPhone is on Wi-Fi. The Voice model row on the Karaoke page can let it use cellular.";
 "settings.karaoke.note.elsewhere" = "Spotify plays, but this iPhone has not played any of it for 3 s (it plays on another device), and Karaoke works on what this iPhone plays itself. It starts once the song plays here.";
 "settings.karaoke.note.error_toggle_hint" = " Switch Karaoke off and on again to try again.";
+"settings.karaoke.note.instruments_failed_suffix" = " The vocals work without it, the drums, the bass and the rest stay as recorded. Switch Karaoke off and on again to try again.";
+"settings.karaoke.note.instruments_loading" = "The Instruments model comes in beside the voice model. The levels and places of the drums, the bass and the rest are heard in a few seconds.";
 "settings.karaoke.note.loads_on_open" = "The voice model loads once Spotify is open.";
 "settings.karaoke.note.low_memory_cpu" = "Too little memory is left for the Neural Engine copy, so Karaoke runs on the CPU alone.";
 "settings.karaoke.note.neural_engine_failed" = "The Neural Engine copy of the voice model %@, so Karaoke runs on the CPU until Spotify is opened again.";
@@ -2919,6 +2925,7 @@
 "settings.lockscreen.translations.title" = "Translations";
 
 "settings.look.areas" = "For Home, Library, the tab bar and the mini player";
+"settings.look.areas.below26" = "For Home, Library and the mini player";
 "settings.look.bubbles" = "Bubbles";
 "settings.look.day" = "Glossy day";
 "settings.look.night" = "Glossy night";
@@ -4707,6 +4714,7 @@
 "settings.player.lyric_line.size_19" = "19 pt";
 "settings.player.lyric_line.subtitle" = "Compact shows one line above the progress bar. Larger sizes show lyrics under the cover. Tap the line to open lyrics.";
 "settings.player.lyric_line.title" = "Lyrics Line";
+"settings.player.lyrics.looking" = "Looking for lyrics";
 "settings.player.lyrics.thumb_a11y" = "Show the player";
 "settings.player.lyrics_line.choice.original" = "Original";
 "settings.player.lyrics_line.choice.translation" = "Translation";
