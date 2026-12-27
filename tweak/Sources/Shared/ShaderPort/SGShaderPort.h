@@ -68,6 +68,7 @@ void SGShaderPortChanged(void);
 @property (nonatomic) BOOL builtInPrism;
 @property (nonatomic) BOOL bundledLyricVisualiser, bundledTabEffect;
 @property (nonatomic, readonly) BOOL pairedBar;
+- (CGFloat)opacityOnPlate:(SGPortPlates)plate;
 @property (nonatomic, readonly) BOOL usesSceneVideo;
 @property (nonatomic) BOOL workshop;
 @property (nonatomic, copy) NSDictionary<NSNumber *, NSURL *> *imageFiles;

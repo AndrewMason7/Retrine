@@ -1735,6 +1735,42 @@ static void runEnabled(UIView *page) {
         runDisabled();
     });
 }
+static void checkM8ComponentToggles(void) {
+    UIView *page = makePage(@"Long Song Title That Could Wrap", nil, NO, @"The Artist");
+    placeText(page);
+    SGRBarText *text = objc_getAssociatedObject(page, &kTextKey);
+    HARNESS_CHECK(text && text.title.alpha == 1 && text.wrappedTitle.alpha == 0 && text.artists.alpha == 1);
+    HARNESS_CHECK(CGRectGetMinY(text.artists.frame) > CGRectGetMinY(text.title.frame));
+
+    [NSUserDefaults.standardUserDefaults setInteger:SGRBarArtistBeside forKey:SGRKeyBarArtistPosition];
+    placeText(page);
+    HARNESS_CHECK(text.title.alpha == 1 && text.artists.alpha == 1);
+    HARNESS_CHECK(CGRectGetMinX(text.artists.frame) > CGRectGetMaxX(text.title.frame));
+    HARNESS_CHECK(fabs(CGRectGetMidY(text.artists.frame) - CGRectGetMidY(text.title.frame)) < 4);
+
+    [NSUserDefaults.standardUserDefaults setInteger:SGRBarArtistUnder forKey:SGRKeyBarArtistPosition];
+    [NSUserDefaults.standardUserDefaults setInteger:SGRBarTitleLinesTwo forKey:SGRKeyBarTitleLines];
+    placeText(page);
+    HARNESS_CHECK(text.wrappedTitle.alpha == 1 && text.title.alpha == 0 && [text.wrappedTitle.text isEqual:@"Long Song Title That Could Wrap"]);
+
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyBarTitleLines];
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyBarArtistPosition];
+    placeText(page);
+    HARNESS_CHECK(text.title.alpha == 1 && text.wrappedTitle.alpha == 0);
+
+    UIButton *sample = [UIButton buttonWithType:UIButtonTypeSystem];
+    [NSUserDefaults.standardUserDefaults setInteger:SGRBarButtonSizeCompact forKey:SGRKeyBarButtonSize];
+    applyBarButtonScale(sample);
+    HARNESS_CHECK(fabs(sample.transform.a - 0.85) < 0.01);
+    [NSUserDefaults.standardUserDefaults setInteger:SGRBarButtonSizeLarge forKey:SGRKeyBarButtonSize];
+    applyBarButtonScale(sample);
+    HARNESS_CHECK(fabs(sample.transform.a - 1.15) < 0.01);
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyBarButtonSize];
+    applyBarButtonScale(sample);
+    HARNESS_CHECK(CGAffineTransformIsIdentity(sample.transform));
+    sg_checks++;
+}
+
 static void runDisabled(void) {
 
     // The same page laid out again, with the same state and line, is not scanned again; a new line or a new state
@@ -1780,6 +1816,7 @@ static void runDisabled(void) {
     checkCapsuleTouches(UIApplication.sharedApplication.delegate.window);
     checkListeningBanner(NO);
     checkListeningBanner(YES);
+    checkM8ComponentToggles();
     checkCompactCard(UIApplication.sharedApplication.delegate.window);
     checkArtworkShape();
     checkDurationTracking(UIApplication.sharedApplication.delegate.window);

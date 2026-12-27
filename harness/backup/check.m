@@ -1227,10 +1227,10 @@ static void runChecks(UIWindowScene *scene) {
         importSettings(exportSettings(@{@"spotifyglass.songMenu.album":@YES}), store, [store persistentDomainForName:suite]);
         HARNESS_CHECK(![store objectForKey:SGRKeyPlayerMenuLayout]);
         NSDictionary *bar = @{@"spotifyglass.startPage":@"tab:search",
-            @"spotifyglass.taps":@[@{@"place":@"tab:search", @"double":@101, @"hold":@8}]};
+            @"spotifyglass.taps":@[@{@"place":@"tab:search", @"double":@101, @"hold":@8, @"swipeUp":@100, @"swipeSide":@4}]};
         importSettings(exportSettings(bar), store, choices);
         for (NSString *key in bar) HARNESS_CHECK([[store objectForKey:key] isEqual:bar[key]]);
-        importSettings(@{@"spotifyglass.startPage":@3, @"spotifyglass.taps":@[@{@"place":@"tab:search", @"double":@"101"}]}, store, bar);
+        importSettings(@{@"spotifyglass.startPage":@3, @"spotifyglass.taps":@[@{@"place":@"tab:search", @"swipeUp":@"100"}]}, store, bar);
         for (NSString *key in bar) HARNESS_CHECK([[store objectForKey:key] isEqual:bar[key]]);
         importSettings(choices, store, bar);
         importSettings(@{@"spotifyglass.redesign.playerMenuLayout":@{@"main":@"queue"},
@@ -1307,6 +1307,22 @@ static void runChecks(UIWindowScene *scene) {
             [candidate addEntriesFromDictionary:bad];
             importSettings(candidate, store, m4Valid);
             HARNESS_CHECK(!exportSettings(bad).count && [[store persistentDomainForName:suite] isEqual:m4Valid]);
+        }
+        [store removePersistentDomainForName:suite];
+        NSDictionary *m8Valid = @{
+            SGRKeyNavbarCollapsedLink:@NO,
+            SGRKeyNavbarCollapsedTrailing:@"tab:collection",
+            SGRHideBarCover:@YES,
+            SGRKeyBarTitleLines:@(SGRBarTitleLinesTwo),
+            SGRKeyBarArtistPosition:@(SGRBarArtistBeside),
+            SGRKeyBarButtonSize:@(SGRBarButtonSizeLarge),
+        };
+        NSData *m8JSON = [NSJSONSerialization dataWithJSONObject:exportSettings(m8Valid) options:0 error:nil];
+        importSettings([NSJSONSerialization JSONObjectWithData:m8JSON options:0 error:nil], store, @{});
+        HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:m8Valid]);
+        for (id invalid in @[@YES, @(-1), @(SGRBarButtonSizeLarge + 1), @0.5, @"1"]) {
+            NSDictionary *bad = @{SGRKeyBarButtonSize:invalid};
+            HARNESS_CHECK(!exportSettings(bad).count);
         }
         [store removePersistentDomainForName:suite];
         owner = [ExportPresenter new];

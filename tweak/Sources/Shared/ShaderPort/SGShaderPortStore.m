@@ -15,6 +15,11 @@
 - (BOOL)pairedBar {
     return self.spot == SGShaderPortSpotTabBar && (self.bundledTabEffect || self.builtInPrism);
 }
+// Bundled effects tune their own strength per plate; an imported shader is toned down so the tabs stay readable.
+- (CGFloat)opacityOnPlate:(SGPortPlates)plate {
+    if (self.bundledTabEffect) return 1;
+    return plate == SGPlateBehind ? .4 : plate == SGPlateFront ? .18 : .5;
+}
 
 - (BOOL)usesSceneVideo {
     return self.spot == SGShaderPortSpotPlayer && self.workshop && [self.manifest[@"sceneClip"] isEqual:@YES];

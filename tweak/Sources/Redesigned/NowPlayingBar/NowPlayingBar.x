@@ -92,6 +92,7 @@ static void refreshMiniTint(void) {
     SGRPlaceBarFilm(pane, film, sg_glassRadius, NO);
 }
 static __weak UIView *sg_cardArtwork;
+static __weak UIView *sg_hiddenCover;
 static SGRBarSwipe *sg_swipe;
 // The view a music video plays in, masked to the cover's shape in its middle with these corners (maskVideoCover).
 static __weak UIView *sg_videoCover;
@@ -449,6 +450,11 @@ static void unmaskVideoCover(UIView *video) {
 }
 
 static void restyleCardContent(UIView *card) {
+    BOOL hideCover = SGHidden(SGRHideBarCover);
+    if (!hideCover && sg_hiddenCover) {
+        sg_hiddenCover.hidden = NO;
+        sg_hiddenCover = nil;
+    }
     // The video is looked for again on every pass, and only while there is no square cover.
     __block UIView *shownArtwork = nil;
     __block BOOL squareCover = NO;
@@ -483,6 +489,24 @@ static void restyleCardContent(UIView *card) {
     });
     UIView *video = squareCover ? nil : videoCoverIn(card);
     UIView *visible = shownArtwork ?: video;
+    if (hideCover) {
+        UIView *coverTarget = visible ?: ([sg_hiddenCover isDescendantOfView:card] ? sg_hiddenCover : nil);
+        if (coverTarget) {
+            UIView *item = coverTarget;
+            while (item.superview && item.superview != card && ![item.superview isKindOfClass:UIStackView.class]) item = item.superview;
+            UIView *toHide = [item.superview isKindOfClass:UIStackView.class] ? item : coverTarget;
+            if (sg_hiddenCover && sg_hiddenCover != toHide) sg_hiddenCover.hidden = NO;
+            toHide.hidden = YES;
+            sg_hiddenCover = toHide;
+        }
+        if (sg_cardArtwork) SGRBarMotionStop();
+        sg_cardArtwork = nil;
+        if (sg_videoCover) {
+            unmaskVideoCover(sg_videoCover);
+            sg_videoCover = nil;
+        }
+        return;
+    }
     static __weak UIView *scaled;
     if (scaled && (scaled != visible || !sg_compact)) {
         scaled.transform = CGAffineTransformIdentity;
@@ -715,6 +739,20 @@ static UIColor *skipButtonInk(void) {
     return SGAeroMode() ? SGColorRGB(SGCurrentVisualMode() == SGModeAeroDay ? 0x0068B7 : 0x55CCFF) : SGRBarTextInk(NO);
 }
 
+static CGFloat barButtonScale(void) {
+    NSInteger size = SGInt(SGRKeyBarButtonSize, SGRBarButtonSizeStandard);
+    if (size == SGRBarButtonSizeCompact) return 0.85;
+    if (size == SGRBarButtonSizeLarge) return 1.15;
+    return 1.0;
+}
+
+static void applyBarButtonScale(UIView *button) {
+    if (!button) return;
+    CGFloat s = barButtonScale();
+    CGAffineTransform target = s == 1.0 ? CGAffineTransformIdentity : CGAffineTransformMakeScale(s, s);
+    if (!CGAffineTransformEqualToTransform(button.transform, target)) button.transform = target;
+}
+
 // Skip button when `point`, in `host`'s coordinates, is within its touch target and it is showing in `host`; nil otherwise.
 // Spotify's row is 40 pt high, so a hit test that reaches it only through the row never sees the target's top and
 // bottom 2 pt.
@@ -778,6 +816,7 @@ static void placeNextButton(UIView *bar, SGRBarButtons layout, BOOL show) {
         objc_setAssociatedObject(bar, &kNextKey, next, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     sg_nextButton = next;
+    applyBarButtonScale(next);
     UIColor *ink = skipButtonInk();
     if (![next.tintColor isEqual:ink]) next.tintColor = ink;
     if (item.bounds.size.width >= 1) next.itemSize = item.bounds.size;
@@ -1126,6 +1165,7 @@ static void placePreviousButton(UIView *bar, SGRBarButtons layout, BOOL show) {
         objc_setAssociatedObject(bar, &kPreviousKey, previous, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     sg_previousButton = previous;
+    applyBarButtonScale(previous);
     UIColor *ink = skipButtonInk();
     if (![previous.tintColor isEqual:ink]) previous.tintColor = ink;
     if (layout.item.bounds.size.width >= 1) previous.itemSize = layout.item.bounds.size;
@@ -1164,6 +1204,7 @@ static void placeCapsuleButtons(UIView *bar, SGRBarButtons layout, BOOL capsule)
     NSUInteger at = [row.arrangedSubviews indexOfObject:before] + 1;
     BOOL placed = NO;
     for (SGRBarCapsuleButton *button in buttons) {
+        applyBarButtonScale(button);
         if (button != sg_shuffle && button != sg_repeat && ![button.tintColor isEqual:SGRBarTextInk(NO)])
             button.tintColor = SGRBarTextInk(NO);
         if (at >= row.arrangedSubviews.count || row.arrangedSubviews[at] != button) {
@@ -1363,11 +1404,14 @@ static const CGFloat kRowLinesGap = 1, kRowLinesMargin = 6;
 @property (nonatomic, weak) UIView *page;
 @property (nonatomic, copy) NSString *nativeLine, *nativeArtist;
 @property (nonatomic, readonly) SGMarqueeLabel *title, *artists;
+@property (nonatomic, readonly) UILabel *wrappedTitle;
 @property (nonatomic) CGRect pageFrame;
 @property (nonatomic, copy) NSString *titleFamily, *artistsFamily;
 @property (nonatomic) BOOL inRow;
 // The Player page's Artist under the title when minimized (SGRKeyBarInlineArtist), as placeText read it.
 @property (nonatomic) BOOL artistInRow;
+@property (nonatomic) SGRBarTitleLines titleLines;
+@property (nonatomic) SGRBarArtistPosition artistPosition;
 - (void)updateScrolling;
 @end
 
@@ -1619,9 +1663,15 @@ static UIColor *artistsInk(void) {
     self.accessibilityElementsHidden = YES;
     _title = [SGMarqueeLabel playerLabel];
     _title.textColor = SGRLookNow().barInk ?: SGRBarTextInk(NO);
+    _wrappedTitle = [UILabel new];
+    _wrappedTitle.textColor = _title.textColor;
+    _wrappedTitle.numberOfLines = 2;
+    _wrappedTitle.lineBreakMode = NSLineBreakByTruncatingTail;
+    _wrappedTitle.alpha = 0;
     _artists = [SGMarqueeLabel playerLabel];
     _artists.textColor = artistsInk();
     [self addSubview:_title];
+    [self addSubview:_wrappedTitle];
     [self addSubview:_artists];
     __weak SGRBarText *weakSelf = self;
     SGRObserveVisibility(self, ^{ [weakSelf updateScrolling]; });
@@ -1671,7 +1721,7 @@ static UIColor *artistsInk(void) {
         if (!paused && v == sgr_nowPlayingRoot)
             paused = CGRectContainsRect(SGRSettledPlayerRect(window), [v convertRect:v.bounds toView:window]);
     }
-    _title.scrollingPaused = paused;
+    _title.scrollingPaused = paused || _title.alpha == 0;
     _artists.scrollingPaused = paused || _artists.alpha == 0;
 }
 
@@ -1690,6 +1740,7 @@ static UIFont *barFont(UIFontTextStyle style, UIFontWeight weight, NSString *fam
 
 - (void)applyFonts {
     _title.font = SGRLookFont(barFont(UIFontTextStyleSubheadline, UIFontWeightSemibold, _titleFamily));
+    _wrappedTitle.font = _title.font;
     _artists.font = SGRLookFont(barFont(UIFontTextStyleFootnote, UIFontWeightRegular, _artistsFamily));
 }
 
@@ -1705,16 +1756,56 @@ static UIFont *barFont(UIFontTextStyle style, UIFontWeight weight, NSString *fam
     CGSize size = self.bounds.size;
     CGFloat titleHeight = ceil(_title.font.lineHeight), artistsHeight = ceil(_artists.font.lineHeight);
     BOOL has = _artists.text.length > 0;
+    BOOL beside = _artistPosition == SGRBarArtistBeside;
     // In the row the artists come under the title only when both lines fit the bar's height with room to spare.
-    BOOL two = _inRow ? has && _artistInRow && titleHeight + artistsHeight + kRowLinesMargin <= size.height : has;
+    BOOL showArtists = _inRow
+        ? has && _artistInRow && (beside || titleHeight + artistsHeight + kRowLinesMargin <= size.height)
+        : has;
+    BOOL wrapTwo = !_inRow && _titleLines == SGRBarTitleLinesTwo && !(beside && showArtists);
+    CGRect line = CGRectIsEmpty(_pageFrame) ? self.bounds : _pageFrame;
+    if (beside && showArtists) {
+        _title.alpha = 1;
+        _wrappedTitle.alpha = 0;
+        _artists.alpha = 1;
+        static const CGFloat kBesideGap = 6;
+        CGFloat natural = _title.text.length ? ceil([_title.text sizeWithAttributes:@{NSFontAttributeName: _title.font}].width) : 0;
+        CGFloat maxTitle = MAX(0, line.size.width * 0.62 - kBesideGap);
+        CGFloat titleWidth = MIN(natural, maxTitle);
+        CGFloat artistWidth = MAX(0, line.size.width - titleWidth - kBesideGap);
+        BOOL rtl = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+        CGFloat titleX = rtl ? CGRectGetMaxX(line) - titleWidth : line.origin.x;
+        CGFloat artistX = rtl ? line.origin.x : line.origin.x + titleWidth + kBesideGap;
+        CGFloat titleTop = round((size.height - titleHeight) / 2);
+        CGFloat artistTop = round((size.height - artistsHeight) / 2);
+        _title.frame = CGRectMake(titleX, titleTop, titleWidth, titleHeight);
+        _artists.frame = CGRectMake(artistX, artistTop, artistWidth, artistsHeight);
+        [self updateScrolling];
+        return;
+    }
     // The full card's lines share 2pt of their leading, set as close as the Music app sets its card's; the row's
     // are parted by a point.
     CGFloat overlap = _inRow ? -kRowLinesGap : 2;
-    CGFloat top = round((size.height - titleHeight - (two ? artistsHeight - overlap : 0)) / 2);
-    CGRect line = CGRectIsEmpty(_pageFrame) ? self.bounds : _pageFrame;
+    if (wrapTwo) {
+        _wrappedTitle.text = _title.text;
+        CGSize measured = [_wrappedTitle sizeThatFits:CGSizeMake(line.size.width, titleHeight * 2)];
+        CGFloat maxWrap = showArtists ? MAX(titleHeight, size.height - artistsHeight + overlap) : MIN(size.height, titleHeight * 2);
+        CGFloat wrappedHeight = MIN(ceil(measured.height), maxWrap);
+        CGFloat top = round((size.height - wrappedHeight - (showArtists ? artistsHeight - overlap : 0)) / 2);
+        _wrappedTitle.frame = CGRectMake(line.origin.x, top, line.size.width, wrappedHeight);
+        _title.frame = CGRectMake(line.origin.x, top, line.size.width, titleHeight);
+        _artists.frame = CGRectMake(line.origin.x, top + wrappedHeight - overlap, line.size.width, artistsHeight);
+        _wrappedTitle.alpha = 1;
+        _title.alpha = 0;
+        _artists.alpha = showArtists ? 1 : 0;
+        [self updateScrolling];
+        return;
+    }
+    _wrappedTitle.alpha = 0;
+    _title.alpha = 1;
+    CGFloat top = round((size.height - titleHeight - (showArtists ? artistsHeight - overlap : 0)) / 2);
     _title.frame = CGRectMake(line.origin.x, top, line.size.width, titleHeight);
     _artists.frame = CGRectMake(line.origin.x, top + titleHeight - overlap, line.size.width, artistsHeight);
-    _artists.alpha = two ? 1 : 0;
+    _artists.alpha = showArtists ? 1 : 0;
     [self updateScrolling];
 }
 @end
@@ -2022,12 +2113,18 @@ static void placeText(UIView *page) {
         if (text.superview != unit) [unit addSubview:text];
         else if (unit.subviews.lastObject != text) [unit bringSubviewToFront:text];
         BOOL inlineArtist = SGHidden(SGRKeyBarInlineArtist);
+        SGRBarTitleLines titleLines = SGInt(SGRKeyBarTitleLines, SGRBarTitleLinesOne);
+        SGRBarArtistPosition artistPosition = SGInt(SGRKeyBarArtistPosition, SGRBarArtistUnder);
         if (![text.title.text isEqual:title] || ![text.artists.text isEqual:artists ?: @""] ||
-            text.inRow != inRow || text.artistInRow != inlineArtist) {
+            text.inRow != inRow || text.artistInRow != inlineArtist ||
+            text.titleLines != titleLines || text.artistPosition != artistPosition) {
             text.title.text = title;
+            text.wrappedTitle.text = title;
             text.artists.text = artists ?: @"";
             text.inRow = inRow;
             text.artistInRow = inlineArtist;
+            text.titleLines = titleLines;
+            text.artistPosition = artistPosition;
             [text setNeedsLayout];
             [sg_swipe refreshCredits];
         }
@@ -2050,9 +2147,12 @@ static UIView *barTextCopy(SGRBarText *source, NSString *title, NSString *artist
     text.artistsFamily = source.artistsFamily;
     [text applyFonts];
     text.title.text = title;
+    text.wrappedTitle.text = title;
     text.artists.text = artists ?: @"";
     text.inRow = sg_inline != nil;
     text.artistInRow = SGHidden(SGRKeyBarInlineArtist);
+    text.titleLines = SGInt(SGRKeyBarTitleLines, SGRBarTitleLinesOne);
+    text.artistPosition = SGInt(SGRKeyBarArtistPosition, SGRBarArtistUnder);
     return text;
 }
 
@@ -2269,6 +2369,7 @@ static void styleNowPlayingBar(UIViewController *container) {
         SGLog(@"now playing bar: %@", capsule ? @"the iPad capsule" : @"the card");
     }
     SGRBarButtons layout = buttonRow(bar);
+    applyBarButtonScale(layout.play);
     if (SGCurrentVisualMode()) {
         layout.buttons.tintColor = SGRBarTextInk(NO);
         layout.play.tintColor = UIColor.whiteColor;
@@ -2472,6 +2573,7 @@ static SGRBarOptionsWatcher *sg_optionsWatcher;
     [NSNotificationCenter.defaultCenter addObserverForName:SGPageThemeDidChange object:nil queue:nil usingBlock:^(NSNotification *note) {
         for (SGRBarText *text in sg_barTexts.allObjects) {
             text.title.textColor = SGRLookNow().barInk ?: SGRBarTextInk(NO);
+            text.wrappedTitle.textColor = text.title.textColor;
             text.artists.textColor = artistsInk();
         }
         showPlayerOptions();

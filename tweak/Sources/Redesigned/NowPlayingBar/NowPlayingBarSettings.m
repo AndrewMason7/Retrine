@@ -52,6 +52,19 @@ NSArray<SGModRow *> *SGRNowPlayingBarRows(UIWindow *window) {
         @[SGL(@"settings.nowplayingbar.artists.all", @"All"), SGL(@"settings.nowplayingbar.artists.main", @"Main artist"),
           SGL(@"settings.nowplayingbar.artists.none", @"None")], SGRBarArtistsAll);
     artists.chosen = ^(NSInteger index) { SGRNowPlayingBarFollowTabBar(); };
+    SGModRow *titleLines = SGPickRow(SGL(@"settings.nowplayingbar.title_lines.title", @"Title lines"),
+        SGL(@"settings.nowplayingbar.title_lines.subtitle", @"When the mini player is expanded"), SGRKeyBarTitleLines,
+        @[SGL(@"settings.nowplayingbar.title_lines.one", @"1 line"), SGL(@"settings.nowplayingbar.title_lines.two", @"2 lines")],
+        SGRBarTitleLinesOne);
+    titleLines.chosen = ^(NSInteger index) { SGRNowPlayingBarFollowTabBar(); };
+    SGModRow *artistPosition = SGPickRow(SGL(@"settings.nowplayingbar.artist_position.title", @"Artist position"), nil, SGRKeyBarArtistPosition,
+        @[SGL(@"settings.nowplayingbar.artist_position.under", @"Under title"), SGL(@"settings.nowplayingbar.artist_position.beside", @"Beside title")],
+        SGRBarArtistUnder);
+    artistPosition.chosen = ^(NSInteger index) { SGRNowPlayingBarFollowTabBar(); };
+    SGModRow *buttonSize = SGPickRow(SGL(@"settings.nowplayingbar.button_size.title", @"Control button size"), nil, SGRKeyBarButtonSize,
+        @[SGL(@"settings.nowplayingbar.button_size.compact", @"Compact"), SGL(@"settings.nowplayingbar.button_size.standard", @"Standard"),
+          SGL(@"settings.nowplayingbar.button_size.large", @"Large")], SGRBarButtonSizeStandard);
+    buttonSize.chosen = ^(NSInteger index) { SGRNowPlayingBarFollowTabBar(); };
     NSArray *presets = @[SGL(@"settings.nowplayingbar.controls.play", @"Play only"),
                          SGL(@"settings.nowplayingbar.controls.like", @"Play & Like"),
                          SGL(@"settings.nowplayingbar.controls.next", @"Play & Next"),
@@ -80,6 +93,8 @@ NSArray<SGModRow *> *SGRNowPlayingBarRows(UIWindow *window) {
     moving.changed = ^(BOOL on) {
         [NSNotificationCenter.defaultCenter postNotificationName:SGRKeyBarMotion object:nil];
     };
+    SGModRow *cover = SGShownRow(SGL(@"settings.nowplayingbar.cover.title", @"Cover artwork"), nil, SGRHideBarCover);
+    cover.changed = ^(BOOL on) { SGRNowPlayingBarFollowTabBar(); };
     SGModRow *device = SGShownRow(SGL(@"settings.nowplayingbar.hide_device_button.title", @"Device button"),
         SGL(@"settings.nowplayingbar.hide_device_button.subtitle", @"On the full mini player"), SGRHideBarConnect);
     device.defaultOn = YES;
@@ -100,9 +115,13 @@ NSArray<SGModRow *> *SGRNowPlayingBarRows(UIWindow *window) {
         inlineConnect,
         inlineArtist,
         artists,
+        titleLines,
+        artistPosition,
         SGSwitchRow(SGL(@"settings.nowplayingbar.motion.title", @"Animate song changes"), nil, SGRKeyBarTrackDepth),
         controls,
+        buttonSize,
         compact,
+        cover,
         shape,
         moving,
         tint, color,

@@ -47,6 +47,7 @@
 #import "Redesigned/Theme/AppLook.h"
 #import "Redesigned/Theme/PlayerSkin.h"
 #import "Redesigned/Navbar/BarTint.h"
+#import "Redesigned/Navbar/Navbar.h"
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
 #import "Redesigned/Radio/RadioPlacement.h"
 #import "Redesigned/Lyrics/LyricsLook.h"
@@ -389,7 +390,7 @@ static Class settingClass(NSString *key, NSDictionary *registered) {
             "redesign.playlist.fullCover redesign.search.resultColor redesign.search.spotifyCodes redesign.tabbar.accent" componentsSeparatedByString:@" "]];
         strings = [NSSet setWithArray:[@"font.family font.library lyrics.pip.font lyrics.openai.model lyrics.claude.model lyrics.gemini.model "
             "lyrics.openai.thinking lyrics.claude.thinking lyrics.gemini.thinking lyrics.translationPrompt planLabel.text redesign.home.topPicksFrom dsp.eq.gains dsp.compander.gains dsp.geq.nodes "
-            "dsp.geq.headphone startPage redesign.lyricsStyle visualizer.shader visualizer.shuffle.home shaderport.tabbar" componentsSeparatedByString:@" "]];
+            "dsp.geq.headphone startPage redesign.lyricsStyle visualizer.shader visualizer.shuffle.home shaderport.tabbar redesign.navbar.collapsedTrailing" componentsSeparatedByString:@" "]];
         stringLists = [NSSet setWithArray:@[@"motion.sources", @"motion.artistSources", @"lyricsProviders", @"lyrics.knownProviders", @"redesign.lyricsTextOrder", @"navbar.split", @"redesign.navbar.split", @"appicon.hidden"]];
         numberLists = [NSSet setWithArray:@[@"accent.recent", @"redesign.accent.recent", @"redesign.lyrics.autoTranslationOrder"]];
     });
@@ -532,6 +533,11 @@ static BOOL importable(NSString *key, id value, NSDictionary *registered) {
     if ([key isEqual:SGKeyLaunchAnimationStyle]) return SGBackgroundValidNumber(value, SGLaunchAnimationStyleCount - 1);
     if ([key isEqual:SGRKeyBarControls] || [key isEqual:SGRKeyBarInlineControls])
         return SGBackgroundValidNumber(value, SGRBarPreviousPlayNext);
+    if ([key isEqual:SGRKeyBarTitleLines]) return SGBackgroundValidNumber(value, SGRBarTitleLinesTwo);
+    if ([key isEqual:SGRKeyBarArtistPosition]) return SGBackgroundValidNumber(value, SGRBarArtistBeside);
+    if ([key isEqual:SGRKeyBarButtonSize]) return SGBackgroundValidNumber(value, SGRBarButtonSizeLarge);
+    if ([key isEqual:SGRKeyNavbarCollapsedLink] || [key isEqual:SGRHideBarCover])
+        return [value isEqual:@0] || [value isEqual:@1];
     if ([key isEqual:SGRKeyLandscapeTurnMode]) return SGBackgroundValidNumber(value, SGRLandscapeTurnNever);
     if ([key isEqual:SGRKeyLandscapeArtworkStyle]) return SGBackgroundValidNumber(value, SGRLandscapeArtworkNone);
     if ([key isEqual:SGKeyPictureInPicture] || [key isEqual:SGKeySponsorBlockContribute] ||
@@ -649,7 +655,7 @@ static BOOL importable(NSString *key, id value, NSDictionary *registered) {
         if (!listOf(value, NSDictionary.class)) return NO;
         for (NSDictionary *place in value) {
             if (![place[@"place"] isKindOfClass:NSString.class]) return NO;
-            for (NSString *gesture in @[@"double", @"hold"])
+            for (NSString *gesture in @[@"double", @"hold", @"swipeUp", @"swipeSide"])
                 if (place[gesture] && ![place[gesture] isKindOfClass:NSNumber.class]) return NO;
         }
     } else if (kind == NSArray.class) {

@@ -1,5 +1,6 @@
 // Portions adapted from SpyGdev/Clover, commit c259ed9d9b3ccd7a41011f5e074bc5ec5693838c (GPL-3.0).
 #import "SGShaderPort.h"
+#import "SGPortInput.h"
 #import "SGPortPerformance.h"
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
@@ -128,6 +129,291 @@ static UIViewController *parameters(SGShaderPortSpot spot) {
     return page;
 }
 
+#pragma mark - tab bar preview
+
+static const CGFloat kTabCardTop = 8, kTabCardHeight = 132, kTabCardRadius = 22, kTabNoteGap = 8, kTabNoteBottom = 12;
+static const CGFloat kTabPillHeight = 62, kTabPillBottom = 14, kTabPillWidest = 380, kTabPillSides = 12;
+static const CGFloat kTabLensInsetX = 4, kTabLensInsetY = 5;
+static const NSTimeInterval kTabLensSeconds = .42;
+
+@class SGPortTabPreview;
+
+@interface SGPortTabPlate : UIView <SGPortRailHost>
+@property (nonatomic) SGPortPlates plate;
+@property (nonatomic, weak) SGPortTabPreview *preview;
+@end
+
+@interface SGPortTabItem : UIView
+@property (nonatomic, readonly) UIImageView *icon;
+@property (nonatomic, readonly) UILabel *label;
+@property (nonatomic, copy) dispatch_block_t activate;
+@end
+
+// A dark glass bar of mock tabs over real behind, glass and front plates: a tap switches tabs and a finger on
+// the bar presses it, so the picked shader answers here the way it does on the live bar.
+@interface SGPortTabPreview : UIView
+@property (nonatomic, readonly) UIView *pane;
+@property (nonatomic, readonly) NSInteger from, to;
+@property (nonatomic, readonly) float origin, destination;
+@property (nonatomic, readonly) CFTimeInterval selected, pressed;
+@property (nonatomic, readonly) CGPoint point;
+@property (nonatomic, readonly) BOOL down;
+@end
+
+@implementation SGPortTabPlate
+- (SGPortRail)railAt:(CFTimeInterval)now {
+    SGPortTabPreview *preview = self.preview;
+    UIView *pane = preview.pane;
+    CGRect box = [pane convertRect:pane.bounds toView:self];
+    CGFloat radius = pane.layer.cornerRadius, height = self.bounds.size.height;
+    CGPoint press = [self convertPoint:preview.point fromView:preview];
+    return (SGPortRail){
+        .plane = self.plate == SGPlateBehind ? 0 : self.plate == SGPlateGlass ? 1 : 2,
+        .rect = {box.origin.x, height-CGRectGetMaxY(box), box.size.width, box.size.height},
+        .corners = {radius,radius,radius,radius},
+        .origin = preview.origin,
+        .selection = {preview.from, preview.to, preview.selected ? now-preview.selected : 10000, preview.destination},
+        .press = {press.x, height-press.y, preview.down, preview.pressed ? now-preview.pressed : 10000}
+    };
+}
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    SGShaderPortAttach(self, SGShaderPortSpotTabBar, NO);
+}
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    SGPortShader *pick = SGShaderPortPick(SGShaderPortSpotTabBar);
+    if (pick) self.alpha = [pick opacityOnPlate:self.plate];
+    SGShaderPortAttach(self, SGShaderPortSpotTabBar, NO);
+}
+@end
+
+@implementation SGPortTabItem
+- (instancetype)initWithTitle:(NSString *)title symbol:(NSString *)symbol {
+    if (!(self = [super initWithFrame:CGRectZero])) return nil;
+    self.userInteractionEnabled = NO;
+    UIImageSymbolConfiguration *shape = [UIImageSymbolConfiguration configurationWithPointSize:17 weight:UIImageSymbolWeightSemibold];
+    _icon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:symbol withConfiguration:shape]];
+    _icon.contentMode = UIViewContentModeCenter;
+    _label = [UILabel new];
+    _label.text = title;
+    _label.font = [UIFont systemFontOfSize:10 weight:UIFontWeightSemibold];
+    _label.textAlignment = NSTextAlignmentCenter;
+    _label.adjustsFontSizeToFitWidth = YES;
+    _label.minimumScaleFactor = .7;
+    [self addSubview:_icon];
+    [self addSubview:_label];
+    self.isAccessibilityElement = YES;
+    self.accessibilityLabel = title;
+    return self;
+}
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGSize size = self.bounds.size;
+    _icon.frame = CGRectMake(0, size.height/2-17, size.width, 20);
+    _label.frame = CGRectMake(2, size.height/2+5, size.width-4, 13);
+}
+- (BOOL)accessibilityActivate {
+    self.activate();
+    return YES;
+}
+@end
+
+@implementation SGPortTabPreview {
+    UIView *_card, *_lens;
+    CAGradientLayer *_shade;
+    NSArray<UIView *> *_filler;
+    NSArray<SGPortTabItem *> *_items;
+    NSArray<SGPortTabPlate *> *_plates;
+    SGPortObserver *_observer;
+    UILabel *_note;
+}
+
+- (instancetype)initWithFrame:(CGRect)frame {
+    if (!(self = [super initWithFrame:frame])) return nil;
+    _card = [UIView new];
+    _card.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    _card.layer.cornerRadius = kTabCardRadius;
+    _card.layer.cornerCurve = kCACornerCurveContinuous;
+    _card.clipsToBounds = YES;
+    _shade = [CAGradientLayer layer];
+    _shade.colors = @[(id)[UIColor colorWithRed:.11 green:.12 blue:.16 alpha:1].CGColor,
+                      (id)[UIColor colorWithRed:.02 green:.02 blue:.03 alpha:1].CGColor];
+    [_card.layer addSublayer:_shade];
+    NSMutableArray *filler = [NSMutableArray array];
+    for (int i = 0; i < 3; i++) {
+        UIView *shape = [UIView new];
+        shape.backgroundColor = [UIColor colorWithWhite:1 alpha:i ? .06 : .09];
+        shape.layer.cornerCurve = kCACornerCurveContinuous;
+        [_card addSubview:shape];
+        [filler addObject:shape];
+    }
+    _filler = filler;
+    _pane = [UIView new];
+    _pane.backgroundColor = [UIColor colorWithWhite:1 alpha:.08];
+    _pane.layer.borderWidth = .5;
+    _pane.layer.borderColor = [UIColor colorWithWhite:1 alpha:.18].CGColor;
+    _pane.layer.cornerCurve = kCACornerCurveContinuous;
+    _lens = [UIView new];
+    _lens.userInteractionEnabled = NO;
+    _lens.backgroundColor = [UIColor colorWithWhite:1 alpha:.12];
+    _lens.layer.cornerCurve = kCACornerCurveContinuous;
+    [_pane addSubview:_lens];
+    NSArray *titles = @[SGL(@"settings.tabbar.tab.home", @"Home"), SGL(@"settings.tabbar.tab.search", @"Search"),
+                        SGL(@"settings.tabbar.tab.library", @"Your Library"), SGL(@"radio.title", @"Radio")];
+    NSArray *symbols = @[@"house.fill", @"magnifyingglass", @"books.vertical.fill", @"dot.radiowaves.left.and.right"];
+    __weak SGPortTabPreview *weak = self;
+    NSMutableArray *items = [NSMutableArray array];
+    for (NSUInteger i = 0; i < titles.count; i++) {
+        SGPortTabItem *item = [[SGPortTabItem alloc] initWithTitle:titles[i] symbol:symbols[i]];
+        item.activate = ^{
+            [weak pickTab:i];
+            [weak wake];
+        };
+        [_pane addSubview:item];
+        [items addObject:item];
+    }
+    _items = items;
+    NSMutableArray *plates = [NSMutableArray array];
+    for (SGPortPlates plate = SGPlateBehind; plate <= SGPlateFront; plate <<= 1) {
+        SGPortTabPlate *view = [SGPortTabPlate new];
+        view.plate = plate;
+        view.preview = self;
+        view.userInteractionEnabled = NO;
+        if (plate == SGPlateBehind) [_card addSubview:view];
+        else {
+            view.clipsToBounds = YES;
+            view.layer.cornerCurve = kCACornerCurveContinuous;
+            if (plate == SGPlateGlass) [_pane insertSubview:view atIndex:0];
+            else [_pane addSubview:view];
+        }
+        [plates addObject:view];
+    }
+    _plates = plates;
+    [_card addSubview:_pane];
+    _observer = [SGPortObserver new];
+    _observer.sample = ^(UITouch *touch, UITouchPhase phase) { [weak touch:touch phase:phase]; };
+    [_pane addGestureRecognizer:_observer];
+    _note = [UILabel new];
+    _note.numberOfLines = 0;
+    _note.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+    _note.adjustsFontForContentSizeCategory = YES;
+    _note.textColor = UIColor.secondaryLabelColor;
+    _note.text = spotSubtitle(SGShaderPortSpotTabBar);
+    [self addSubview:_card];
+    [self addSubview:_note];
+    _destination = _origin = [self targetOf:0];
+    [self paint];
+    return self;
+}
+
+// The slot a tab shows in, which is also the tab shown in that slot.
+- (NSUInteger)slotOf:(NSUInteger)index {
+    BOOL flipped = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+    return flipped ? _items.count-1-index : index;
+}
+
+- (float)targetOf:(NSUInteger)index {
+    return ([self slotOf:index]+.5f)/_items.count;
+}
+
+- (CGRect)slotRect:(NSUInteger)index {
+    CGFloat width = _pane.bounds.size.width/_items.count;
+    return CGRectMake([self slotOf:index]*width, 0, width, _pane.bounds.size.height);
+}
+
+- (CGFloat)noteHeightForWidth:(CGFloat)width {
+    return ceil([_note sizeThatFits:CGSizeMake(width, CGFLOAT_MAX)].height);
+}
+
+- (CGSize)sizeThatFits:(CGSize)size {
+    CGFloat inner = size.width-self.layoutMargins.left-self.layoutMargins.right;
+    return CGSizeMake(size.width, kTabCardTop+kTabCardHeight+kTabNoteGap+[self noteHeightForWidth:inner]+kTabNoteBottom);
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    UIEdgeInsets margins = self.layoutMargins;
+    CGFloat width = MAX(0, self.bounds.size.width-margins.left-margins.right);
+    _card.frame = CGRectMake(margins.left, kTabCardTop, width, kTabCardHeight);
+    _shade.frame = _card.bounds;
+    CGFloat inset = kTabPillSides+6;
+    _filler[0].frame = CGRectMake(inset, inset, 40, 40);
+    _filler[1].frame = CGRectMake(inset+52, inset+6, MAX(0, width*.45), 10);
+    _filler[2].frame = CGRectMake(inset+52, inset+24, MAX(0, width*.3), 8);
+    for (UIView *shape in _filler) shape.layer.cornerRadius = MIN(8, shape.bounds.size.height/2);
+    CGFloat pill = MAX(0, MIN(width-2*kTabPillSides, kTabPillWidest));
+    _pane.frame = CGRectMake((width-pill)/2, kTabCardHeight-kTabPillBottom-kTabPillHeight, pill, kTabPillHeight);
+    _pane.layer.cornerRadius = kTabPillHeight/2;
+    for (SGPortTabPlate *plate in _plates) {
+        plate.frame = plate.plate == SGPlateBehind ? _card.bounds : _pane.bounds;
+        if (plate.plate != SGPlateBehind) plate.layer.cornerRadius = _pane.layer.cornerRadius;
+    }
+    for (NSUInteger i = 0; i < _items.count; i++) _items[i].frame = [self slotRect:i];
+    [self placeLens];
+    _note.frame = CGRectMake(margins.left, CGRectGetMaxY(_card.frame)+kTabNoteGap, width, [self noteHeightForWidth:width]);
+}
+
+- (void)placeLens {
+    _lens.frame = CGRectInset([self slotRect:_to], kTabLensInsetX, kTabLensInsetY);
+    _lens.layer.cornerRadius = _lens.bounds.size.height/2;
+}
+
+- (void)paint {
+    for (NSUInteger i = 0; i < _items.count; i++) {
+        BOOL on = (NSInteger)i == _to;
+        UIColor *ink = [UIColor colorWithWhite:1 alpha:on ? 1 : .55];
+        _items[i].icon.tintColor = ink;
+        _items[i].label.textColor = ink;
+        _items[i].accessibilityTraits = UIAccessibilityTraitButton | (on ? UIAccessibilityTraitSelected : 0);
+    }
+}
+
+- (void)pickTab:(NSUInteger)index {
+    if ((NSInteger)index == _to) return;
+    _from = _to;
+    _to = index;
+    _selected = CACurrentMediaTime();
+    _origin = _destination;
+    _destination = [self targetOf:index];
+    dispatch_block_t move = ^{
+        [self placeLens];
+        [self paint];
+    };
+    if (UIAccessibilityIsReduceMotionEnabled()) move();
+    else [UIView animateWithDuration:kTabLensSeconds delay:0 usingSpringWithDamping:.82 initialSpringVelocity:0
+                             options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
+                          animations:move completion:nil];
+}
+
+- (void)touch:(UITouch *)touch phase:(UITouchPhase)phase {
+    _point = [touch locationInView:self];
+    if (phase != UITouchPhaseMoved) {
+        _down = phase == UITouchPhaseBegan;
+        _pressed = CACurrentMediaTime();
+    }
+    CGPoint spot = [touch locationInView:_pane];
+    if (phase == UITouchPhaseEnded && CGRectContainsPoint(_pane.bounds, spot)) {
+        NSUInteger slot = MIN(_items.count-1, (NSUInteger)(spot.x/(_pane.bounds.size.width/_items.count)));
+        [self pickTab:[self slotOf:slot]];
+    }
+    [self wake];
+}
+
+- (void)wake {
+    for (SGPortTabPlate *plate in _plates) SGPortWakeRail(plate);
+}
+@end
+
+static NSString *layerBadges(SGPortShader *shader) {
+    NSMutableArray<NSString *> *badges = [NSMutableArray array];
+    if (shader.plates & SGPlateBehind) [badges addObject:SGL(@"clover.layer.behind", @"Behind")];
+    if (shader.plates & SGPlateGlass) [badges addObject:SGL(@"clover.layer.glass", @"Glass")];
+    if (shader.plates & SGPlateFront) [badges addObject:SGL(@"clover.layer.front", @"Front")];
+    if (shader.usesPress) [badges addObject:SGL(@"clover.layer.touch", @"Reacts to touch")];
+    return badges.count ? [badges componentsJoinedByString:@" · "] : nil;
+}
+
 // The spot's picker: Off, then the imported shaders of that kind with a checkmark against the one
 // in use. A file the store marked broken shows grayed out with the reason, whatever its kind, so
 // an import that did not take says why without leaving the app.
@@ -149,7 +435,9 @@ static void fillPicker(SGShaderPortSpot spot, SGModPage *page, SGModSection *cho
     for (SGPortShader *shader in SGShaderPortLibrary()) {
         BOOL broken = shader.problem.length > 0;
         if (shader.spot != spot) continue;
-        SGModRow *row = SGActionRow(shader.name, broken ? shader.problem : shader.lockStyle ? SGL(@"clover.settings.card", @"Synced Lock Screen card") : nil, ^{
+        NSString *note = broken ? shader.problem : shader.lockStyle ? SGL(@"clover.settings.card", @"Synced Lock Screen card") :
+            spot == SGShaderPortSpotTabBar ? layerBadges(shader) : nil;
+        SGModRow *row = SGActionRow(shader.name, note, ^{
             if (broken) return;
             select(shader);
         });
@@ -174,9 +462,14 @@ static SGModRow *importRow(BOOL forBar, dispatch_block_t refreshed) {
 
 @interface SGCloverPicker : SGModPage
 @property (nonatomic, copy) dispatch_block_t reloadShaders;
+@property (nonatomic) BOOL showsTabBar;
 @end
 
 @implementation SGCloverPicker
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    if (self.showsTabBar) [self leadWithPreview:[SGPortTabPreview new] below:nil];
+}
 - (void)libraryChanged:(NSNotification *)note {
     if (!note.object && !SGShaderPortLibraryLoading()) self.reloadShaders();
 }
@@ -197,8 +490,8 @@ static UIViewController *pickPage(SGShaderPortSpot spot) {
     }
     SGModSection *choices = SGSection(nil, @[]);
     [sections addObject:choices];
-    NSString *intro = spot == SGShaderPortSpotTabBar ? spotSubtitle(spot) : nil;
-    SGCloverPicker *page = [[SGCloverPicker alloc] initWithTitle:spotTitle(spot) intro:intro sections:sections footer:nil];
+    SGCloverPicker *page = [[SGCloverPicker alloc] initWithTitle:spotTitle(spot) intro:nil sections:sections footer:nil];
+    page.showsTabBar = spot == SGShaderPortSpotTabBar;
     __weak SGCloverPicker *picker = page;
     dispatch_block_t refresh = ^{
         SGModPage *current = picker;

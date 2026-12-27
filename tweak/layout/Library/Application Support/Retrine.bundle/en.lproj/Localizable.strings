@@ -94,6 +94,11 @@
 "clover.import.unsupported" = "Unsupported file. For WGSL, select the entire draft ZIP rather than one file from inside it.";
 "clover.import.use" = "Use now";
 
+"clover.layer.behind" = "Behind";
+"clover.layer.front" = "Front";
+"clover.layer.glass" = "Glass";
+"clover.layer.touch" = "Reacts to touch";
+
 "clover.library.contract" = "Unsupported shader contract.";
 "clover.library.fragment" = "No fragment function in the file.";
 "clover.library.image" = "Invalid image slot or filename.";
@@ -199,6 +204,8 @@
 
 "common.add" = "Add";
 
+"common.automatic" = "Automatic";
+
 "common.cancel" = "Cancel";
 
 "common.close" = "Close";
@@ -217,11 +224,15 @@
 
 "common.on" = "On";
 
+"common.redo" = "Redo";
+
 "common.remove" = "Remove";
 
 "common.reset" = "Reset";
 
 "common.save" = "Save";
+
+"common.undo" = "Undo";
 
 "dj.change_failed" = "Couldn't change DJ set";
 
@@ -2710,6 +2721,14 @@
 "settings.lockscreen.needs_ios26.alert.message" = "On iOS %@, the Lock Screen shows a still cover even when Canvas plays in Spotify. To show the current line instead of the artist, turn on Lock screen lyrics and restart Spotify.";
 "settings.lockscreen.needs_ios26.alert.title" = "Animated artwork requires iOS 26 or later";
 "settings.lockscreen.needs_ios26.status" = "Still only";
+"settings.lockscreen.preset.a11y" = "Lock screen presets";
+"settings.lockscreen.preset.classic" = "Classic";
+"settings.lockscreen.preset.moving" = "Moving";
+"settings.lockscreen.preset.track_info" = "Track info";
+"settings.lockscreen.preview.a11y.label" = "Preview of the lock screen";
+"settings.lockscreen.preview.sample.artist" = "The Quiet Harbor";
+"settings.lockscreen.preview.sample.previous" = "Streetlights hum a quiet tune";
+"settings.lockscreen.preview.sample.title" = "Paper Lanterns";
 "settings.lockscreen.star_switch.title" = "Switch with the star";
 "settings.lockscreen.star_toggle" = "Star button switches artwork and lyrics";
 "settings.lockscreen.star_toggle.note" = "In place of Spotify’s like and dislike buttons";
@@ -3380,6 +3399,9 @@
 
 "settings.nowplayingbar.animated_cover.subtitle" = "Plays once per album. Sends artist and album names to Apple Music and may use mobile data. Local-only animation takes priority.";
 "settings.nowplayingbar.animated_cover.title" = "Animated mini player cover";
+"settings.nowplayingbar.artist_position.beside" = "Beside title";
+"settings.nowplayingbar.artist_position.title" = "Artist position";
+"settings.nowplayingbar.artist_position.under" = "Under title";
 "settings.nowplayingbar.artists.all" = "All";
 "settings.nowplayingbar.artists.main" = "Main artist";
 "settings.nowplayingbar.artists.none" = "None";
@@ -3388,6 +3410,10 @@
 "settings.nowplayingbar.artwork_shape.rounded_square" = "Rounded square";
 "settings.nowplayingbar.artwork_shape.title" = "Artwork shape";
 "settings.nowplayingbar.bar_to_cover_animation.title" = "Bar to cover art animation";
+"settings.nowplayingbar.button_size.compact" = "Compact";
+"settings.nowplayingbar.button_size.large" = "Large";
+"settings.nowplayingbar.button_size.standard" = "Standard";
+"settings.nowplayingbar.button_size.title" = "Control button size";
 "settings.nowplayingbar.compact.subtitle" = "A slimmer bar with smaller artwork";
 "settings.nowplayingbar.compact.title" = "Compact mini player";
 "settings.nowplayingbar.controls.like" = "Play & Like";
@@ -3395,6 +3421,7 @@
 "settings.nowplayingbar.controls.play" = "Play only";
 "settings.nowplayingbar.controls.previous" = "Previous, Play & Next";
 "settings.nowplayingbar.controls.title" = "Mini player controls";
+"settings.nowplayingbar.cover.title" = "Cover artwork";
 "settings.nowplayingbar.device_button.subtitle" = "Kept on the bar between the tabs";
 "settings.nowplayingbar.device_button.title" = "Device button when minimized";
 "settings.nowplayingbar.expand.subtitle" = "Off: only at the top of the page or on a tap on a tab";
@@ -3417,6 +3444,10 @@
 "settings.nowplayingbar.next_button.title" = "Next button";
 "settings.nowplayingbar.queue_badge.title" = "Queue badge";
 "settings.nowplayingbar.save_button.title" = "Save button";
+"settings.nowplayingbar.title_lines.one" = "1 line";
+"settings.nowplayingbar.title_lines.subtitle" = "When the mini player is expanded";
+"settings.nowplayingbar.title_lines.title" = "Title lines";
+"settings.nowplayingbar.title_lines.two" = "2 lines";
 "settings.nowplayingbar.two_lines_info.title" = "Two lines of track info";
 "settings.nowplayingbar.video_miniplayer.title" = "Video in the mini player";
 
@@ -4754,11 +4785,30 @@
 "settings.report.recording.stop.hint" = "Ends the recording and goes back to the report.";
 "settings.report.recording.stop.label" = "Stop recording";
 "settings.report.recording.unavailable.message" = "This iPhone does not offer ReplayKit's recording, or screen recording is turned off in Settings.";
+"settings.report.recordings.detail_format" = "%@ · Tap to trim";
+"settings.report.recordings.note" = "Tap a recording to preview or trim it. Swipe to remove.";
+"settings.report.recordings.row_format" = "Recording %lu";
+"settings.report.recordings.tap_trim" = "Tap to trim";
+"settings.report.recordings.title" = "Recordings";
 "settings.report.share.empty.message" = "Write what went wrong, record the screen, or both.";
 "settings.report.share.empty.title" = "Nothing to send yet";
 "settings.report.status.saved" = "Saved on this phone";
 "settings.report.status.shared_format" = "Shared on %@";
 "settings.report.title" = "Report a problem";
+"settings.report.trim.duration_format" = "Trimmed: %@ / %@";
+"settings.report.trim.error.export" = "Could not trim this recording.";
+"settings.report.trim.error.invalid" = "Could not read this recording.";
+"settings.report.trim.error.save" = "Could not save the trimmed recording.";
+"settings.report.trim.error.title" = "Could not trim recording";
+"settings.report.trim.handle.end" = "Trim end";
+"settings.report.trim.handle.start" = "Trim start";
+"settings.report.trim.pause" = "Pause";
+"settings.report.trim.play" = "Play";
+"settings.report.trim.playhead" = "Playhead";
+"settings.report.trim.reset" = "Reset";
+"settings.report.trim.save" = "Save";
+"settings.report.trim.saved" = "Trimmed recording saved.";
+"settings.report.trim.title" = "Trim recording";
 "settings.report.what.note" = "What you were doing, which song, and what the screen did. It stays on this phone until you send it.";
 "settings.report.what.placeholder" = "What went wrong?";
 "settings.report.what.title" = "What went wrong";
@@ -5189,6 +5239,9 @@
 
 "settings.tabbar.add_tab.title" = "Add a tab";
 "settings.tabbar.blur" = "Backdrop blur";
+"settings.tabbar.collapsed_link.subtitle" = "Follow the expanded bar's trailing tab when minimized";
+"settings.tabbar.collapsed_link.title" = "Link collapsed layout";
+"settings.tabbar.collapsed_trailing.title" = "Collapsed trailing tab";
 "settings.tabbar.combined" = "Tab bar & mini player";
 "settings.tabbar.custom.title" = "Custom navbar";
 "settings.tabbar.custom_bar.subtitle" = "Your order, hidden tabs and tabs you add";
@@ -5234,6 +5287,8 @@
 "settings.tabbar.preset.your_episodes" = "Your Episodes";
 "settings.tabbar.preset.your_library" = "Your Library";
 "settings.tabbar.preview.a11y" = "Tab bar preview";
+"settings.tabbar.preview.collapsed" = "Collapsed";
+"settings.tabbar.preview.expanded" = "Expanded";
 "settings.tabbar.range" = "Height above the bar";
 "settings.tabbar.reset.alert.message" = "Every tab of Spotify's comes back where Spotify put it, the tabs you added go, and no tab is split apart.";
 "settings.tabbar.reset.title" = "Use Spotify's order";
@@ -5280,6 +5335,9 @@
 "settings.taps.hold" = "Touch and hold";
 "settings.taps.hold.footer" = "Holding Home always opens Retrine settings.";
 "settings.taps.subtitle" = "On the tabs and the mini player";
+"settings.taps.swipe_side" = "Swipe sideways";
+"settings.taps.swipe_side.footer" = "Available on tabs. Swiping the mini player sideways switches tracks.";
+"settings.taps.swipe_up" = "Swipe up";
 "settings.taps.title" = "Double tap and hold";
 
 "settings.theme.artwork" = "Artwork tint";

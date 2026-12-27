@@ -34,7 +34,7 @@ typedef _TtC23NavigationUI_TabBarImpl21NativeTabBarContainer SGRNativeContainer;
 @end
 
 static __weak SGRSystemTabs *current;
-static char kState, kTitle, kImage, kSelected, kEntry, kLink, kHold;
+static char kState, kTitle, kImage, kSelected, kEntry, kLink, kHold, kSwipeUp, kSwipeLeft, kSwipeRight;
 
 BOOL SGRSystemTabBarOn(void) {
     return current.container != nil;
@@ -306,6 +306,24 @@ static UITab *tabForButton(UIView *button) {
     }
 }
 
+- (void)swiped:(UISwipeGestureRecognizer *)swipe {
+    if (swipe.state != UIGestureRecognizerStateEnded) return;
+    NSString *ident = place(tabForButton(swipe.view));
+    SGTapKind kind = swipe.direction == UISwipeGestureRecognizerDirectionUp ? SGTapSwipeUp : SGTapSwipeSide;
+    SGTapSwiped(ident, kind);
+}
+
+- (void)syncSwipeOn:(UIView *)button direction:(UISwipeGestureRecognizerDirection)direction key:(const void *)key enabled:(BOOL)enabled {
+    UISwipeGestureRecognizer *swipe = objc_getAssociatedObject(button, key);
+    if (!swipe && enabled) {
+        swipe = [[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(swiped:)];
+        swipe.direction = direction;
+        objc_setAssociatedObject(button, key, swipe, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [button addGestureRecognizer:swipe];
+    }
+    if (swipe && swipe.enabled != enabled) swipe.enabled = enabled;
+}
+
 - (void)layout {
     if (self.applying) return;
     SGRNativeContainer *container = self.container;
@@ -323,6 +341,11 @@ static UITab *tabForButton(UIView *button) {
             [button addGestureRecognizer:hold];
         }
         if (hold.enabled != wanted) hold.enabled = wanted;
+        BOOL wantUp = SGTapActionOf(ident, SGTapSwipeUp) != SGGestureNothing;
+        BOOL wantSide = SGTapActionOf(ident, SGTapSwipeSide) != SGGestureNothing;
+        [self syncSwipeOn:button direction:UISwipeGestureRecognizerDirectionUp key:&kSwipeUp enabled:wantUp];
+        [self syncSwipeOn:button direction:UISwipeGestureRecognizerDirectionLeft key:&kSwipeLeft enabled:wantSide];
+        [self syncSwipeOn:button direction:UISwipeGestureRecognizerDirectionRight key:&kSwipeRight enabled:wantSide];
         UIView *plate = button.superview;
         while (plate && !SGClassNamed(plate.class, @"PlatterView")) plate = plate.superview;
         while (plate && SGClassNamed(plate.superview.class, @"PlatterView")) plate = plate.superview;

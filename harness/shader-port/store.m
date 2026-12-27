@@ -56,6 +56,25 @@ NSString *SGL(NSString *key, NSString *english) {
 SGPortFrame SGPortSnapshot(CGSize size, CGFloat scale) {
     return (SGPortFrame){.size = size, .scale = scale};
 }
+static NSMutableArray<UIView *> *attachedRails, *wokenRails;
+void SGShaderPortAttach(UIView *host, SGShaderPortSpot spot, BOOL onTop) {
+    HARNESS_CHECK(spot == SGShaderPortSpotTabBar && !onTop);
+    [attachedRails addObject:host];
+}
+void SGPortWakeRail(UIView *host) { [wokenRails addObject:host]; }
+
+@interface RailTouch : UITouch
+@property (nonatomic) CGPoint at;
+@property (nonatomic, weak) UIView *space;
+@end
+@implementation RailTouch
+- (CGPoint)locationInView:(UIView *)view { return [view convertPoint:self.at fromView:self.space]; }
+@end
+
+static void findViews(UIView *root, BOOL (^match)(UIView *), NSMutableArray *found) {
+    if (match(root)) [found addObject:root];
+    for (UIView *child in root.subviews) findViews(child, match, found);
+}
 
 static NSURL *makeFolder(NSURL *base, NSString *name) {
     NSURL *url = [base URLByAppendingPathComponent:name isDirectory:YES];
@@ -187,6 +206,107 @@ static void checkBarPicker(NSURL *korean) {
     }
     SGShaderPortSetPick(spot, nil);
     locale = nil;
+}
+
+static void checkTabPreview(void) {
+    SGShaderPortSpot spot = SGShaderPortSpotTabBar;
+    SGPortPlates all = SGPlateBehind | SGPlateGlass | SGPlateFront;
+    NSMutableDictionary<NSString *, SGPortShader *> *byName = [NSMutableDictionary dictionary];
+    for (SGPortShader *shader in SGShaderPortShadersForSpot(spot)) {
+        byName[shader.name] = shader;
+        if (shader.bundledTabEffect) HARNESS_CHECK(shader.plates == all && shader.usesPress);
+    }
+    SGShaderPortSetPick(spot, @"retrine.tab.ripple");
+    SGModPage *picker = (SGModPage *)SGShaderPortBarRow().page();
+    HARNESS_CHECK([picker.title isEqual:@"Tab bar shader"]);
+    NSArray<SGModRow *> *rows = picker.sections.lastObject.rows;
+    HARNESS_CHECK(rows.count == 7 && [rows.firstObject.title isEqual:@"Off"] && !rows.firstObject.subtitle);
+    for (SGModRow *row in [rows subarrayWithRange:NSMakeRange(1, rows.count-1)]) {
+        SGPortShader *shader = byName[row.title];
+        HARNESS_CHECK(shader);
+        NSString *badges = shader.builtInPrism ? @"Behind" : @"Behind · Glass · Front · Reacts to touch";
+        if (![row.subtitle isEqual:badges]) HARNESS_FAIL(@"%@ row reads %@", row.title, row.subtitle);
+    }
+
+    attachedRails = [NSMutableArray array];
+    wokenRails = [NSMutableArray array];
+    [picker loadViewIfNeeded];
+    NSMutableArray<UIView *> *previews = [NSMutableArray array];
+    findViews(picker.tableView.tableHeaderView, ^BOOL(UIView *view) {
+        return [view isKindOfClass:NSClassFromString(@"SGPortTabPreview")];
+    }, previews);
+    HARNESS_CHECK(previews.count == 1);
+    UIView *preview = previews.firstObject;
+    preview.frame = CGRectMake(0, 0, 390, [preview sizeThatFits:CGSizeMake(390, CGFLOAT_MAX)].height);
+    [preview layoutIfNeeded];
+    NSMutableArray<UIView<SGPortRailHost> *> *plates = [NSMutableArray array];
+    findViews(preview, ^BOOL(UIView *view) { return [view conformsToProtocol:@protocol(SGPortRailHost)]; }, plates);
+    [plates sortUsingComparator:^NSComparisonResult(id<SGPortRailHost> a, id<SGPortRailHost> b) {
+        return a.plate < b.plate ? NSOrderedAscending : a.plate > b.plate ? NSOrderedDescending : NSOrderedSame;
+    }];
+    HARNESS_CHECK(plates.count == 3 && plates[0].plate == SGPlateBehind && plates[1].plate == SGPlateGlass && plates[2].plate == SGPlateFront);
+    UIView<SGPortRailHost> *behind = plates[0], *glass = plates[1], *front = plates[2];
+    UIView *pane = glass.superview;
+    HARNESS_CHECK(front.superview == pane && pane.subviews.firstObject == glass && pane.subviews.lastObject == front);
+    HARNESS_CHECK(behind.superview == pane.superview && [pane.superview.subviews indexOfObject:behind] < [pane.superview.subviews indexOfObject:pane]);
+    CFTimeInterval now = CACurrentMediaTime();
+    for (NSUInteger i = 0; i < 3; i++) {
+        UIView<SGPortRailHost> *plate = plates[i];
+        HARNESS_CHECK(!plate.userInteractionEnabled && plate.alpha == 1 && [attachedRails containsObject:plate]);
+        SGPortRail rail = [plate railAt:now];
+        CGRect box = [pane convertRect:pane.bounds toView:plate];
+        HARNESS_CHECK(rail.plane == i && rail.fold == 0 && rail.corners.x == pane.bounds.size.height/2);
+        HARNESS_CHECK(rail.rect.x == box.origin.x && rail.rect.y == plate.bounds.size.height-CGRectGetMaxY(box) &&
+                      rail.rect.z == box.size.width && rail.rect.w == box.size.height && box.size.width > 0);
+        HARNESS_CHECK(rail.press.z == 0 && rail.press.w == 10000);
+        HARNESS_CHECK(rail.selection.x == 0 && rail.selection.y == 0 && rail.selection.z == 10000 && rail.selection.w == .125f);
+    }
+    HARNESS_CHECK([behind railAt:now].rect.x > 0 && [glass railAt:now].rect.x == 0);
+
+    NSMutableArray<UIView *> *tabs = [NSMutableArray array];
+    findViews(pane, ^BOOL(UIView *view) { return view.isAccessibilityElement; }, tabs);
+    HARNESS_CHECK(([[tabs valueForKey:@"accessibilityLabel"] isEqual:@[@"Home", @"Search", @"Your Library", @"Radio"]]));
+    HARNESS_CHECK((tabs[0].accessibilityTraits & UIAccessibilityTraitSelected) && !(tabs[1].accessibilityTraits & UIAccessibilityTraitSelected));
+    HARNESS_CHECK([tabs[1] accessibilityActivate]);
+    SGPortRail rail = [glass railAt:CACurrentMediaTime()];
+    HARNESS_CHECK(rail.selection.x == 0 && rail.selection.y == 1 && rail.selection.z < 1 && rail.selection.w == .375f && rail.origin == .125f);
+    HARNESS_CHECK((tabs[1].accessibilityTraits & UIAccessibilityTraitSelected) && !(tabs[0].accessibilityTraits & UIAccessibilityTraitSelected));
+    HARNESS_CHECK(wokenRails.count == 3 && [[NSSet setWithArray:wokenRails] isEqual:[NSSet setWithArray:plates]]);
+
+    SGPortObserver *observer = nil;
+    for (UIGestureRecognizer *gesture in pane.gestureRecognizers) if ([gesture isKindOfClass:SGPortObserver.class]) observer = (id)gesture;
+    HARNESS_CHECK(observer && observer.view == pane);
+    RailTouch *touch = [RailTouch new];
+    touch.space = pane;
+    CGFloat slot = pane.bounds.size.width/4;
+    void (^pressAt)(CGFloat, CGFloat, UITouchPhase, float) = ^(CGFloat x, CGFloat y, UITouchPhase phase, float down) {
+        touch.at = CGPointMake(x, y);
+        observer.sample(touch, phase);
+        for (UIView<SGPortRailHost> *plate in plates) {
+            SGPortRail sample = [plate railAt:CACurrentMediaTime()];
+            CGPoint at = [plate convertPoint:touch.at fromView:pane];
+            HARNESS_CHECK(fabs(sample.press.x-at.x) < .01 && fabs(sample.press.y-(plate.bounds.size.height-at.y)) < .01);
+            HARNESS_CHECK(sample.press.z == down && sample.press.w < 1);
+        }
+    };
+    [wokenRails removeAllObjects];
+    pressAt(slot*2.5, 20, UITouchPhaseBegan, 1);
+    pressAt(slot*3.5, 30, UITouchPhaseMoved, 1);
+    HARNESS_CHECK([front railAt:CACurrentMediaTime()].selection.y == 1);
+    pressAt(slot*3.5, 30, UITouchPhaseEnded, 0);
+    rail = [front railAt:CACurrentMediaTime()];
+    HARNESS_CHECK(rail.selection.x == 1 && rail.selection.y == 3 && rail.selection.w == .875f && rail.origin == .375f);
+    HARNESS_CHECK(wokenRails.count == 9);
+    pressAt(slot*.5, 20, UITouchPhaseBegan, 1);
+    pressAt(slot*.5, -60, UITouchPhaseMoved, 1);
+    pressAt(slot*.5, -60, UITouchPhaseEnded, 0);
+    HARNESS_CHECK([behind railAt:CACurrentMediaTime()].selection.y == 3);
+    pressAt(slot*1.5, 20, UITouchPhaseBegan, 1);
+    pressAt(slot*1.5, 20, UITouchPhaseCancelled, 0);
+    HARNESS_CHECK([glass railAt:CACurrentMediaTime()].selection.y == 3);
+    attachedRails = wokenRails = nil;
+    SGShaderPortSetPick(spot, nil);
+    NSLog(@"Tab bar preview: three plates, tab switches and presses feed the rail");
 }
 
 static void checkPack(NSString *path) {
@@ -406,6 +526,15 @@ static void checkSceneMovie(NSURL *source) {
     HARNESS_CHECK(!SGPortSceneVideoURL(scene));
 }
 
+static NSData *drawRail(SGPortRenderer *r, id<MTLTexture> target, SGPortFrame frame) {
+    id<MTLCommandBuffer> cmd = [r draw:frame into:target opaque:NO];
+    [cmd commit]; [cmd waitUntilCompleted];
+    HARNESS_CHECK(cmd.status == MTLCommandBufferStatusCompleted);
+    NSMutableData *pixels = [NSMutableData dataWithLength:target.width*target.height*4];
+    [target getBytes:pixels.mutableBytes bytesPerRow:target.width*4 fromRegion:MTLRegionMake2D(0,0,target.width,target.height) mipmapLevel:0];
+    return pixels;
+}
+
 static void checkRailImport(void) {
     SGShaderPortSpot spot = SGShaderPortSpotTabBar;
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
@@ -502,6 +631,19 @@ static void checkRailImport(void) {
                 HARNESS_CHECK(outside >> 24);
             }
         }
+        NSMutableSet<NSData *> *planes = [NSMutableSet set];
+        for (int i=0;i<3;i++) {
+            SGPortFrame rest = {.size={128,32},.scale=1,.time=1,
+                .rail={.rect={0,0,128,32},.corners={16,16,16,16},.plane=i,.origin=.2,.selection={1,2,10000,.6},.press={64,16,0,10000}}};
+            SGPortFrame pressed = rest, switching = rest;
+            pressed.rail.press = (simd_float4){64,16,1,.1};
+            switching.rail.selection.z = .2;
+            NSData *idle = drawRail(r,target,rest);
+            if ([drawRail(r,target,pressed) isEqual:idle]) HARNESS_FAIL(@"%@ plane %d ignores railPress", shader.name, i);
+            if ([drawRail(r,target,switching) isEqual:idle]) HARNESS_FAIL(@"%@ plane %d ignores railSelection", shader.name, i);
+            [planes addObject:idle];
+        }
+        if (planes.count != 3) HARNESS_FAIL(@"%@ draws the same on two of its planes", shader.name);
     }
 }
 
@@ -696,6 +838,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         }
         checkPack(@(argv[3]));
         checkBarPicker([[NSURL fileURLWithPath:@(argv[5])].URLByDeletingLastPathComponent URLByAppendingPathComponent:@"ko.lproj"]);
+        checkTabPreview();
         checkRoots();
         checkCardImport();
         checkRailImport();
