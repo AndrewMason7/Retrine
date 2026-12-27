@@ -28,6 +28,8 @@
 - (void)layoutSubviews { [super layoutSubviews]; }
 @end
 
+BOOL SGRObserveImageForKey(UIImageView *view, const void *key, void (^changed)(UIImageView *)) { return NO; }
+
 BOOL SGRObserveLayout(UIView *view, void (^laidOut)(UIView *)) {
     if (![view isKindOfClass:AlbumTextBox.class]) return NO;
     if ([NSStringFromClass(object_getClass(view)) hasPrefix:@"NSKVONotifying_"]) return NO;
@@ -264,7 +266,15 @@ static void checkRowLayout(UIView *page, BOOL rtl) {
     download.accessibilityIdentifier = @"Components.UI.DownloadIcon";
     [artist.superview addSubview:download];
     [cell layoutIfNeeded];
-    expect(!showsSpotifyCount(row), @"count yields to a download badge in its slot");
+    CGRect arrow = [download convertRect:download.bounds toView:row];
+    CGRect song = [title convertRect:title.bounds toView:row];
+    expect(showsSpotifyCount(row) && fitsCount() && count.numberOfLines == 2 &&
+           (rtl ? CGRectGetMinX(count.frame) >= CGRectGetMaxX(arrow) + 4 && CGRectGetMinX(arrow) >= CGRectGetMaxX(stack.frame)
+                : CGRectGetMaxX(count.frame) <= CGRectGetMinX(arrow) - 4 && CGRectGetMaxX(arrow) <= CGRectGetMinX(stack.frame)),
+           @"wrapped count fits before the download, saved check and menu");
+    expect(!CGRectIntersectsRect(song, arrow) && !CGRectIntersectsRect(song, count.frame) &&
+           title.bounds.size.width < title.intrinsicContentSize.width && title.lineBreakMode == NSLineBreakByTruncatingTail,
+           @"long title truncates before the trailing count and download");
     [download removeFromSuperview];
     settleRow();
     expect(showsSpotifyCount(row), @"reused row recovers when the download badge leaves");
@@ -435,9 +445,14 @@ static void checkRowLayout(UIView *page, BOOL rtl) {
         expect(count.superview == row && gap >= 8 && credit.size.width > 0 && credit.size.width < artist.intrinsicContentSize.width
                && artist.lineBreakMode == NSLineBreakByTruncatingTail, @"loaded artist truncates clear of count after independent Encore layout");
         CGFloat indent = rtl ? CGRectGetMaxX(heading) - CGRectGetMaxX(credit) : CGRectGetMinX(credit) - CGRectGetMinX(heading);
-        expect(indent == (icon == download ? 17 : 0),
-               [NSString stringWithFormat:@"artist uses vacated explicit slot but clears download (rtl=%d, icon=%@, title %@, artist %@)",
+        expect(indent == 0,
+               [NSString stringWithFormat:@"artist uses vacated badge slot (rtl=%d, icon=%@, title %@, artist %@)",
                 rtl, icon.accessibilityIdentifier, NSStringFromCGRect(heading), NSStringFromCGRect(credit)]);
+        if (icon == download) {
+            CGRect offline = [download convertRect:download.bounds toView:row];
+            expect(rtl ? CGRectGetMinX(count.frame) >= CGRectGetMaxX(offline) + 4 : CGRectGetMaxX(count.frame) <= CGRectGetMinX(offline) - 4,
+                   @"loaded count clears download");
+        }
         if (!icon) {
             SGRAlbumSetArtist(page, artist.text);
             [cell layoutIfNeeded];
