@@ -492,6 +492,10 @@ NSURL *SGRPlayerMotionClip(UIImage **poster);
 extern NSNotificationName const SGRPlayerMotionDidChangeNotification;
 UIView *SGRPlayerMakeVolumeRow(void);
 UIView *SGRPlayerVolumeRowInked(UIColor *ink, UIColor *empty);
+// A row made by SGRPlayerMakeVolumeRow painted in fixed colors -- the bar's fill and track and the speaker glyphs -- in
+// place of the theme's and the backdrop's, its glyphs and thumbless bar kept, for a screen whose own backdrop the theme
+// does not paint. Called again with new colors, it paints them.
+void SGRPlayerInkVolumeRow(UIView *row, UIColor *ink, UIColor *empty, UIColor *glyphs);
 UIColor *SGRPlayerLitColor(void);
 UIButton *SGRPlayerMenuIn(UIView *host, dispatch_block_t turnBack);
 void SGRPlayerOpenConnect(void);
