@@ -25,6 +25,7 @@
 #import "Redesigned/Kit/SGRSurface.h"
 #import "Redesigned/Kit/SGRTokens.h"
 #import "Redesigned/Theme/SGRTheme.h"
+#import "Redesigned/Pages/SavedInSheet.h"
 #import "../harness-wait.h"
 
 static NSUInteger sg_checks;
@@ -350,8 +351,14 @@ void **mockCheckAltFillAddressor(void) { return &mockCheckAltFill; }
 - (void)viewDidLayoutSubviews { [super viewDidLayoutSubviews]; }
 @end
 
-@interface _TtC34PlaylistCuration_AddToPlaylistImpl12ATPTableView : UITableView @end
+@interface _TtC34PlaylistCuration_AddToPlaylistImpl12ATPTableView : UITableView
+@property (nonatomic) NSUInteger visibleReads;
+@end
 @implementation _TtC34PlaylistCuration_AddToPlaylistImpl12ATPTableView
+- (NSArray<UITableViewCell *> *)visibleCells {
+    self.visibleReads++;
+    return super.visibleCells;
+}
 - (void)layoutSubviews { [super layoutSubviews]; }
 @end
 
@@ -593,6 +600,9 @@ static UIButton *makeAddToButton(UIView **animationOut) {
     return self;
 }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView { return self.sections.count; }
+- (NSString *)itemIdentifierForIndexPath:(NSIndexPath *)path {
+    return self.sections[path.section][path.row][@"uri"];
+}
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return self.sections[section].count; }
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)path {
     SGHarnessCell *cell = [tableView dequeueReusableCellWithIdentifier:@"row" forIndexPath:path];
@@ -1355,6 +1365,8 @@ static void checkSheetSurface(SGHarnessSheet sheet, NSString *pass) {
           @"%@: modal dimming view outside sheet was altered", pass);
 }
 
+static void checkNamesakes(UIWindow *window, BOOL rtl, BOOL withIdentifiers);
+
 static void checkSheet(UIWindow *window, BOOL rtl) {
     sg_lightSystem = NO;
     window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
@@ -1667,6 +1679,23 @@ static void checkSheet(UIWindow *window, BOOL rtl) {
     CHECK([scrollSaved.list cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]] == nil,
           @"%@: saved row 0 did not scroll offscreen", pass);
     checkTopBarAndSearch(scrollSaved, rtl, YES, [pass stringByAppendingString:@" scroll-offscreen-saved"]);
+    scrollSaved.data.sections = @[@[savedTopRows[1]]];
+    [scrollSaved.list reloadData];
+    layOut(scrollSaved);
+    checkTopBarAndSearch(scrollSaved, rtl, YES, @"initial selection filtered out");
+    scrollSaved.data.sections = @[@[savedTopRows[0]]];
+    scrollSaved.doneView.doneButton.enabled = NO;
+    [scrollSaved.list reloadData];
+    layOut(scrollSaved);
+    SGHarnessCell *initial = (id)[scrollSaved.list cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]];
+    CHECK(initial.addButton.selected, @"%@: initial selection lost on return", pass);
+    UIButton *removeDone = (id)findById(scrollSaved.container, @"SGR.SavedIn.DoneButton");
+    CHECK(removeDone && !removeDone.enabled, @"%@: initial Done should be disabled", pass);
+    initial.addButton.selected = NO;
+    scrollSaved.doneView.doneButton.enabled = YES;
+    [initial.addButton sendActionsForControlEvents:UIControlEventTouchUpInside];
+    CHECK(removeDone.enabled, @"%@: removal did not enable Done without layout", pass);
+    checkTopBarAndSearch(scrollSaved, rtl, YES, @"pending removal after filtering");
 
     NSMutableArray<NSDictionary *> *emptyRows = [NSMutableArray array];
     for (NSInteger i = 0; i < 18; i++) {
@@ -1681,6 +1710,16 @@ static void checkSheet(UIWindow *window, BOOL rtl) {
     // Toggle row 0 ON -> Done becomes accented; scroll row 0 offscreen -> stays accented; scroll back & revert OFF -> neutral.
     SGHarnessCell *firstCell = (SGHarnessCell *)[unselected.list cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]];
     CHECK(firstCell != nil, @"%@: missing row 0 in unselected sheet", pass);
+    [firstCell.addButton sendActionsForControlEvents:UIControlEventTouchUpInside];
+    firstCell.addButton.selected = YES;
+    SGRSavedInStyleCell(firstCell);
+    __block BOOL tapDrained = NO;
+    dispatch_async(dispatch_get_main_queue(), ^{ tapDrained = YES; });
+    HARNESS_AWAIT(tapDrained);
+    firstCell.addButton.selected = NO;
+    [firstCell.addButton sendActionsForControlEvents:UIControlEventTouchUpInside];
+    checkTopBarAndSearch(unselected, rtl, NO, [pass stringByAppendingString:@" delayed toggle reverted after cell layout"]);
+
     firstCell.addButton.selected = YES;
     [firstCell.addButton sendActionsForControlEvents:UIControlEventTouchUpInside];
     checkTopBarAndSearch(unselected, rtl, YES, [pass stringByAppendingString:@" toggled-on"]);
@@ -1699,6 +1738,16 @@ static void checkSheet(UIWindow *window, BOOL rtl) {
     [revertedCell.addButton sendActionsForControlEvents:UIControlEventTouchUpInside];
     checkTopBarAndSearch(unselected, rtl, NO, [pass stringByAppendingString:@" toggled-reverted"]);
 
+    _TtC34PlaylistCuration_AddToPlaylistImpl12ATPTableView *table = (id)unselected.list;
+    NSArray *visible = table.visibleCells;
+    table.visibleReads = 0;
+    NSUInteger glassBefore = sg_glassInsides;
+    for (UITableViewCell *cell in visible) SGRSavedInStyleCell(cell);
+    CHECK(!table.visibleReads && sg_glassInsides == glassBefore,
+          @"%@: unchanged cells scanned visible rows or repainted the top bar", pass);
+    SGRSavedInStyleSheet(unselected.sheet);
+    CHECK(sg_glassInsides == glassBefore + 2, @"%@: sheet did not style one pair of top bar controls", pass);
+
     // Re-select then disable done-button -> top-right Done disables & turns neutral.
     revertedCell.addButton.selected = YES;
     [revertedCell.addButton sendActionsForControlEvents:UIControlEventTouchUpInside];
@@ -1709,6 +1758,71 @@ static void checkSheet(UIWindow *window, BOOL rtl) {
     UIButton *disabledDone = (UIButton *)findById(unselected.container, @"SGR.SavedIn.DoneButton");
     CHECK(!disabledDone.enabled, @"%@: disabling done-button did not disable top-right Done", pass);
     checkTopBarAndSearch(unselected, rtl, NO, [pass stringByAppendingString:@" done-disabled"]);
+
+    checkNamesakes(window, rtl, YES);
+    checkNamesakes(window, rtl, NO);
+}
+
+static void checkNamesakes(UIWindow *window, BOOL rtl, BOOL withIdentifiers) {
+    NSString *pass = withIdentifiers ? @"diffable namesakes" : @"namesakes without identifiers";
+    NSMutableDictionary *first = [@{@"kind": @"Playlist", @"title": @"Mix", @"indicator": @"add"} mutableCopy];
+    NSMutableDictionary *second = [first mutableCopy];
+    if (withIdentifiers) {
+        first[@"uri"] = @"spotify:playlist:first";
+        second[@"uri"] = @"spotify:playlist:second";
+    }
+    second[@"subtitle"] = @"5 songs";
+    SGHarnessSheet filtered = makeSheetWithSections(window, @[@[first, second]]);
+    layOut(filtered);
+    HARNESS_AWAIT(filtered.list.visibleCells.count == 2);
+    filtered.data.sections = @[@[second]];
+    [filtered.list reloadData];
+    layOut(filtered);
+    NSIndexPath *top = [NSIndexPath indexPathForRow:0 inSection:0];
+    SGHarnessCell *match = (id)[filtered.list cellForRowAtIndexPath:top];
+    match.addButton.selected = YES;
+    [match.addButton sendActionsForControlEvents:UIControlEventTouchUpInside];
+    second[@"saved"] = @YES;
+    filtered.data.sections = @[@[first]];
+    [filtered.list reloadData];
+    layOut(filtered);
+    checkTopBarAndSearch(filtered, rtl, YES, @"same title, selected playlist filtered out");
+    SGHarnessCell *other = (id)[filtered.list cellForRowAtIndexPath:top];
+    CHECK(other && !other.addButton.selected, @"%@: namesake must be unselected", pass);
+    other.addButton.selected = YES;
+    [other.addButton sendActionsForControlEvents:UIControlEventTouchUpInside];
+    other.addButton.selected = NO;
+    [other.addButton sendActionsForControlEvents:UIControlEventTouchUpInside];
+    checkTopBarAndSearch(filtered, rtl, YES, @"reverting namesake preserved hidden selection");
+    second[@"subtitle"] = @"6 songs";
+    filtered.data.sections = @[@[first, second]];
+    [filtered.list reloadData];
+    layOut(filtered);
+    match = (id)[filtered.list cellForRowAtIndexPath:[NSIndexPath indexPathForRow:1 inSection:0]];
+    CHECK(match.addButton.selected, @"%@: selected playlist missing after clearing search", pass);
+    match.addButton.selected = NO;
+    [match.addButton sendActionsForControlEvents:UIControlEventTouchUpInside];
+    checkTopBarAndSearch(filtered, rtl, NO, @"reverted after moving and changing subtitle");
+    if (withIdentifiers) return;
+
+    SGHarnessSheet mixed = makeSheetWithSections(window, @[@[first]]);
+    layOut(mixed);
+    HARNESS_AWAIT(mixed.list.visibleCells.count == 1);
+    SGHarnessCell *added = (id)[mixed.list cellForRowAtIndexPath:top];
+    CHECK(added && !added.addButton.selected, @"first Mix should start unchecked");
+    added.addButton.selected = YES;
+    [added.addButton sendActionsForControlEvents:UIControlEventTouchUpInside];
+    first[@"saved"] = @YES;
+    NSDictionary *previouslySaved = [first copy];
+    mixed.data.sections = @[@[first, previouslySaved]];
+    [mixed.list reloadData];
+    layOut(mixed);
+    HARNESS_AWAIT(mixed.list.visibleCells.count == 2);
+    SGHarnessCell *removed = (id)[mixed.list cellForRowAtIndexPath:[NSIndexPath indexPathForRow:1 inSection:0]];
+    CHECK(removed.addButton.selected, @"newly revealed Mix should start checked");
+    removed.addButton.selected = NO;
+    [removed.addButton sendActionsForControlEvents:UIControlEventTouchUpInside];
+    checkTopBarAndSearch(mixed, rtl, YES, @"adding one Mix and removing another are not a reversal");
 }
 static void checkNonOverlappingAndTappable(UIView *container, UIView *newBtn, UIView *manageBtn,
                                            UITableView *list, NSUInteger *tapCounter, NSString *what) {

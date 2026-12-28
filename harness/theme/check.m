@@ -244,6 +244,12 @@ BOOL SGRPlayerLandscapeCovers(UIWindow *window) { return NO; }
 static BOOL themedLaunch(void) { return [NSProcessInfo.processInfo.arguments containsObject:@"themed-launch"]; }
 static BOOL planFirst(void) { return [NSProcessInfo.processInfo.arguments containsObject:@"plan-first"]; }
 static BOOL lookLaunch(void) { return [NSProcessInfo.processInfo.arguments containsObject:@"look"]; }
+static SGRLookKind chipLook(void) {
+    NSArray *args = NSProcessInfo.processInfo.arguments;
+    if ([args containsObject:@"pixel"]) return SGRLookPixel;
+    if ([args containsObject:@"bubbles"]) return SGRLookBubbles;
+    return SGRLookStandard;
+}
 @interface ThemeLaunchDefaults : NSObject @end
 @implementation ThemeLaunchDefaults
 + (void)load {
@@ -251,8 +257,8 @@ static BOOL lookLaunch(void) { return [NSProcessInfo.processInfo.arguments conta
         [NSUserDefaults.standardUserDefaults setVolatileDomain:@{SGKeyVisualMode:@(SGModeAeroDay),
             SGRKeyHomePlayingColour:@YES, SGRKeyPageAmbient:@YES} forName:NSArgumentDomain];
     }
-    if (lookLaunch()) {
-        [NSUserDefaults.standardUserDefaults setVolatileDomain:@{SGRKeyLook:@(SGRLookGlossyDay)} forName:NSArgumentDomain];
+    if (lookLaunch() || chipLook() != SGRLookStandard) {
+        [NSUserDefaults.standardUserDefaults setVolatileDomain:@{SGRKeyLook:@(lookLaunch() ? SGRLookGlossyDay : chipLook())} forName:NSArgumentDomain];
         SGPrefsChanged();
     }
     if (themedLaunch()) {
@@ -1632,9 +1638,23 @@ static void checkDarkFirstLists(UIWindow *window, UICollectionView *search) {
 static void checkEditing(UIView *home, UILabel *title) {
     HARNESS_CHECK(!SGRThemeRename(@"light", @"Changed") && !SGRThemeDelete(@"artwork"));
     NSString *key = SGRThemeDuplicate(@"light", @"Sea");
+    UITableViewController *editor = (id)SGRThemeSettingsPage();
+    UITableView *table = editor.tableView;
+    NSIndexPath *customRow = [NSIndexPath indexPathForRow:[table numberOfRowsInSection:1] - 1 inSection:1];
+    __block BOOL repainted = NO;
+    id observer = [NSNotificationCenter.defaultCenter addObserverForName:SGPageThemeDidChange object:nil queue:nil
+        usingBlock:^(NSNotification *note) { repainted = YES; }];
     HARNESS_CHECK(key && SGRThemeRename(key, @"Ocean"));
+    HARNESS_CHECK(!repainted);
+    UIListContentConfiguration *row = (id)[table.dataSource tableView:table cellForRowAtIndexPath:customRow].contentConfiguration;
+    HARNESS_CHECK([row.text isEqual:@"Ocean"]);
+    HARNESS_CHECK(SGFirstView(table, ^BOOL(UIView *view) {
+        return [view isKindOfClass:UILabel.class] && [((UILabel *)view).text isEqual:@"Ocean"];
+    }));
     HARNESS_CHECK(!SGRThemeRename(key, @"\n") && !SGRThemeSetColor(key, nil, @"card", @YES));
     HARNESS_CHECK(SGRThemeSetColor(key, nil, @"primary", @0x152535));
+    HARNESS_CHECK(repainted);
+    [NSNotificationCenter.defaultCenter removeObserver:observer];
     HARNESS_CHECK(SGRThemeSetColor(key, nil, @"card", @0xFFEEFF));
     for (NSString *page in @[@"home", @"library", @"detail", @"player"]) {
         HARNESS_CHECK(SGRThemeSetColor(key, page, @"primary", @0x123456));
@@ -3366,6 +3386,100 @@ static void artwork(NSArray<UIColor *> *samples, NSUInteger index, NSInteger emp
 
 #import "navigation.inc"
 
+@interface _TtCO22Reprise_LiquidGlassKit11LiquidGlass13ChipGlassView : UIView @end
+@implementation _TtCO22Reprise_LiquidGlassKit11LiquidGlass13ChipGlassView @end
+
+@interface ChipText : NSAttributedString
+@property (nonatomic, copy) NSString *title;
+@property (nonatomic) NSUInteger measurements;
+@end
+@implementation ChipText
+- (NSString *)string { return self.title; }
+- (NSDictionary *)attributesAtIndex:(NSUInteger)index effectiveRange:(NSRangePointer)range {
+    if (range) *range = NSMakeRange(0, self.title.length);
+    return @{};
+}
+- (id)copyWithZone:(NSZone *)zone { return self; }
+- (CGSize)size {
+    self.measurements++;
+    return CGSizeMake(self.title.length * 10, 16);
+}
+@end
+
+@interface ChipName : UILabel
+@property (nonatomic) ChipText *sample;
+@property (nonatomic) NSUInteger writes;
+@end
+@implementation ChipName
+- (NSAttributedString *)attributedText { return self.sample ?: super.attributedText; }
+- (void)setTextAlignment:(NSTextAlignment)value { self.writes++; [super setTextAlignment:value]; }
+- (void)setMinimumScaleFactor:(CGFloat)value { self.writes++; [super setMinimumScaleFactor:value]; }
+- (void)setAdjustsFontSizeToFitWidth:(BOOL)value { self.writes++; [super setAdjustsFontSizeToFitWidth:value]; }
+- (void)setFrame:(CGRect)frame { self.writes++; [super setFrame:frame]; }
+@end
+
+@interface ChipList : LibraryChips
+@property (nonatomic) NSUInteger scans;
+@end
+@implementation ChipList
+- (NSArray<UICollectionViewCell *> *)visibleCells { self.scans++; return super.visibleCells; }
+@end
+
+static void checkChipLayout(void) {
+    HARNESS_CHECK(SGRLookNow().kind == chipLook());
+    UIView *page = [[_TtC28YourLibrary_YourLibraryXImpl15YourLibraryView alloc] initWithFrame:CGRectMake(0,0,390,844)];
+    page.traitOverrides.displayScale = 1;
+    [page layoutSubviews];
+    ChipList *list = [[ChipList alloc] initWithFrame:CGRectMake(0,0,390,44) collectionViewLayout:[UICollectionViewFlowLayout new]];
+    [page addSubview:list];
+    NSMutableArray *cells = [NSMutableArray array], *glasses = [NSMutableArray array];
+    NSMutableArray<ChipName *> *names = [NSMutableArray array];
+    for (NSString *title in @[@"0123456789", @"short", @"chips"]) {
+        UICollectionViewCell *cell = [[UICollectionViewCell alloc] initWithFrame:CGRectMake(cells.count * 110,0,100,44)];
+        UIView *glass = [_TtCO22Reprise_LiquidGlassKit11LiquidGlass13ChipGlassView new];
+        SPTEncoreLabel *holder = [[SPTEncoreLabel alloc] initWithFrame:CGRectMake(0,0,34,24)];
+        ChipName *name = [ChipName new];
+        [list addSubview:cell];
+        [cell.contentView addSubview:glass];
+        [cell.contentView addSubview:holder];
+        [holder addSubview:name];
+        name.sample = [ChipText new];
+        name.sample.title = title;
+        [names addObject:name];
+        [glasses addObject:glass];
+        [cells addObject:cell];
+    }
+    list.chips = cells;
+    list.scans = 0;
+    for (UIView *glass in glasses) [glass layoutSubviews];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        HARNESS_CHECK(list.scans == 1 && names[0].frame.size.width == 50 && names[1].frame.size.width == 25);
+        for (ChipName *name in names) {
+            HARNESS_CHECK(name.sample.measurements == 1 && name.adjustsFontSizeToFitWidth &&
+                          name.minimumScaleFactor == 0.5 && name.textAlignment == NSTextAlignmentCenter);
+            name.writes = 0;
+            [name.superview layoutSubviews];
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            HARNESS_CHECK(list.scans == 2);
+            for (ChipName *name in names) HARNESS_CHECK(!name.writes && name.sample.measurements == 1);
+            names[0].superview.frame = CGRectMake(0,0,64,24);
+            [names[0].superview layoutSubviews];
+            HarnessWhen(@"chip holder resized", ^BOOL { return names[1].frame.size.width == 40; }, ^{
+                HARNESS_CHECK(names[0].sample.measurements == 1);
+                names[0].sample = [ChipText new];
+                names[0].sample.title = @"01234567890123456789";
+                [names[0].superview layoutSubviews];
+                HarnessWhen(@"chip title reused", ^BOOL { return names[1].frame.size.width == 20; }, ^{
+                    HARNESS_CHECK(list.superview == page && names[0].sample.measurements == 1 && names[1].sample.measurements == 1);
+                    puts("theme: chip sizing passed");
+                    exit(0);
+                });
+            });
+        });
+    });
+}
+
 static void checkAutomaticTheme(UIWindowScene *scene, dispatch_block_t done) {
     UITableViewController *editor = (id)SGRThemeSettingsPage();
     UITableView *table = editor.tableView;
@@ -3457,6 +3571,10 @@ static void checkAutomaticTheme(UIWindowScene *scene, dispatch_block_t done) {
         }
         if ([NSProcessInfo.processInfo.arguments containsObject:@"navigation"]) {
             startNavigation(self.window);
+            return;
+        }
+        if (chipLook() != SGRLookStandard) {
+            checkChipLayout();
             return;
         }
         if (themedLaunch()) {

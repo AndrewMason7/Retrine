@@ -1551,6 +1551,7 @@ static UIUserInterfaceStyle observeAppearance(BOOL automatic) {
                 SGRThemeNoteSystemStyleChange(observeAppearance(YES));
         }];
         [center addObserverForName:SGRThemeStored object:nil queue:nil usingBlock:^(NSNotification *note) {
+            if ([note.userInfo[SGRThemeMetadataOnlyKey] boolValue]) return;
             NSDictionary *document = SGRThemeDocument();
             if (!bindings && (SGCurrentVisualMode() || ![document[@"active"] isEqual:SGRThemeDark])) {
                 bindings = [NSMapTable weakToWeakObjectsMapTable];

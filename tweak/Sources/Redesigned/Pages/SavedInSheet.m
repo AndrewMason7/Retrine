@@ -54,7 +54,7 @@ static char kRowKey, kArtKey, kHeaderKey, kNewRowKey, kRowLineKey, kDividerKey, 
 static char kAddButtonKey, kCurationButtonKey, kCurationIconKey, kAddBoxKey, kMainViewKey, kListKey;
 static char kDoneHostKey, kDoneButtonKey, kLabelStyleKey, kLabelObservedKey;
 static char kSheetSurfaceKey, kTopBarKey, kTopCloseGlassKey, kTopDoneGlassKey, kCircleStateKey;
-static char kHeaderTitleSourceKey, kHeaderTitleSyncedKey, kSearchGlassKey, kToggleObservedKey;
+static char kHeaderTitleSourceKey, kHeaderTitleSyncedKey, kSearchGlassKey, kToggleObservedKey, kPendingTapKey;
 static char kHeaderNewPlaylistKey, kManageKey, kDoneObservedKey, kListPresentationKey;
 static BOOL sg_stylingContainer = NO, sg_layingOutActions = NO;
 @interface SGRSavedInLabelStyle : NSObject
@@ -73,12 +73,52 @@ static BOOL sg_stylingContainer = NO, sg_layingOutActions = NO;
 @end
 @implementation SGRSavedInGlassState @end
 
-@interface SGRSavedInRowState : NSObject
-@property (nonatomic, copy) NSString *identity;
-@property (nonatomic) BOOL initialSaved;
-@property (nonatomic) BOOL currentSaved;
+@interface SGRSavedInSelection : NSObject
+@property (nonatomic, strong) NSMutableDictionary<id<NSCopying>, NSNumber *> *initial;
+@property (nonatomic, strong) NSMutableSet *current;
+@property (nonatomic, strong) NSCountedSet *pendingAdds;
+@property (nonatomic, strong) NSCountedSet *visibleSaved;
+@property (nonatomic) NSUInteger pendingRemovals;
+@property (nonatomic) BOOL hadSaved;
 @end
-@implementation SGRSavedInRowState @end
+@implementation SGRSavedInSelection
+- (instancetype)init {
+    if (!(self = [super init])) return nil;
+    _initial = [NSMutableDictionary dictionary];
+    _current = [NSMutableSet set];
+    _pendingAdds = [NSCountedSet set];
+    return self;
+}
+- (BOOL)active {
+    // An initially saved row is either still saved or a pending removal.
+    return _hadSaved || _current.count != 0 || _pendingAdds.count != 0 || _pendingRemovals != 0;
+}
+- (void)record:(id<NSCopying>)identity saved:(BOOL)saved {
+    if (!_initial[identity]) {
+        _initial[identity] = @(saved);
+        if (saved) _hadSaved = YES;
+    }
+    if (saved) [_current addObject:identity];
+    else [_current removeObject:identity];
+}
+- (void)observeCheckedGroup:(NSArray *)group {
+    // More checked namesakes than additions proves at least one was saved before the sheet opened.
+    [_visibleSaved addObject:group];
+    NSUInteger checked = _visibleSaved ? [_visibleSaved countForObject:group] : 1;
+    if (checked > [_pendingAdds countForObject:group]) _hadSaved = YES;
+}
+- (void)applyTap:(NSArray *)group saved:(BOOL)saved {
+    if (saved) [_pendingAdds addObject:group];
+    else if ([_pendingAdds countForObject:group]) [_pendingAdds removeObject:group];
+    else _pendingRemovals++;
+}
+- (void)replaceTap:(NSArray *)group saved:(BOOL)saved consumedAddition:(BOOL)consumed {
+    if (!saved) [_pendingAdds removeObject:group];
+    else if (consumed) [_pendingAdds addObject:group];
+    else _pendingRemovals--;
+    [self applyTap:group saved:saved];
+}
+@end
 
 @interface SGRSavedInGlassSurface : UIVisualEffectView
 @property (nonatomic) BOOL configured;
@@ -130,12 +170,13 @@ static void dismissSheetFrom(UIView *view) {
 @property (nonatomic, weak) UIControl *topNewPlaylistSource;
 @property (nonatomic, weak) UILabel *titleSource;
 @property (nonatomic, weak) UIView *lastSurfaceRoot;
-@property (nonatomic, strong) NSMutableDictionary<NSIndexPath *, SGRSavedInRowState *> *rowStates;
+@property (nonatomic, strong) SGRSavedInSelection *selection;
+@property (nonatomic) BOOL stylingList;
 @end
 @implementation SGRSavedInTopBar
 - (instancetype)init {
     if (!(self = [super init])) return nil;
-    _rowStates = [NSMutableDictionary dictionary];
+    _selection = [SGRSavedInSelection new];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(environmentChanged:)
                                                name:UIAccessibilityReduceTransparencyStatusDidChangeNotification object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(environmentChanged:)
@@ -502,19 +543,16 @@ static void styleNewPlaylistTile(UIView *row, SGRSavedInInk ink, UIUserInterface
     });
 }
 
+static void styleStandaloneCell(UITableViewCell *cell, BOOL toggle);
+
 static void watchSelectionToggle(UIControl *control, UIView *row) {
     if (!control || objc_getAssociatedObject(control, &kToggleObservedKey)) return;
     objc_setAssociatedObject(control, &kToggleObservedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    __weak UIView *weakRow = row;
+    UIView *cell = row;
+    while (cell && ![cell isKindOfClass:UITableViewCell.class]) cell = cell.superview;
+    __weak UITableViewCell *weakCell = (UITableViewCell *)cell;
     [control addAction:[UIAction actionWithHandler:^(UIAction *action) {
-        UIView *r = weakRow;
-        if (!r.window) return;
-        UIView *container = containerFor(r);
-        if (!container) return;
-        SGRSavedInStyleContainer(container);
-        dispatch_async(dispatch_get_main_queue(), ^{
-            if (container.window) SGRSavedInStyleContainer(container);
-        });
+        styleStandaloneCell(weakCell, YES);
     }] forControlEvents:UIControlEventTouchUpInside];
 }
 
@@ -629,19 +667,6 @@ static void styleDividers(UITableView *list, SGRSavedInInk ink, CGFloat thicknes
     }
 }
 
-static void styleCellInList(UITableViewCell *cell, UITableView *list, SGRSavedInInk ink, UIUserInterfaceStyle style, CGFloat thickness) {
-    SGRClearCellPaint(cell);
-    NSSet<NSString *> *rows = rowIdentifiers();
-    UIView *row = SGFindRemembered(cell, &kRowKey, ^BOOL(UIView *v) {
-        NSString *identifier = v.accessibilityIdentifier;
-        return identifier && [rows containsObject:identifier];
-    });
-    UILabel *title = row ? styleRow(row, ink, style) : nil;
-    NSIndexPath *path = [list indexPathForCell:cell];
-    BOOL between = path && path.row + 1 < [list numberOfRowsInSection:path.section];
-    placeLine(cell, &kRowLineKey, between ? rowLineFrame(cell, title, thickness) : CGRectNull, ink.hairline);
-}
-
 static void clearSheetWashes(UIView *view, UIView *stopAt, CGFloat sheetWidth) {
     if (!view || view == stopAt || sheetWidth <= 0 || SGIsGlassSurface(view) ||
         SGClassIs(view.class, @"SGRSurfacePlate") || [view isKindOfClass:UIControl.class] ||
@@ -655,18 +680,13 @@ static void clearSheetWashes(UIView *view, UIView *stopAt, CGFloat sheetWidth) {
     for (UIView *child in view.subviews) clearSheetWashes(child, stopAt, sheetWidth);
 }
 
-static NSString *rowIdentityForCell(UITableViewCell *cell) {
-    NSMutableString *joined = [NSMutableString string];
-    SGForEachView(cell.contentView, ^(UIView *v) {
-        if (!shownLabel(v, cell.contentView)) return;
-        UILabel *label = (UILabel *)v;
-        NSString *text = label.text.length ? label.text : label.attributedText.string;
-        if (text.length) {
-            if (joined.length) [joined appendString:@"\n"];
-            [joined appendString:text];
-        }
-    });
-    return joined;
+static id<NSCopying> rowIdentity(UITableView *list, NSIndexPath *path) {
+    id source = list.dataSource;
+    if ([source respondsToSelector:@selector(itemIdentifierForIndexPath:)]) {
+        id item = [(UITableViewDiffableDataSource *)source itemIdentifierForIndexPath:path];
+        if ([item conformsToProtocol:@protocol(NSCopying)]) return item;
+    }
+    return nil;
 }
 
 static BOOL readCellSelection(UITableViewCell *cell, BOOL *savedOut) {
@@ -686,41 +706,78 @@ static BOOL readCellSelection(UITableViewCell *cell, BOOL *savedOut) {
     return NO;
 }
 
-static BOOL selectionActiveIn(SGRSavedInTopBar *bar, UITableView *list) {
-    if (!bar || !list) return NO;
-    NSMutableDictionary<NSIndexPath *, SGRSavedInRowState *> *states = bar.rowStates;
-    NSInteger sections = list.numberOfSections;
-    for (NSIndexPath *path in [states allKeys]) {
-        if (path.section < 0 || path.section >= sections ||
-            path.row < 0 || path.row >= [list numberOfRowsInSection:path.section]) {
-            [states removeObjectForKey:path];
+static NSArray *rowGroup(UIView *row, UILabel *title) {
+    NSString *text = title.text.length ? title.text : title.attributedText.string;
+    return text.length && row.accessibilityIdentifier ? @[row.accessibilityIdentifier, text] : nil;
+}
+
+static void syncDone(SGRSavedInTopBar *bar, SGRSavedInInk ink, UIUserInterfaceStyle style, SGRThemePalette *palette);
+
+typedef void (^SGRSavedInTap)(SGRSavedInSelection *, NSArray *, BOOL);
+
+static void recordTap(UITableViewCell *cell, UITableView *list, UIView *row, UILabel *title,
+                      SGRSavedInSelection *selection, id<NSCopying> identity, BOOL saved) {
+    NSArray *group = identity ? nil : rowGroup(row, title);
+    BOOL consumed = group && !saved && [selection.pendingAdds countForObject:group] != 0;
+    if (identity) [selection record:identity saved:saved];
+    else if (group) [selection applyTap:group saved:saved];
+
+    // Spotify may update the control after our action. Only the latest tap on the same binding can be corrected.
+    __weak SGRSavedInSelection *weakSelection = selection;
+    __block BOOL corrected = NO;
+    SGRSavedInTap tap = ^(SGRSavedInSelection *state, NSArray *binding, BOOL updated) {
+        if (corrected || saved == updated || state != weakSelection || ![group isEqual:binding]) return;
+        corrected = YES;
+        [state replaceTap:group saved:updated consumedAddition:consumed];
+    };
+    objc_setAssociatedObject(cell, &kPendingTapKey, tap, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    __weak UITableViewCell *weakCell = cell;
+    __weak UITableView *weakList = list;
+    __weak UIView *weakRow = row;
+    __weak UILabel *weakTitle = title;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UITableView *table = weakList;
+        UITableViewCell *target = weakCell;
+        SGRSavedInTopBar *bar = objc_getAssociatedObject(containerFor(table), &kTopBarKey);
+        if (!table.window || bar.selection != selection || objc_getAssociatedObject(target, &kPendingTapKey) != tap) return;
+        objc_setAssociatedObject(target, &kPendingTapKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        NSIndexPath *path = [table indexPathForCell:target];
+        BOOL updated = NO;
+        if (path && readCellSelection(target, &updated) && updated != saved) {
+            id current = rowIdentity(table, path);
+            if (identity && [current isEqual:identity]) [selection record:identity saved:updated];
+            else if (!current) tap(selection, rowGroup(weakRow, weakTitle), updated);
+        }
+        SGRThemePalette *palette = paletteFor(table);
+        UIUserInterfaceStyle style = effectiveStyleFor(table, palette);
+        syncDone(bar, inkFor(table, palette, style), style, palette);
+    });
+}
+
+static void styleCellInList(UITableViewCell *cell, UITableView *list, SGRSavedInInk ink, UIUserInterfaceStyle style,
+                            CGFloat thickness, SGRSavedInSelection *selection, BOOL toggle) {
+    SGRClearCellPaint(cell);
+    NSSet<NSString *> *rows = rowIdentifiers();
+    UIView *row = SGFindRemembered(cell, &kRowKey, ^BOOL(UIView *v) {
+        NSString *identifier = v.accessibilityIdentifier;
+        return identifier && [rows containsObject:identifier];
+    });
+    UILabel *title = row ? styleRow(row, ink, style) : nil;
+    NSIndexPath *path = [list indexPathForCell:cell];
+    BOOL between = path && path.row + 1 < [list numberOfRowsInSection:path.section];
+    placeLine(cell, &kRowLineKey, between ? rowLineFrame(cell, title, thickness) : CGRectNull, ink.hairline);
+    BOOL saved = NO;
+    if (selection && path && row && readCellSelection(cell, &saved)) {
+        id<NSCopying> identity = rowIdentity(list, path);
+        if (toggle) recordTap(cell, list, row, title, selection, identity, saved);
+        else if (identity) [selection record:identity saved:saved];
+        else if (saved) {
+            NSArray *group = rowGroup(row, title);
+            SGRSavedInTap tap = objc_getAssociatedObject(cell, &kPendingTapKey);
+            if (tap) tap(selection, group, saved);
+            if (group) [selection observeCheckedGroup:group];
         }
     }
-    for (UITableViewCell *cell in list.visibleCells) {
-        NSIndexPath *path = [list indexPathForCell:cell];
-        if (!path) continue;
-        BOOL saved = NO;
-        if (!readCellSelection(cell, &saved)) {
-            [states removeObjectForKey:path];
-            continue;
-        }
-        NSString *identity = rowIdentityForCell(cell);
-        SGRSavedInRowState *entry = states[path];
-        if (!entry || (identity.length && entry.identity.length && ![entry.identity isEqualToString:identity])) {
-            entry = [SGRSavedInRowState new];
-            entry.identity = identity;
-            entry.initialSaved = saved;
-            entry.currentSaved = saved;
-            states[path] = entry;
-        } else {
-            if (!entry.identity.length && identity.length) entry.identity = identity;
-            entry.currentSaved = saved;
-        }
-    }
-    for (SGRSavedInRowState *entry in states.allValues) {
-        if (entry.currentSaved || entry.currentSaved != entry.initialSaved) return YES;
-    }
-    return NO;
 }
 
 static void styleCircleGlass(UIButton *button, const void *glassKey, BOOL accentTinted,
@@ -1070,9 +1127,18 @@ static NSString *accessibilityLabelFrom(UIView *source, NSString *fallback) {
     return text.length ? text : fallback;
 }
 
-static void syncTopBarState(UIView *container, UIView *mainView, UITableView *list,
+static void syncDone(SGRSavedInTopBar *bar, SGRSavedInInk ink, UIUserInterfaceStyle style, SGRThemePalette *palette) {
+    UIControl *primaryDone = bar.doneBottomSource ?: bar.doneTopSource;
+    NSString *doneLabel = accessibilityLabelFrom(primaryDone, SGL(@"common.done", @"Done"));
+    if (![bar.doneButton.accessibilityLabel isEqualToString:doneLabel]) bar.doneButton.accessibilityLabel = doneLabel;
+    BOOL doneEnabled = !primaryDone || SGRSourceEnabled(primaryDone);
+    bar.doneButton.enabled = doneEnabled;
+    bar.doneButton.alpha = doneEnabled ? 1.0 : 0.5;
+    styleCircleGlass(bar.doneButton, &kTopDoneGlassKey, doneEnabled && bar.selection.active, ink, style, palette);
+}
+
+static void syncTopBarState(SGRSavedInTopBar *bar, UIView *mainView,
                             SGRSavedInInk ink, UIUserInterfaceStyle style, SGRThemePalette *palette) {
-    SGRSavedInTopBar *bar = container ? objc_getAssociatedObject(container, &kTopBarKey) : nil;
     if (!bar) return;
 
     UIView *header = mainView ? SGRFindByIdentifier(mainView, kHeaderIdentifier, &kHeaderKey) : nil;
@@ -1105,17 +1171,8 @@ static void syncTopBarState(UIView *container, UIView *mainView, UITableView *li
     NSString *closeLabel = accessibilityLabelFrom(bar.cancelSource, SGL(@"common.close", @"Close"));
     if (![bar.closeButton.accessibilityLabel isEqualToString:closeLabel]) bar.closeButton.accessibilityLabel = closeLabel;
 
-    UIControl *primaryDone = bar.doneBottomSource ?: bar.doneTopSource;
-    NSString *doneLabel = accessibilityLabelFrom(bar.doneBottomSource ?: bar.doneTopSource, SGL(@"common.done", @"Done"));
-    if (![bar.doneButton.accessibilityLabel isEqualToString:doneLabel]) bar.doneButton.accessibilityLabel = doneLabel;
-
-    BOOL doneEnabled = !primaryDone || SGRSourceEnabled(primaryDone);
-    BOOL doneActive = doneEnabled && selectionActiveIn(bar, list);
-    bar.doneButton.enabled = doneEnabled;
-    bar.doneButton.alpha = doneEnabled ? 1.0 : 0.5;
-
     styleCircleGlass(bar.closeButton, &kTopCloseGlassKey, NO, ink, style, palette);
-    styleCircleGlass(bar.doneButton, &kTopDoneGlassKey, doneActive, ink, style, palette);
+    syncDone(bar, ink, style, palette);
 }
 
 static CGFloat measuredActionWidth(UIView *control, CGFloat maxWidth) {
@@ -1535,8 +1592,7 @@ static void layoutHeaderActions(UIView *container, UIView *mainView, UITableView
     sg_layingOutActions = NO;
 }
 
-static void styleTopBar(UIView *container, UIView *mainView, UITableView *list, UIControl *doneBottom,
-                        SGRSavedInInk ink, UIUserInterfaceStyle style, SGRThemePalette *palette, BOOL syncState) {
+static void layoutTopBar(UIView *container, UIView *mainView, UITableView *list) {
     CGFloat width = CGRectGetWidth(container.bounds);
     if (width <= 0) return;
     SGRSavedInTopBar *bar = topBarFor(container);
@@ -1544,7 +1600,6 @@ static void styleTopBar(UIView *container, UIView *mainView, UITableView *list, 
     if (bar.doneTopSource && ![bar.doneTopSource isDescendantOfView:container]) bar.doneTopSource = nil;
     if (bar.topNewPlaylistSource && ![bar.topNewPlaylistSource isDescendantOfView:container]) bar.topNewPlaylistSource = nil;
     if (bar.doneBottomSource && (!mainView || ![bar.doneBottomSource isDescendantOfView:mainView])) bar.doneBottomSource = nil;
-    if (doneBottom) bar.doneBottomSource = doneBottom;
 
     CGFloat mid = width * 0.5;
     BOOL rtl = SGRRightToLeft(container);
@@ -1593,8 +1648,6 @@ static void styleTopBar(UIView *container, UIView *mainView, UITableView *list, 
     if (!CGRectEqualToRect(bar.doneButton.frame, doneFrame)) bar.doneButton.frame = doneFrame;
     if (!CGRectEqualToRect(bar.titleLabel.frame, titleFrame)) bar.titleLabel.frame = titleFrame;
 
-    layoutHeaderActions(container, mainView, list, bar, ink, rtl);
-    if (syncState) syncTopBarState(container, mainView, list, ink, style, palette);
 }
 
 static void applyModernSheetSurface(UIView *surfaceRoot, UIUserInterfaceStyle style, SGRThemePalette *palette) {
@@ -1671,22 +1724,31 @@ static void applyModernSheetSurface(UIView *surfaceRoot, UIUserInterfaceStyle st
     }
 }
 
+static UIView *mainViewIn(UIView *container) {
+    Class mainCls = atpMainViewClass();
+    return SGFindRemembered(container, &kMainViewKey, ^BOOL(UIView *v) {
+        return (mainCls && [v isKindOfClass:mainCls]) || SGClassEndsWith(v.class, @"ATPMainView");
+    });
+}
+
+static UITableView *listIn(UIView *sheet) {
+    UIView *table = SGRFindByIdentifier(sheet, kTableIdentifier, &kListKey) ?: SGTableIn(sheet, 4);
+    return [table isKindOfClass:UITableView.class] ? (UITableView *)table : nil;
+}
+
 void SGRSavedInStyleContainer(UIView *container) {
     if (!container.window || sg_stylingContainer) return;
     sg_stylingContainer = YES;
     static NSMutableSet<NSString *> *logged;
     if (SGLogFirst(&logged, @"container")) SGLog(@"redesign saved in: styling container %@", NSStringFromClass(container.class));
-    Class mainCls = atpMainViewClass();
-    UIView *mainView = SGFindRemembered(container, &kMainViewKey, ^BOOL(UIView *v) {
-        return (mainCls && [v isKindOfClass:mainCls]) || SGClassEndsWith(v.class, @"ATPMainView");
-    });
+    UIView *mainView = mainViewIn(container);
     UIView *sheet = SGRSheetAround(container);
     UIView *surfaceRoot = sheet ?: container;
     CGFloat width = CGRectGetWidth(surfaceRoot.bounds);
 
     SGRSavedInTopBar *existingBar = objc_getAssociatedObject(container, &kTopBarKey);
     if (existingBar && existingBar.lastSurfaceRoot != surfaceRoot) {
-        [existingBar.rowStates removeAllObjects];
+        existingBar.selection = [SGRSavedInSelection new];
         existingBar.lastSurfaceRoot = surfaceRoot;
     }
 
@@ -1727,19 +1789,18 @@ void SGRSavedInStyleContainer(UIView *container) {
         applyModernSheetSurface(surfaceRoot, style, palette);
     }
 
-    UITableView *list = nil;
-    UIControl *doneBottom = nil;
-    if (mainView) {
-        UIView *table = SGRFindByIdentifier(mainView, kTableIdentifier, &kListKey) ?: SGTableIn(mainView, 4);
-        if ([table isKindOfClass:UITableView.class]) list = (UITableView *)table;
-        doneBottom = hideDoneButtonView(mainView, list);
-    }
-    styleTopBar(container, mainView, list, doneBottom, ink, style, palette, mainView == nil);
+    layoutTopBar(container, mainView, mainView ? listIn(mainView) : nil);
     SGRSavedInTopBar *bar = objc_getAssociatedObject(container, &kTopBarKey);
     if (bar && bar.lastSurfaceRoot != surfaceRoot) bar.lastSurfaceRoot = surfaceRoot;
     if (mainView) SGRSavedInStyleSheet(mainView);
+    else if (bar) {
+        layoutHeaderActions(container, nil, nil, bar, ink, SGRRightToLeft(container));
+        syncTopBarState(bar, nil, ink, style, palette);
+    }
     sg_stylingContainer = NO;
 }
+
+static void styleList(UITableView *list, UIView *sheet, SGRSavedInTopBar *bar, BOOL fromSheet);
 
 void SGRSavedInStyleSheet(UIView *sheet) {
     if (!sheet.window) return;
@@ -1766,8 +1827,7 @@ void SGRSavedInStyleSheet(UIView *sheet) {
         dress(title, cappedFont(UIFontTextStyleTitle3, UIFontWeightBold), ink.primary);
     }
 
-    UIView *table = SGRFindByIdentifier(sheet, kTableIdentifier, &kListKey) ?: SGTableIn(sheet, 4);
-    UITableView *list = [table isKindOfClass:UITableView.class] ? (UITableView *)table : nil;
+    UITableView *list = listIn(sheet);
     clearSheetWashes(sheet, list, CGRectGetWidth(sheet.bounds));
     UIControl *doneBottom = hideDoneButtonView(sheet, list);
     if (hasTopBar) {
@@ -1780,8 +1840,10 @@ void SGRSavedInStyleSheet(UIView *sheet) {
     styleSearchBars(sheet, ink, style, palette);
     UIView *row = SGRFindByIdentifier(sheet, kNewPlaylistRowIdentifier, &kNewRowKey);
     if (row) styleRow(row, ink, style);
-    if (list) SGRSavedInStyleList(list);
-    if (hasTopBar) syncTopBarState(container, sheet, list, ink, style, palette);
+    if (list) styleList(list, sheet, bar, YES);
+    if (SGBelowiOS26()) SGRGlassIdentifiedControls(sheet, @[@"SavedInHeaderAddToPlaylist.back",
+                                                            @"Components.Header.UI.Toolbar.ButtonContainer"]);
+    syncTopBarState(bar, sheet, ink, style, palette);
 }
 
 void SGRSavedInStyleList(UITableView *list) {
@@ -1792,8 +1854,12 @@ void SGRSavedInStyleList(UITableView *list) {
         SGRSavedInStyleContainer(container);
         return;
     }
-    static NSMutableSet<NSString *> *logged;
-    if (SGLogFirst(&logged, @"list")) SGLog(@"redesign saved in: styling list %@ (%lu visible cells)", NSStringFromClass(list.class), (unsigned long)list.visibleCells.count);
+    if (bar.stylingList || sg_layingOutActions) return;
+    styleList(list, bar ? mainViewIn(container) : nil, bar, NO);
+}
+
+static void styleList(UITableView *list, UIView *sheet, SGRSavedInTopBar *bar, BOOL fromSheet) {
+    bar.stylingList = YES;
     if (isSheetWash(list)) {
         list.backgroundColor = UIColor.clearColor;
         list.opaque = NO;
@@ -1802,38 +1868,31 @@ void SGRSavedInStyleList(UITableView *list) {
         list.backgroundView.backgroundColor = UIColor.clearColor;
         list.backgroundView.opaque = NO;
     }
-    if (list.superview) hideDoneButtonView(list.superview, list);
     SGRThemePalette *palette = paletteFor(list);
     UIUserInterfaceStyle style = effectiveStyleFor(list, palette);
     SGRSavedInInk ink = inkFor(list, palette, style);
-    if (container && bar) {
-        Class mainCls = atpMainViewClass();
-        UIView *mainView = SGFindRemembered(container, &kMainViewKey, ^BOOL(UIView *v) {
-            return (mainCls && [v isKindOfClass:mainCls]) || SGClassEndsWith(v.class, @"ATPMainView");
-        });
-        if (mainView && !sg_layingOutActions) {
-            layoutHeaderActions(container, mainView, list, bar, ink, SGRRightToLeft(container));
-        }
-        CGFloat thickness = hairlineThickness(list);
-        for (UITableViewCell *cell in list.visibleCells) {
-            [cell layoutIfNeeded];
-            styleCellInList(cell, list, ink, style, thickness);
-        }
-        styleDividers(list, ink, thickness);
-        styleSearchBars(list, ink, style, palette);
-        syncTopBarState(container, mainView, list, ink, style, palette);
-        return;
+    if (!fromSheet) {
+        UIControl *done = hideDoneButtonView(sheet ?: list.superview, list);
+        if (done) bar.doneBottomSource = done;
+        if (sheet && bar) layoutHeaderActions(bar.container, sheet, list, bar, ink, SGRRightToLeft(bar.container));
     }
     CGFloat thickness = hairlineThickness(list);
+    SGRSavedInSelection *selection = bar.selection;
+    if ((selection.pendingAdds.count || selection.pendingRemovals) && !selection.hadSaved) selection.visibleSaved = [NSCountedSet set];
     for (UITableViewCell *cell in list.visibleCells) {
         [cell layoutIfNeeded];
-        styleCellInList(cell, list, ink, style, thickness);
+        styleCellInList(cell, list, ink, style, thickness, selection, NO);
     }
+    selection.visibleSaved = nil;
     styleDividers(list, ink, thickness);
-    styleSearchBars(list, ink, style, palette);
+    if (!fromSheet) {
+        styleSearchBars(list, ink, style, palette);
+        syncTopBarState(bar, sheet, ink, style, palette);
+    }
+    bar.stylingList = NO;
 }
 
-void SGRSavedInStyleCell(UITableViewCell *cell) {
+static void styleStandaloneCell(UITableViewCell *cell, BOOL toggle) {
     if (!cell.window) return;
     Class tableCls = atpTableViewClass();
     UITableView *list = nil;
@@ -1847,16 +1906,16 @@ void SGRSavedInStyleCell(UITableViewCell *cell) {
         }
     }
     if (!list) return;
+    SGRSavedInTopBar *bar = objc_getAssociatedObject(containerFor(list), &kTopBarKey);
+    if (bar.stylingList || sg_layingOutActions) return;
     SGRThemePalette *palette = paletteFor(list);
     UIUserInterfaceStyle style = effectiveStyleFor(list, palette);
     SGRSavedInInk ink = inkFor(list, palette, style);
-    styleCellInList(cell, list, ink, style, hairlineThickness(list));
-    UIView *container = containerFor(list);
-    if (container && objc_getAssociatedObject(container, &kTopBarKey)) {
-        Class mainCls = atpMainViewClass();
-        UIView *mainView = SGFindRemembered(container, &kMainViewKey, ^BOOL(UIView *v) {
-            return (mainCls && [v isKindOfClass:mainCls]) || SGClassEndsWith(v.class, @"ATPMainView");
-        });
-        syncTopBarState(container, mainView, list, ink, style, palette);
-    }
+    BOOL active = bar.selection.active;
+    styleCellInList(cell, list, ink, style, hairlineThickness(list), bar.selection, toggle);
+    if (bar && (toggle || active != bar.selection.active)) syncDone(bar, ink, style, palette);
+}
+
+void SGRSavedInStyleCell(UITableViewCell *cell) {
+    styleStandaloneCell(cell, NO);
 }
