@@ -2040,6 +2040,40 @@ static void checkBackgroundFirstDeliveryBudget(BOOL latePlain) {
     [f restore];
 }
 
+static void checkSourceProjectionWrites(void) {
+    for (NSString *change in @[@"unchanged", @"generated", @"note"]) {
+        RefinementFixture *f = RefinementFixture.new;
+        [f launch:0 keys:@[@"musixmatch"] retireOnDelivery:NO];
+        BOOL generated = [change isEqual:@"generated"], noteChanged = [change isEqual:@"note"];
+        if (generated || noteChanged) {
+            NSArray<SGKaraokeLine *> *prior = SGKaraokeStaticLines(@[@"One line"]);
+            if (generated) {
+                prior.firstObject.translation = @"Generated translation";
+                prior.firstObject.translationMade = YES;
+            } else prior.firstObject.note = @"Local note";
+            SGKaraokeKeepLines(f.track, prior);
+        }
+        __block NSUInteger writes = 0;
+        id observer = [NSNotificationCenter.defaultCenter addObserverForName:SGLyricsStoreChanged object:nil queue:nil
+            usingBlock:^(NSNotification *note) { if ([note.object isEqual:f.track]) writes++; }];
+        [f reply:@"musixmatch" track:f.track result:madeUpLyrics(@"One line", SGKaraokeTimingWords) failed:NO];
+        CHECK(f.delivery && !f.delivery.provisional && SGKaraokeKeepSourceLines(f.track, f.delivery.karaokeLines, f.delivery));
+        if (generated) CHECK([SGKaraokeLinesForTrack(f.track).firstObject.translation isEqual:@"Generated translation"]);
+        drainReplies();
+        __block BOOL loaded = NO;
+        SGLyricsStoreLoad(f.track, ^(NSArray<SGKaraokeLine *> *lines, NSString *credit, SGLyricsResult *metadata) {
+            CHECK([SGKaraokeLineText(lines.firstObject) isEqual:@"One line"] && lines.firstObject.timing == SGKaraokeTimingWords);
+            CHECK(!lines.firstObject.translation);
+            CHECK(noteChanged ? [lines.firstObject.note isEqual:@"Local note"] : !lines.firstObject.note);
+            loaded = YES;
+        });
+        pumpUntil(^BOOL { return loaded; });
+        [NSNotificationCenter.defaultCenter removeObserver:observer];
+        CHECK(writes == (noteChanged ? 2 : 1));
+        [f restore];
+    }
+}
+
 static void checkBackgroundConcurrentWinner(void) {
     RefinementFixture *f = [RefinementFixture new];
     SGLyricsWalk *walk = [f launch:2 keys:@[@"musixmatch", @"netease", @"unison"] retireOnDelivery:NO];
@@ -2809,8 +2843,17 @@ static void checkConcurrentRecoveryWinner(void) {
     [fixture reply:@"musixmatch" track:track result:madeUpLyrics(@"Lines", SGKaraokeTimingLine) failed:NO];
     [fixture reply:@"netease" track:track result:nil failed:YES];
     [fixture reply:@"unison" track:track result:nil failed:YES];
+    SGLyricsProvider *netease = SGLyricsProviderFor(@"netease");
+    SGLyricsAsk held = netease.ask;
+    __block SGLyricsRequestContext *loser;
+    netease.ask = ^(SGLyricsQuery *query, void (^done)(SGLyricsResult *)) {
+        loser = query.requestContext;
+        held(query, done);
+    };
     [fixture advance];
+    CHECK(loser && !loser.cancelled && SGLyricsRecoveryActive(track) && SGLyricsFetching(track));
     [fixture reply:@"unison" track:track result:madeUpLyrics(@"First recovery words", SGKaraokeTimingWords) failed:NO];
+    CHECK(loser.cancelled && !SGLyricsRecoveryActive(track) && !SGLyricsFetching(track));
     CHECK([recoveryDisk(track)[@"text"] isEqual:@"First recovery words"]);
     [fixture reply:@"netease" track:track result:madeUpLyrics(@"Later priority words", SGKaraokeTimingWords) failed:NO];
     CHECK([SGKaraokeLineText(SGKaraokeLinesForTrack(track).firstObject) isEqual:@"First recovery words"]);
@@ -3395,7 +3438,10 @@ static void checkConcurrentWalk(void) {
     CHECK([SGLyricsCreditFor(track) isEqual:@"First lines"]);
     SGLyricsResult *words = madeUpLyrics(@"Low-ranked words", SGKaraokeTimingWords);
     words.wordTimed = NO; // Timing comes from the lines, not the provider's flag.
+    SGLyricsRequestContext *loser = contexts[keys[1]];
+    CHECK(loser && !loser.cancelled && SGLyricsPlaybackRequestsActive());
     reply(keys[2], words);
+    CHECK(loser.cancelled && !SGLyricsPlaybackRequestsActive());
     CHECK(!sg_waiting[track] && [((SGLyricsResult *)sg_kept[track]).provider isEqual:words.provider]);
     sg_fixtureState = nil;
     CHECK([SGKaraokeLinesForTrack(track) isEqual:words.karaokeLines] && [SGLyricsCreditFor(track) isEqual:words.provider]);
@@ -7886,6 +7932,18 @@ static void checkAlsongPins(void) {
 
 #import "../lyrics-reply/check.inc"
 
+static void checkConcurrentFillRelease(void) {
+    RefinementFixture *f = RefinementFixture.new;
+    [f launch:2 keys:@[@"amll", @"unison", @"lrclib"] retireOnDelivery:NO];
+    [f reply:@"amll" track:f.track result:wordSheet(maskedLine) failed:NO];
+    SGLyricsResult *answer = SGLyricsKeptAnswer(f.track);
+    CHECK([answer.texts.firstObject isEqual:maskedLine] && SGLyricsPlaybackRequestsActive());
+    [f reply:@"unison" track:f.track result:wordSheet(completeLine) failed:NO];
+    pumpUntil(^BOOL { return answer.starsAskAgain != nil; });
+    CHECK([answer.texts.firstObject isEqual:completeLine] && !SGLyricsPlaybackRequestsActive());
+    [f restore];
+}
+
 static void checkCreditTrimPersistence(void) {
     SGSetEnabled(SGKeyLyricsOffline, YES);
     SGSetInt(SGKeyLyricsAskMode, 0);
@@ -8072,7 +8130,9 @@ int main(void) {
         checkRefusalDoesNotBlockTimedFallback();
         checkWordRefinementSkipsLowerLineCatalogs();
         checkWordWindow();
+        checkSourceProjectionWrites();
         checkWordReplies();
+        checkConcurrentFillRelease();
         checkMixedMirrorRateLimit();
         checkBiniWalk();
         checkBiniPromotion();

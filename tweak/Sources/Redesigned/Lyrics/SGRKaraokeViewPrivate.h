@@ -240,6 +240,7 @@ static inline BOOL timedVerse(SGKaraokeLine *line) {
 - (NSArray<NSString *> *)correctionKeys;
 - (SGKaraokeLine *)shownLine:(NSUInteger)index;
 - (NSArray<SGKaraokeLine *> *)shownLines;
+- (NSArray<SGKaraokeLine *> *)shownLinesFor:(NSArray<SGKaraokeLine *> *)lines;
 - (void)askMeanings;
 @end
 

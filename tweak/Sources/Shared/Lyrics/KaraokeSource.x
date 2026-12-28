@@ -16,7 +16,7 @@
 #if SG_CLOVER
 #import "Shared/ShaderPort/SGShaderPort.h"
 #endif
-#import "Shared/LyricsSources/LyricsSources.h"
+#import "Shared/LyricsSources/LyricsModels.h"
 #import "Shared/LyricsSources/LyricsSourceState.h"
 #import "Shared/LyricsSources/LyricsWords.h"
 #import "Shared/Sing/Sing.h"
@@ -727,6 +727,8 @@ static void installLines(NSString *track, NSArray<SGKaraokeLine *> *lines, BOOL 
     id authority = sg_sheetAuthorities[track];
     if ([authority isKindOfClass:SGLyricsResult.class] && [authority communityAt] && !SGLyricsHasTranslations(lines))
         [authority setCommunityAt:nil];
+    if (answer.submittedLines && (answer.communityAt == answer.submittedCommunityAt ||
+        [answer.communityAt isEqual:answer.submittedCommunityAt]) && SGLyricsStoreSameLines(answer.submittedLines, lines)) return;
     if (!fromStore && authority != fileAuthority && !sg_storeRequests[track].importedFirst &&
         lines.count && !SGLocalFileIs(track) && SGFlag(SGKeyLyricsOffline, YES) && SGLyricsMayPersist(track, authority)) {
         if (!sg_storeWrites) sg_storeWrites = [NSHashTable weakObjectsHashTable];

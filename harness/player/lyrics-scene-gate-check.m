@@ -323,6 +323,9 @@ void SGKaraokeRequestLyrics(NSString *trackID) {
 double SGPlayerSpeed(void) { return 1.0; }
 
 // Lyrics translation / AI / Sing / PiP / tools stubs for SGRKaraokeView.m
+NSString *SGLyricsTranslationRecordKey(NSString *track, NSString *language) {
+    return track.length && language.length ? [NSString stringWithFormat:@"%@|%@", track, language] : nil;
+}
 void SGLyricsSyncSavedTranslation(NSString *track, NSString *language, NSArray<SGKaraokeLine *> *lines) {
     NSDictionary<NSString *, NSString *> *saved = g_savedTranslations[track];
     if (!saved) return;
@@ -678,6 +681,8 @@ static NSArray<UIView *> *karaokeRowViews(SGRKaraokeView *karaoke) {
 }
 
 @interface SGRKaraokeView (GateTap)
+- (void)replaceWith:(NSArray<SGKaraokeLine *> *)lines;
+- (CGFloat)heightOfLine:(NSUInteger)index;
 - (void)showPress:(BOOL)down;
 - (void)tapped:(UITapGestureRecognizer *)tap;
 @end
@@ -691,6 +696,34 @@ static NSArray<UIView *> *karaokeRowViews(SGRKaraokeView *karaoke) {
     return [self.row.superview convertPoint:self.row.center toView:view];
 }
 @end
+
+static void checkCorrectedReplacement(SGRKaraokeView *karaoke) {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSDictionary *previous = [defaults volatileDomainForName:NSArgumentDomain];
+    NSMutableDictionary *fixture = [previous mutableCopy];
+    NSString *correction = @"A much longer local correction that wraps over several lines instead of a single word";
+    NSString *oversized = [@"" stringByPaddingToLength:4097 withString:@"x" startingAtIndex:0];
+    fixture[SGRKeyLyricsLineCorrections] = @{g_trackURI:@{@"0|Short|0":correction, @"5000|Original|0":oversized}};
+    [defaults setVolatileDomain:fixture forName:NSArgumentDomain];
+    SGKaraokeLine *source = makeLine(@"Short", nil);
+    SGKaraokeLine *original = makeLine(@"Original", nil);
+    original.start = original.words.firstObject.start = 5000;
+    original.end = original.words.firstObject.end = 10000;
+    g_linesByTrack[g_trackURI] = @[source, original];
+    g_holdKaraokeCompletions = YES;
+    [karaoke replaceWith:g_linesByTrack[g_trackURI]];
+    waitForHeldKaraokeCompletion();
+    g_holdKaraokeCompletions = NO;
+    releaseHeldKaraokeCompletions();
+    NSArray<SGKaraokeLine *> *shown = [karaoke valueForKey:@"shownLines"];
+    [defaults setVolatileDomain:previous forName:NSArgumentDomain];
+    UIView *row = [karaoke valueForKey:@"shown"][@0];
+    HARNESS_CHECK([row.accessibilityLabel isEqualToString:correction]);
+    HARNESS_CHECK([SGKaraokeLineText(source) isEqualToString:@"Short"]);
+    HARNESS_CHECK(fabs([karaoke heightOfLine:0] - CGRectGetHeight(row.bounds)) < 1 / karaoke.window.traitCollection.displayScale);
+    HARNESS_CHECK(shown.count == 2 && [SGKaraokeLineText(shown[1]) isEqualToString:@"Original"]);
+    HARNESS_CHECK([SGKaraokeLineText(original) isEqualToString:@"Original"] && original.timing == SGKaraokeTimingLine);
+}
 
 static void checkTapHighlight(SGRKaraokeView *karaoke, UIView *row) {
     GateLineTap *tap = [GateLineTap new];
@@ -1142,6 +1175,7 @@ static void runSceneGateChecks(UIWindowScene *scene) {
         HARNESS_CHECK(g_karaokeMeasureDispatches == 1);
         HARNESS_CHECK(karaokeRowViews(karaoke).count == 1);
         HARNESS_CHECK(karaokeRowViews(karaoke)[0] != initialRowPtr);
+        checkCorrectedReplacement(karaoke);
 
         // --- 7. B3 regression: Karaoke reattachment in inactive window & transition-delayed activation ---
         // Detach while active -> rows dropped, _detached pending.

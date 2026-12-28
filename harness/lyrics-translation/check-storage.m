@@ -995,6 +995,147 @@ static void checkSaveCompletionFailure(void) {
     waitFor(^BOOL { return completed; });
     SGLyricsDeleteSavedTranslations();
 }
+static void checkRestoreOverUnsaved(void) {
+    for (NSNumber *ai in @[@NO, @YES]) {
+        SGLyricsDeleteSavedTranslations();
+        NSString *track = @"restore-unsaved", *space = ai.boolValue ? @"AI" : @"Translations";
+        NSURL *root = SGLyricsTestCacheRoot(), *folder = [root URLByAppendingPathComponent:space];
+        NSURL *copies = [root URLByAppendingPathComponent:@"TranslationRecovery"];
+        void (^save)(NSString *, BOOL) = ^(NSString *value, BOOL durable) {
+            __block BOOL finished = NO;
+            void (^done)(BOOL, NSError *) = ^(BOOL ok, NSError *error) {
+                CHECK(ok == durable && (error == nil) == durable);
+                finished = YES;
+            };
+            if (ai.boolValue) SGLyricsSaveAIWithCompletion(@"notes", track, @"ko", @{@"line":value}, done);
+            else {
+                NSArray<SGKaraokeLine *> *lines = aiLines(@[@"line"]);
+                lines[0].translationMade = YES; lines[0].translation = value;
+                SGLyricsSaveTranslationWithCompletion(track, @"ko", lines, done);
+            }
+            waitFor(^BOOL { return finished; });
+            SGLyricsSavedAI(@"notes", @"barrier", @"ko");
+        };
+        NSString *(^read)(void) = ^NSString *{
+            if (ai.boolValue) return SGLyricsSavedAI(@"notes", track, @"ko")[@"line"];
+            NSArray<SGKaraokeLine *> *lines = aiLines(@[@"line"]);
+            SGLyricsSyncSavedTranslation(track, @"ko", lines);
+            return lines[0].translation;
+        };
+        save(@"disk", YES);
+        NSURL *file = [NSFileManager.defaultManager contentsOfDirectoryAtURL:folder includingPropertiesForKeys:nil options:0 error:nil].firstObject;
+        CHECK(file);
+        CHECK([@"not a directory" writeToURL:copies atomically:YES encoding:NSUTF8StringEncoding error:nil]);
+        save(@"unsaved", NO);
+        CHECK([NSFileManager.defaultManager removeItemAtURL:copies error:nil]);
+        NSDictionary *selected = SGTranslationEnvelope(space, file.lastPathComponent, @{@"line":@"restored"}, YES);
+        fixtureJSON([copies URLByAppendingPathComponent:SGTranslationRecoveryKey(selected)], selected);
+        NSDictionary *descriptor = SGTranslationRecordDescriptor(selected, 0);
+        NSDictionary *displaced = SGTranslationEnvelope(space, file.lastPathComponent, @{@"line":@"unsaved"}, YES);
+        NSURL *backupURL = [copies URLByAppendingPathComponent:SGTranslationRecoveryKey(displaced)];
+        flushFailureDirectory = copies.path; flushFailureTarget = backupURL.path;
+        __block BOOL finished = NO;
+        SGSavedRestore(descriptor, ^(NSError *error) { CHECK(error); finished = YES; });
+        waitFor(^BOOL { return finished; });
+        CHECK([read() isEqual:@"unsaved"]);
+        CHECK([[NSJSONSerialization JSONObjectWithData:[NSData dataWithContentsOfURL:file] options:0 error:nil][@"line"] isEqual:@"disk"]);
+
+        // Fail the final directory flush after rename: only the unsaved map can still serve this answer.
+        flushFailureDirectory = folder.path; flushFailureTarget = file.path; flushFailureContents = selected[@"lines"];
+        finished = NO;
+        SGSavedRestore(descriptor, ^(NSError *error) { CHECK(error); finished = YES; });
+        waitFor(^BOOL { return finished; });
+        CHECK([read() isEqual:@"unsaved"]);
+        flushFailureDirectory = flushFailureTarget = nil; flushFailureContents = nil;
+        finished = NO;
+        SGSavedRestore(descriptor, ^(NSError *error) { CHECK(!error); finished = YES; });
+        waitFor(^BOOL { return finished; });
+        CHECK([read() isEqual:@"restored"]);
+        NSData *backup = [NSData dataWithContentsOfURL:backupURL];
+        CHECK(backup && [[NSJSONSerialization JSONObjectWithData:backup options:0 error:nil] isEqual:displaced]);
+        finished = NO;
+        SGSavedRetry(^(NSError *error) { CHECK(!error); finished = YES; });
+        waitFor(^BOOL { return finished; });
+        NSData *disk = [NSData dataWithContentsOfURL:file];
+        CHECK(disk && [[NSJSONSerialization JSONObjectWithData:disk options:0 error:nil] isEqual:selected[@"lines"]]);
+    }
+    SGLyricsDeleteSavedTranslations();
+}
+
+static SGRAutoTranslated holdAutomaticTranslation(NSString *track, NSArray *lines) {
+    NSUInteger revision = SGRAutoTranslationClaim(track, @"ko", lines);
+    CHECK(revision);
+    __block SGRAutoTranslated held;
+    SGRTranslateLyrics(lines, track, @"ko", revision,
+        ^(NSArray *sent, NSString *song, NSString *target, SGRAutoTranslated progress, SGRAutoTranslated done) {
+            held = [done copy];
+        }, nil, nil);
+    CHECK(held);
+    return held;
+}
+
+static void checkLibraryTranslationScope(void) {
+    SGLyricsDeleteSavedTranslations();
+    NSString *previous = testLanguage;
+    testLanguage = @"ko";
+    testPlayingTrack = @"playing";
+    SGRAutoTranslationSettingsChanged();
+    NSArray<SGKaraokeLine *> *lines = aiLines(@[@"first"]);
+    SGRAutoTranslated held = holdAutomaticTranslation(testPlayingTrack, lines);
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    __block SGLyricsLibraryChange change = SGLyricsLibraryRefresh;
+    id observer = [center addObserverForName:SGLyricsAIResultDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
+        CHECK(NSThread.isMainThread && !note.object);
+        change = [note.userInfo[SGLyricsLibraryChangeKey] integerValue];
+    }];
+    NSURL *root = storageFixture(), *file = [root URLByAppendingPathComponent:@"other.json"];
+    NSDictionary *other = SGTranslationEnvelope(@"Translations", @"playing.en.json", @{@"line":@"other language"}, NO);
+    fixtureJSON(file, other);
+    __block BOOL finished = NO;
+    SGSavedImport(file, NO, YES, ^(NSDictionary *report, NSError *error) { CHECK(report && !error); finished = YES; });
+    waitFor(^BOOL { return finished; });
+    finished = NO;
+    SGSavedImport(file, NO, NO, ^(NSDictionary *report, NSError *error) { CHECK(report && !error); finished = YES; });
+    waitFor(^BOOL { return finished; });
+    CHECK(change == SGLyricsLibraryImport && SGRTranslationJobRunning(testPlayingTrack, @"ko"));
+    clearFixture(root);
+    finished = NO;
+    SGSavedRetry(^(NSError *error) { CHECK(!error); finished = YES; });
+    waitFor(^BOOL { return finished; });
+    CHECK(change == SGLyricsLibraryRetry && SGRTranslationJobRunning(testPlayingTrack, @"ko"));
+    NSDictionary *copy = SGTranslationEnvelope(@"Translations", @"other.ko.json", @{@"line":@"other song"}, YES);
+    NSURL *copies = [SGLyricsTestCacheRoot() URLByAppendingPathComponent:@"TranslationRecovery"];
+    fixtureJSON([copies URLByAppendingPathComponent:SGTranslationRecoveryKey(copy)], copy);
+    finished = NO;
+    SGSavedRestore(SGTranslationRecordDescriptor(copy, 0), ^(NSError *error) { CHECK(!error); finished = YES; });
+    waitFor(^BOOL { return finished; });
+    CHECK(change == SGLyricsLibraryRestore && SGRTranslationJobRunning(testPlayingTrack, @"ko"));
+    NSDictionary *history = SGTranslationEnvelope(@"Translations", @"playing.ko.json", @{@"line":@"old"}, YES);
+    fixtureJSON([copies URLByAppendingPathComponent:SGTranslationRecoveryKey(history)], history);
+    finished = NO;
+    SGSavedRemove(@[other, SGTranslationRecordDescriptor(history, 0)], NO, ^(NSError *error) { CHECK(!error); finished = YES; });
+    waitFor(^BOOL { return finished; });
+    CHECK(change == SGLyricsLibraryRemove);
+    held(@[@"live answer"], nil);
+    CHECK([lines[0].translation isEqual:@"live answer"]);
+
+    for (NSNumber *all in @[@NO, @YES]) {
+        if (all.boolValue) testPlayingTrack = @"second-song";
+        lines = aiLines(@[@"next"]);
+        held = holdAutomaticTranslation(testPlayingTrack, lines);
+        finished = NO;
+        SGSavedRemove(all.boolValue ? @[] : @[SGTranslationEnvelope(@"Translations", @"playing.ko.json", @{}, NO)],
+                      all.boolValue, ^(NSError *error) { CHECK(!error); finished = YES; });
+        waitFor(^BOOL { return finished; });
+        CHECK(change == (all.boolValue ? SGLyricsLibraryDeleteAll : SGLyricsLibraryRemove));
+        held(@[@"stale answer"], nil);
+        CHECK(!lines[0].translation && !SGRAutoTranslationClaim(testPlayingTrack, @"ko", aiLines(@[@"new source"])));
+    }
+    [center removeObserver:observer];
+    testLanguage = previous; testPlayingTrack = nil;
+    SGRAutoTranslationSettingsChanged();
+}
+
 static void checkAIDeletionReadInvalidation(void) {
     SGLyricsDeleteSavedTranslations();
     SGLyricsSaveAI(@"notes", @"old-read", @"ko", @{@"line":@"old"});
@@ -1400,6 +1541,8 @@ static void checkDurableStorage(void) {
     checkZIPBoundaries();
     checkImportExpansionBound();
     checkSaveCompletionFailure();
+    checkRestoreOverUnsaved();
+    checkLibraryTranslationScope();
     checkAIDeletionReadInvalidation();
     checkAIUnrelatedSaveRead();
     checkAIUnavailableStorage();
