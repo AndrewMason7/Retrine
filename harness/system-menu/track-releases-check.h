@@ -235,6 +235,16 @@ static void checkReleaseGroups(dispatch_block_t done) {
               [statusFor(limited) isEqual:partial],
               @"truncated current-only shelf reports partial coverage without Retry");
         checkReleaseNotes(limited.tableView, partial, YES);
+        CGRect expanded = limited.tableView.frame;
+        CGRect header = [limited.tableView rectForHeaderInSection:0];
+        CGRect footer = [limited.tableView rectForFooterInSection:0];
+        limited.tableView.frame = CGRectMake(0, 0, expanded.size.width, CGRectGetMinY(footer));
+        [limited.tableView layoutIfNeeded];
+        limited.tableView.frame = expanded;
+        checkReleaseNotes(limited.tableView, partial, YES);
+        check(CGRectEqualToRect(header, [limited.tableView rectForHeaderInSection:0]) &&
+              CGRectEqualToRect(footer, [limited.tableView rectForFooterInSection:0]),
+              @"release notes retain their positions after collapsing and expanding the sheet");
         UITableViewCell *cell = [limited.tableView cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]];
         checkReleaseText(limited.tableView, cell, title, 33, YES);
         checkReleaseText(limited.tableView, cell, @"Current release · Compilation · 2024", 30, YES);
