@@ -934,7 +934,9 @@ static char kCellBadgeKey;
 
 - (NSArray *)signature {
     return @[_query ?: @"", @(SGRExplicitBadgeStyleNow()), @(_showsHistory), _showsHistory ? signatureOf(_history) : @[], signatureOf(_current ? @[_current] : @[]),
-             signatureOf(_tracks), _musicStyle ? [self sourcesOf:_tracks] : @[], @(_musicStyle && (_optimisticMove || queueEditable(_snapshot, _reportPlayer))),
+             signatureOf(_tracks), _musicStyle ? [self sourcesOf:_tracks] : @[], @([self canEditQueue]),
+             // The Clear queue heading needs a writable snapshot even while the editor keeps the grips live.
+             @(_snapshot && _lastQueueWritable),
              _musicStyle ? @(_autoplay) : @0, _musicStyle ? @(_autoplayWasOff) : @NO];
 }
 
@@ -1280,6 +1282,14 @@ static UIViewController *topIn(UIView *from);
         [strongSelf showTracks:next past:strongSelf->_past current:strongSelf->_current dj:nil];
         strongSelf->_fromEditor = NO;
     }];
+    _editor.busyChangedWithoutEntries = ^{
+        typeof(self) list = weakSelf;
+        if (![list queueIsVisible] || !list->_musicStyle || list->_snapshot || list->_djOwned || list->_heldShow) return;
+        // The displayed report can already include an add that the editor hasn't read yet.
+        list->_fromEditor = YES;
+        [list showTracks:list->_tracks past:list->_past current:list->_current dj:nil];
+        list->_fromEditor = NO;
+    };
     return _editor;
 }
 

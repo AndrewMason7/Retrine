@@ -1905,13 +1905,38 @@ static void checkSwipeCapabilities(QueueSnapshot *snapshot) {
 
     player = [QueuePlayer new];
     player.currentQueue = snapshot;
+    list = mountSwipeQueue();
+    table = list.tableView;
+    player.delayFetch = YES;
+    state.queueRevision = @"pending";
+    [list playerStateDidReport:state];
+    void (^refresh)(id) = player.reply;
+    player.reply = nil;
+    [table layoutIfNeeded];
+    cell = [table cellForRowAtIndexPath:path];
+    check(refresh && cell.window && !findReorderControl(cell), @"a new revision awaits its writable snapshot");
+    check(dragRow(list, cell, 320, 0) && player.reply, @"Add begins while the queue refresh is pending");
+    [table layoutIfNeeded];
+    check(findReorderControl([table cellForRowAtIndexPath:path]) && [list tableView:table canMoveRowAtIndexPath:path],
+          @"starting Add restores grips on a previously writable queue before either read completes");
+    player.delayFetch = NO;
+    player.reply(snapshot);
+    player.reply = nil;
+    refresh(snapshot);
+    [table removeFromSuperview];
+
+    player = [QueuePlayer new];
+    player.currentQueue = snapshot;
     player.readOnlyQueue = YES;
     list = mountSwipeQueue();
     table = list.tableView;
     cell = [table cellForRowAtIndexPath:path];
-    check(!dragRow(list, cell, -300, 0) && !voiceAction(cell, @"Remove"), @"read-only queue cannot remove");
+    UITableViewCell *other = [table cellForRowAtIndexPath:row(3,1)];
+    check(dragRow(list, other, 130, 0) && rowButton(other), @"read-only queue offers Add");
+    check(dragRow(list, cell, -130, 0) && !rowButton(other) && !rowButton(cell) && !player.moves && !voiceAction(cell, @"Remove"),
+          @"unavailable Remove closes the other row without opening a pill");
     check(dragRow(list, cell, 320, 0) && player.added, @"read-only player accepts Add before its next report");
-    check(!dragRow(list, cell, -320, 0) && !voiceAction(cell, @"Remove") &&
+    check(dragRow(list, cell, -320, 0) && !player.moves && !voiceAction(cell, @"Remove") &&
           ![menuTitles(list, path) containsObject:@"Remove"] && ![list tableView:table canEditRowAtIndexPath:path] &&
           [list trackAt:path] == snapshot.nextTracks[1], @"a pending add cannot grant queue write access");
 
@@ -1923,7 +1948,7 @@ static void checkSwipeCapabilities(QueueSnapshot *snapshot) {
     cell = [table cellForRowAtIndexPath:path];
     NSArray *titles = menuTitles(list, path);
     check(cell.window && [list trackAt:path] == snapshot.prevTracks.firstObject && table.numberOfSections == 2 &&
-          !dragRow(list, cell, 320, 0) && !dragRow(list, cell, -320, 0) &&
+          dragRow(list, cell, 130, 0) && !rowButton(cell) && dragRow(list, cell, -130, 0) && !rowButton(cell) &&
           !voiceAction(cell, @"Add to Queue") && !voiceAction(cell, @"Remove") &&
           ![titles containsObject:@"Add to Queue"] && ![titles containsObject:@"Remove"],
           @"DJ History has no queue mutations even before a projection arrives");
@@ -1963,6 +1988,39 @@ static void checkPillTouch(QueueSnapshot *snapshot) {
     SGHarnessTouchUp(touch, point);
     drainMainQueue();
     check([SGURIString(player.added.URI) isEqual:@"spotify:track:c"] && !player.skippedTo, @"partial add tap enqueues without skipping");
+    QueueTrack *added = song(@"new", @"Album");
+    [added setValue:player.added.URI forKey:@"URI"];
+    [added setValue:@"queue" forKey:@"provider"];
+    NSArray *next = @[snapshot.nextTracks[0], added, snapshot.nextTracks[1], snapshot.nextTracks[2], snapshot.nextTracks[3]];
+    player.currentQueue.nextTracks = next;
+    [state setValue:next forKey:@"future"];
+    player.delayFetch = YES;
+    state.queueRevision = @"2";
+    [list playerStateDidReport:state];
+    [table layoutIfNeeded];
+    NSIndexPath *addedPath = row(2,1);
+    UITableViewCell *queued = [table cellForRowAtIndexPath:addedPath];
+    check(player.reply && findReorderControl(queued) && [list tableView:table canMoveRowAtIndexPath:addedPath],
+          @"the pending add keeps grips while the new snapshot is outstanding");
+    void (^refresh)(id) = player.reply;
+    player.reply = nil;
+    advanceQueueClock(3);
+    [table layoutIfNeeded];
+    queued = [table cellForRowAtIndexPath:addedPath];
+    check(player.reply && queued.window && [list trackAt:addedPath] == added &&
+          !findReorderControl(queued) && ![list tableView:table canEditRowAtIndexPath:addedPath],
+          @"timeout removes grips without losing the added row before either recovery or refresh completes");
+    player.delayFetch = NO;
+    player.reply(player.currentQueue);
+    player.reply = nil;
+    refresh(player.currentQueue);
+    [table layoutIfNeeded];
+    queued = [table cellForRowAtIndexPath:addedPath];
+    check(findReorderControl(queued) && findReorderControl([table cellForRowAtIndexPath:row(2,0)]),
+          @"both queued rows have grips after the added occurrence is reported");
+    check(dragRow(list, queued, -195, 0) && rowButton(queued) && !player.skippedTo, @"the newly queued occurrence reveals Remove without playing");
+    [rowButton(queued) sendActionsForControlEvents:UIControlEventTouchUpInside];
+    check([player.sentNextTracks isEqual:snapshot.nextTracks], @"Remove leaves the original album occurrence in place");
     [table removeFromSuperview];
     reduceMotion = YES;
 }
@@ -1997,7 +2055,7 @@ static void checkRowSwipes(void) {
             check(table.editing && cell.window, @"editing queue displays the swipe target");
             UIAccessibilityCustomAction *add = voiceAction(cell, @"Add to Queue"), *remove = voiceAction(cell, @"Remove");
             check(add && (history ? !remove : !!remove), @"VoiceOver offers Add everywhere and Remove only for upcoming tracks");
-            if (history) check(!dragRow(list, cell, -300, 0), @"History rejects trailing swipes");
+            if (history) check(dragRow(list, cell, -130, 0) && !rowButton(cell), @"History consumes trailing swipes without a pill");
             if (mode == 6) {
                 UIView *grip = findReorderControl(cell);
                 check(grip && !dragRow(list, grip, -300, 0), @"the native reorder grip owns its touch");
@@ -2535,7 +2593,7 @@ static void run(void) {
           ![musicList tableView:musicTable canEditRowAtIndexPath:second], @"DJ notification shows both duplicate URI occurrences in projection order without editing");
     [musicTable layoutIfNeeded];
     UITableViewCell *djRow = [musicTable cellForRowAtIndexPath:first];
-    check(djRow && !dragRow(musicList, djRow, 300, 0) && !dragRow(musicList, djRow, -300, 0) &&
+    check(djRow && dragRow(musicList, djRow, 130, 0) && !rowButton(djRow) && dragRow(musicList, djRow, -130, 0) && !rowButton(djRow) &&
           !voiceAction(djRow, @"Add to Queue") && !voiceAction(djRow, @"Remove"), @"DJ rows deny both queue edits");
     SGDJPlayableSnapshot *shownSet = djSet;
     djSet = [SGDJPlayableSnapshot new];
