@@ -583,7 +583,7 @@ static void updateSuppression(UICollectionView *list, NSIndexPath *path) {
 @property (nonatomic, strong) NSDictionary<NSIndexPath *, id> *rows;
 @property (nonatomic, strong) NSMutableDictionary<NSIndexPath *, id> *measured;
 @property (nonatomic, strong) SGRArtistDiscography *shelves;
-@property (nonatomic, strong) NSIndexPath *host, *nativeHeading, *nativeLatest, *footer;
+@property (nonatomic, strong) NSIndexPath *host, *previousHost, *nativeHeading, *nativeLatest, *footer;
 @property (nonatomic, copy) NSString *hostAlbum, *scan;
 @property (nonatomic, strong) NSDictionary<NSIndexPath *, NSString *> *slots;
 @property (nonatomic, strong) NSMutableDictionary<NSIndexPath *, NSNumber *> *natural;
@@ -654,6 +654,78 @@ static void forgetKinds(UICollectionView *list, NSIndexPath *first) {
     objc_setAssociatedObject(list, &kInvalidateKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
+// Popular edits precede the release run. UIKit moves surviving cells without necessarily
+// fitting them again, so move their measurements and ownership together, including zeroes.
+static BOOL updateArtistRows(UICollectionView *list, NSArray<UICollectionViewUpdateItem *> *updates) {
+    SGRReleaseSizes *sizes = objc_getAssociatedObject(list, &kReleaseSizesKey);
+    NSIndexPath *heading = sizes.nativeHeading;
+    NSIndexPath *first = SGRFirstChangedItem(updates);
+    if (!heading || !first || first.section > heading.section) {
+        forgetKinds(list, first);
+        return NO;
+    }
+    NSMutableIndexSet *removed = [NSMutableIndexSet indexSet], *inserted = [NSMutableIndexSet indexSet];
+    for (UICollectionViewUpdateItem *update in updates) {
+        NSIndexPath *before = update.indexPathBeforeUpdate, *after = update.indexPathAfterUpdate;
+        if ((before && (before.item == NSNotFound || before.section != first.section || [before compare:heading] != NSOrderedAscending)) ||
+            (after && (after.item == NSNotFound || after.section != first.section))) {
+            forgetKinds(list, first);
+            return NO;
+        }
+        if (before) [removed addIndex:before.item];
+        if (after) [inserted addIndex:after.item];
+    }
+    NSInteger delta = (NSInteger)inserted.count - (NSInteger)removed.count;
+    if (heading.section == first.section && inserted.count && (NSInteger)inserted.lastIndex >= heading.item + delta) {
+        forgetKinds(list, first);
+        return NO;
+    }
+    NSIndexPath *(^move)(NSIndexPath *) = ^NSIndexPath *(NSIndexPath *path) {
+        if (!path || path.section != first.section || path.item < first.item) return path;
+        if ([removed containsIndex:path.item]) return nil;
+        NSInteger item = path.item - [removed countOfIndexesInRange:NSMakeRange(0, path.item)];
+        for (NSUInteger index = inserted.firstIndex; index != NSNotFound && index <= (NSUInteger)item;
+             index = [inserted indexGreaterThanIndex:index]) item++;
+        return [NSIndexPath indexPathForItem:item inSection:path.section];
+    };
+    NSMutableDictionary *(^remap)(NSDictionary *) = ^NSMutableDictionary *(NSDictionary *values) {
+        NSMutableDictionary *next = [NSMutableDictionary dictionary];
+        for (NSIndexPath *path in values) {
+            NSIndexPath *target = move(path);
+            if (target) next[target] = values[path];
+        }
+        return next;
+    };
+    void (^moveSet)(NSMutableSet *) = ^(NSMutableSet *paths) {
+        NSArray *previous = paths.allObjects;
+        [paths removeAllObjects];
+        for (NSIndexPath *path in previous) {
+            NSIndexPath *target = move(path);
+            if (target) [paths addObject:target];
+        }
+    };
+    NSMutableDictionary *kinds = kindsOf(list), *headings = headingKindsOf(list);
+    [kinds setDictionary:remap(kinds)];
+    [headings setDictionary:remap(headings)];
+    moveSet(droppedOf(list));
+    moveSet(objc_getAssociatedObject(list, &kInvalidateKey));
+    moveSet(sizes.cards);
+    moveSet(sizes.emptySectionItems);
+    sizes.rows = nil;
+    sizes.measured = remap(sizes.measured);
+    sizes.natural = remap(sizes.natural);
+    sizes.slots = remap(sizes.slots);
+    sizes.previousHost = sizes.host;
+    sizes.host = move(sizes.host);
+    sizes.nativeHeading = move(heading);
+    sizes.nativeLatest = move(sizes.nativeLatest);
+    sizes.footer = move(sizes.footer);
+    SGRPageRowSizes *rows = SGRPageMeasurements(list.collectionViewLayout);
+    rows.sgr_pageRowHeights = remap(rows.sgr_pageRowHeights);
+    scheduleReleaseFit(list, sizes);
+    return YES;
+}
+
 %hook UICollectionView
 - (void)didMoveToWindow {
     %orig;
@@ -675,7 +747,8 @@ static void forgetKinds(UICollectionView *list, NSIndexPath *first) {
 %hook UICollectionViewLayout
 - (void)prepareForCollectionViewUpdates:(NSArray<UICollectionViewUpdateItem *> *)updates {
     UICollectionView *list = ((UICollectionViewLayout *)self).collectionView;
-    if (updates.count && (objc_getAssociatedObject(list, &kKindsKey) || objc_getAssociatedObject(list, &kReleaseSizesKey)))
+    if (updates.count && !SGRPageMeasurements((id)self).updateRows &&
+        (objc_getAssociatedObject(list, &kKindsKey) || objc_getAssociatedObject(list, &kReleaseSizesKey)))
         forgetKinds(list, SGRFirstChangedItem(updates));
     %orig;
 }
@@ -809,11 +882,18 @@ static void mountShelves(UICollectionViewCell *cell, SGRArtistDiscography *shelv
     if (mounting) SGRArtistSupplyCellEvidence(cell);
 }
 
+// UIKit fits a retained host at its destination while indexPathForCell still reports its source.
+static NSIndexPath *hostPath(UICollectionViewCell *cell, UICollectionView *list, SGRReleaseSizes *sizes) {
+    NSIndexPath *live = [list indexPathForCell:cell];
+    if (sizes.shelves.superview == cell && [sizes.previousHost isEqual:live]) return sizes.host;
+    return live;
+}
+
 static BOOL matchesHost(UICollectionViewCell *cell, UICollectionView *list, SGRReleaseSizes *sizes, NSIndexPath *path) {
     if (!cell || !sizes.host || ![sizes.host isEqual:path] || listOf(cell) != list ||
         objc_getAssociatedObject(list, &kReleaseSizesKey) != sizes || !sizes.shelves.albums.count ||
         ![sizes.shelves.artist isEqual:SGRArtistPageArtist(SGRArtistPageOf(list), NULL)]) return NO;
-    NSIndexPath *live = [list indexPathForCell:cell];
+    NSIndexPath *live = hostPath(cell, list, sizes);
     if (live && ![live isEqual:path]) return NO;
     if (sizes.hostAlbum) return [sizes.hostAlbum isEqual:releaseRow(cell)] && !sectionCard(cell);
     return itemIdentifier(cell.contentView, headingID) != nil;
@@ -982,6 +1062,7 @@ static void updateLatest(UIView *card, UICollectionViewCell *cell, SGRArtistDisc
 }
 
 static void fitDiscography(UICollectionView *list, SGRReleaseSizes *sizes, NSDictionary *rows, NSString *artist, NSDictionary *hiddenAlbums) {
+    sizes.previousHost = nil;
     NSDictionary *kinds = kindsOf(list);
     NSIndexPath *heading = nil, *latest = nil, *footer = nil;
     NSArray *paths = discographyRows(list, sizes, rows, &heading, &latest, &footer);
@@ -1035,6 +1116,7 @@ static void fitDiscography(UICollectionView *list, SGRReleaseSizes *sizes, NSDic
     BOOL replacing = pending || ready;
     if (ready) [slots removeObjectForKey:host];
     sizes.nativeHeading = replacing ? heading : nil;
+    SGRPageMeasurements(list.collectionViewLayout).updateRows = replacing ? updateArtistRows : NULL;
     if (replacing && [kinds[heading] integerValue] == SGRArtistCellHiddenHeading) recordKind(list, heading, SGRArtistCellHeading);
     sizes.nativeLatest = nil;
     sizes.footer = replacing ? footer : nil;
@@ -1400,7 +1482,7 @@ static UICollectionViewLayoutAttributes *dropCell(UICollectionViewCell *cell, UI
     UICollectionView *list = onPage ? listOf(cell) : nil;
     SGRReleaseSizes *sizes = objc_getAssociatedObject(list, &kReleaseSizesKey);
     if (shelves || sizes.host) {
-        applyHost(cell, list, sizes, [list indexPathForCell:cell]);
+        applyHost(cell, list, sizes, hostPath(cell, list, sizes));
         settled = objc_getAssociatedObject(self, &kSettledKey);
     }
     if (settled && !objc_getAssociatedObject(cell, &kShelvesKey)) SGRCollapseCell(cell, settled.doubleValue, &kSettledKey);

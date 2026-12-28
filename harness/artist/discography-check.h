@@ -1831,6 +1831,65 @@ static void verifyLatestOrder(UICollectionView *list, SGRArtistDiscography *(^sh
     });
 }
 
+static void verifyPopularToggle(UICollectionView *list, SGRListSource *source, SGRArtistDiscography *view, dispatch_block_t done) {
+    NSArray *releases = source.items;
+    NSMutableArray *tracks = [NSMutableArray array];
+    for (NSInteger i = 1; i <= 10; i++)
+        [tracks addObject:@[@"Components.UI.RetrievalRowElementUI", @64, @(i).stringValue]];
+    NSArray *(^items)(NSInteger) = ^NSArray *(NSInteger count) {
+        NSArray *songs = [tracks subarrayWithRange:NSMakeRange(0, count)];
+        NSArray *button = @[@"Components.UI.NavigationButtonHome", @48, count == 6 ? @"Show more" : @"Show less"];
+        return [[songs arrayByAddingObject:button] arrayByAddingObjectsFromArray:releases];
+    };
+    UICollectionViewCell *host = (id)view.superview;
+    CGFloat height = view.height;
+    NSArray *changed = @[discPath(6), discPath(7), discPath(8), discPath(9)];
+    void (^toggle)(BOOL, dispatch_block_t) = ^(BOOL expand, dispatch_block_t next) {
+        NSInteger count = expand ? 10 : 6;
+        __block BOOL finished = NO;
+        [list performBatchUpdates:^{
+            source.items = items(count);
+            if (expand) [list insertItemsAtIndexPaths:changed];
+            else [list deleteItemsAtIndexPaths:changed];
+        } completion:^(BOOL completed) {
+            HARNESS_CHECK(completed);
+            finished = YES;
+        }];
+        HarnessWhen(expand ? @"Popular expanded" : @"Popular collapsed", ^BOOL {
+            HARNESS_CHECK(view.superview == host && [list cellForItemAtIndexPath:discPath(count + 1)] == host);
+            CALayer *presentation = host.layer.presentationLayer;
+            if (presentation) {
+                CGFloat y = CGRectGetMinY(presentation.frame);
+                HARNESS_CHECK(y >= 432 && y <= 688 && presentation.bounds.size.height == height);
+            }
+            return finished;
+        }, ^{
+            [list.collectionViewLayout invalidateLayout];
+            [list layoutIfNeeded];
+            for (NSInteger i = 0; i <= count; i++) {
+                UICollectionViewCell *cell = [list cellForItemAtIndexPath:discPath(i)];
+                HARNESS_CHECK(cell && !cell.contentView.hidden && CGRectGetMinY(cell.frame) == i * 64);
+                HARNESS_CHECK(cell.bounds.size.height == (i == count ? 48 : 64));
+            }
+            HARNESS_CHECK(CGRectGetMinY(host.frame) == (expand ? 688 : 432) && host.bounds.size.height == height);
+            for (NSInteger i = 2; i <= 4; i++)
+                HARNESS_CHECK([list layoutAttributesForItemAtIndexPath:discPath(count + i)].size.height == 0);
+            next();
+        });
+    };
+    [UIView performWithoutAnimation:^{
+        [list performBatchUpdates:^{
+            source.items = items(6);
+            [list insertItemsAtIndexPaths:@[discPath(0), discPath(1), discPath(2), discPath(3), discPath(4), discPath(5), discPath(6)]];
+        } completion:^(BOOL completed) {
+            HARNESS_CHECK(completed);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                toggle(YES, ^{ toggle(NO, done); });
+            });
+        }];
+    }];
+}
+
 static void verifyDiscography(UICollectionView *list, SGRListSource *source, UIView *header) {
     extern NSURL *artistHarnessRoute;
     installDiscCovers();
@@ -2079,6 +2138,7 @@ static void verifyDiscography(UICollectionView *list, SGRListSource *source, UIV
                         for (NSString *uri in view.albums) SGRArtistSetReleaseHidden(kHiddenArtist, uri, nil, nil, NO);
                     });
                     HarnessWhen(@"album shelf restored", ^BOOL { return shelves().bounds.size.height == full; }, ^{
+                        verifyPopularToggle(list, source, shelves(), ^{
                         source.items = @[@[@"Components.UI.PinnedItemUI", @120]];
                         [list reloadData];
                         HarnessWhen(@"artist pick visible after reload", ^BOOL {
@@ -2088,6 +2148,7 @@ static void verifyDiscography(UICollectionView *list, SGRListSource *source, UIV
                             HARNESS_CHECK(!shelves() && list.visibleCells.count == 1);
                             HARNESS_CHECK(!list.visibleCells.firstObject.contentView.hidden);
                             verifyProlific(list, source, header, more, shelves);
+                        });
                         });
                     });
                     });
