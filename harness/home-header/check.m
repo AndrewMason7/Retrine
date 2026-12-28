@@ -1981,9 +1981,30 @@ static void checkAlternateLayout(NSInteger layout) {
     UIView *shelf = harnessTopPicksShelf(CGRectMake(0, 0, 390, 400));
     UIImageView *source = [UIImageView new];
     UIButton *card = addCard(shelf, @"Components.UI.HomeCard", @"Mix", (CGRect){CGPointZero, size}, source);
-    source.image = picture(UIColor.orangeColor);
-    HARNESS_CHECK(SGRHomeStyleLargeCard(card));
+    card.traitOverrides.displayScale = 2;
+    UIView *content = [[UIView alloc] initWithFrame:card.bounds];
+    [card addSubview:content];
+    UIView *branch = [[UIView alloc] initWithFrame:content.bounds];
+    [branch addSubview:source.superview];
+    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(0, 140, 140, 20)];
+    title.accessibilityIdentifier = @"Encore.Label-internal";
+    title.text = @"Placeholder Placeholder";
+    [branch addSubview:title];
+    [content addSubview:branch];
+    [card layoutIfNeeded];
     UIImageView *copy = harnessTopPicksCopy(card);
+    HARNESS_CHECK(copy && !copy.image && title.alpha == 0);
+    [branch removeFromSuperview];
+    title.text = @"Late Shift";
+    source.image = picture(UIColor.orangeColor);
+    [content addSubview:branch];
+    [card layoutIfNeeded];
+    NSMutableArray *captions = [NSMutableArray array];
+    for (UIView *view in card.subviews) {
+        if ([view isKindOfClass:UILabel.class] && view.alpha && !view.hidden && ((UILabel *)view).text.length)
+            [captions addObject:((UILabel *)view).text];
+    }
+    HARNESS_CHECK([captions containsObject:@"Late Shift"] && ![captions containsObject:@"Placeholder Placeholder"]);
     HARNESS_CHECK(copy.image == source.image && CGRectContainsRect(card.bounds, copy.frame));
     if (!focus && !gallery) {
         HARNESS_CHECK(copy.frame.origin.x > 120 && copy.frame.size.width == 144);
