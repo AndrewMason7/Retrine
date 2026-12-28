@@ -4055,6 +4055,9 @@
 "settings.plan_label.color.title" = "Màu chữ";
 "settings.plan_label.custom.footer" = "Nền chỉ thay đổi huy hiệu gói trong ngăn bên. Khi dùng nền tùy chỉnh và Màu chữ đặt ở Mặc định, huy hiệu sẽ dùng chữ đen hoặc trắng để đảm bảo độ tương phản.";
 "settings.plan_label.custom.header" = "Giao diện tùy chỉnh";
+"settings.plan_label.disable_tap.keywords" = "gói của bạn ngăn bên menu tắt chạm nhấn nhấp";
+"settings.plan_label.disable_tap.subtitle" = "Khi bạn nhấn vào “Gói của bạn” trong ngăn bên, trang sẽ không mở.";
+"settings.plan_label.disable_tap.title" = "Tắt thao tác nhấn vào “Gói của bạn”";
 "settings.plan_label.display.header" = "Hiển thị";
 "settings.plan_label.intro" = "Thay đổi cách tên gói của bạn hiển thị trong cài đặt Tài khoản và ngăn bên. Gói đăng ký và tính năng Spotify của bạn vẫn giữ nguyên.";
 "settings.plan_label.mode.custom" = "Tùy chỉnh";
@@ -4062,7 +4065,7 @@
 "settings.plan_label.mode.hidden" = "Ẩn";
 "settings.plan_label.mode.title" = "Chế độ";
 "settings.plan_label.reset_color.title" = "Đặt lại màu về mặc định";
-"settings.plan_label.subtitle" = "Tùy chỉnh hoặc ẩn tên gói trong cài đặt Tài khoản và ngăn bên";
+"settings.plan_label.subtitle" = "Tùy chỉnh hoặc ẩn tên gói, hoặc tắt thao tác nhấn vào gói trong ngăn bên";
 "settings.plan_label.text.alert.message" = "Nhập văn bản tùy chỉnh cho nhãn gói, hoặc để trống để giữ văn bản gốc của Spotify.";
 "settings.plan_label.text.alert.title" = "Văn bản nhãn";
 "settings.plan_label.text.placeholder" = "ví dụ: Spotify Premium";

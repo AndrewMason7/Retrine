@@ -4040,6 +4040,9 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.plan_label.color.title" = "Колір тексту";
 "settings.plan_label.custom.footer" = "Фон змінює лише значок тарифу в бічній панелі. З власним фоном і «Колір тексту» = «Типовий» значок використовує чорний або білий текст для контрасту.";
 "settings.plan_label.custom.header" = "Власний вигляд";
+"settings.plan_label.disable_tap.keywords" = "ваш тариф бічна панель меню вимкнути натискання дотик клік";
+"settings.plan_label.disable_tap.subtitle" = "Натискання на «Ваш тариф» на бічній панелі не відкриватиме сторінку.";
+"settings.plan_label.disable_tap.title" = "Вимкнути натискання на «Ваш тариф»";
 "settings.plan_label.display.header" = "Відображення";
 "settings.plan_label.intro" = "Змінює те, як назва вашого тарифу виглядає в налаштуваннях акаунта та бічній панелі. Ваша підписка Spotify і функції залишаються тими самими.";
 "settings.plan_label.mode.custom" = "Власний";
@@ -4047,7 +4050,7 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.plan_label.mode.hidden" = "Приховано";
 "settings.plan_label.mode.title" = "Режим";
 "settings.plan_label.reset_color.title" = "Скинути кольори до типових";
-"settings.plan_label.subtitle" = "Налаштувати або приховати назву тарифу в налаштуваннях акаунта та бічній панелі";
+"settings.plan_label.subtitle" = "Налаштувати або приховати назву тарифу чи вимкнути перехід до нього з бічної панелі";
 "settings.plan_label.text.alert.message" = "Введіть власний текст для позначки тарифу або залиште порожнім, щоб зберегти оригінальний текст Spotify.";
 "settings.plan_label.text.alert.title" = "Текст позначки";
 "settings.plan_label.text.placeholder" = "напр. Spotify Premium";

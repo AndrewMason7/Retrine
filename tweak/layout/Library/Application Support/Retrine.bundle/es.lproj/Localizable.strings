@@ -4133,6 +4133,9 @@ Portado de él, en la página Premium, anuncios y privacidad: Ocultar anuncios (
 "settings.plan_label.color.title" = "Color del texto";
 "settings.plan_label.custom.footer" = "El fondo cambia solo la insignia del plan en el panel lateral. Con un fondo personalizado y Color del texto en Predeterminado, la insignia usa texto blanco o negro para contrastar.";
 "settings.plan_label.custom.header" = "Apariencia personalizada";
+"settings.plan_label.disable_tap.keywords" = "tu plan panel menú lateral desactivar toque clic";
+"settings.plan_label.disable_tap.subtitle" = "Al tocar «Tu plan» en el panel lateral no se abrirá ninguna página.";
+"settings.plan_label.disable_tap.title" = "Desactivar toques en «Tu plan»";
 "settings.plan_label.display.header" = "Visualización";
 "settings.plan_label.intro" = "Cambia cómo aparece el nombre de tu plan en los ajustes de Cuenta y en el panel lateral. Tu suscripción y funciones de Spotify siguen igual.";
 "settings.plan_label.mode.custom" = "Personalizado";
@@ -4140,7 +4143,7 @@ Portado de él, en la página Premium, anuncios y privacidad: Ocultar anuncios (
 "settings.plan_label.mode.hidden" = "Oculto";
 "settings.plan_label.mode.title" = "Modo";
 "settings.plan_label.reset_color.title" = "Restablecer colores predeterminados";
-"settings.plan_label.subtitle" = "Personaliza u oculta el nombre del plan en los ajustes de Cuenta y en el panel lateral";
+"settings.plan_label.subtitle" = "Personaliza u oculta el nombre del plan o desactiva los toques en él en el panel lateral";
 "settings.plan_label.text.alert.message" = "Introduce un texto personalizado para la etiqueta del plan, o déjalo en blanco para conservar el texto original de Spotify.";
 "settings.plan_label.text.alert.title" = "Texto de la etiqueta";
 "settings.plan_label.text.placeholder" = "p. ej. Spotify Premium";

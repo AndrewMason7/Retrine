@@ -4133,6 +4133,9 @@
 "settings.plan_label.color.title" = "文字颜色";
 "settings.plan_label.custom.footer" = "背景只改变侧边抽屉里的套餐徽章。使用自定义背景且文字颜色为“默认”时，徽章会用黑字或白字保证对比度。";
 "settings.plan_label.custom.header" = "自定义外观";
+"settings.plan_label.disable_tap.keywords" = "你的套餐 侧边栏 菜单 禁用 点击 轻触";
+"settings.plan_label.disable_tap.subtitle" = "点击侧边栏中的“你的套餐”时不会打开页面。";
+"settings.plan_label.disable_tap.title" = "禁用“你的套餐”点击操作";
 "settings.plan_label.display.header" = "显示";
 "settings.plan_label.intro" = "改变套餐名称在账户设置和侧边抽屉里的显示方式。你的 Spotify 订阅和功能不变。";
 "settings.plan_label.mode.custom" = "自定义";
@@ -4140,7 +4143,7 @@
 "settings.plan_label.mode.hidden" = "隐藏";
 "settings.plan_label.mode.title" = "模式";
 "settings.plan_label.reset_color.title" = "颜色恢复默认";
-"settings.plan_label.subtitle" = "自定义或隐藏账户设置和侧边抽屉里的套餐名称";
+"settings.plan_label.subtitle" = "自定义或隐藏套餐名称，或禁用侧边栏中套餐的点击操作";
 "settings.plan_label.text.alert.message" = "输入套餐标签的自定义文字，留空则保留 Spotify 原文。";
 "settings.plan_label.text.alert.title" = "标签文字";
 "settings.plan_label.text.placeholder" = "例如 Spotify Premium";

@@ -4302,6 +4302,9 @@
 "settings.plan_label.color.title" = "文字顏色";
 "settings.plan_label.custom.footer" = "背景只改變側邊抽屜裡的方案徽章。使用自訂背景且文字顏色為「預設」時，徽章會用黑字或白字保證對比度。";
 "settings.plan_label.custom.header" = "自訂外觀";
+"settings.plan_label.disable_tap.keywords" = "你的方案 側邊欄 選單 停用 點按 點擊 輕觸";
+"settings.plan_label.disable_tap.subtitle" = "點按側邊欄中的「你的方案」時不會開啟頁面。";
+"settings.plan_label.disable_tap.title" = "停用「你的方案」點按操作";
 "settings.plan_label.display.header" = "顯示";
 "settings.plan_label.intro" = "改變方案名稱在帳號設定和側邊抽屜裡的顯示方式。你的 Spotify 訂閱和功能不變。";
 "settings.plan_label.mode.custom" = "自訂";
@@ -4309,7 +4312,7 @@
 "settings.plan_label.mode.hidden" = "已隱藏";
 "settings.plan_label.mode.title" = "模式";
 "settings.plan_label.reset_color.title" = "顏色還原為預設";
-"settings.plan_label.subtitle" = "自訂或隱藏帳號設定和側邊抽屜裡的方案名稱";
+"settings.plan_label.subtitle" = "自訂或隱藏方案名稱，或停用側邊欄中方案的點按操作";
 "settings.plan_label.text.alert.message" = "輸入方案標籤的自訂文字，留空則保留 Spotify 原文。";
 "settings.plan_label.text.alert.title" = "標籤文字";
 "settings.plan_label.text.placeholder" = "例如 Spotify Premium";

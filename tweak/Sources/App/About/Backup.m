@@ -17,6 +17,7 @@
 #import "Shared/AudioEffects/AudioEffectsPresets.h"
 #import "Shared/CustomVideo/CustomVideo.h"
 #import "Shared/AutoMix/AutoMix.h"
+#import "Shared/PlanLabel/PlanLabel.h"
 #import "Shared/SponsorBlock/SponsorBlock.h"
 #import "Shared/SponsorBlock/SGSponsorBlockContribute.h"
 #import "Shared/ShaderPort/SGShaderPort.h"
@@ -363,7 +364,7 @@ static Class settingClass(NSString *key, NSDictionary *registered) {
             "lyrics.askMode lyrics.besideEevee lyrics.bingTranslate lyrics.culturalNotes lyrics.googleTranslate lyrics.offline lyrics.pip lyrics.pip.alignment lyrics.pip.info "
             "lyrics.pip.layout lyrics.pip.verticalPosition lyrics.pronunciationNotation lyrics.translateEverySong lyrics.translateOnDevice lyrics.translateTitles lyricsAllTracks lyricsCard lyricsCredit "
             "lyricsDelay lyricsFillWords lyricsFurigana lyricsJapaneseKana lyricsMeanings lyricsMusixmatchOnNetEase lyricsPreferWordTiming lyricsPronunciationHangul lyricsRomanised lyricsSimulateWords lyricsTranslationLanguage "
-            "motion.lowdata navbar planLabel.backgroundColor planLabel.color planLabel.mode player player.audioQuality playerBackdrop playlistBackdrop redesign redesign.accent redesign.accent.auto redesign.accent.custom redesign.accentPlay "
+            "motion.lowdata navbar planLabel.backgroundColor planLabel.color planLabel.disableTap planLabel.mode player player.audioQuality playerBackdrop playlistBackdrop redesign redesign.accent redesign.accent.auto redesign.accent.custom redesign.accentPlay "
             "redesign.album.adaptiveCover redesign.album.artistPicture redesign.album.compactMetadata redesign.album.countdown redesign.album.genre "
             "redesign.album.disc redesign.album.fullCover redesign.album.motion redesign.album.notesPlace redesign.album.playCounts "
             "redesign.album.playCounts.place redesign.album.playCounts.source redesign.album.trackNumbers redesign.artist.adaptivePhoto redesign.artist.applePhoto "
@@ -625,7 +626,7 @@ static BOOL importable(NSString *key, id value, NSDictionary *registered) {
         return CFGetTypeID((__bridge CFTypeRef)value) != CFBooleanGetTypeID() &&
             limit >= 0 && limit <= SGPopularExpanded && limit == floor(limit);
     }
-    if (streamSwitch(key) || [key isEqual:SGKeyVitrineDJSuggestions] ||
+    if (streamSwitch(key) || [key isEqual:SGKeyVitrineDJSuggestions] || [key isEqual:SGKeyPlanLabelDisableTap] ||
         [key isEqual:SGKeyArtistSearchPinned] || [key isEqual:SGKeyLikedPullSearch] || [key isEqual:SGKeyAlbumPullSearch] ||
         [key isEqual:SGKeyAlbumSearchButton] ||
         [key isEqual:SGKeyAlbumDownloadMenu] ||

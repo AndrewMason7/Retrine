@@ -4136,6 +4136,9 @@
 "settings.plan_label.color.title" = "Цвет текста";
 "settings.plan_label.custom.footer" = "Фон меняется только у значка тарифа в боковом меню. При пользовательском фоне и цвете текста «По умолчанию» значок выбирает чёрный или белый текст для контраста.";
 "settings.plan_label.custom.header" = "Своё оформление";
+"settings.plan_label.disable_tap.keywords" = "ваш тариф боковое меню отключить нажатие касание клик";
+"settings.plan_label.disable_tap.subtitle" = "При нажатии на «Ваш тариф» в боковом меню страница не откроется.";
+"settings.plan_label.disable_tap.title" = "Отключить нажатие на «Ваш тариф»";
 "settings.plan_label.display.header" = "Отображение";
 "settings.plan_label.intro" = "Меняет отображение названия вашего тарифа в настройках аккаунта и в боковом меню. Ваша подписка Spotify и её возможности не меняются.";
 "settings.plan_label.mode.custom" = "Свой";
@@ -4143,7 +4146,7 @@
 "settings.plan_label.mode.hidden" = "Скрыто";
 "settings.plan_label.mode.title" = "Режим";
 "settings.plan_label.reset_color.title" = "Сбросить цвета по умолчанию";
-"settings.plan_label.subtitle" = "Настроить или скрыть название тарифа в настройках аккаунта и боковом меню";
+"settings.plan_label.subtitle" = "Настроить или скрыть название тарифа либо отключить переход к нему из бокового меню";
 "settings.plan_label.text.alert.message" = "Введите свой текст для значка тарифа или оставьте пустым, чтобы сохранить исходный текст Spotify.";
 "settings.plan_label.text.alert.title" = "Текст метки";
 "settings.plan_label.text.placeholder" = "например, Spotify Premium";

@@ -307,7 +307,7 @@ static void checkImport(UIWindowScene *scene) {
     HARNESS_CHECK(!presenter.presentedViewController && nav.presentedViewController == picker);
     [delegate documentPicker:picker didPickDocumentsAtURLs:@[valid]];
     nav.modal = nil;
-    UIAlertController *alert = waitForImportAlert(nav, SGL(@"settings.mod.backup.import_confirm.alert.title", @"Import settings?"));
+    UIAlertController *alert = waitForImportAlert(nav, SGL(@"settings.mod.backup.import_confirm.alert.title", @"Import Settings?"));
     HARNESS_CHECK(![defaults boolForKey:SGKeySponsorBlock] && restartCount == 0 && presenter.alertPresentations == 1);
     chooseAlertAction(alert.actions.firstObject);
     HARNESS_CHECK([defaults boolForKey:SGKeySponsorBlock] && restartCount == 1 && !delegate.pending);
@@ -336,7 +336,7 @@ static void checkImport(UIWindowScene *scene) {
     HARNESS_CHECK(delegate.reading && !nav.modal && !presenter.view.window &&
                   presenter.alertPresentations == previousAlerts);
     [nav.view addSubview:presenter.view];
-    alert = waitForImportAlert(nav, SGL(@"settings.mod.backup.import_confirm.alert.title", @"Import settings?"));
+    alert = waitForImportAlert(nav, SGL(@"settings.mod.backup.import_confirm.alert.title", @"Import Settings?"));
     HARNESS_CHECK(presenter.alertPresentations == previousAlerts + 1 && dismissing.dismissalCalls == 0);
     chooseAlertAction(alert.actions.lastObject);
     HARNESS_CHECK(!delegate.pending);
@@ -348,7 +348,7 @@ static void checkImport(UIWindowScene *scene) {
     picker = startImport(presenter, nav);
     [delegate documentPicker:picker didPickDocumentsAtURLs:@[invalid]];
     nav.modal = nil;
-    alert = waitForImportAlert(nav, SGL(@"settings.mod.backup.invalid_file.alert.title", @"Not a settings file"));
+    alert = waitForImportAlert(nav, SGL(@"settings.mod.backup.invalid_file.alert.title", @"Not a Settings File"));
     chooseAlertAction(alert.actions.lastObject);
     HARNESS_CHECK(!delegate.pending && restartCount == 1);
     nav.modal = nil;
@@ -369,7 +369,7 @@ static void checkImport(UIWindowScene *scene) {
     [delegate presentationControllerDidDismiss:detachedPicker.presentationController];
     [delegate documentPicker:picker didPickDocumentsAtURLs:@[valid]];
     nav.modal = nil;
-    alert = waitForImportAlert(nav, SGL(@"settings.mod.backup.import_confirm.alert.title", @"Import settings?"));
+    alert = waitForImportAlert(nav, SGL(@"settings.mod.backup.import_confirm.alert.title", @"Import Settings?"));
     HARNESS_CHECK(presenter.alertPresentations == previousAlerts + 1);
     nav.modal = nil;
     @autoreleasepool {
@@ -1225,7 +1225,7 @@ static void runChecks(UIWindowScene *scene) {
             @"spotifyglass.visualizer.params":@{@"builtin:poster":@{@"ink":@"#FFFFFF", @"halftone":@NO, @"backdrop":@0.5}},
             @"spotifyglass.visualizer.shader":@"builtin:poster",
             @"spotifyglass.planLabel.mode":@1, @"spotifyglass.planLabel.color":@0xFFD700, @"spotifyglass.planLabel.text":@"Spotify Ultra",
-            @"spotifyglass.planLabel.backgroundColor":@0x1A1A2E,
+            @"spotifyglass.planLabel.backgroundColor":@0x1A1A2E, @"spotifyglass.planLabel.disableTap":@YES,
             SGRKeyPlayerNoClipBackground:@(SGRPlayerBackgroundColours), SGRKeyPlayerHoldNoClip:@YES, @"spotifyglass.redesign.liveActivity":@YES, @"spotifyglass.flag.bad":@NO};
         NSMutableDictionary *snapshot = [choices mutableCopy];
         snapshot[stock] = @[@"Source install"];
@@ -1310,6 +1310,14 @@ static void runChecks(UIWindowScene *scene) {
             @"spotifyglass.planLabel.backgroundColor":@"#1A1A2E"};
         importSettings(invalidRoles, store, choices);
         for (NSString *key in invalidRoles) HARNESS_CHECK([[store objectForKey:key] isEqual:choices[key]]);
+        NSString *disableTap = @"spotifyglass.planLabel.disableTap";
+        [store setObject:@NO forKey:disableTap];
+        for (id invalid in @[@"yes", @2, @1.5, @(-1)]) {
+            NSDictionary *bad = @{disableTap:invalid};
+            HARNESS_CHECK(!exportSettings(bad).count);
+            importSettings(bad, store, @{disableTap:@NO});
+            HARNESS_CHECK([[store objectForKey:disableTap] isEqual:@NO]);
+        }
         NSString *flag = @"spotifyglass.flag.bad", *background = @"spotifyglass.redesign.player.background";
         [store setObject:@NO forKey:flag];
         importSettings(@{flag:@2}, store, @{flag:@NO});

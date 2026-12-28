@@ -4081,6 +4081,9 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.plan_label.color.title" = "Barva textu";
 "settings.plan_label.custom.footer" = "Pozadí mění jen odznak tarifu v postranním panelu. S vlastním pozadím a výchozí Barvou textu se kvůli kontrastu použije černý nebo bílý text.";
 "settings.plan_label.custom.header" = "Vlastní vzhled";
+"settings.plan_label.disable_tap.keywords" = "váš tarif postranní panel nabídka zakázat klepnutí kliknutí";
+"settings.plan_label.disable_tap.subtitle" = "Klepnutím na „Váš tarif“ v postranním panelu se neotevře žádná stránka.";
+"settings.plan_label.disable_tap.title" = "Zakázat klepnutí na „Váš tarif“";
 "settings.plan_label.display.header" = "Zobrazení";
 "settings.plan_label.intro" = "Mění, jak se název tvého tarifu zobrazuje v nastavení účtu a v postranním panelu. Předplatné Spotify i jeho funkce zůstávají stejné.";
 "settings.plan_label.mode.custom" = "Vlastní";
@@ -4088,7 +4091,7 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.plan_label.mode.hidden" = "Skrytý";
 "settings.plan_label.mode.title" = "Režim";
 "settings.plan_label.reset_color.title" = "Obnovit výchozí barvy";
-"settings.plan_label.subtitle" = "Upraví nebo skryje název tarifu v nastavení účtu a v postranním panelu";
+"settings.plan_label.subtitle" = "Upravte nebo skryjte název tarifu nebo zakažte klepnutí na něj v postranním panelu";
 "settings.plan_label.text.alert.message" = "Zadej vlastní text označení tarifu, nebo nech pole prázdné a zůstane původní text od Spotify.";
 "settings.plan_label.text.alert.title" = "Text označení";
 "settings.plan_label.text.placeholder" = "např. Spotify Premium";

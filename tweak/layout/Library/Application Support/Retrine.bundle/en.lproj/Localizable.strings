@@ -4511,6 +4511,9 @@
 "settings.plan_label.color.title" = "Text color";
 "settings.plan_label.custom.footer" = "The background changes only the plan badge in the side drawer. With a custom background and Text color set to Default, the badge uses black or white text for contrast.";
 "settings.plan_label.custom.header" = "Custom appearance";
+"settings.plan_label.disable_tap.keywords" = "your plan side drawer menu disable tap click";
+"settings.plan_label.disable_tap.subtitle" = "Tapping “Your plan” in the side drawer won’t open a page.";
+"settings.plan_label.disable_tap.title" = "Disable “Your plan” taps";
 "settings.plan_label.display.header" = "Display";
 "settings.plan_label.intro" = "Changes how your plan name appears in Account settings and the side drawer. Your Spotify subscription and features stay the same.";
 "settings.plan_label.mode.custom" = "Custom";
@@ -4518,7 +4521,7 @@
 "settings.plan_label.mode.hidden" = "Hidden";
 "settings.plan_label.mode.title" = "Mode";
 "settings.plan_label.reset_color.title" = "Reset colors to default";
-"settings.plan_label.subtitle" = "Customize or hide the plan name in Account settings and the side drawer";
+"settings.plan_label.subtitle" = "Customize or hide the plan name, or disable taps in the side drawer";
 "settings.plan_label.text.alert.message" = "Enter custom text for the plan label, or leave blank to keep Spotify's original text.";
 "settings.plan_label.text.alert.title" = "Label text";
 "settings.plan_label.text.placeholder" = "e.g. Spotify Premium";

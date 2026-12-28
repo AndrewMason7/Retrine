@@ -5334,6 +5334,9 @@ Premium, 광고 및 개인정보 페이지에서 포팅된 기능: 광고 숨기
 "settings.plan_label.color.title" = "텍스트 색상";
 "settings.plan_label.custom.footer" = "배경 색상은 사이드 메뉴의 요금제 배지에만 적용됩니다. 배경 색상을 바꾸고 텍스트 색상을 기본값으로 두면 배경에 맞춰 글자가 검은색이나 흰색으로 표시됩니다.";
 "settings.plan_label.custom.header" = "사용자 지정 모양";
+"settings.plan_label.disable_tap.keywords" = "내 요금제 플랜 사이드 메뉴 탭 터치 클릭 비활성화 차단 your plan disable tap";
+"settings.plan_label.disable_tap.subtitle" = "사이드 메뉴에서 ‘내 요금제’를 눌러도 페이지가 열리지 않습니다.";
+"settings.plan_label.disable_tap.title" = "‘내 요금제’ 탭 비활성화";
 "settings.plan_label.display.header" = "표시";
 "settings.plan_label.intro" = "계정 설정과 사이드 메뉴에 표시되는 요금제 이름의 모양만 바꿉니다. 실제 Spotify 구독이나 기능은 바뀌지 않습니다.";
 "settings.plan_label.mode.custom" = "사용자 지정";
@@ -5341,7 +5344,7 @@ Premium, 광고 및 개인정보 페이지에서 포팅된 기능: 광고 숨기
 "settings.plan_label.mode.hidden" = "숨김";
 "settings.plan_label.mode.title" = "모드";
 "settings.plan_label.reset_color.title" = "두 색상을 기본값으로 재설정";
-"settings.plan_label.subtitle" = "계정 설정과 사이드 메뉴에 표시되는 요금제 이름을 꾸미거나 숨깁니다";
+"settings.plan_label.subtitle" = "요금제 이름을 꾸미거나 숨기고 사이드 메뉴에서 요금제 탭을 비활성화할 수 있습니다";
 "settings.plan_label.text.alert.message" = "요금제 라벨에 표시할 텍스트를 입력하거나, 비워 두면 Spotify의 원래 텍스트를 유지합니다.";
 "settings.plan_label.text.alert.title" = "라벨 텍스트";
 "settings.plan_label.text.placeholder" = "예: Spotify Premium";

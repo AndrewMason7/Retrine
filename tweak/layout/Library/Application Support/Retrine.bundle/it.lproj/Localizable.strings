@@ -4338,6 +4338,9 @@
 "settings.plan_label.color.title" = "Colore testo";
 "settings.plan_label.custom.footer" = "Lo sfondo modifica solo il badge del piano nel menu laterale. Con uno sfondo personalizzato e Colore testo impostato su Predefinito, il badge usa testo nero o bianco per il contrasto.";
 "settings.plan_label.custom.header" = "Aspetto personalizzato";
+"settings.plan_label.disable_tap.keywords" = "il tuo piano menu laterale disattiva tocco clic";
+"settings.plan_label.disable_tap.subtitle" = "Toccando “Il tuo piano” nel menu laterale non si aprirà nessuna pagina.";
+"settings.plan_label.disable_tap.title" = "Disattiva i tocchi su “Il tuo piano”";
 "settings.plan_label.display.header" = "Visualizzazione";
 "settings.plan_label.intro" = "Modifica come appare il nome del tuo piano nelle impostazioni Account e nel menu laterale. Il tuo abbonamento e le funzionalità Spotify restano invariati.";
 "settings.plan_label.mode.custom" = "Personalizzato";
@@ -4345,7 +4348,7 @@
 "settings.plan_label.mode.hidden" = "Nascosto";
 "settings.plan_label.mode.title" = "Modalità";
 "settings.plan_label.reset_color.title" = "Ripristina colori predefiniti";
-"settings.plan_label.subtitle" = "Personalizza o nascondi il nome del piano nelle impostazioni Account e nel menu laterale";
+"settings.plan_label.subtitle" = "Personalizza o nascondi il nome del piano oppure disattiva i tocchi sul piano nel menu laterale";
 "settings.plan_label.text.alert.message" = "Inserisci un testo personalizzato per l'etichetta del piano, o lascia vuoto per mantenere il testo originale di Spotify.";
 "settings.plan_label.text.alert.title" = "Testo etichetta";
 "settings.plan_label.text.placeholder" = "es. Spotify Premium";
