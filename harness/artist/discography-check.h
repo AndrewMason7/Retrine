@@ -1575,6 +1575,40 @@ static void verifyConcurrentAlbums(dispatch_block_t done) {
     });
 }
 
+static void verifyFullListBottomInsets(SGRArtistDiscography *view, UICollectionView *original, UICollectionView *list) {
+    UIEdgeInsets expectedFrameInsets = original.adjustedContentInset;
+    expectedFrameInsets.top = MAX(expectedFrameInsets.top, original.safeAreaInsets.top);
+    CGFloat expectedBottom = MAX(0, MAX(expectedFrameInsets.bottom, original.safeAreaInsets.bottom));
+    expectedFrameInsets.bottom = 0;
+    HARNESS_CHECK(expectedBottom >= 90 && CGRectEqualToRect(view.frame, UIEdgeInsetsInsetRect(original.frame, expectedFrameInsets)));
+    [view layoutIfNeeded];
+    HARNESS_CHECK(CGRectGetMaxY(list.frame) == CGRectGetMaxY(view.bounds));
+    HARNESS_CHECK(!list.automaticallyAdjustsScrollIndicatorInsets && list.contentInset.top == 0 &&
+        list.verticalScrollIndicatorInsets.top == 0 &&
+        list.contentInset.bottom == expectedBottom && list.verticalScrollIndicatorInsets.bottom == expectedBottom);
+    [list layoutIfNeeded];
+    CGFloat maxY = MAX(0, list.contentSize.height + list.adjustedContentInset.bottom - list.bounds.size.height);
+    HARNESS_CHECK(maxY > 0);
+    list.contentOffset = CGPointMake(0, maxY);
+    [list layoutIfNeeded];
+    NSInteger lastSection = list.numberOfSections - 1;
+    NSIndexPath *lastPath = [NSIndexPath indexPathForItem:[list numberOfItemsInSection:lastSection] - 1 inSection:lastSection];
+    UICollectionViewCell *lastCell = [list cellForItemAtIndexPath:lastPath];
+    HARNESS_CHECK(lastCell != nil &&
+        CGRectGetMaxY([lastCell convertRect:lastCell.bounds toView:original.superview]) <= CGRectGetMaxY(original.frame) - expectedBottom + 1);
+    list.contentOffset = CGPointZero;
+    UIEdgeInsets saved = original.contentInset;
+    UIEdgeInsets shrunk = saved;
+    shrunk.bottom = 20;
+    original.contentInset = shrunk;
+    CGFloat shrunkBottom = MAX(0, MAX(original.adjustedContentInset.bottom, original.safeAreaInsets.bottom));
+    HARNESS_CHECK(shrunkBottom < expectedBottom && CGRectGetMaxY(view.frame) == CGRectGetMaxY(original.frame));
+    HARNESS_CHECK(list.contentInset.bottom == shrunkBottom && list.verticalScrollIndicatorInsets.bottom == shrunkBottom);
+    original.contentInset = saved;
+    HARNESS_CHECK(CGRectGetMaxY(view.frame) == CGRectGetMaxY(original.frame) &&
+        list.contentInset.bottom == expectedBottom && list.verticalScrollIndicatorInsets.bottom == expectedBottom);
+}
+
 static void verifyReleasesPage(UINavigationController *navigation, UICollectionView *music) {
     BOOL native = [NSProcessInfo.processInfo.arguments containsObject:@"verify-releases-native"];
     HARNESS_CHECK(native == SGNativeUI());
@@ -1596,9 +1630,10 @@ static void verifyReleasesPage(UINavigationController *navigation, UICollectionV
             return disc(page.view).window && original.hidden && disc(page.view).bounds.size.height > 0;
         }, ^{
             SGRArtistDiscography *view = disc(page.view);
-            HARNESS_CHECK([view.artist isEqual:kHiddenArtist] && CGRectEqualToRect(view.frame, UIEdgeInsetsInsetRect(original.frame, original.adjustedContentInset)));
+            HARNESS_CHECK([view.artist isEqual:kHiddenArtist]);
             [view layoutIfNeeded];
             UICollectionView *list = (id)SGFirstView(view, ^BOOL(UIView *part) { return [part isKindOfClass:UICollectionView.class]; });
+            verifyFullListBottomInsets(view, original, list);
             verifyFullEditor(view, list, ^{
                 HARNESS_CHECK([original numberOfItemsInSection:0] == 4);
                 populateReleases(page, original, YES);

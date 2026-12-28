@@ -412,6 +412,11 @@ NSNumber *SGRArtistReleaseFilter(UIView *chips) {
     _fullList.contentOffset = CGPointZero;
 }
 
+static UIView *releaseChips(UIViewController *controller) {
+    static char chipsKey;
+    return SGRFindByIdentifier(controller.viewIfLoaded, SGRReleaseChipsID, &chipsKey);
+}
+
 + (void)chipsChanged:(UIView *)chips controller:(UIViewController *)controller {
     SGRArtistDiscography *view = objc_getAssociatedObject(controller, &releasesKey);
     if (!view.superview) return;
@@ -420,12 +425,17 @@ NSNumber *SGRArtistReleaseFilter(UIView *chips) {
         [self layoutReleases:view->_nativeList controller:controller];
 }
 
++ (void)insetsChanged:(UICollectionView *)list controller:(UIViewController *)controller {
+    SGRArtistDiscography *view = objc_getAssociatedObject(controller, &releasesKey);
+    if (!view || !view.superview || !view->_fullList || view->_nativeList != list || !list.superview) return;
+    [view fitList:list chips:releaseChips(controller)];
+}
+
 + (void)layoutReleases:(UICollectionView *)list controller:(UIViewController *)controller {
     SGRArtistDiscography *view = objc_getAssociatedObject(controller, &releasesKey);
     NSString *artist = list ? originArtist(SGRArtistReleasesOrigin(controller), NULL) : nil;
     BOOL samePage = view && view->_nativeList == list && [view.artist isEqual:artist];
-    static char chipsKey;
-    UIView *chips = SGRFindByIdentifier(controller.viewIfLoaded, SGRReleaseChipsID, &chipsKey);
+    UIView *chips = releaseChips(controller);
     NSNumber *selection = SGRArtistReleaseFilter(chips);
     ReleaseKind filter = selection.unsignedIntegerValue;
     // Element_List can advance without a collection update. Only Compilations and
@@ -524,13 +534,27 @@ NSNumber *SGRArtistReleaseFilter(UIView *chips) {
     self.semanticContentAttribute = list.semanticContentAttribute;
     UIEdgeInsets insets = list.adjustedContentInset;
     insets.top = MAX(insets.top, list.safeAreaInsets.top);
-    insets.bottom = MAX(insets.bottom, list.safeAreaInsets.bottom);
+    CGFloat bottom = MAX(0, MAX(insets.bottom, list.safeAreaInsets.bottom));
+    insets.bottom = 0;
     if (chips && !chips.hidden && ![chips isDescendantOfView:list]) {
         CGRect strip = [chips convertRect:chips.bounds toView:list.superview];
         if (CGRectIntersectsRect(strip, list.frame))
             insets.top = MAX(insets.top, CGRectGetMaxY(strip) - CGRectGetMinY(list.frame));
     }
-    self.frame = UIEdgeInsetsInsetRect(list.frame, insets);
+    CGRect target = UIEdgeInsetsInsetRect(list.frame, insets);
+    if (!CGRectEqualToRect(self.frame, target)) self.frame = target;
+    if (!_fullList) return;
+    UIEdgeInsets content = UIEdgeInsetsMake(0, 0, bottom, 0);
+    if (!UIEdgeInsetsEqualToEdgeInsets(_fullList.contentInset, content))
+        _fullList.contentInset = content;
+    if (!UIEdgeInsetsEqualToEdgeInsets(_fullList.verticalScrollIndicatorInsets, content))
+        _fullList.verticalScrollIndicatorInsets = content;
+}
+- (void)safeAreaInsetsDidChange {
+    [super safeAreaInsetsDidChange];
+    UICollectionView *list = _nativeList;
+    if (!_fullList || !self.superview || !list.superview) return;
+    [self fitList:list chips:releaseChips(_controller)];
 }
 - (BOOL)currentArtist:(NSString **)name {
     if (_invalidated) return NO;
@@ -571,6 +595,7 @@ NSNumber *SGRArtistReleaseFilter(UIView *chips) {
     _fullList = [[UICollectionView alloc] initWithFrame:CGRectZero collectionViewLayout:[self releaseLayout]];
     _fullList.backgroundColor = UIColor.clearColor;
     _fullList.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+    _fullList.automaticallyAdjustsScrollIndicatorInsets = NO;
     [_fullList registerClass:SGRDiscHeading.class forSupplementaryViewOfKind:UICollectionElementKindSectionHeader withReuseIdentifier:@"heading"];
     for (NSNumber *category in [self fullCategories])
         [_fullList registerClass:SGRDiscCard.class forCellWithReuseIdentifier:category.stringValue];

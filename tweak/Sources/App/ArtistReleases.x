@@ -33,6 +33,11 @@ static void snapshotChanged(UICollectionView *list) {
         snapshotChanged(list);
     });
 }
+- (void)adjustedContentInsetDidChange {
+    %orig;
+    UICollectionView *list = (id)self;
+    if ([list.accessibilityIdentifier isEqual:listID]) [SGRArtistDiscography insetsChanged:list controller:releasesOwner(list)];
+}
 %end
 
 %hook UICollectionViewLayout
