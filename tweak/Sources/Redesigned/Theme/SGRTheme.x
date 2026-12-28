@@ -330,10 +330,16 @@ static UIColor *background(SGRThemePaint *paint) {
     if (SGRAccentIsToken(color)) return paint.palette.accent;
     CGFloat white, alpha;
     if (!neutral(color, &white, &alpha)) return color;
-    if (alpha < 1) return white >= 0.95 && alpha <= 0.2 ? [paint.palette.primary colorWithAlphaComponent:alpha] : color;
+    if (alpha < 1) return white >= 0.95 && alpha <= 0.2 ? [paint.palette pressInkWithAlpha:alpha] : color;
     if (white <= 0.10) return paint.palette.canvas;
     if (white <= 0.25) return paint.palette.card;
     return color;
+}
+
+UIColor *SGRThemeBackgroundSource(UIView *view, CGColorRef displayed) {
+    SGRThemePaint *paint = [bindings objectForKey:view];
+    if (!paint.background || paint.fill || paint.root || paint.backgroundInk) return nil;
+    return CGColorEqualToColor(background(paint).CGColor, displayed) ? paint.background : nil;
 }
 
 static NSAttributedString *themedString(NSAttributedString *text, SGRThemePaint *paint, UIColor *fallback) {
