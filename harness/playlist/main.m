@@ -408,6 +408,7 @@ static UIView *chipRow(UIView *cell, id target) {
 
 @interface SPTFreeTierPlaylistEncoreHeaderViewController : UIViewController
 @property (nonatomic, strong) MockHeaderController *headerController;
+@property (nonatomic, copy) dispatch_block_t recount;
 - (void)update;
 - (void)entityHeaderViewController:(id)controller didUpdateVisibleRect:(CGRect)rect;
 @end
@@ -439,8 +440,7 @@ static UIView *chipRow(UIView *cell, id target) {
 }
 // Spotify's own is what reports a scroll to the header; here it only gives the hook something to run after.
 - (void)entityHeaderViewController:(id)controller didUpdateVisibleRect:(CGRect)rect {}
-// Spotify's runs when the page's model changes (a save); here it only gives PlaylistHeader.x's hook a method.
-- (void)update {}
+- (void)update { if (self.recount) self.recount(); }
 @end
 
 @interface _TtC28EncoreConsumerMobile_BaseKit19HeaderContentLayout : UIView @end
@@ -1067,6 +1067,11 @@ static void tabletPlaylist(UIWindow *window, UIViewController *page, BOOL liked,
     page.view.backgroundColor = UIColor.darkGrayColor;
     [root.view addSubview:page.view];
     [page didMoveToParentViewController:root];
+    if (!liked) {
+        [page viewDidLayoutSubviews];
+        [SGRPlaylistField(page.view) sgr_revealImmediately];
+        HARNESS_CHECK(SGRPlaylistField(page.view).sgr_readyForPageZoom);
+    }
     TabletTracksLayout *tracks = nil;
     UIScrollView *list;
     if (liked) {
@@ -1140,6 +1145,14 @@ static void tabletPlaylist(UIWindow *window, UIViewController *page, BOOL liked,
             model.formatListType = @"liked-songs";
             [header update];
             HARNESS_CHECK(header.fullHeaderHeight == 136 && list.contentOffset.y == -64 && list.layoutMargins.left == 55);
+        }
+        if (tracks) {
+            HARNESS_CHECK(list.contentOffset.y == -56);
+            __weak TabletFreeTierPlaylistHeader *weakHeader = header;
+            header.recount = ^{ weakHeader.fullHeaderHeight = height + accessory; };
+            [header update];
+            header.recount = nil;
+            HARNESS_CHECK(list.contentOffset.y == -56);
         }
         UIView *hero = besideFind(page.view, @"SGRPlaylistHero");
         SGRHeaderInfo *info = (id)besideFind(page.view, @"SGRHeaderInfo");

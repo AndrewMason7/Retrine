@@ -1764,16 +1764,21 @@ static void applyHeader(UIView *layout) {
              [v.accessibilityIdentifier isEqualToString:SGRCollectionArtistListIdentifier]);
     });
     SGRWidePane *pane = [SGRWidePane on:page];
+    // A cached regular cover can reveal the field before FTP connects the list.
+    // Its first on-screen layout, not the artwork, distinguishes entry from rotation.
+    static char kListLaidOut;
+    BOOL firstLayout = scroll.window && page.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomPad &&
+        !objc_getAssociatedObject(scroll, &kListLaidOut);
+    if (firstLayout) objc_setAssociatedObject(scroll, &kListLaidOut, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (pane || (SGRIsWide(page) && [scroll.accessibilityIdentifier isEqual:SGRPlaylistListIdentifier])) {
-        BOOL entering = !pane && page.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomPad &&
+        BOOL entering = (!pane || firstLayout) && page.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomPad &&
             !scroll.tracking && !scroll.decelerating;
         static char kFind;
         UIView *find = SGRFindByIdentifier(headerRoot, @"_topAccessoryViewContainer", &kFind);
         pane = [SGRWidePane fit:page songs:!scroll ? @[] : find ? @[scroll, find] : @[scroll] list:scroll];
         id<SGPlaylistHeaderHeights> metrics = (id)headerVC;
-        if (pane && entering && hasWideMetrics(headerVC) && metrics.parentScrollView == scroll &&
-            (![SGRPlaylistField(page) sgr_readyForPageZoom] ||
-             scroll.contentOffset.y <= wideRest(scroll, metrics.topAccessoryViewHeight) + 0.5)) {
+        if (pane && entering && hasWideMetrics(headerVC) &&
+            (firstLayout || scroll.contentOffset.y <= wideRest(scroll, metrics.topAccessoryViewHeight) + 0.5)) {
             objc_setAssociatedObject(pane, &kWideEntry, [[SGRPlaylistWideEntry alloc] initWithList:scroll], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
         if (!pane || !block) SGRPlaylistWideMargins(scroll);
@@ -2081,7 +2086,8 @@ static void restoreWideTop(UIViewController<SGPlaylistHeaderHeights> *header, UI
     if (layout) applyHeader(layout);
     UIViewController<SGPlaylistHeaderHeights> *header = (id)self;
     if (fabs(wideHeight(header) - [objc_getAssociatedObject(header, &kWideHeight) doubleValue]) <= 0.5) {
-        if (squareMisfits(header)) [header update];
+        SGRPlaylistWideEntry *entry = objc_getAssociatedObject([SGRWidePane on:SGRPlaylistPageOf(header.viewIfLoaded)], &kWideEntry);
+        if ((entry.list && entry.list == header.parentScrollView) || squareMisfits(header)) [header update];
         return;
     }
     [header update];
@@ -2094,10 +2100,12 @@ static void restoreWideTop(UIViewController<SGPlaylistHeaderHeights> *header, UI
     CGFloat height = wideHeight(header);
     NSNumber *previous = objc_getAssociatedObject(header, &kWideHeight);
     BOOL changed = fabs(height - previous.doubleValue) > 0.5;
-    SGRWidePane *pane = changed && height > 0 ? [SGRWidePane on:SGRPlaylistPageOf(header.viewIfLoaded)] : nil;
+    SGRWidePane *pane = height > 0 ? [SGRWidePane on:SGRPlaylistPageOf(header.viewIfLoaded)] : nil;
     UIScrollView *list = pane ? header.parentScrollView : nil;
     SGRPlaylistWideEntry *entry = objc_getAssociatedObject(pane, &kWideEntry);
-    if (pane) objc_setAssociatedObject(pane, &kWideEntry, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (entry && list == entry.list) objc_setAssociatedObject(pane, &kWideEntry, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    // Spotify recounts the tall artwork header on a model update even if our
+    // final wide height stays the same. Preserve the pre-update resting position.
     if (!entry && previous && list && pane.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomPad &&
         !list.tracking && !list.decelerating && fabs(list.contentOffset.y - wideRest(list, header.topAccessoryViewHeight)) <= 0.5)
         entry = [[SGRPlaylistWideEntry alloc] initWithList:list];
@@ -2116,9 +2124,9 @@ static void restoreWideTop(UIViewController<SGPlaylistHeaderHeights> *header, UI
     if (layout) applyHeader(layout);
     fitSquare(header);
     if (list && entry.list == list) restoreWideTop(header, list);
-    if (changed) dispatch_async(dispatch_get_main_queue(), ^{
+    if (changed || entry.list) dispatch_async(dispatch_get_main_queue(), ^{
         UIScrollView *current = header.parentScrollView;
-        if ([current isKindOfClass:UICollectionView.class]) [((UICollectionView *)current).collectionViewLayout invalidateLayout];
+        if (changed && [current isKindOfClass:UICollectionView.class]) [((UICollectionView *)current).collectionViewLayout invalidateLayout];
         if (!list || current != list || entry.list != list || list.tracking || list.decelerating) return;
         // Invalidation can enqueue an offset change of its own for the narrowed collection.
         dispatch_async(dispatch_get_main_queue(), ^{
