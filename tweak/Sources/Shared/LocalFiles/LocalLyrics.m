@@ -15,14 +15,19 @@ BOOL SGImportSafeFilename(NSString *name) {
         ![name isEqual:@"."] && ![name isEqual:@".."] && [name isEqual:name.lastPathComponent];
 }
 
-int SGOpenImportFile(int parent, const char *path, NSUInteger limit) {
+static int openImportFile(int parent, const char *path, NSUInteger limit, struct stat *info) {
     if (!path) { errno = EINVAL; return -1; }
     int fd = openat(parent, path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
     if (fd < 0) return -1;
     struct stat st;
     int failure = fstat(fd, &st) ? errno : !S_ISREG(st.st_mode) ? EINVAL : (uint64_t)st.st_size > limit ? EFBIG : 0;
     if (failure) { close(fd); errno = failure; return -1; }
+    if (info) *info = st;
     return fd;
+}
+
+int SGOpenImportFile(int parent, const char *path, NSUInteger limit) {
+    return openImportFile(parent, path, limit, NULL);
 }
 
 // Consume and close the checked descriptor, never reopening a picker's path. Check the actual
@@ -195,6 +200,7 @@ NSString *SGImportedLRCLinkedTo(NSString *uri) {
 @property (nonatomic, copy) NSArray<NSString *> *texts;
 @property (nonatomic) BOOL synced;
 @property (nonatomic) NSUInteger lastSelection;
+@property (nonatomic) struct stat source;
 @end
 
 @implementation SGImportedLyrics
@@ -463,22 +469,30 @@ static SGImportedLyrics *sheetNamed(NSString *name, NSString *wanted, NSArray<NS
     if (!folder) return nil;
     int dir = open(folder.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
     if (dir < 0) return nil;
-    int fd = SGOpenImportFile(dir, name.fileSystemRepresentation, kStoredReadBytes);
+    struct stat source;
+    int fd = openImportFile(dir, name.fileSystemRepresentation, kStoredReadBytes, &source);
     close(dir);
     if (fd < 0) return nil;
     SGImportedLyrics *sheet = kept;
-    if (kept) close(fd);
+    if (kept && kept.source.st_dev == source.st_dev && kept.source.st_ino == source.st_ino &&
+        kept.source.st_size == source.st_size &&
+        kept.source.st_mtimespec.tv_sec == source.st_mtimespec.tv_sec &&
+        kept.source.st_mtimespec.tv_nsec == source.st_mtimespec.tv_nsec &&
+        kept.source.st_ctimespec.tv_sec == source.st_ctimespec.tv_sec &&
+        kept.source.st_ctimespec.tv_nsec == source.st_ctimespec.tv_nsec) close(fd);
     else {
         NSData *data = SGReadImportFile(fd, kStoredReadBytes);
         NSString *text = data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : nil;
         sheet = text ? sheetFromText(text) : nil;
         if (!sheet.lines.count) return nil;
+        sheet.source = source;
         for (SGKaraokeLine *line in sheet.lines)
             objc_setAssociatedObject(line.words.firstObject, &importedNameKey, name, OBJC_ASSOCIATION_COPY_NONATOMIC);
     }
     BOOL selected = !wanted || sheetMatches(sheet, name, wanted, artists);
     @synchronized (SGImportedLyrics.class) {
         if (generation != sg_sheetGeneration) return nil;
+        if (kept && sg_sheets[name] == kept && sheet != kept) sg_sheets[name] = sheet;
         if (!sg_sheets[name]) {
             if (sg_sheets.count >= kKeptSheets) {
                 // A scan miss never displaces a cached sheet. Unselected sheets rank before every selection.

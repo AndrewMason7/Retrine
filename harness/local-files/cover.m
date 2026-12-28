@@ -4,7 +4,7 @@
 #import <MediaPlayer/MediaPlayer.h>
 #import <objc/runtime.h>
 #import "Headers/SPTPlayer.h"
-#import "Shared/LocalFiles/LocalFiles.h"
+#import "load.h"
 #import "Shared/Player/PlayerState.h"
 #import "Native/LocalFiles/LocalCoverFill.h"
 #import "Shared/Player/NowPlayingExtras.h"
@@ -244,9 +244,9 @@ int main(void) { @autoreleasepool {
         CHECK(!resolve(albumTwo));
         center.nowPlayingInfo = nil;
         SGTestLocalTrack *edited = track(@{@"image_url": @"cover.jpg"});
-        SGLocalFileSaveEdit(edited.URI.absoluteString, @{}, SGLocalFileCoverData(image), YES);
+        CHECK(saveAndWait(edited.URI.absoluteString, @{}, SGLocalFileCoverData(image), YES));
         CHECK(!resolve(edited));
-        SGLocalFileSaveEdit(edited.URI.absoluteString, @{}, nil, NO);
+        CHECK(saveAndWait(edited.URI.absoluteString, @{}, nil, NO));
         SGTestLocalTrack *remote = track(@{@"image_url": @"cover.jpg"});
         remote.URI = [NSURL URLWithString:@"spotify:track:4uLU6hMCjMI75M1A2tKUQC"];
         CHECK(!resolve(remote));

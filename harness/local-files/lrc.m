@@ -12,6 +12,7 @@
 #include <spawn.h>
 #include <stdatomic.h>
 #include <unistd.h>
+#include <sys/stat.h>
 extern char **environ;
 
 #import "../harness-fail.h"
@@ -752,6 +753,22 @@ static void asyncLibraryCheck(void) {
         CHECK(atomic_load(&cacheParses) == afterScan);
         before = afterScan;
     }
+    NSString *path = lyricsPath(@"cache-40.lrc");
+    struct stat initial, edited, replaced;
+    CHECK(!stat(path.fileSystemRepresentation, &initial));
+    CHECK([@"[00:01]In place" writeToFile:path atomically:NO encoding:NSUTF8StringEncoding error:nil]);
+    CHECK(!stat(path.fileSystemRepresentation, &edited) && initial.st_ino == edited.st_ino && initial.st_size != edited.st_size);
+    CHECK([asyncLyrics(selected, nil).texts.firstObject isEqual:@"In place"]);
+    NSDate *mtime = [NSDate dateWithTimeIntervalSince1970:1000000000];
+    CHECK([@"[00:01]Modified" writeToFile:path atomically:NO encoding:NSUTF8StringEncoding error:nil]);
+    CHECK([NSFileManager.defaultManager setAttributes:@{NSFileModificationDate:mtime} ofItemAtPath:path error:nil]);
+    CHECK(!stat(path.fileSystemRepresentation, &edited) && initial.st_ino == edited.st_ino);
+    CHECK([asyncLyrics(selected, nil).texts.firstObject isEqual:@"Modified"]);
+    CHECK([@"[00:01]Replaced" writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:nil]);
+    CHECK([NSFileManager.defaultManager setAttributes:@{NSFileModificationDate:mtime} ofItemAtPath:path error:nil]);
+    CHECK(!stat(path.fileSystemRepresentation, &replaced) && edited.st_ino != replaced.st_ino &&
+          edited.st_size == replaced.st_size && edited.st_mtime == replaced.st_mtime);
+    CHECK([asyncLyrics(selected, nil).texts.firstObject isEqual:@"Replaced"]);
     CHECK(deleteLRC(@"cache-40.lrc"));
     CHECK([importLRC(lrc(@"cache-40.lrc", @"[00:02]New selection"), selected, nil) isEqual:@"cache-40.lrc"]);
     CHECK([asyncLyrics(selected, nil).texts.firstObject isEqual:@"New selection"]);
