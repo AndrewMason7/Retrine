@@ -85,7 +85,9 @@ void SGTapHeld(NSString *place) {
     sgHarnessHeldPlace = [place copy];
     SGTapPerform(place, SGTapHold);
 }
+NSString *sgHarnessSideSwipePlace;
 void SGTapSwiped(NSString *place, SGTapKind kind) {
+    if (kind == SGTapSwipeSide) sgHarnessSideSwipePlace = [place copy];
     SGTapPerform(place, kind);
 }
 void SGTapSpeak(UIView *view, NSString *place) {}

@@ -127,6 +127,74 @@ static Class fixtureClass(NSString *name) {
 #include "HomeSections.gen.m"
 #undef NSClassFromString
 
+@implementation SGRHomeEditor
++ (NSArray *)storedSectionOrder {
+    return [NSUserDefaults.standardUserDefaults arrayForKey:SGRKeyHomeSectionOrder];
+}
++ (NSArray *)orderedSectionIndicesForIdentities:(NSArray *)ids savedOrder:(NSArray *)order {
+    return SGRHomeOrderedSectionIndices(ids, order);
+}
++ (NSUInteger)customShortcutsSlotIndexForIdentities:(NSArray *)ids savedOrder:(NSArray *)order {
+    return SGRHomeCustomShortcutsSlotIndex(ids, order);
+}
++ (void)presentFromView:(UIView *)sourceView { HARNESS_FAIL(@"unexpected editor"); }
++ (void)presentFromController:(UIViewController *)owner { HARNESS_FAIL(@"unexpected editor"); }
+@end
+
+static void checkScrolledOrder(UICollectionView *list) {
+    UICollectionViewLayout *layout = list.collectionViewLayout;
+    NSIndexPath *grid = [NSIndexPath indexPathForItem:0 inSection:0];
+    NSIndexPath *middle = [NSIndexPath indexPathForItem:0 inSection:4];
+    UICollectionViewCell *cell = [list cellForItemAtIndexPath:grid];
+    SGRHomeSectionsState *state = stateForList(list);
+    [state drain];
+    NSUInteger before = requestedRefits;
+    [cell preferredLayoutAttributesFittingAttributes:[layout layoutAttributesForItemAtIndexPath:middle]];
+    [cell preferredLayoutAttributesFittingAttributes:[layout layoutAttributesForItemAtIndexPath:grid]];
+    [state drain];
+    HARNESS_CHECK(requestedRefits == before);
+
+    NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
+    id saved = [prefs objectForKey:SGRKeyHomeSectionOrder];
+    [prefs setObject:@[@"Visible shelf", SGRHomeSectionIDCustomShortcuts, SGRHomeSectionIDShortcuts] forKey:SGRKeyHomeSectionOrder];
+    UIView *strip = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 400, 60)];
+    [list addSubview:strip];
+    SEL key = sel_registerName("sgr_customShortcutsStrip");
+    objc_setAssociatedObject(list, key, strip, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [NSNotificationCenter.defaultCenter postNotificationName:SGRHomeStripHeightChanged object:list];
+    HARNESS_CHECK([layout layoutAttributesForItemAtIndexPath:grid].frame.origin.y == 1228);
+    HARNESS_CHECK(strip.frame.origin.y == 1144);
+    [strip removeFromSuperview];
+    objc_setAssociatedObject(list, key, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [NSNotificationCenter.defaultCenter postNotificationName:SGRHomeStripHeightChanged object:list];
+    HARNESS_CHECK([layout layoutAttributesForItemAtIndexPath:grid].frame.origin.y == 1144);
+    HARNESS_CHECK(layout.collectionViewContentSize.height == 1344);
+    CGRect viewport = CGRectMake(0, 225, 400, 246);
+    NSArray<UICollectionViewLayoutAttributes *> *visible = [layout layoutAttributesForElementsInRect:viewport];
+    HARNESS_CHECK(visible.count == 1 && [visible.firstObject.indexPath isEqual:middle] && visible.firstObject.frame.origin.y == 248);
+
+    UICollectionViewLayoutAttributes *item = [UICollectionViewLayoutAttributes layoutAttributesForCellWithIndexPath:middle];
+    UICollectionViewLayoutAttributes *label = [UICollectionViewLayoutAttributes layoutAttributesForSupplementaryViewOfKind:@"heading" withIndexPath:middle];
+    UICollectionViewLayoutAttributes *back = [UICollectionViewLayoutAttributes layoutAttributesForDecorationViewOfKind:@"heading" withIndexPath:middle];
+    item.frame = label.frame = back.frame = CGRectMake(0, 472, 400, 200);
+    NSArray *elements = orderedAttributes(state, viewport, ^NSArray *(CGRect range) {
+        if (CGRectEqualToRect(range, viewport)) return @[];
+        HARNESS_CHECK(CGRectEqualToRect(range, item.frame));
+        return @[item, [item copy], label, [label copy], back, [back copy]];
+    });
+    HARNESS_CHECK(elements.count == 3 && item.frame.origin.y == 472);
+    NSMutableIndexSet *categories = [NSMutableIndexSet indexSet];
+    for (UICollectionViewLayoutAttributes *attr in elements) {
+        HARNESS_CHECK(attr.frame.origin.y == 248);
+        [categories addIndex:attr.representedElementCategory];
+    }
+    HARNESS_CHECK(categories.count == 3);
+    if (saved) [prefs setObject:saved forKey:SGRKeyHomeSectionOrder];
+    else [prefs removeObjectForKey:SGRKeyHomeSectionOrder];
+    [NSNotificationCenter.defaultCenter postNotificationName:SGRHomeShelvesChanged object:nil];
+    NSLog(@"[harness] PASS bound scroll refit, reordered viewport, element identities and strip removal");
+}
+
 @interface Fixture_Home_HeadingElementKit : UIView @end
 @implementation Fixture_Home_HeadingElementKit @end
 @interface Fixture_MediumDensityCard : UIView @end
@@ -614,6 +682,8 @@ static void waitUntil(BOOL (^condition)(void), NSString *event) {
         if (lookOff) HARNESS_CHECK([cell.contentView.subviews.firstObject.subviews.firstObject.backgroundColor isEqual:UIColor.blackColor]);
         // With real item attributes UIKit may retain a measured, zero-height shelf as a prepared cell.
         HARNESS_CHECK(![self.list.indexPathsForVisibleItems containsObject:[NSIndexPath indexPathForItem:0 inSection:1]]);
+        if (!NSProcessInfo.processInfo.environment[@"SG_SHELF_CASE"] && !NSProcessInfo.processInfo.environment[@"SG_SHELF_ANIMATED"])
+            checkScrolledOrder(self.list);
         NSLog(@"[harness] PASS trailing model does not lend stale classifications to a same-identity reordered commit");
         self.phase++;
         [self applyPhase];
