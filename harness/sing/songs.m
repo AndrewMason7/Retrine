@@ -29,7 +29,7 @@
 @end
 
 static SongState *sg_state;
-id SGPlayerState(void) { return sg_state; }
+SPTPlayerState *SGPlayerState(void) { return (id)sg_state; }
 
 static SPTPlayerTrack *trackNamed(NSString *name) {
     SPTPlayerTrack *track = [SPTPlayerTrack new];
