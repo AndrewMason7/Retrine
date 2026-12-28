@@ -736,7 +736,6 @@ static UIView *releaseChips(UIViewController *controller) {
         if ((_fullList || (_includesFeatured && item.local)) && !date.length) [undated addObject:item];
         else [projected addObject:item];
     }
-    [_selection intersectSet:[NSSet setWithArray:items.allKeys]];
     NSMutableArray *display = [NSMutableArray array];
     for (NSString *uri in page[@"order"]) {
         NSString *key = aliases[uri] ?: uri;
@@ -918,7 +917,6 @@ static UIView *releaseChips(UIViewController *controller) {
         }
         _hiddenButton.menu = [UIMenu menuWithTitle:SGL(@"settings.artist.hidden_releases.show", @"Show") children:actions];
     }
-    [_selection minusSet:[NSSet setWithArray:hidden.allKeys]];
     if (_invalidated) {
         _invalidated = NO;
         [self loadSearch];
@@ -1023,11 +1021,16 @@ static UIView *releaseChips(UIViewController *controller) {
     [self refresh];
     if (!_tokens.count) _offsets = nil;
 }
+static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SGRDiscRecord *> *> *sections) {
+    NSMutableSet *uris = [NSMutableSet set];
+    for (NSArray *shelf in sections.allValues)
+        for (SGRDiscRecord *release in shelf) [uris addObject:release.uri];
+    return uris;
+}
 - (void)refresh {
     CGFloat previous = self.height;
     BOOL wasLatest = _showsLatest;
     NSMutableDictionary *sections = [NSMutableDictionary dictionary];
-    NSMutableSet *matches = [NSMutableSet set];
     NSMutableArray *results = [NSMutableArray array];
     NSMutableDictionary *contexts = [NSMutableDictionary dictionary];
     BOOL available = NO, featured = NO;
@@ -1068,7 +1071,6 @@ static UIView *releaseChips(UIViewController *controller) {
         // ArtistV4 establishes album membership; track credits only qualify individual songs.
         if (!match) match = containsTokens(item.searchText, _tokens);
         if (!match) continue;
-        [matches addObject:item.uri];
         if (!_filter && _latestURI && [item.editions containsObject:_latestURI]) sections[@(Latest)] = @[item];
         if (_includesFeatured && !_tokens.count) {
             [latest addObject:item];
@@ -1102,12 +1104,11 @@ static UIView *releaseChips(UIViewController *controller) {
         _search.text = @"";
         [_search resignFirstResponder];
         [sections removeAllObjects];
-        [matches removeAllObjects];
         [results removeAllObjects];
         [contexts removeAllObjects];
     }
-    _matches = matches;
-    if (_filteredSelection || _filter) [_selection intersectSet:matches];
+    _matches = visibleReleaseURIs(sections);
+    [_selection intersectSet:_matches];
     NSDictionary *old = _sections;
     _sections = sections;
     _bar.hidden = !_fullList && !available && !SGRArtistReleaseOverrides(_artist)[@"local"];
@@ -1126,7 +1127,7 @@ static UIView *releaseChips(UIViewController *controller) {
     if (available && _tokens.count) {
         if (_cancel) message = SGL(@"settings.artist.disc.loading", @"Searching songs and collaborations…");
         else {
-            if (!matches.count)
+            if (!_matches.count && !results.count)
                 message = [NSString stringWithFormat:SGL(@"liked.search.no_results", @"No results found for “%@”."), _search.text];
             if (_partial) {
                 NSString *notice = SGL(@"settings.artist.disc.partial", @"Only some songs and collaborations were searched.");
@@ -1427,7 +1428,7 @@ static void editRelease(NSString *artist, SGRDiscRecord *item, NSArray *items, U
 - (void)confirmHide {
     NSString *name;
     if (![self currentArtist:&name]) return;
-    NSMutableArray *local = [NSMutableArray array];
+    NSMutableSet *local = [NSMutableSet set];
     for (NSString *uri in _selection) if (SGRLocalAlbumKey(uri)) [local addObject:uri];
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:_count.text
         message:local.count ? SGL(@"settings.artist.disc.hide_local", @"Spotify releases will be hidden on this page. Local albums will be unlinked without deleting files.")
@@ -1435,11 +1436,13 @@ static void editRelease(NSString *artist, SGRDiscRecord *item, NSArray *items, U
         preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:SGL(@"common.cancel", @"Cancel") style:UIAlertActionStyleCancel handler:nil]];
     [alert addAction:[UIAlertAction actionWithTitle:_hide.currentTitle style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+        if (![self currentArtist:NULL] || !self.selection.count) return;
+        [local intersectSet:self.selection];
         NSMutableDictionary *titles = [NSMutableDictionary dictionary];
         for (SGSpotifyRelease *item in self->_records)
             if ([self.selection containsObject:item.uri]) titles[item.uri] = item.title;
-        if (self.selection) [self endSelection];
-        if (local.count) SGRArtistSetLocalAlbums(self.artist, local, NO);
+        [self endSelection];
+        if (local.count) SGRArtistSetLocalAlbums(self.artist, local.allObjects, NO);
         SGRArtistSetReleasesHidden(self.artist, titles, name, YES);
     }]];
     SGPresentDark(alert);

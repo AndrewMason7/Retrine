@@ -600,6 +600,39 @@ static void releasePreference(NSString *key, NSInteger value, dispatch_block_t c
     [NSNotificationCenter.defaultCenter postNotificationName:SGRReleasePresentationDidChange object:nil];
 }
 
+static void verifyVisibleSelection(SGRArtistDiscography *view) {
+    discPress(view, @"Select");
+    discPress(view, @"Select All");
+    if (featuredFixture) {
+        HARNESS_CHECK(labelTitled(view, @"3 releases selected"));
+        releasePreference(SGRKeyArtistHideAppears, YES, ^{
+            releasePreference(SGRKeyArtistHideAlbums, YES, ^{
+                releasePreference(SGRKeyArtistHideSingles, YES, ^{
+                    HARNESS_CHECK(labelTitled(view, @"3 releases selected"));
+                    releasePreference(SGRKeyArtistHideLatest, YES, ^{
+                        HARNESS_CHECK(labelTitled(view, @"0 releases selected"));
+                    });
+                });
+            });
+        });
+    } else {
+        HARNESS_CHECK(labelTitled(view, @"4 releases selected"));
+        releasePreference(SGRKeyArtistHideSingles, YES, ^{
+            HARNESS_CHECK(labelTitled(view, @"2 releases selected"));
+            discPress(view, @"Deselect All");
+            discPress(view, @"Select All");
+            HARNESS_CHECK(labelTitled(view, @"2 releases selected"));
+            releasePreference(SGRKeyArtistHideCompilations, YES, ^{
+                HARNESS_CHECK(labelTitled(view, @"1 release selected"));
+                releasePreference(SGRKeyArtistHideAlbums, YES, ^{
+                    HARNESS_CHECK(labelTitled(view, @"0 releases selected"));
+                });
+            });
+        });
+    }
+    discPress(view, @"Cancel");
+}
+
 static void verifyOverrides(SGRArtistDiscography *view, dispatch_block_t done) {
     UIViewController *root = view.window.rootViewController;
     UICollectionView *albums = (id)view.subviews[1], *singles = (id)view.subviews[3], *mix = (id)view.subviews[7];
@@ -721,18 +754,21 @@ static void verifyDiscSelection(SGRArtistDiscography *view, dispatch_block_t don
             discQuery(discSearch(view), @"ep");
             HARNESS_CHECK(albums.hidden && !singles.hidden && [singles numberOfItemsInSection:0] == 2);
             discPress(view, @"Select All");
-            HARNESS_CHECK(labelTitled(view, @"3 releases selected"));
+            HARNESS_CHECK(labelTitled(view, @"2 releases selected"));
             discPress(view, @"Deselect All");
-            HARNESS_CHECK(labelTitled(view, @"1 release selected"));
+            HARNESS_CHECK(labelTitled(view, @"0 releases selected"));
             discQuery(discSearch(view), @"wonder");
             discPress(view, @"Select All");
             discQuery(discSearch(view), @"");
-            HARNESS_CHECK(labelTitled(view, @"2 releases selected"));
+            HARNESS_CHECK(labelTitled(view, @"1 release selected"));
             publishArchive(YES);
             SGRArtistSetLocalAlbums(kHiddenArtist, @[localArchive], YES);
             discQuery(discSearch(view), @"Archives");
             discPress(view, @"Select All");
             discQuery(discSearch(view), @"");
+            HARNESS_CHECK(labelTitled(view, @"1 release selected"));
+            [albums.delegate collectionView:albums didSelectItemAtIndexPath:discPath(0)];
+            [singles.delegate collectionView:singles didSelectItemAtIndexPath:discPath(0)];
             discPress(view, @"Hide selected");
             HarnessWhen(@"confirm selected releases", ^BOOL {
                 UIViewController *alert = root.presentedViewController;
@@ -2014,6 +2050,7 @@ static void verifyDiscography(UICollectionView *list, SGRListSource *source, UIV
             [rail.delegate collectionView:rail didSelectItemAtIndexPath:discPath(0)];
             HARNESS_CHECK([artistHarnessRoute.absoluteString isEqual:guest]);
             HARNESS_CHECK(searchAlbums == 1 && trackRequests == 0);
+            verifyVisibleSelection(view);
             dispatch_block_t afterOrder = ^{
                 UICollectionView *currentRail = (id)shelves().subviews[1];
                 SGRArtistSetRelease(kHiddenArtist, guest, @"2024", @"ep");
@@ -2164,6 +2201,7 @@ static void verifyDiscography(UICollectionView *list, SGRListSource *source, UIV
             HARNESS_CHECK([[eps cellForItemAtIndexPath:discPath(0)].accessibilityValue isEqual:@"2020 · EP"]);
         });
         CGFloat full = view.bounds.size.height;
+        verifyVisibleSelection(view);
         UISearchTextField *search = discSearch(view);
         HARNESS_CHECK([search becomeFirstResponder]);
         discQuery(search, @"SHÁWN album 2024");

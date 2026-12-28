@@ -886,6 +886,7 @@ static void verifyTitle(UIView *root, BOOL rtl) {
     UIScrollView *scroll = (UIScrollView *)box(page, UIScrollView.class, page.bounds, @"PCFFTabLayoutViewController.overlayScrollView");
     scroll.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     UIView *stack = box(scroll, UIView.class, CGRectMake(0, 0, W, 3000), nil);
+    UICollectionViewCell *likedCell = [NSProcessInfo.processInfo.arguments containsObject:@"verify-sections"] ? earlyLikedRow(page) : nil;
 
     // the header, 568pt with the headline
     BOOL logoCheck = [NSProcessInfo.processInfo.arguments containsObject:@"verify-logos"];
@@ -1080,6 +1081,7 @@ static void verifyTitle(UIView *root, BOOL rtl) {
             checkPhotoDissolve(veilFind(page, @"SGRArtistHero"));
             checkArtistNavigation(root, NO);
             checkArtistNavigation(root, YES);
+            verifyLikedRow(likedCell, page, header, (MockArtistPageController *)root);
             verifySections(page);
         });
         return YES;

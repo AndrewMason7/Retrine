@@ -41,17 +41,12 @@
 #import "Shared/SpotifyMetadata/SGSpotifyAlbumIdentity.h"
 
 static char kSettledKey, kKindsKey, kDroppedKey, kInvalidateKey, kMoreMovedKey;
-static char kLikedSnapshotKey, kLikedCardKey, kLikedCoversKey, kPopularChipKey, kHeadingKindKey;
+static char kLikedRowOwnerKey, kLikedCardKey, kLikedCoversKey, kPopularChipKey, kHeadingKindKey;
 static UIView *itemView(UIView *view, BOOL (^matches)(UIView *));
 static UIView *itemIdentifier(UIView *view, NSString *identifier);
 static UICollectionView *listOf(UIView *cell);
 static NSIndexPath *neighbor(UICollectionView *list, NSIndexPath *path, NSInteger step);
 
-@interface SGRArtistLikedSnapshot : NSObject
-@property (nonatomic, copy) NSString *label;
-@property (nonatomic, weak) UIView *row;
-@property (nonatomic, copy) NSArray<UIImage *> *covers;
-@end
 @implementation SGRArtistLikedSnapshot @end
 
 static BOOL activateLikedForPage(UIView *page) {
@@ -92,9 +87,28 @@ static NSArray<UIImage *> *collectPopularCovers(UICollectionView *list, UIView *
     return images;
 }
 
-static void captureLikedSnapshot(UIView *cell, UIView *likedRow) {
+static SGRArtistLikedSnapshot *captureLikedSnapshot(UICollectionViewCell *cell, UIView *likedRow) {
     UIView *page = SGRArtistPageOf(cell);
-    if (!page || !likedRow) return;
+    if (!page || !likedRow) return nil;
+    NSString *artist = SGRArtistPageArtist(page, NULL);
+    SGRArtistLikedSnapshot *snap = objc_getAssociatedObject(page, SGRArtistLikedSnapshotKey());
+    if (snap.artist && ![snap.artist isEqual:artist]) return nil;
+    SGRArtistLikedSnapshot *owner = objc_getAssociatedObject(cell, &kLikedRowOwnerKey);
+    if (owner.row == likedRow && owner.artist && ![owner.artist isEqual:artist]) return nil;
+    if (!snap) {
+        snap = [SGRArtistLikedSnapshot new];
+        objc_setAssociatedObject(page, SGRArtistLikedSnapshotKey(), snap, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (snap.cell != cell) {
+        if (snap.cell) objc_setAssociatedObject(snap.cell, &kLikedRowOwnerKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        snap.cell = cell;
+        objc_setAssociatedObject(cell, &kLikedRowOwnerKey, snap, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (!artist) {
+        // A zero-height row may never lay out again after the first header pass.
+        snap.row = likedRow;
+        return nil;
+    }
     NSMutableArray<NSString *> *texts = [NSMutableArray array];
     SGForEachView(likedRow, ^(UIView *v) {
         if ([v isKindOfClass:UILabel.class] && ((UILabel *)v).text.length) [texts addObject:((UILabel *)v).text];
@@ -102,19 +116,16 @@ static void captureLikedSnapshot(UIView *cell, UIView *likedRow) {
     NSString *title = texts.count > 0 ? texts[0] : likedRow.accessibilityLabel;
     NSString *subtitle = texts.count > 1 ? texts[1] : nil;
     NSString *compact = SGRArtistLikedCompactLabel(title, subtitle);
-    SGRArtistLikedSnapshot *snap = objc_getAssociatedObject(page, &kLikedSnapshotKey);
-    if (!snap) {
-        snap = [SGRArtistLikedSnapshot new];
-        objc_setAssociatedObject(page, &kLikedSnapshotKey, snap, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
-    BOOL changed = (compact != snap.label && ![compact isEqualToString:snap.label]) || snap.row != likedRow;
-    snap.label = compact;
-    snap.row = likedRow;
-    snap.covers = collectPopularCovers(listOf(cell), likedRow);
-    SGRArtistSetLikedForPage(page, compact, likedRow);
+    BOOL changed = !snap.artist || (compact != snap.label && ![compact isEqualToString:snap.label]) || snap.row != likedRow;
+    if (changed || SGHidden(SGRKeyArtistHideLikedPill) || SGRArtistLikedStyleNow() != SGRArtistLikedStyleCovers)
+        snap.covers = nil;
     if (changed) {
+        snap.artist = artist;
+        snap.label = compact;
+        snap.row = likedRow;
         [NSNotificationCenter.defaultCenter postNotificationName:SGRArtistLikedRowDidUpdate object:page];
     }
+    return snap;
 }
 
 @interface SGRArtistLikedCoversStack : UIView
@@ -264,7 +275,11 @@ static void clearLikedBadge(UICollectionViewCell *cell) {
         if (covers) { [covers removeFromSuperview]; objc_setAssociatedObject(cell, &kLikedCoversKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
         return;
     }
-    captureLikedSnapshot(cell, row);
+    SGRArtistLikedSnapshot *snap = captureLikedSnapshot(cell, row);
+    if (!snap) {
+        removeLikedDecorations(cell);
+        return;
+    }
     SGForEachView(row, ^(UIView *disc) {
         CGSize size = disc.bounds.size;
         if (size.width > 30 || size.width != size.height || !SGIsBaseSurface(disc.layer.backgroundColor)) return;
@@ -300,7 +315,7 @@ static void clearLikedBadge(UICollectionViewCell *cell) {
     if (!CGRectEqualToRect(card.frame, cardFrame)) card.frame = cardFrame;
 
     if (style == SGRArtistLikedStyleCovers) {
-        SGRArtistLikedSnapshot *snap = objc_getAssociatedObject(SGRArtistPageOf(cell), &kLikedSnapshotKey);
+        if (!snap.covers.count) snap.covers = collectPopularCovers(listOf(cell), row);
         SGRArtistLikedCoversStack *covers = objc_getAssociatedObject(cell, &kLikedCoversKey);
         if (snap.covers.count) {
             if (!covers) {
@@ -326,7 +341,8 @@ static void clearLikedBadge(UICollectionViewCell *cell) {
 static void updatePopularLikedChip(UICollectionViewCell *cell) {
     UIView *page = SGRArtistPageOf(cell);
     BOOL want = !SGHidden(SGRKeyArtistHideLikedPill) && SGRArtistLikedStyleNow() == SGRArtistLikedStylePopular;
-    NSString *label = want ? SGRArtistLikedLabelForPage(page) : nil;
+    SGRArtistLikedSnapshot *snap = want ? SGRArtistLikedForPage(page) : nil;
+    NSString *label = snap.label;
     UIView *heading = label.length ? itemIdentifier(cell.contentView, @"Components.UI.SectionHeadingHome") : nil;
     BOOL isPopular = heading && SGRArtistClassifyHeading(SGRFirstLabelText(heading)) == SGRArtistSectionPopular;
     SGRArtistLikedPopularChip *chip = objc_getAssociatedObject(cell, &kPopularChipKey);
@@ -341,6 +357,7 @@ static void updatePopularLikedChip(UICollectionViewCell *cell) {
         chip = [SGRArtistLikedPopularChip new];
         objc_setAssociatedObject(cell, &kPopularChipKey, chip, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
+    snap.popularCell = cell;
     chip.page = page;
     [chip showLabel:label];
     if (chip.superview != cell.contentView) [cell.contentView addSubview:chip];
@@ -1666,6 +1683,13 @@ static UICollectionViewLayoutAttributes *dropCell(UICollectionViewCell *cell, UI
     else if (listPage(cell)) [cell setNeedsLayout];
 }
 - (void)prepareForReuse {
+    SGRArtistLikedSnapshot *snap = objc_getAssociatedObject(self, &kLikedRowOwnerKey);
+    if (snap) {
+        snap.covers = nil;
+        snap.row = nil;
+        snap.cell = nil;
+        objc_setAssociatedObject(self, &kLikedRowOwnerKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
     mountShelves((UICollectionViewCell *)self, nil, 0);
     styleSection((UICollectionViewCell *)self, nil);
     removeLikedDecorations((UICollectionViewCell *)self);
@@ -1694,11 +1718,27 @@ static UICollectionViewLayoutAttributes *dropCell(UICollectionViewCell *cell, UI
         refitReleaseLists(nil);
     }];
     [NSNotificationCenter.defaultCenter addObserverForName:SGRArtistPageArtistDidChange object:nil queue:nil usingBlock:^(NSNotification *note) {
-        refitReleaseLists(note.object);
+        UIView *page = note.object;
+        SGRArtistLikedSnapshot *snap = objc_getAssociatedObject(page, SGRArtistLikedSnapshotKey());
+        UICollectionViewCell *cell = snap.cell;
+        UIView *row = snap.row;
+        snap.covers = nil;
+        snap.label = nil;
+        SGRArtistClearLikedForPage(page);
+        removeLikedDecorations(cell);
+        removeLikedDecorations(snap.popularCell);
+        refitReleaseLists(page);
+        if (row && (!snap.artist || [snap.artist isEqual:SGRArtistPageArtist(page, NULL)]) &&
+            SGRArtistPageOf(cell) == page && [row isDescendantOfView:cell]) {
+            captureLikedSnapshot(cell, row);
+            [cell setNeedsLayout];
+        }
     }];
     [NSNotificationCenter.defaultCenter addObserverForName:SGRArtistLookDidChange object:nil queue:nil usingBlock:^(NSNotification *note) {
         dispatch_async(dispatch_get_main_queue(), ^{
             for (UICollectionView *list in releaseLists.allObjects) {
+                if (SGHidden(SGRKeyArtistHideLikedPill) || SGRArtistLikedStyleNow() != SGRArtistLikedStyleCovers)
+                    SGRArtistLikedForPage(SGRArtistPageOf(list)).covers = nil;
                 for (UICollectionViewCell *cell in list.visibleCells) {
                     clearLikedBadge(cell);
                     updatePopularLikedChip(cell);

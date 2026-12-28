@@ -8,7 +8,6 @@
 
 static const CGFloat kGap = 8;
 static char kSortKey, kMoveKey;
-static Class sRowClass;
 
 static BOOL sorts(UIView *cell) {
     for (UIView *content in cell.subviews) {
@@ -53,12 +52,6 @@ static void leaveOutSort(UICollectionView *row) {
     widen(row, row.superview.bounds.size.width + room);
 }
 
-void SGRPlaylistSortPlaced(UIView *curation) {
-    SGForEachView(curation, ^(UIView *v) {
-        if (sRowClass && [v isMemberOfClass:sRowClass]) [v setNeedsLayout];
-    });
-}
-
 %group SGRSortChipCell
 %hook ActionsBarChipCell
 - (void)setTransform:(CGAffineTransform)transform {
@@ -71,9 +64,8 @@ void SGRPlaylistSortPlaced(UIView *curation) {
 
 %ctor {
     if (!SGRedesignedUI()) return;
-    sRowClass = NSClassFromString(@"_TtC21Reprise_ActionsBarKit28ActionsBarChipCollectionView")
-        ?: NSClassFromString(@"Reprise_ActionsBarKit.ActionsBarChipCollectionView");
-    if (sRowClass) SGRPassView(sRowClass, ^(UIView *row) { leaveOutSort((UICollectionView *)row); });
+    Class rowClass = SGRPlaylistSortRowClass();
+    if (rowClass) SGRPassView(rowClass, ^(UIView *row) { leaveOutSort((UICollectionView *)row); });
     Class cell = NSClassFromString(@"_TtC21Reprise_ActionsBarKit18ActionsBarChipCell")
         ?: NSClassFromString(@"Reprise_ActionsBarKit.ActionsBarChipCell");
     if (cell) %init(SGRSortChipCell, ActionsBarChipCell = cell);
