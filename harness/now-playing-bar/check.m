@@ -1246,14 +1246,30 @@ static void checkDurationTracking(UIWindow *window) {
     [card addSubview:play];
     UIView *duration = [[UIView alloc] initWithFrame:CGRectMake(8, 54, 332, 2)];
     duration.accessibilityIdentifier = @"now-playing-bar-duration";
-    UIView *line = [[UIView alloc] initWithFrame:duration.bounds];
+    UIView *line = [UIView new];
+    line.translatesAutoresizingMaskIntoConstraints = NO;
     [duration addSubview:line];
     [card addSubview:duration];
+    NSArray *edges = @[[line.leadingAnchor constraintEqualToAnchor:duration.leadingAnchor],
+                       [line.trailingAnchor constraintEqualToAnchor:duration.trailingAnchor],
+                       [line.topAnchor constraintEqualToAnchor:duration.topAnchor],
+                       [line.bottomAnchor constraintEqualToAnchor:duration.bottomAnchor]];
+    [NSLayoutConstraint activateConstraints:edges];
     styleNowPlayingBar(container);
+    [duration layoutIfNeeded];
     CGRect visible = [line convertRect:line.bounds toView:card];
     HARNESS_CHECK(card.layer.cornerRadius == 28 && CGRectEqualToRect(visible, CGRectMake(19, 53, 310, 1)));
     HARNESS_CHECK(line.clipsToBounds && line.layer.cornerRadius == 1);
     HARNESS_CHECK(!duration.hidden);
+    [NSLayoutConstraint deactivateConstraints:edges];
+    line.translatesAutoresizingMaskIntoConstraints = YES;
+    sg_inline = container.view;
+    sg_cardGlass.frame = CGRectMake(0, 4, 240, 48);
+    [sg_durationFollower follow:duration glass:sg_cardGlass];
+    HARNESS_CHECK(CGRectEqualToRect([line convertRect:line.bounds toView:card], CGRectMake(16, 49, 208, 1)));
+    sg_inline = nil;
+    styleNowPlayingBar(container);
+    HARNESS_CHECK(CGRectEqualToRect([line convertRect:line.bounds toView:card], visible));
     CGRect glassFrame = sg_cardGlass.frame, titleFrame = title.frame, playFrame = play.frame;
     line.center = CGPointMake(162, 1);
     [sg_durationFollower follow:duration glass:sg_cardGlass];
@@ -1310,18 +1326,33 @@ static void checkDurationTracking(UIWindow *window) {
     [line removeFromSuperview];
     duration.frame = CGRectMake(8, 18, 336, 30);
     HarnessDurationElement *element = [[HarnessDurationElement alloc] initWithFrame:duration.bounds];
-    UISlider *slider = [[UISlider alloc] initWithFrame:CGRectMake(4, 5, 328, 20)];
+    UISlider *slider = [[UISlider alloc] initWithFrame:CGRectMake(-40, 14, 370, 20)];
     [element addSubview:slider];
     [duration addSubview:element];
-    SGRDurationFollower *follower = [SGRDurationFollower new];
-    [follower follow:duration glass:card];
-    element.traversals = 0;
-    [follower place:YES];
-    HARNESS_CHECK(!element.traversals);
+    styleNowPlayingBar(container);
+    SGRDurationFollower *follower = sg_durationFollower;
+    CGAffineTransform initial = element.transform;
+    slider.frame = CGRectMake(4, 5, 328, 20);
+    SGSetEnabled(SGRHideBarProgress, YES);
+    SGRNowPlayingBarSliderLaidOut(slider);
+    HARNESS_CHECK(CGAffineTransformEqualToTransform(element.transform, initial));
+    SGSetEnabled(SGRHideBarProgress, NO);
+    sg_barInactive = YES;
+    SGRNowPlayingBarSliderLaidOut(slider);
+    HARNESS_CHECK(CGAffineTransformEqualToTransform(element.transform, initial));
+    sg_barInactive = NO;
+    SGRNowPlayingBarSliderLaidOut(slider);
     CGRect drawn = [card convertRect:[slider trackRectForBounds:slider.bounds] fromView:slider];
     HARNESS_CHECK(card.bounds.size.height == 48 && fabs(CGRectGetMinX(drawn) - 16) < 0.001 &&
                   fabs(CGRectGetMaxX(drawn) - 336) < 0.001 && fabs(CGRectGetMaxY(drawn) - 46) < 0.001 &&
                   fabs(CGRectGetHeight(drawn) - 1) < 0.001);
+    CGAffineTransform settled = element.transform;
+    SGRNowPlayingBarSliderLaidOut(slider);
+    SGRNowPlayingBarSliderLaidOut(slider);
+    HARNESS_CHECK(!follower.link && CGAffineTransformEqualToTransform(element.transform, settled));
+    element.traversals = 0;
+    [follower place:YES];
+    HARNESS_CHECK(!element.traversals);
     [slider removeFromSuperview];
     UISlider *replacement = [[UISlider alloc] initWithFrame:CGRectMake(18, 0, 280, 20)];
     [element addSubview:replacement];
@@ -1329,6 +1360,16 @@ static void checkDurationTracking(UIWindow *window) {
     drawn = [card convertRect:[replacement trackRectForBounds:replacement.bounds] fromView:replacement];
     HARNESS_CHECK(fabs(CGRectGetMinX(drawn) - 16) < 0.001 && fabs(CGRectGetMaxX(drawn) - 336) < 0.001 &&
                   fabs(CGRectGetMaxY(drawn) - 46) < 0.001);
+    [element removeFromSuperview];
+    styleNowPlayingBar(container);
+    HARNESS_CHECK(!sg_durationFollower.duration);
+    UIView *lateElement = [[UIView alloc] initWithFrame:duration.bounds];
+    [lateElement addSubview:replacement];
+    [duration addSubview:lateElement];
+    SGRNowPlayingBarSliderLaidOut(replacement);
+    drawn = [card convertRect:[replacement trackRectForBounds:replacement.bounds] fromView:replacement];
+    HARNESS_CHECK(fabs(CGRectGetMinX(drawn) - 16) < 0.001 && fabs(CGRectGetMaxX(drawn) - 336) < 0.001 &&
+                  fabs(CGRectGetMaxY(drawn) - 46) < 0.001 && fabs(CGRectGetHeight(drawn) - 1) < 0.001);
     SGSetEnabled(SGRHideBarProgress, YES);
     SGRNowPlayingBarFollowTabBar();
     HARNESS_CHECK(duration.hidden);

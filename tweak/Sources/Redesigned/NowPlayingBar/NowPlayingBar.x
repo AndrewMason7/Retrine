@@ -1112,7 +1112,7 @@ static BOOL geometryAnimating(CALayer *layer) {
 @property(nonatomic, weak) UISlider *slider;
 @property(nonatomic) BOOL hasSlider;
 @property(nonatomic, strong) CADisplayLink *link;
-@property(nonatomic) CGRect lastPane, lastBounds;
+@property(nonatomic) CGRect lastPane, lastBounds, lastLine;
 @property(nonatomic) CGPoint lastCenter;
 @end
 
@@ -1170,6 +1170,11 @@ static BOOL geometryAnimating(CALayer *layer) {
     BOOL moving = [self geometryAnimating];
     if (![self place:moving] || !moving) [self stop];
 }
+- (BOOL)matchesPane:(CGRect)frame track:(UIView *)track line:(CGRect)line {
+    return !CGRectIsNull(self.lastPane) && self.track == track && CGRectEqualToRect(frame, self.lastPane) &&
+        CGRectEqualToRect(track.bounds, self.lastBounds) && CGPointEqualToPoint(track.center, self.lastCenter) &&
+        CGRectEqualToRect(line, self.lastLine);
+}
 - (void)follow:(UIView *)duration glass:(UIView *)glass {
     UIView *track = duration.subviews.firstObject;
     if (duration.window && !barIsActiveForView(duration)) {
@@ -1189,15 +1194,15 @@ static BOOL geometryAnimating(CALayer *layer) {
     }
     CGRect frame = [duration convertRect:glass.bounds fromView:glass];
     BOOL first = self.duration != duration || self.glass != glass || self.track != track || CGRectIsNull(self.lastPane);
-    BOOL changed = !CGRectEqualToRect(frame, self.lastPane) || !CGRectEqualToRect(track.bounds, self.lastBounds) ||
-        !CGPointEqualToPoint(track.center, self.lastCenter);
-    self.duration = duration; self.glass = glass; self.track = track;
     static char sliderKey;
     self.slider = (UISlider *)SGFindRemembered(track, &sliderKey, ^BOOL(UIView *view) {
         return [view isKindOfClass:UISlider.class];
     });
     self.hasSlider = self.slider != nil;
-    self.lastPane = frame; self.lastBounds = track.bounds; self.lastCenter = track.center;
+    CGRect line = drawnLine(track, self.slider, track.bounds);
+    BOOL changed = ![self matchesPane:frame track:track line:line];
+    self.duration = duration; self.glass = glass; self.track = track;
+    self.lastPane = frame; self.lastBounds = track.bounds; self.lastCenter = track.center; self.lastLine = line;
     BOOL animating = UIView.areAnimationsEnabled && UIView.inheritedAnimationDuration > 0;
     if (first || SGRReduceMotion() || (changed && !animating && ![self geometryAnimating])) [self stop];
     else if (changed && !self.link) {
@@ -1206,11 +1211,42 @@ static BOOL geometryAnimating(CALayer *layer) {
         self.link.preferredFrameRateRange = CAFrameRateRangeMake(MIN(80, fps), fps, fps);
         [self.link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
     }
-    if (![self place:self.link != nil]) [self stop];
+    if (![self place:self.link != nil]) {
+        self.lastPane = CGRectNull;
+        [self stop];
+    }
 }
 @end
 
 static SGRDurationFollower *sg_durationFollower;
+
+static void followDuration(UIView *duration, UIView *glass) {
+    if (!sg_durationFollower) sg_durationFollower = [SGRDurationFollower new];
+    [sg_durationFollower follow:duration glass:glass];
+}
+
+void SGRNowPlayingBarSliderLaidOut(UISlider *slider) {
+    UIWindow *window = slider.window;
+    if (!window || SGHidden(SGRHideBarProgress) || !barIsActiveForView(slider)) return;
+    SGRDurationFollower *follower = sg_durationFollower;
+    if (slider == follower.slider) {
+        UIView *duration = follower.duration, *glass = follower.glass;
+        if (duration.window != window || glass.window != window || duration.hidden || glass.hidden ||
+            ![slider isDescendantOfView:duration]) return;
+        UIView *track = duration.subviews.firstObject;
+        CGRect frame = [duration convertRect:glass.bounds fromView:glass];
+        if ([follower matchesPane:frame track:track line:drawnLine(track, slider, track.bounds)]) return;
+        [follower follow:duration glass:glass];
+        return;
+    }
+    UIView *glass = sg_cardGlass, *container = sg_container.viewIfLoaded;
+    if (glass.window != window || !container || ![slider isDescendantOfView:container]) return;
+    for (UIView *slot = slider.superview; slot && slot != container; slot = slot.superview) {
+        if (![slot.accessibilityIdentifier isEqualToString:@"now-playing-bar-duration"]) continue;
+        if (!slot.hidden && !SGBarInSheet(slot) && !SGRRadioMiniPlayer(sg_radioMini)) followDuration(slot, glass);
+        return;
+    }
+}
 
 // Shuffle and repeat as the player reports them: lit in the accent while on, repeat's glyph with its 1 while it
 // repeats the track, and VoiceOver told which. Dimmed with nothing to play.
@@ -2535,7 +2571,11 @@ static void styleNowPlayingBar(UIViewController *container) {
     UIView *mini = SGRRadioMiniPlayer(sg_radioMini);
     if (!mini && sg_radioMini) placeRadioMini(nil, nil, nil, CGRectZero, 0);
     BOOL hideProgress = mini || SGHidden(SGRHideBarProgress);
-    if (!hideProgress && !duration.subviews.count) duration = nil;
+    if (!hideProgress) {
+        // The bar's first layout can precede the duration slot's own sizing of its track and slider.
+        [duration layoutIfNeeded];
+        if (!duration.subviews.count) duration = nil;
+    }
     UIView *line = duration ?: (card ? unnamedProgress(card) : nil);
     if (duration) sg_progress = nil;
     if (SGHideBarLine(&sgr_hiddenBarProgress, hideProgress ? line : nil))
@@ -2604,8 +2644,10 @@ static void styleNowPlayingBar(UIViewController *container) {
     glass.frame = frame;
     placeListeningBanner();
     SGShapeGlass(glass, radius, roundCard);
-    if (duration && !sg_durationFollower) sg_durationFollower = [SGRDurationFollower new];
-    if (duration) [sg_durationFollower follow:duration glass:glass];
+    if (duration) {
+        [duration layoutIfNeeded];
+        followDuration(duration, glass);
+    }
     SGRDarkenLegacyBarGlass(glass);
     sg_glassRadius = radius;
     refreshMiniTint();
