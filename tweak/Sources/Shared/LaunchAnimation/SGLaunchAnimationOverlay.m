@@ -20,6 +20,8 @@ static const CGFloat kSGDropDistances[6] = { 0.0, 88.0, 76.0, 96.0, 82.0, 92.0 }
 
 static const NSTimeInterval kSGReduceMotionPreviewDuration = 0.46;
 static const NSTimeInterval kSGSafetyCleanupMargin = 0.35;
+// SpringBoard dissolves the green LaunchScreen over the first ~0.3 s of app frames.
+static const NSTimeInterval kSGLaunchScreenDissolve = 0.3;
 
 #pragma mark - Preferences & Metadata
 
@@ -202,6 +204,7 @@ static UIView *centeredContainer(UIView *host, CGSize size) {
 static __weak SGLaunchAnimationOverlayView *sg_activeOverlay;
 
 @implementation SGLaunchAnimationOverlayView {
+    CFRunLoopObserverRef _launchObserver;
     BOOL _reduceMotion;
     BOOL _reduceTransparency;
     UIImage *_artwork;
@@ -235,6 +238,7 @@ static __weak SGLaunchAnimationOverlayView *sg_activeOverlay;
 }
 
 - (void)dealloc {
+    [self stopWatchingLaunch];
     [_safetyTimer invalidate];
 }
 
@@ -675,12 +679,17 @@ static __weak SGLaunchAnimationOverlayView *sg_activeOverlay;
         }
     }
 
-    // Hard safety timer guarantees the overlay can never remain stuck on screen.
+    [self armCleanupAfter:duration];
+    return duration;
+}
+
+- (void)armCleanupAfter:(NSTimeInterval)duration {
+    [self.safetyTimer invalidate];
+    __weak typeof(self) weakSelf = self;
     self.safetyTimer = [NSTimer timerWithTimeInterval:(duration + kSGSafetyCleanupMargin) repeats:NO block:^(NSTimer *timer) {
         [weakSelf finishAndCleanup];
     }];
     [NSRunLoop.mainRunLoop addTimer:self.safetyTimer forMode:NSRunLoopCommonModes];
-    return duration;
 }
 
 - (NSTimeInterval)runGlassAnimation {
@@ -859,9 +868,42 @@ static __weak SGLaunchAnimationOverlayView *sg_activeOverlay;
     return 0.82;
 }
 
+- (void)hideLaunchLogo {
+    Class launch = NSClassFromString(@"ContainerUI_RootUIInternalImpl.LaunchViewController");
+    for (UIViewController *child in self.window.rootViewController.childViewControllers) {
+        if (![child isKindOfClass:launch]) continue;
+        for (UIView *view in child.viewIfLoaded.subviews) {
+            if ([view isKindOfClass:UIImageView.class] && !view.hidden) view.hidden = YES;
+        }
+    }
+}
+
+- (void)watchLaunch {
+    // Spotify can attach the root, child or bitmap on separate turns. Check before
+    // Core Animation commits each turn, including while the overlay fades out.
+    __weak typeof(self) weakSelf = self;
+    _launchObserver = CFRunLoopObserverCreateWithHandler(NULL, kCFRunLoopBeforeWaiting | kCFRunLoopExit,
+        true, 0, ^(CFRunLoopObserverRef observer, CFRunLoopActivity activity) {
+            [weakSelf hideLaunchLogo];
+        });
+    CFRunLoopAddObserver(CFRunLoopGetMain(), _launchObserver, kCFRunLoopCommonModes);
+    [self hideLaunchLogo];
+}
+
+- (void)stopWatchingLaunch {
+    if (!_launchObserver) return;
+    CFRunLoopObserverInvalidate(_launchObserver);
+    CFRelease(_launchObserver);
+    _launchObserver = NULL;
+}
+
 - (void)finishAndCleanup {
     if (self.finished) return;
     self.finished = YES;
+    if (_launchObserver) {
+        [self stopWatchingLaunch];
+        [self hideLaunchLogo];
+    }
     [self.safetyTimer invalidate];
     self.safetyTimer = nil;
     [self.layer removeAllAnimations];
@@ -882,6 +924,22 @@ static __weak SGLaunchAnimationOverlayView *sg_activeOverlay;
 void SGLaunchAnimationDismissActive(void) {
     SGLaunchAnimationOverlayView *current = sg_activeOverlay;
     if (current) [current finishAndCleanup];
+}
+
+static void startColdLaunch(SGLaunchAnimationOverlayView *overlay) {
+    [overlay watchLaunch];
+
+    UIView *handoff = [[UIView alloc] initWithFrame:overlay.bounds];
+    handoff.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    handoff.backgroundColor = srgbColor(0x121212, 1.0);
+    [overlay addSubview:handoff];
+    [overlay armCleanupAfter:kSGLaunchScreenDissolve];
+    [UIView animateWithDuration:kSGLaunchScreenDissolve animations:^{
+        handoff.backgroundColor = UIColor.blackColor;
+    } completion:^(BOOL finished) {
+        [handoff removeFromSuperview];
+        if (!overlay.finished) [overlay startAnimation];
+    }];
 }
 
 UIView *SGLaunchAnimationPresentOnWindow(UIWindow *window,
@@ -909,7 +967,8 @@ UIView *SGLaunchAnimationPresentOnWindow(UIWindow *window,
     sg_activeOverlay = overlay;
     [window addSubview:overlay];
     [window bringSubviewToFront:overlay];
-    [overlay startAnimation];
+    if (isPreview) [overlay startAnimation];
+    else startColdLaunch(overlay);
     return overlay;
 }
 
@@ -927,6 +986,8 @@ static void stopColdLaunchObservers(void) {
 BOOL SGLaunchAnimationTriggerColdLaunchIfNeeded(UIWindow *window) {
     if (sg_coldLaunchConsumed) return NO;
     if (!window) return NO;
+    Class mainWindow = NSClassFromString(@"ContainerUI_RootUIInternalImpl.MainWindow");
+    if (mainWindow && ![window isKindOfClass:mainWindow]) return NO;
     sg_coldLaunchConsumed = YES;
     stopColdLaunchObservers();
     SGLaunchAnimationStyle style = SGLaunchAnimationCurrentStyle();

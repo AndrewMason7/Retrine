@@ -357,14 +357,29 @@ static void checkAllStylesPresentation(UIWindow *window, NSArray<NSNumber *> *st
     });
 }
 
+__attribute__((objc_runtime_name("ContainerUI_RootUIInternalImpl.LaunchViewController")))
+@interface LaunchFixture : UIViewController
+@property (nonatomic, strong) UIImageView *logo;
+@end
+
+@implementation LaunchFixture
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.logo = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"circle.fill"]];
+    [self.view addSubview:self.logo];
+}
+@end
+
 static void checkReduceMotionAndReplacement(UIWindow *window, dispatch_block_t done) {
+    LaunchFixture *launch = (id)window.rootViewController.childViewControllers.firstObject;
+    launch.logo.hidden = NO;
     // 1. Reduce Motion skips cold-launch overlay completely.
     harnessMotion = reduceMotion;
     __block BOOL skippedCallback = NO;
     UIView *skipped = SGLaunchAnimationPresentOnWindow(window, SGLaunchAnimationStyleVinyl, NO, nil, ^{
         skippedCallback = YES;
     });
-    HARNESS_CHECK(skipped == nil && skippedCallback);
+    HARNESS_CHECK(skipped == nil && skippedCallback && !launch.logo.hidden);
 
     // 2. Reduce Motion allows calm Preview overlay and cleans up.
     __block BOOL previewDone = NO;
@@ -372,6 +387,7 @@ static void checkReduceMotionAndReplacement(UIWindow *window, dispatch_block_t d
         previewDone = YES;
     });
     HARNESS_CHECK(calm != nil && calm.superview == window && !calm.userInteractionEnabled);
+    HARNESS_CHECK(!launch.logo.hidden);
 
     HarnessWhen(@"reduce motion preview cleaned up", ^BOOL {
         return previewDone && calm.superview == nil;
@@ -383,7 +399,11 @@ static void checkReduceMotionAndReplacement(UIWindow *window, dispatch_block_t d
         UIView *noneLaunch = SGLaunchAnimationPresentOnWindow(window, SGLaunchAnimationStyleNone, NO, nil, ^{
             noneSkipped = YES;
         });
-        HARNESS_CHECK(noneLaunch == nil && noneSkipped);
+        HARNESS_CHECK(noneLaunch == nil && noneSkipped && !launch.logo.hidden);
+        SGSetEnabled(SGKeyStock, YES);
+        HARNESS_CHECK(!SGLaunchAnimationPresentOnWindow(window, SGLaunchAnimationStyleGlass, NO, nil, nil));
+        HARNESS_CHECK(!launch.logo.hidden);
+        resetPrefs();
 
         // 4. Rapid second Preview replaces the first cleanly without stacking.
         __block BOOL firstFinished = NO;
@@ -404,13 +424,20 @@ static void checkReduceMotionAndReplacement(UIWindow *window, dispatch_block_t d
     });
 }
 
-static void runChecks(UIWindow *window) {
+static void runChecks(UIWindow *window, LaunchFixture *late) {
     // Cold-launch observer was armed with Glass before UIApplicationMain.
     // Wait until cold-launch overlay finishes and cleans up, then verify no replay on reactivation.
+    LaunchFixture *launch = (id)window.rootViewController.childViewControllers.firstObject;
+    HARNESS_CHECK(launch.logo.hidden);
     HarnessWhen(@"cold-launch overlay finished", ^BOOL {
         return window.subviews.count == 1;
     }, ^{
         NSUInteger baseCount = window.subviews.count;
+        HARNESS_CHECK(late.logo.hidden && !late.view.hidden && late.view.window == window);
+        [late willMoveToParentViewController:nil];
+        [late.view removeFromSuperview];
+        [late removeFromParentViewController];
+        HARNESS_CHECK(launch.logo.hidden && !launch.view.hidden && launch.view.window == window);
         HARNESS_CHECK(!SGLaunchAnimationTriggerColdLaunchIfNeeded(window));
         [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
         [NSNotificationCenter.defaultCenter postNotificationName:UISceneDidActivateNotification object:window.windowScene];
@@ -444,14 +471,31 @@ static void runChecks(UIWindow *window) {
     self.window.traitOverrides.displayScale = 1;
     UIViewController *root = [UIViewController new];
     root.view.backgroundColor = UIColor.blackColor;
+    LaunchFixture *launch = [LaunchFixture new];
+    [root addChildViewController:launch];
+    [root.view addSubview:launch.view];
+    [launch didMoveToParentViewController:root];
     self.window.rootViewController = root;
     [self.window makeKeyAndVisible];
 
-    HarnessWhen(@"active scene", ^BOOL {
-        return UIApplication.sharedApplication.applicationState == UIApplicationStateActive &&
-               scene.activationState == UISceneActivationStateForegroundActive;
+    HarnessWhen(@"cold-launch overlay attached", ^BOOL {
+        return launch.logo.hidden && self.window.subviews.count > 1;
     }, ^{
-        runChecks(self.window);
+        LaunchFixture *late = [LaunchFixture new];
+        [root addChildViewController:late];
+        [root.view addSubview:late.view];
+        [late didMoveToParentViewController:root];
+        HarnessWhen(@"late splash suppressed during playback", ^BOOL {
+            return late.logo.hidden;
+        }, ^{
+            HARNESS_CHECK(self.window.subviews.count > 1 && !late.view.hidden && late.view.window == self.window);
+            HarnessWhen(@"active scene", ^BOOL {
+                return UIApplication.sharedApplication.applicationState == UIApplicationStateActive &&
+                       scene.activationState == UISceneActivationStateForegroundActive;
+            }, ^{
+                runChecks(self.window, late);
+            });
+        });
     });
 }
 @end
