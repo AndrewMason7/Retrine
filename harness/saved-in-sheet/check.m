@@ -6,13 +6,13 @@
 // while Redesigned/Pages/SavedInSheet.m restyles the sheet.
 //
 // Checked across modern (iOS 26+) and legacy (< iOS 26) on default Saved mark (SGRSavedMarkSpotify), plus explicit
-// PlainCheck, Dot and Heart Saved marks: iOS 26+ Liquid Glass sheet backing, dark/light system style & custom themes,
+// PlainCheck, Dot, Heart and Star Saved marks: iOS 26+ Liquid Glass sheet backing, dark/light system style & custom themes,
 // Reduce Transparency & Optimized Mode fallbacks, wash clearing without disturbing modal dimming, Apple Music top bar
 // (44x44 circular glass Close & Done buttons, neutral vs accent Done state, live centered title without duplication,
 // RTL mirroring), hidden bottom ATPDoneButtonView wired to top-right Done, cleaned table bottom insets, translucent
 // glass search bar, + New playlist glass tile & accent ink, accent Manage button, 8pt continuous rounded artwork,
-// title-inset hairlines, section divider, Apple Music selection indicators, in-place toggles, cell reuse, contrast
-// updates, and non-interference outside the Saved in sheet.
+// title-inset hairlines, section divider, Apple Music selection indicators, First Save checkbox, in-place toggles,
+// cell reuse, contrast updates, and non-interference outside the Saved in sheet.
 #import <objc/runtime.h>
 #import <UIKit/UIKit.h>
 #import "Core/SGGlass.h"
@@ -193,6 +193,12 @@ void SGRSurfaceIn(UIView *card, CGFloat radius) {
 @implementation SGHarnessPalette @end
 
 #pragma mark - stand-ins of Spotify's classes
+
+@interface _TtC33AlignedCuration_FirstSavePageImpl18FirstSaveSheetView : UIView @end
+@implementation _TtC33AlignedCuration_FirstSavePageImpl18FirstSaveSheetView @end
+
+@interface _TtCE18Encore_CheckboxKitO16EncoreFoundation6Encore14CheckboxButton : UIControl @end
+@implementation _TtCE18Encore_CheckboxKitO16EncoreFoundation6Encore14CheckboxButton @end
 
 static char savedIconToken, plusIconToken, tuneIconToken, chevronIconToken;
 static void *mockCheckAltFill = &savedIconToken;
@@ -682,6 +688,11 @@ static void expectedIndicator(BOOL saved, CGFloat plainSize, NSString **symbolOu
         *sizeOut = 18;
         *weightOut = UIImageSymbolWeightMedium;
         *tintOut = saved ? expectedAccent() : expectedSecondary();
+    } else if ([sg_mark isEqualToString:@"star"]) {
+        *symbolOut = saved ? @"star.fill" : @"star";
+        *sizeOut = plainSize * 0.92;
+        *weightOut = UIImageSymbolWeightSemibold;
+        *tintOut = saved ? expectedAccent() : expectedSecondary();
     } else {
         *symbolOut = saved ? @"checkmark.circle.fill" : @"circle";
         *sizeOut = 22;
@@ -709,6 +720,8 @@ static void checkGlyph(UIView *host, BOOL saved, BOOL enabled, CGFloat plainSize
     if ([symbol isEqualToString:@"heart"])
         CHECK(![glyph.image.description containsString:@"heart.fill"],
               @"%@: unsaved heart matched filled heart %@", what, glyph.image.description);
+    if ([symbol isEqualToString:@"star"])
+        CHECK(![glyph.image.description containsString:@"star.fill"], @"%@: unselected star is filled", what);
     if ([symbol isEqualToString:@"plus"])
         CHECK(![glyph.image.description containsString:@"circle"],
               @"%@: unsaved plus is circled %@", what, glyph.image.description);
@@ -1071,6 +1084,46 @@ static void checkInPlaceToggles(SGHarnessSheet sheet, NSString *pass) {
     CHECK(curCell.curationIcon.layer.contents == nil, @"%@: CurationButton saved exposed native contents", pass);
     checkGlyph(curCell.curationIcon, YES, YES, 24, [pass stringByAppendingString:@" in-place curation->saved"]);
     CHECK(curCell.row == curRowBefore, @"%@: CurationButton row subtree changed on toggle", pass);
+}
+
+static void checkFirstSave(UIWindow *window) {
+    UIView *sheet = [[_TtC33AlignedCuration_FirstSavePageImpl18FirstSaveSheetView alloc] initWithFrame:window.bounds];
+    UIView *row = [[UIView alloc] initWithFrame:sheet.bounds];
+    [sheet addSubview:row];
+    UIControl *box = [[_TtCE18Encore_CheckboxKitO16EncoreFoundation6Encore14CheckboxButton alloc] initWithFrame:CGRectMake(0, 0, 44, 44)];
+    box.accessibilityIdentifier = @"Encore.CheckBoxButton.Selected";
+    box.accessibilityLabel = @"선택 해제";
+    [row addSubview:box];
+    SPTEncoreIconView *off = [[SPTEncoreIconView alloc] initWithFrame:CGRectMake(10, 10, 24, 24)];
+    SPTEncoreIconView *on = [[SPTEncoreIconView alloc] initWithFrame:off.frame];
+    off.hidden = YES;
+    [box addSubview:off];
+    [box addSubview:on];
+    id offContents = [off renderIcon:mockCheckAltFill];
+    id onContents = [on renderIcon:&tuneIconToken];
+    [window addSubview:sheet];
+    CHECK(!box.selected && !on.hidden && off.hidden && !on.layer.contents, @"First Save exposed its native selected icon");
+    checkGlyph(on, YES, YES, 24, @"First Save selected, non-check token");
+    box.enabled = NO;
+    checkGlyph(on, YES, NO, 24, @"First Save disabled");
+    box.accessibilityIdentifier = @"Encore.CheckBoxButton.Unselected";
+    on.hidden = YES;
+    off.hidden = NO;
+    [off layoutIfNeeded];
+    CHECK(!off.layer.contents && on.hidden, @"First Save exposed its native alternate icon");
+    checkGlyph(off, NO, NO, 24, @"First Save unselected despite check token");
+    box.enabled = YES;
+    checkGlyph(off, NO, YES, 24, @"First Save reenabled");
+    box.accessibilityIdentifier = @"Encore.CheckBoxButton.Selected";
+    checkGlyph(off, YES, YES, 24, @"First Save same-view toggle");
+    CHECK(!box.selected && [box.accessibilityLabel isEqual:@"선택 해제"] && box.userInteractionEnabled,
+          @"First Save checkbox action or accessibility changed");
+    [window addSubview:row];
+    [row layoutIfNeeded];
+    CHECK(off.layer.contents == offContents && on.layer.contents == onContents &&
+          !glyphsIn(off).firstObject.image && !glyphsIn(on).firstObject.image, @"checkbox reused outside First Save retained a sheet mark");
+    [row removeFromSuperview];
+    [sheet removeFromSuperview];
 }
 
 static void checkOutsideSheetUnchanged(UIWindow *window) {
@@ -1553,8 +1606,10 @@ static void run(UIWindow *window) {
     SGRSavedMark wantMark = [sg_mark isEqualToString:@"plain"] ? SGRSavedMarkPlainCheck
                           : [sg_mark isEqualToString:@"dot"] ? SGRSavedMarkDot
                           : [sg_mark isEqualToString:@"heart"] ? SGRSavedMarkHeart
+                          : [sg_mark isEqualToString:@"star"] ? SGRSavedMarkStar
                           : SGRSavedMarkSpotify;
     CHECK(SGRSavedMarkChosen() == wantMark, @"launch Saved mark %ld, want %ld (%@)", (long)SGRSavedMarkChosen(), (long)wantMark, sg_mark);
+    checkFirstSave(window);
     checkOutsideSheetUnchanged(window);
     checkSheet(window, NO);
     checkSheet(window, YES);
@@ -1593,8 +1648,8 @@ int main(int argc, char *argv[]) {
         sg_mode = harnessArg(@"harness.mode");
         sg_mark = harnessArg(@"harness.mark") ?: @"default";
         if (![@[@"modern", @"legacy"] containsObject:sg_mode ?: @""] ||
-            ![@[@"default", @"plain", @"dot", @"heart"] containsObject:sg_mark]) {
-            fprintf(stderr, "usage: -harness.mode modern|legacy -harness.mark default|plain|dot|heart\n");
+            ![@[@"default", @"plain", @"dot", @"heart", @"star"] containsObject:sg_mark]) {
+            fprintf(stderr, "usage: -harness.mode modern|legacy -harness.mark default|plain|dot|heart|star\n");
             return 2;
         }
         installPowerModeDoubles();
