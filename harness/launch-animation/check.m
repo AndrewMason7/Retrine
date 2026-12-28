@@ -153,7 +153,83 @@ static void checkPreferencesAndShuffle(void) {
     HARNESS_CHECK(SGLaunchAnimationResolveStyle(SGLaunchAnimationStyleNone, nil) == SGLaunchAnimationStyleNone);
 }
 
-static void checkArtworkCache(dispatch_block_t done) {
+static void checkArtworkNotifications(void) {
+    NSURL *url = SGLaunchArtworkCacheURL();
+    for (NSNumber *entry in SGLaunchAnimationAllStyles()) {
+        SGLaunchAnimationStyle style = entry.integerValue;
+        SGLaunchArtworkClearCache();
+        SGSetLaunchAnimationStyle(style);
+        stubArtwork = makeSolidImage(CGSizeMake(120, 80), UIColor.systemPurpleColor);
+        stubTrackURI = @"spotify:track:gamma";
+        [NSNotificationCenter.defaultCenter postNotificationName:SGCurrentArtworkDidChange object:nil];
+        BOOL enabled = style == SGLaunchAnimationStyleLastPlayed || style == SGLaunchAnimationStyleVinyl ||
+                       style == SGLaunchAnimationStyleShuffle;
+        HARNESS_CHECK(SGLaunchArtworkLoadCachedImage().size.width == (enabled ? 120 : 0));
+        stubArtwork = makeSolidImage(CGSizeMake(90, 80), UIColor.systemPinkColor);
+        stubIdentity = @"track:gamma#3";
+        [NSNotificationCenter.defaultCenter postNotificationName:SGPlayingArtworkDidChange object:nil];
+        HARNESS_CHECK(SGLaunchArtworkLoadCachedImage().size.width == (enabled ? 90 : 0));
+        HARNESS_CHECK([NSFileManager.defaultManager fileExistsAtPath:url.path] == enabled);
+        stubArtwork = nil;
+        stubTrackURI = nil;
+        stubIdentity = nil;
+    }
+    SGSetLaunchAnimationStyle(SGLaunchAnimationStyleNone);
+    SGLaunchArtworkClearCache();
+    stubArtwork = makeSolidImage(CGSizeMake(64, 64), UIColor.systemOrangeColor);
+    SGSetLaunchAnimationStyle(SGLaunchAnimationStyleVinyl);
+    HARNESS_CHECK(SGLaunchArtworkLoadCachedImage().size.width == 64);
+    stubArtwork = nil;
+    SGSetLaunchAnimationStyle(SGLaunchAnimationStyleNone);
+    SGLaunchArtworkClearCache();
+    HARNESS_CHECK(!SGLaunchArtworkMemoryImage());
+    HARNESS_CHECK(![NSFileManager.defaultManager fileExistsAtPath:url.path]);
+}
+
+@interface HeldArtwork : UIImage
+@property (nonatomic, copy) dispatch_block_t whileDrawing;
+@end
+
+@implementation HeldArtwork
+- (void)drawInRect:(CGRect)rect {
+    dispatch_semaphore_t resume = dispatch_semaphore_create(0);
+    dispatch_async(dispatch_get_main_queue(), ^{
+        self.whileDrawing();
+        dispatch_semaphore_signal(resume);
+    });
+    if (dispatch_semaphore_wait(resume, dispatch_time(DISPATCH_TIME_NOW, HarnessWaitSeconds * NSEC_PER_SEC))) {
+        HARNESS_FAIL(@"Launch presentation blocked on artwork persistence");
+    }
+    [super drawInRect:rect];
+}
+@end
+
+static BOOL showsImage(UIView *view, UIImage *image) {
+    if ([view isKindOfClass:UIImageView.class] && ((UIImageView *)view).image == image) return YES;
+    for (UIView *child in view.subviews) if (showsImage(child, image)) return YES;
+    return NO;
+}
+
+static void checkBusyPresentation(UIWindow *window, UIImage *expected, dispatch_block_t done) {
+    UIImage *source = makeSolidImage(CGSizeMake(20, 20), UIColor.systemGreenColor);
+    HeldArtwork *held = [[HeldArtwork alloc] initWithCGImage:source.CGImage];
+    __block BOOL presented = NO;
+    held.whileDrawing = ^{
+        for (NSNumber *entry in @[@(SGLaunchAnimationStyleLastPlayed), @(SGLaunchAnimationStyleVinyl)]) {
+            UIView *overlay = SGLaunchAnimationPresentOnWindow(window, entry.integerValue, NO, nil, nil);
+            HARNESS_CHECK(overlay.superview == window);
+            if (expected) HARNESS_CHECK(showsImage(overlay, expected));
+            SGLaunchAnimationDismissActive();
+        }
+        presented = YES;
+    };
+    SGLaunchArtworkPersistImage(held, nil, ^{
+        HARNESS_CHECK(presented);
+        done();
+    });
+}
+
+static void checkArtworkCache(UIWindow *window, dispatch_block_t done) {
     SGLaunchArtworkClearCache();
     HARNESS_CHECK(SGLaunchArtworkLoadCachedImage() == nil);
     NSURL *url = SGLaunchArtworkCacheURL();
@@ -182,22 +258,16 @@ static void checkArtworkCache(dispatch_block_t done) {
                 UIImage *updated = SGLaunchArtworkLoadCachedImage();
                 HARNESS_CHECK(updated != nil && (NSInteger)updated.size.width == 256 && (NSInteger)updated.size.height == 256);
 
-                // Notification observer captures playing artwork automatically.
-                stubArtwork = makeSolidImage(CGSizeMake(300, 300), UIColor.systemPurpleColor);
-                stubTrackURI = @"spotify:track:gamma";
-                stubIdentity = @"track:gamma#3";
-                [NSNotificationCenter.defaultCenter postNotificationName:SGCurrentArtworkDidChange object:nil];
-
-                HarnessWhen(@"observer persisted notification artwork", ^BOOL {
-                    NSData *data = [NSData dataWithContentsOfURL:url];
-                    return data.length > 0;
-                }, ^{
-                    UIImage *reloaded = SGLaunchArtworkLoadCachedImage();
-                    HARNESS_CHECK(reloaded != nil && (NSInteger)reloaded.size.width == 256);
-                    stubArtwork = nil;
-                    stubTrackURI = nil;
-                    stubIdentity = nil;
-                    done();
+                checkArtworkNotifications();
+                checkBusyPresentation(window, nil, ^{
+                    SGLaunchArtworkClearCache();
+                    HARNESS_CHECK([UIImageJPEGRepresentation(large, 0.9) writeToURL:url atomically:YES]);
+                    SGSetLaunchAnimationStyle(SGLaunchAnimationStyleLastPlayed);
+                    HarnessWhen(@"preloaded artwork", ^BOOL {
+                        return SGLaunchArtworkMemoryImage() != nil;
+                    }, ^{
+                        checkBusyPresentation(window, SGLaunchArtworkMemoryImage(), done);
+                    });
                 });
             });
         });
@@ -347,7 +417,7 @@ static void runChecks(UIWindow *window) {
         HARNESS_CHECK(window.subviews.count == baseCount);
 
         checkPreferencesAndShuffle();
-        checkArtworkCache(^{
+        checkArtworkCache(window, ^{
             checkReduceMotionAndReplacement(window, ^{
                 checkAllStylesPresentation(window, SGLaunchAnimationAllStyles(), 0, ^{
                     checkSettingsUI(window, ^{

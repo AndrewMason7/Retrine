@@ -35,7 +35,9 @@ SGLaunchAnimationStyle SGLaunchAnimationCurrentStyle(void) {
 }
 
 void SGSetLaunchAnimationStyle(SGLaunchAnimationStyle style) {
-    SGSetInt(SGKeyLaunchAnimationStyle, SGLaunchAnimationSanitizeStyle(style));
+    style = SGLaunchAnimationSanitizeStyle(style);
+    SGSetInt(SGKeyLaunchAnimationStyle, style);
+    SGLaunchArtworkPrepareForStyle(style);
 }
 
 SGLaunchAnimationStyle SGLaunchAnimationResolveStyle(SGLaunchAnimationStyle style,
@@ -375,7 +377,7 @@ static __weak SGLaunchAnimationOverlayView *sg_activeOverlay;
 #pragma mark - Style 3: Last Played
 
 - (void)buildLastPlayedStyle {
-    UIImage *cover = _artwork ?: SGLaunchArtworkLoadCachedImage() ?: fallbackArtworkImage(_accent);
+    UIImage *cover = _artwork ?: SGLaunchArtworkMemoryImage() ?: fallbackArtworkImage(_accent);
 
     UIView *ambient = [[UIView alloc] initWithFrame:self.bounds];
     ambient.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
@@ -471,7 +473,7 @@ static __weak SGLaunchAnimationOverlayView *sg_activeOverlay;
 
     // Center label with cached artwork or Retrine accent emblem.
     const CGFloat labelSize = 80.0;
-    UIImage *cover = _artwork ?: SGLaunchArtworkLoadCachedImage();
+    UIImage *cover = _artwork ?: SGLaunchArtworkMemoryImage();
     UIView *label = [[UIView alloc] initWithFrame:CGRectMake((diameter - labelSize) * 0.5, (diameter - labelSize) * 0.5, labelSize, labelSize)];
     label.layer.cornerRadius = labelSize * 0.5;
     label.clipsToBounds = YES;
