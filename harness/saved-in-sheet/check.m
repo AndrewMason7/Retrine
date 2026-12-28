@@ -18,6 +18,7 @@
 #import "Core/SGGlass.h"
 #import "Core/SGUIMode.h"
 #import "Core/SGPowerMode.h"
+#import "Core/SGViewTree.h"
 #import "Redesigned/Kit/SGRAccent.h"
 #import "Redesigned/Kit/SGRGlass.h"
 #import "Redesigned/Kit/SGRMotionPolicy.h"
@@ -2253,6 +2254,24 @@ static void checkFirstRowUnclippedBelowTopBar(UIView *container, UITableView *li
           @"%@: first row occluded at %@ by %@", what, NSStringFromCGPoint(rowCenter), hitRow);
 }
 
+static UIControl *readableHeaderAction(UIView *header, NSString *title) {
+    UILabel *label = (id)SGFirstView(header, ^BOOL(UIView *view) {
+        if (![view isKindOfClass:UILabel.class] || ![((UILabel *)view).text isEqualToString:title]) return NO;
+        for (UIView *v = view; v && v != header; v = v.superview) {
+            if (v.hidden || v.alpha == 0 || v.layer.mask) return NO;
+        }
+        return YES;
+    });
+    CGFloat required = [label sizeThatFits:CGSizeMake(CGFLOAT_MAX, CGFLOAT_MAX)].width;
+    CHECK(label && required > 0 && CGRectGetWidth(label.bounds) + 0.5 >= required,
+          @"%@ clipped: %.1fpt visible, %.1fpt needed", title, CGRectGetWidth(label.bounds), required);
+    UIView *action = label.superview;
+    while (action && ![action isKindOfClass:UIControl.class]) action = action.superview;
+    CHECK(action && CGRectContainsRect(action.bounds, [label convertRect:label.bounds toView:action]),
+          @"%@ escapes its hit target", title);
+    return (UIControl *)action;
+}
+
 static void checkEmbeddedNavigation(UIWindow *window, CGFloat width) {
     CGRect savedFrame = window.frame;
     window.frame = CGRectMake(0, 0, width, 844);
@@ -2356,9 +2375,52 @@ static void checkEmbeddedNavigation(UIWindow *window, CGFloat width) {
     [nav.view layoutIfNeeded];
     [container layoutIfNeeded];
     HARNESS_AWAIT(nav.topViewController == root && main.window != nil);
+    // Spotify completes its fade after the final ATPContainerView layout.
+    for (UIControl *native in @[container.cancelButton, container.doneTopButton, source]) {
+        native.hidden = NO;
+        native.userInteractionEnabled = YES;
+        native.alpha = 1;
+        CHECK(native.alpha == 0 && !native.userInteractionEnabled && ![native hitTest:CGPointZero withEvent:nil],
+              @"%@: %@ reappeared after Back", tag, native);
+    }
     for (UIView *view in owned) {
         CHECK(!view.hidden && view.window, @"%@: %@ not restored after pop", tag, view);
         if ([view isKindOfClass:UIControl.class]) tapInSheet(sheet, (UIControl *)view, tag);
+    }
+    if (width == kWidth) {
+        UIControl *headerNew = (id)findById(main.header, @"SavedInHeaderAddToPlaylist.NewPlaylistButton");
+        headerNew.hidden = NO;
+        sheet.action.text = @"새 플레이리스트";
+        sheet.manageLabel.text = @"관리";
+        sheet.action.frame = CGRectMake(0, 0, 83, 32);
+        sheet.manageLabel.frame = CGRectMake(28, 0, 18, 32);
+        headerNew.translatesAutoresizingMaskIntoConstraints = manage.translatesAutoresizingMaskIntoConstraints = NO;
+        [NSLayoutConstraint activateConstraints:@[
+            [headerNew.leftAnchor constraintEqualToAnchor:main.header.leftAnchor constant:227],
+            [headerNew.topAnchor constraintEqualToAnchor:main.header.topAnchor],
+            [headerNew.widthAnchor constraintEqualToConstant:83],
+            [headerNew.heightAnchor constraintEqualToConstant:32],
+            [manage.leftAnchor constraintEqualToAnchor:main.header.leftAnchor constant:325],
+            [manage.topAnchor constraintEqualToAnchor:main.header.topAnchor],
+            [manage.widthAnchor constraintEqualToConstant:46],
+            [manage.heightAnchor constraintEqualToConstant:32]
+        ]];
+        __block NSUInteger headerTaps = 0;
+        [headerNew addAction:[UIAction actionWithHandler:^(UIAction *action) { headerTaps++; }]
+           forControlEvents:UIControlEventTouchUpInside];
+        sheet.dropShadowView.frame = CGRectMake(0, 47, width, 797);
+        for (UIView *part in @[sheet.dropShadowClippingView, sheet.sheetView, sheet.washWrapper, container]) {
+            part.frame = part.superview.bounds;
+        }
+        layOut(sheet);
+        [container layoutIfNeeded];
+        UIControl *createAction = readableHeaderAction(main.header, @"새 플레이리스트");
+        UIControl *manageAction = readableHeaderAction(main.header, @"관리");
+        checkNonOverlappingAndTappable(container, createAction, manageAction, list, &headerTaps, tag);
+        tapInSheet(sheet, manageAction, tag);
+        HARNESS_AWAIT(nav.topViewController == defaults && back.window != nil);
+        tapInSheet(sheet, back, tag);
+        HARNESS_AWAIT(nav.topViewController == root && main.window != nil);
     }
     window.frame = savedFrame;
     window.rootViewController.view.frame = window.bounds;

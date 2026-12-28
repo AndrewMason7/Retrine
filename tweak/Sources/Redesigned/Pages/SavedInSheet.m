@@ -32,6 +32,8 @@ static NSString *const kTopDoneIdentifier = @"SGR.SavedIn.DoneButton";
 static NSString *const kTopTitleIdentifier = @"SGR.SavedIn.TopTitle";
 static NSString *const kSearchGlassIdentifier = @"SGR.SavedIn.SearchGlass";
 static NSString *const kTopNewPlaylistProxyIdentifier = @"SGR.SavedIn.NewPlaylistButton";
+static NSString *const kHeaderNewProxyIdentifier = @"SGR.SavedIn.HeaderNewPlaylistButton";
+static NSString *const kManageProxyIdentifier = @"SGR.SavedIn.ManageDefaultsButton";
 
 // Spotify's icon box for a folder and New playlist is 48 pt; SGRRadiusCover (8pt) rounds thumbnails and tiles.
 static const CGFloat kBoxSmallestSide = 40, kThumbLargestSide = 64;
@@ -57,7 +59,7 @@ static char kDoneHostKey, kDoneButtonKey, kLabelStyleKey, kLabelObservedKey;
 static char kSheetSurfaceKey, kTopBarKey, kTopCloseGlassKey, kTopDoneGlassKey, kCircleStateKey;
 static char kHeaderTitleSourceKey, kHeaderTitleSyncedKey, kSearchGlassKey, kToggleObservedKey, kPendingTapKey;
 static char kHeaderNewPlaylistKey, kManageKey, kDoneObservedKey, kListPresentationKey;
-static char kMainVisibilityKey;
+static char kMainVisibilityKey, kTopSourceVisibilityKey;
 static BOOL sg_stylingContainer = NO, sg_layingOutActions = NO;
 @interface SGRSavedInLabelStyle : NSObject
 @property (nonatomic, strong) UIFont *font;
@@ -160,13 +162,22 @@ static void dismissSheetFrom(UIView *view) {
     }
 }
 
+@interface SGRSavedInActionButton : UIButton
+@property (nonatomic, weak) UIView *source;
+@end
+@implementation SGRSavedInActionButton
+- (void)forwardTap {
+    activateControl(self.source);
+}
+@end
+
 @interface SGRSavedInTopBar : NSObject
 @property (nonatomic, weak) UIView *container;
 @property (nonatomic, weak) UINavigationController *navigation;
 @property (nonatomic, weak) UIView *rootMain;
 @property (nonatomic, strong) UIButton *closeButton;
 @property (nonatomic, strong) UIButton *doneButton;
-@property (nonatomic, strong) UIButton *createPlaylistProxy;
+@property (nonatomic, strong) SGRSavedInActionButton *createPlaylistProxy, *headerNewProxy, *manageProxy;
 @property (nonatomic, strong) UILabel *titleLabel;
 @property (nonatomic, weak) UIControl *cancelSource;
 @property (nonatomic, weak) UIControl *doneTopSource;
@@ -212,9 +223,6 @@ static void dismissSheetFrom(UIView *view) {
     if (activateControl(self.doneBottomSource)) return;
     if (activateControl(self.doneTopSource)) return;
     dismissSheetFrom(self.container);
-}
-- (void)createPlaylistTapped:(UIButton *)sender {
-    activateControl(self.topNewPlaylistSource);
 }
 @end
 
@@ -1233,12 +1241,6 @@ static void placeActionControl(UIView *control, CGRect rectInContainer, UIView *
     if (!control || !control.superview) return;
     CGRect target = [container convertRect:rectInContainer toView:control.superview];
     target = CGRectMake(round(target.origin.x), round(target.origin.y), round(target.size.width), round(target.size.height));
-    if (!control.translatesAutoresizingMaskIntoConstraints) {
-        CGAffineTransform offset = CGAffineTransformMakeTranslation(CGRectGetMidX(target) - control.center.x,
-                                                                   CGRectGetMidY(target) - control.center.y);
-        if (!CGAffineTransformEqualToTransform(control.transform, offset)) control.transform = offset;
-        return;
-    }
     if (!CGRectEqualToRect(control.frame, target)) control.frame = target;
     layoutControlInternals(control, rtl);
 }
@@ -1255,21 +1257,38 @@ static void bringOwnedTopBarToFront(UIView *container, SGRSavedInTopBar *bar, BO
     SGKeepInFront(container, front);
 }
 
-static UIButton *ensureNewPlaylistProxy(SGRSavedInTopBar *bar, SGRSavedInInk ink, BOOL rtl) {
-    UIButton *proxy = bar.createPlaylistProxy;
+// Spotify can fade the original buttons back in after the last container layout of a pop.
+static void hideTopSource(UIView *source) {
+    if (!source) return;
+    if (!objc_getAssociatedObject(source, &kTopSourceVisibilityKey)) {
+        __weak UIView *weakSource = source;
+        SGRObserveVisibilityForKey(source, &kTopSourceVisibilityKey, ^{
+            UIView *button = weakSource;
+            if (button.alpha != 0) SGRVanish(button);
+        });
+    }
+    SGRVanish(source);
+}
+
+static SGRSavedInActionButton *actionProxy(SGRSavedInActionButton *proxy, UIView *source, NSString *identifier,
+                                           SGRSavedInInk ink, BOOL rtl) {
     if (!proxy) {
-        proxy = [UIButton buttonWithType:UIButtonTypeSystem];
-        proxy.accessibilityIdentifier = kTopNewPlaylistProxyIdentifier;
+        proxy = [[SGRSavedInActionButton alloc] initWithFrame:CGRectZero];
+        proxy.accessibilityIdentifier = identifier;
         proxy.accessibilityTraits = UIAccessibilityTraitButton;
         proxy.titleLabel.numberOfLines = 1;
         proxy.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
-        [proxy addTarget:bar action:@selector(createPlaylistTapped:) forControlEvents:UIControlEventTouchUpInside];
-        bar.createPlaylistProxy = proxy;
+        if ([identifier isEqualToString:kManageProxyIdentifier]) {
+            UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:15 weight:UIImageSymbolWeightSemibold];
+            [proxy setImage:[UIImage systemImageNamed:@"gearshape" withConfiguration:config] forState:UIControlStateNormal];
+        }
+        [proxy addTarget:proxy action:@selector(forwardTap) forControlEvents:UIControlEventTouchUpInside];
     }
-    UILabel *srcLabel = firstButtonLabel(bar.topNewPlaylistSource);
+    proxy.source = source;
+    UILabel *srcLabel = firstButtonLabel(source);
     NSString *title = srcLabel.text.length ? srcLabel.text : srcLabel.attributedText.string;
-    if (!title.length) title = accessibilityLabelFrom(bar.topNewPlaylistSource, @"");
-    if (title.length && ![[proxy titleForState:UIControlStateNormal] isEqualToString:title]) {
+    if (!title.length) title = accessibilityLabelFrom(source, @"");
+    if (![[proxy titleForState:UIControlStateNormal] isEqualToString:title]) {
         [proxy setTitle:title forState:UIControlStateNormal];
     }
     UIFont *font = cappedFont(UIFontTextStyleSubheadline, UIFontWeightSemibold);
@@ -1280,10 +1299,23 @@ static UIButton *ensureNewPlaylistProxy(SGRSavedInTopBar *bar, SGRSavedInInk ink
     if (![proxy.tintColor isEqual:ink.accent]) proxy.tintColor = ink.accent;
     UIControlContentHorizontalAlignment align = rtl ? UIControlContentHorizontalAlignmentLeft : UIControlContentHorizontalAlignmentRight;
     if (proxy.contentHorizontalAlignment != align) proxy.contentHorizontalAlignment = align;
-    NSString *a11y = accessibilityLabelFrom(bar.topNewPlaylistSource, title);
-    if (a11y.length && ![proxy.accessibilityLabel isEqualToString:a11y]) proxy.accessibilityLabel = a11y;
-    proxy.enabled = SGRSourceEnabled(bar.topNewPlaylistSource);
+    NSString *a11y = accessibilityLabelFrom(source, title);
+    if (![proxy.accessibilityLabel isEqualToString:a11y]) proxy.accessibilityLabel = a11y;
+    proxy.enabled = SGRSourceEnabled(source);
     proxy.hidden = NO;
+    return proxy;
+}
+
+static SGRSavedInActionButton *headerProxy(SGRSavedInActionButton *proxy, UIView *source, UIView *header,
+                                           NSString *identifier, SGRSavedInInk ink, BOOL rtl) {
+    if (!source || (source.translatesAutoresizingMaskIntoConstraints && proxy.source != source)) {
+        proxy.hidden = YES;
+        return proxy;
+    }
+    // Preserve the native alpha/hidden state used to select the compact vs expanded actions.
+    SGRBlankView(source);
+    proxy = actionProxy(proxy, source, identifier, ink, rtl);
+    if (proxy.superview != header) [header addSubview:proxy];
     return proxy;
 }
 
@@ -1363,13 +1395,15 @@ static void layoutActionPair(UIView *activeNew, UIView *activeManage, CGFloat ro
             // Raising a resized wrapper above ATPMainView would also intercept touches outside the button.
             if (bar.topNewPlaylistSource.superview == container && bar.topNewPlaylistSource.translatesAutoresizingMaskIntoConstraints) {
                 if (bar.createPlaylistProxy) bar.createPlaylistProxy.hidden = YES;
+                SGRObserveVisibilityForKey(bar.topNewPlaylistSource, &kTopSourceVisibilityKey, nil);
                 bar.topNewPlaylistSource.alpha = 1;
                 bar.topNewPlaylistSource.userInteractionEnabled = YES;
                 bar.topNewPlaylistSource.accessibilityElementsHidden = NO;
                 placeActionControl(bar.topNewPlaylistSource, newRect, container, rtl);
             } else {
-                SGRVanish(bar.topNewPlaylistSource);
-                UIButton *proxy = ensureNewPlaylistProxy(bar, ink, rtl);
+                hideTopSource(bar.topNewPlaylistSource);
+                bar.createPlaylistProxy = actionProxy(bar.createPlaylistProxy, activeNew, kTopNewPlaylistProxyIdentifier, ink, rtl);
+                UIButton *proxy = bar.createPlaylistProxy;
                 CGRect pf = CGRectMake(round(newRect.origin.x), round(newRect.origin.y), round(newRect.size.width), round(newRect.size.height));
                 if (!CGRectEqualToRect(proxy.frame, pf)) proxy.frame = pf;
             }
@@ -1473,9 +1507,14 @@ static void layoutHeaderActions(UIView *container, UIView *mainView, UITableView
     BOOL hasInnerNewPlaylist = headerNewVisible || rowNewVisible;
     BOOL topNewVisible = bar.topNewPlaylistSource && !bar.topNewPlaylistSource.hidden && !hasInnerNewPlaylist;
 
+    bar.headerNewProxy = headerProxy(bar.headerNewProxy, headerNewVisible ? headerNew : nil, header, kHeaderNewProxyIdentifier, ink, rtl);
+    bar.manageProxy = headerProxy(bar.manageProxy, manageVisible ? manage : nil, header, kManageProxyIdentifier, ink, rtl);
+    if (bar.headerNewProxy && !bar.headerNewProxy.hidden) headerNew = bar.headerNewProxy;
+    if (bar.manageProxy && !bar.manageProxy.hidden) manage = bar.manageProxy;
+
     if (bar.topNewPlaylistSource) {
         if (!topNewVisible) {
-            SGRVanish(bar.topNewPlaylistSource);
+            hideTopSource(bar.topNewPlaylistSource);
             if (bar.createPlaylistProxy) bar.createPlaylistProxy.hidden = YES;
         } else if (bar.topNewPlaylistSource.superview == container && bar.topNewPlaylistSource.translatesAutoresizingMaskIntoConstraints) {
             styleActionControl(bar.topNewPlaylistSource, ink);
@@ -1612,7 +1651,7 @@ static void updateNavigationVisibility(SGRSavedInTopBar *bar) {
         bar.doneButton.hidden = YES;
         bar.titleLabel.hidden = YES;
         bar.createPlaylistProxy.hidden = YES;
-        if (bar.topNewPlaylistSource) SGRVanish(bar.topNewPlaylistSource);
+        hideTopSource(bar.topNewPlaylistSource);
     } else if (bar.closeButton.hidden) {
         [bar.container setNeedsLayout];
     }
@@ -1672,8 +1711,8 @@ static void layoutTopBar(UIView *container, UIView *mainView, UITableView *list)
         });
     }
 
-    if (bar.cancelSource) SGRVanish(bar.cancelSource);
-    if (bar.doneTopSource) SGRVanish(bar.doneTopSource);
+    hideTopSource(bar.cancelSource);
+    hideTopSource(bar.doneTopSource);
     if (rootIsCovered(bar)) {
         updateNavigationVisibility(bar);
         return;
