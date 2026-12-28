@@ -46,6 +46,7 @@ NSData *SGReadImportFile(int fd, NSUInteger limit) {
 }
 
 #ifndef SG_IMPORT_IO_ONLY
+#import <objc/runtime.h>
 #import <os/lock.h>
 #import "Core/SGCore.h"
 #import "Core/SGDataRoot.h"
@@ -440,6 +441,13 @@ static NSMutableDictionary<NSString *, SGImportedLyrics *> *sg_sheets;
 static NSUInteger sg_sheetGeneration, sg_selection;
 static const NSUInteger kKeptSheets = 40;
 
+// Translation copies share the source words; each line can sort to the front of the installed sheet.
+static char importedNameKey;
+NSString *SGImportedLRCFilename(NSArray *lines) {
+    SGKaraokeLine *first = lines.firstObject;
+    return objc_getAssociatedObject(first.words.firstObject, &importedNameKey);
+}
+
 static BOOL sheetMatches(SGImportedLyrics *sheet, NSString *name, NSString *wanted, NSArray<NSString *> *foldedArtists);
 
 static SGImportedLyrics *sheetNamed(NSString *name, NSString *wanted, NSArray<NSString *> *artists) {
@@ -465,6 +473,8 @@ static SGImportedLyrics *sheetNamed(NSString *name, NSString *wanted, NSArray<NS
         NSString *text = data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : nil;
         sheet = text ? sheetFromText(text) : nil;
         if (!sheet.lines.count) return nil;
+        for (SGKaraokeLine *line in sheet.lines)
+            objc_setAssociatedObject(line.words.firstObject, &importedNameKey, name, OBJC_ASSOCIATION_COPY_NONATOMIC);
     }
     BOOL selected = !wanted || sheetMatches(sheet, name, wanted, artists);
     @synchronized (SGImportedLyrics.class) {
@@ -570,6 +580,12 @@ static SGLyricsResult *resultOf(SGImportedLyrics *sheet, NSString *title, NSStri
     return result;
 }
 
+static NSArray<NSString *> *foldArtists(NSArray<NSString *> *artists) {
+    NSMutableArray<NSString *> *names = [NSMutableArray arrayWithCapacity:artists.count];
+    for (NSString *artist in artists) [names addObject:folded(artist)];
+    return names;
+}
+
 // The file a link names, or nil when it is not there: the one a launch that ended between an import's
 // link and its file's write left behind is one such, and it gives no lines rather than a stuck answer.
 static SGLyricsResult *lookup(NSString *linked, NSString *title, NSArray<NSString *> *artists) {
@@ -577,8 +593,7 @@ static SGLyricsResult *lookup(NSString *linked, NSString *title, NSArray<NSStrin
     // leaves the track with none, rather than with another song's.
     if (linked) return resultOf(sheetNamed(linked, nil, nil), title, artists.firstObject);
     NSString *wanted = folded(title);
-    NSMutableArray<NSString *> *foldedArtists = [NSMutableArray arrayWithCapacity:artists.count];
-    for (NSString *artist in artists) [foldedArtists addObject:folded(artist)];
+    NSArray<NSString *> *foldedArtists = foldArtists(artists);
     for (NSString *name in SGImportedLRCFiles()) {
         @autoreleasepool {
             SGImportedLyrics *sheet = sheetNamed(name, wanted, foldedArtists);
@@ -672,10 +687,10 @@ static void moveToTop(void) {
 
 // The store changed: the lines read so far are dropped, and every listener is told on the main queue,
 // which is where the ones that touch UIKit and the lyrics state run.
-static void changed(NSArray<NSString *> *uris) {
+static void changed(NSArray<NSString *> *uris, NSDictionary *details) {
     forgetSheets();
     dispatch_async(dispatch_get_main_queue(), ^{
-        [NSNotificationCenter.defaultCenter postNotificationName:SGImportedLRCDidChangeNotification object:uris];
+        [NSNotificationCenter.defaultCenter postNotificationName:SGImportedLRCDidChangeNotification object:uris userInfo:details];
     });
 }
 
@@ -762,7 +777,14 @@ static NSString *storeLyrics(SGImportedLyrics *lyrics, NSString *given, NSString
     }
     if (first || bare) moveToTop();
     SGLog(@"lyrics: imported a file%@", bare ? @" for a song" : @"");
-    changed(bare ? @[bare] : @[]);
+    BOOL (^wins)(NSString *, NSString *) = ^BOOL(NSString *track, NSString *installedName) {
+        if ([name localizedStandardCompare:installedName] != NSOrderedAscending || SGImportedLRCLinkedTo(track)) return NO;
+        NSString *title;
+        NSMutableArray<NSString *> *artists = [NSMutableArray array];
+        localNames(track, &title, artists);
+        return sheetMatches(lyrics, name, folded(title), foldArtists(artists));
+    };
+    changed(bare ? @[bare] : @[], @{SGImportedLRCWinsMatchKey: wins});
     return name;
 }
 
@@ -841,7 +863,7 @@ BOOL SGDeleteImportedLRC(NSString *name, void (^completion)(BOOL deleted)) {
                 [links removeObjectsForKeys:uris];
                 storeLinks(links, generation);
                 unretire(name);
-                changed(uris);
+                changed(uris, @{SGImportedLRCRemovedNamesKey: @[name]});
             } else {
                 SGLog(@"lyrics: imported file not deleted (%d)", failure);
             }
@@ -908,7 +930,7 @@ static NSArray<NSString *> *retireNow(void) {
         }
     }
     if (generation == SGLocalProtectedDataGeneration()) storeRetired(kept);
-    if (removed.count) changed(@[]);
+    if (removed.count) changed(@[], @{SGImportedLRCRemovedNamesKey: removed});
     return removed;
 }
 

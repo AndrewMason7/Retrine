@@ -930,6 +930,9 @@ int main(int argc, char *argv[]) {
         CHECK(!SGImportedLRCFor(@"spotify:track:x", @"HALO", @"beyonce"));
         SGLyricsResult *found = SGImportedLRCFor(@"spotify:local:::x:120", @"HALO", @"beyonce");
         CHECK(found.synced && found.karaokeLines.count == 4);
+        SGKaraokeLine *translated = [found.karaokeLines[2] copy];
+        translated.translation = @"Translated verse";
+        CHECK([SGImportedLRCFilename(@[translated]) isEqual:@"halo.lrc"]);
         NSArray<NSNumber *> *starts = [found.karaokeLines valueForKey:@"start"];
         CHECK([starts isEqualToArray:(@[@10000, @19750, @59750, @64623])]);
         CHECK([SGKaraokeLineText(found.karaokeLines[2]) isEqualToString:@"Remember"]);
@@ -939,7 +942,22 @@ int main(int argc, char *argv[]) {
 
         // A taken name is numbered.
         CHECK([importLRC(lrc(@"halo.lrc", sheet), nil, &error) isEqualToString:@"halo (2).lrc"]);
+        __block NSArray *removedNames;
+        id deletion = [NSNotificationCenter.defaultCenter addObserverForName:SGImportedLRCDidChangeNotification object:nil queue:nil
+            usingBlock:^(NSNotification *note) { if (![note.object count]) removedNames = note.userInfo[SGImportedLRCRemovedNamesKey]; }];
         CHECK(deleteLRC(@"halo (2).lrc"));
+        [NSNotificationCenter.defaultCenter removeObserver:deletion];
+        CHECK([removedNames isEqual:@[@"halo (2).lrc"]]);
+
+        NSString *halo = @"spotify:local:Beyonce::Halo:120";
+        __block BOOL (^wins)(NSString *, NSString *);
+        id addition = [NSNotificationCenter.defaultCenter addObserverForName:SGImportedLRCDidChangeNotification object:nil queue:nil
+            usingBlock:^(NSNotification *note) { wins = note.userInfo[SGImportedLRCWinsMatchKey]; }];
+        CHECK(importLRC(lrc(@"A.lrc", @"[ti:Halo]\n[ar:Beyoncé]\n[00:01]New words"), nil, &error));
+        [NSNotificationCenter.defaultCenter removeObserver:addition];
+        CHECK(wins && wins(halo, @"halo.lrc") && !wins(halo, @"0.lrc") && !wins(@"spotify:local:Someone::Halo:120", @"halo.lrc"));
+        CHECK([SGImportedLRCFor(halo, nil, nil).texts.firstObject isEqual:@"New words"]);
+        CHECK(deleteLRC(@"A.lrc"));
 
         // "Artist - Title" and "Title – Artist" with no tags: the sides come from the track.
         importLRC(lrc(@"Daft Punk - One More Time.lrc", @"[00:01.00]One more time"), nil, &error);

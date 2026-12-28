@@ -415,6 +415,11 @@ static NSMutableDictionary<NSString *, void (^)(SGLyricsResult *)> *sg_importedR
 static NSString *sg_linkedSong;
 static NSString *sg_testReportedPath;
 NSString *SGImportedLRCLinkedTo(NSString *track) { return [track isEqual:sg_linkedSong] ? @"listener.lrc" : nil; }
+static char fixtureImportKey;
+NSString *SGImportedLRCFilename(NSArray *lines) {
+    SGKaraokeLine *first = lines.firstObject;
+    return objc_getAssociatedObject(first.words.firstObject, &fixtureImportKey);
+}
 void SGPlaybackLyricsFetch(NSString *track, NSString *path, void (^done)(SGLyricsResult *)) {
     sg_testReportedPath = path;
     if (sg_importedReplies) sg_importedReplies[track] = done;
@@ -698,6 +703,14 @@ static SGLyricsResult *madeUpLyrics(NSString *name, SGKaraokeTiming timing) {
     return SGLyricsResultWithLines(lines, name);
 }
 
+static SGLyricsResult *importedMatch(NSString *text, NSString *filename) {
+    SGLyricsResult *match = madeUpLyrics(text, SGKaraokeTimingLine);
+    SGKaraokeLine *line = match.karaokeLines.firstObject;
+    line.fileOwned = YES;
+    objc_setAssociatedObject(line.words.firstObject, &fixtureImportKey, filename, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    return match;
+}
+
 static void checkSpicyCancellation(void) {
     SGLyricsQuery *absent = SGLyricsQuery.new; absent.trackID = @"00000000000000000000AA";
     spicyLogs=NSMutableArray.array;
@@ -932,15 +945,26 @@ static void checkSongImport(void) {
     SGKaraokeKeepSpotifyLines(song,ordinary.karaokeLines); // even an unsolicited Spotify answer loses
     HARNESS_CHECK([SGKaraokeLineText(SGKaraokeLinesForTrack(song).firstObject) isEqual:@"My words"]);
     HARNESS_CHECK(!sg_providerReply && sg_spotifyAsks == asks);
+    HarnessLyricsState *state = [HarnessLyricsState new];
+    state.track = [HarnessLyricsTrack new];
+    state.track.URI = uris.firstObject;
+    sg_fixtureState = (id)state;
+    __block BOOL cleared = NO;
+    id observer = [NSNotificationCenter.defaultCenter addObserverForName:SGLyricsDidReloadNotification object:nil queue:nil
+        usingBlock:^(NSNotification *note) {
+            if ([note.object isEqual:song]) cleared = SGKaraokeLinesForTrack(song) == nil;
+        }];
     sg_linkedSong = nil;
-    importsChanged(uris);
-    SGKaraokeRequestLyrics(song);
+    importsChanged(uris, @{SGImportedLRCRemovedNamesKey: @[@"listener.lrc"]});
+    [NSNotificationCenter.defaultCenter removeObserver:observer];
+    HARNESS_CHECK(cleared);
     pumpUntil(^BOOL { return SGKaraokeLinesForTrack(song).count > 0; });
     HARNESS_CHECK([SGKaraokeLineText(SGKaraokeLinesForTrack(song).firstObject) isEqual:@"Ordinary words"]);
+    sg_fixtureState = nil;
     HARNESS_CHECK(SGLyricsPin(song, (@{@"id":@719, @"syncedLyrics":@"[00:01]Pinned words"})));
     SGKaraokeKeepSpotifyLines(song, ordinary.karaokeLines);
     sg_linkedSong = song;
-    importsChanged(uris);
+    importsChanged(uris, nil);
     SGKaraokeRequestLyrics(song);
     HARNESS_CHECK([SGKaraokeLineText(SGKaraokeLinesForTrack(song).firstObject) isEqual:@"Pinned words"]);
     sg_linkedSong = nil; sg_importedReplies = nil;
@@ -974,7 +998,24 @@ static void checkFileDeliveryReview(void) {
     NSString *key = state.track.URI;
     SGKaraokeTrackWatcher *watcher = [SGKaraokeTrackWatcher new];
     SGKaraokeRequestLyrics(key);
-    sg_importedReplies[key](madeUpLyrics(@"Name match",SGKaraokeTimingLine));
+    sg_importedReplies[key](importedMatch(@"Name match", @"C.lrc"));
+    [sg_importedReplies removeObjectForKey:key];
+    __block BOOL reset = NO;
+    id observer = [NSNotificationCenter.defaultCenter addObserverForName:SGLyricsDidReloadNotification object:nil queue:nil
+        usingBlock:^(NSNotification *note) { if ([key isEqual:note.object]) reset = YES; }];
+    BOOL (^wins)(NSString *, NSString *) = ^BOOL(NSString *track, NSString *installed) {
+        return [track isEqual:key] && [installed isEqual:@"C.lrc"];
+    };
+    importsChanged(@[], @{SGImportedLRCWinsMatchKey: wins});
+    HARNESS_CHECK(!reset && sg_importedReplies[key]);
+    sg_importedReplies[key](importedMatch(@"Earlier match", @"A.lrc"));
+    [sg_importedReplies removeObjectForKey:key];
+    HARNESS_CHECK(!reset && [SGKaraokeLineText(SGKaraokeLinesForTrack(key).firstObject) isEqual:@"Earlier match"]);
+    importsChanged(@[], @{SGImportedLRCRemovedNamesKey: @[@"A.lrc"]});
+    [NSNotificationCenter.defaultCenter removeObserver:observer];
+    HARNESS_CHECK(reset && !SGKaraokeLinesForTrack(key) && SGKaraokeLooking(key) && sg_importedReplies[key]);
+    sg_importedReplies[key](madeUpLyrics(@"Next match", SGKaraokeTimingLine));
+    HARNESS_CHECK(!SGKaraokeLooking(key) && [SGKaraokeLineText(SGKaraokeLinesForTrack(key).firstObject) isEqual:@"Next match"]);
     state.track.metadata = @{@"local_file_path":@"/fixture/c.mp3"};
     if ([watcher respondsToSelector:@selector(playerStateDidReport:)]) [watcher playerStateDidReport:(id)state];
     if ([sg_testReportedPath isEqual:@"/fixture/c.mp3"]) sg_importedReplies[key](madeUpLyrics(@"Embedded",SGKaraokeTimingLine));
@@ -3712,7 +3753,7 @@ static void checkImportedOffers(void) {
     CHECK([SGLyricsOffersSoFar(other, NULL)[SGImportedLRCKey].provider isEqual:@"Original"]);
 
     sheet = nil;
-    importsChanged(uris);
+    importsChanged(uris, @{SGImportedLRCRemovedNamesKey: @[@"listener.lrc"]});
     [center postNotificationName:SGImportedLRCDidChangeNotification object:uris];
     drainReplies();
     CHECK(!displayed && !SGLyricsChosenSource(track));
@@ -3725,9 +3766,28 @@ static void checkImportedOffers(void) {
 
     NSString *local = @"spotify:local:Singer::Song:200#2";
     SGLyricsAskOffers(local);
-    sheet = madeUpLyrics(@"Name match", SGKaraokeTimingLine);
+    sheet = importedMatch(@"Name match", @"Song.lrc");
     [center postNotificationName:SGImportedLRCDidChangeNotification object:@[]];
     CHECK([SGLyricsOffersSoFar(local, NULL)[SGImportedLRCKey].provider isEqual:@"Name match"]);
+    HarnessLyricsState *state = [HarnessLyricsState new];
+    state.track = [HarnessLyricsTrack new];
+    state.track.URI = local;
+    sg_fixtureState = (id)state;
+    SGLyricsChooseSource(local, SGImportedLRCKey);
+    drainReplies();
+    NSArray *shown = SGKaraokeLinesForTrack(local);
+    __block BOOL reset = NO;
+    id reload = [center addObserverForName:SGLyricsDidReloadNotification object:nil queue:nil
+        usingBlock:^(NSNotification *note) { if ([local isEqual:note.object]) reset = YES; }];
+    BOOL (^unrelated)(NSString *, NSString *) = ^BOOL(NSString *track, NSString *installed) { return NO; };
+    importsChanged(uris, @{SGImportedLRCWinsMatchKey: unrelated});
+    importsChanged(@[], @{SGImportedLRCWinsMatchKey: unrelated});
+    importsChanged(@[], @{SGImportedLRCRemovedNamesKey: @[@"Unrelated.lrc"]});
+    [center removeObserver:reload];
+    CHECK(!reset && shown.count && SGKaraokeLinesForTrack(local) == shown && [SGLyricsChosenSource(local) isEqual:SGImportedLRCKey]);
+    sg_fixtureState = nil;
+    SGLyricsDropChoice(local, SGImportedLRCKey);
+    SGKaraokeForgetLyrics(local);
 
     __block void (^reply)(SGLyricsResult *);
     file.ask = ^(SGLyricsQuery *query, void (^done)(SGLyricsResult *)) {
@@ -3767,7 +3827,7 @@ static BOOL checkFileAfterPick(BOOL replace) {
     [sg_importedReplies removeAllObjects];
     SGLyricsAskOffers(track);
     SGLyricsChooseSource(track, @"musixmatch");
-    if (replace) importsChanged(@[[@"spotify:track:" stringByAppendingString:track]]);
+    if (replace) importsChanged(@[[@"spotify:track:" stringByAppendingString:track]], nil);
     HARNESS_CHECK([SGLyricsChosenSource(track) isEqual:@"musixmatch"]);
     HARNESS_CHECK([SGKaraokeLineText(SGKaraokeLinesForTrack(track).firstObject) isEqual:@"Explicit words"]);
     NSString *wanted = replace ? @"Replacement file" : @"Original file";
@@ -3840,7 +3900,7 @@ static BOOL checkHeldPagesOnImportChange(void) {
         }, ^(NSURLResponse *response, SGDisposition handler) { HARNESS_FAIL(@"retired response forwarded"); });
     }
     pumpUntil(^BOOL { return sg_providerReply != nil; });
-    importsChanged(@[[@"spotify:track:" stringByAppendingString:track]]);
+    importsChanged(@[[@"spotify:track:" stringByAppendingString:track]], nil);
     sg_providerReply(madeUpLyrics(@"Late source", SGKaraokeTimingLine)); sg_providerReply = nil;
     drainReplies();
     __block BOOL loaded = NO;
