@@ -6234,3 +6234,9 @@ Premium, 광고 및 개인정보 페이지에서 포팅된 기능: 광고 숨기
 "settings.stage.seat.front_row" = "앞줄";
 "settings.stage.seat.on_stage" = "무대 위";
 "settings.stage.seat.title" = "좌석";
+"settings.stage.muted" = "음소거됨";
+"settings.stage.preset.apply" = "적용";
+"settings.stage.preset.empty" = "비어 있음";
+"settings.stage.preset.save" = "현재 배치 저장";
+"settings.stage.slot" = "슬롯 %ld";
+"settings.stage.solo" = "솔로";

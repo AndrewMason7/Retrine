@@ -6369,3 +6369,9 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.stage.seat.front_row" = "První řada";
 "settings.stage.seat.on_stage" = "Na pódiu";
 "settings.stage.seat.title" = "Místo";
+"settings.stage.muted" = "Ztlumeno";
+"settings.stage.preset.apply" = "Použít";
+"settings.stage.preset.empty" = "Prázdné";
+"settings.stage.preset.save" = "Uložit aktuální rozložení";
+"settings.stage.slot" = "Pozice %ld";
+"settings.stage.solo" = "Sólo";

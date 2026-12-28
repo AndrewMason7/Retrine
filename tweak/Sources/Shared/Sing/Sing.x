@@ -74,7 +74,7 @@
 #import "Shared/Lyrics/Lyrics.h"
 #import "Shared/Player/PlayerState.h"
 #import "Shared/Player/SpeedPitch.h"
-#import "Sing.h"
+#import "SGStageLayout.h"
 #import "SGSingEngine.h"
 #import "SGSingCommands.h"
 #import "SGSingLoader.h"
@@ -628,16 +628,6 @@ SGStageVenue SGStageVenueNow(void) {
     return venue > 0 && venue < SGStageVenueCount ? (SGStageVenue)venue : SGStageVenueOff;
 }
 
-// The voice's distance is Spatial voice's, stored before the stage was.
-static NSString *spotKey(SGStagePlace place, BOOL angle) {
-    if (place == SGStageVoice && !angle) return SGKeyStageVoiceDistance;
-    return [NSString stringWithFormat:@"spotifyglass.sing.stage.%@.%@", @[@"voice", @"drums", @"bass", @"other", @"band"][place], angle ? @"angle" : @"distance"];
-}
-
-static NSString *spreadKey(SGStagePlace place) {
-    return [NSString stringWithFormat:@"retrine.sing.stage.%@.spread", @[@"voice", @"drums", @"bass", @"other", @"band"][place]];
-}
-
 SGStageSpot SGStageSpotOf(SGStagePlace place) {
     SGStageSpot home = SGStageHome(place);
     return (SGStageSpot){(float)storedNumber(spotKey(place, YES), home.degrees, -90, 90),
@@ -647,6 +637,22 @@ SGStageSpot SGStageSpotOf(SGStagePlace place) {
 float SGStageSpreadOf(SGStagePlace place) {
     if (place < 0 || place >= SGStagePlaces) return 1;
     return (float)storedNumber(spreadKey(place), 1, 0, 2);
+}
+
+float SGStageGainOf(SGStagePlace place) {
+    if (place < 0 || place >= SGStagePlaces) return 1;
+    return (float)storedNumber(gainKey(place), 1, 0, 2);
+}
+
+// Band and Other have independent settings, but only one occupies the fourth render part.
+static unsigned sg_stageMuted, sg_stageSoloed;
+
+BOOL SGStageMuted(SGStagePlace place) {
+    return place >= 0 && place < SGStagePlaces && (sg_stageMuted & (1u << place));
+}
+
+BOOL SGStageSoloed(SGStagePlace place) {
+    return place >= 0 && place < SGStagePlaces && (sg_stageSoloed & (1u << place));
 }
 
 SGStageSeat SGStageSeatNow(void) {
@@ -664,10 +670,12 @@ static BOOL stageActs(void) {
     if (!SGStageOn()) return NO;
     if (sg_headTurns || SGStageNumber(SGKeyStageWidth) != 100 ||
         (SGStageVenueNow() && (SGStageNumber(SGKeyStageRoom) > 0 || SGStageNumber(SGKeyStageReverb) > 0))) return YES;
+    BOOL apart = stageSource() == SGStageBands || SGStagePartsApart();
     for (int place = 0; place < SGStagePlaces; place++) {
-        BOOL shown = place == SGStageVoice || (place == SGStageBand) != (stageSource() == SGStageBands || SGStagePartsApart());
+        if (place != SGStageVoice && (place == SGStageBand) == apart) continue;
+        if (SGStageMuted(place) || SGStageSoloed(place) || SGStageGainOf(place) != 1) return YES;
         SGStageSpot spot = SGStageSpotOf(place), home = SGStageHome(place);
-        if (shown && (spot.degrees != home.degrees || spot.meters != home.meters || SGStageSpreadOf(place) != 1)) return YES;
+        if (spot.degrees != home.degrees || spot.meters != home.meters || SGStageSpreadOf(place) != 1) return YES;
     }
     return NO;
 }
@@ -685,13 +693,18 @@ static void applyStage(SGSingEngine *engine) {
     SGStageSource source = stageSource();
     BOOL on = source != SGStageDry, apart = source == SGStageBands || SGStagePartsApart();
     SGSingStageSetBands(stage, source == SGStageBands);
+    unsigned mute = 0, solo = 0;
     for (int part = 0; part < SGStageParts; part++) {
         SGStagePlace place = apart || part != SGStageOther ? (SGStagePlace)part : SGStageBand;
-        // A model that gives the voice alone gives no drums and no bass to place.
-        BOOL given = (apart && !(source == SGStageStems && sg_bandWhole && place == SGStageOther)) || place == SGStageVoice || place == SGStageBand;
+        // Until Combined has instruments, Other carries the entire backing, not any individual instrument.
+        BOOL given = place == SGStageVoice || place == SGStageBand || (apart && !(source == SGStageStems && sg_bandWhole));
         SGSingStageSetPlace(stage, place, on && given ? SGStageSpotOf(place) : SGStageHome(place));
         SGSingStageSetSpread(stage, place, on && given ? SGStageSpreadOf(place) : 1);
+        SGSingStageSetMixGain(stage, place, on && given ? SGStageGainOf(place) : 1);
+        if (on && given && SGStageMuted(place)) mute |= 1u << part;
+        if (on && given && SGStageSoloed(place)) solo |= 1u << part;
     }
+    SGSingStageSetMixMasks(stage, mute, solo);
     SGSingStageSetWidth(stage, on ? (float)SGStageNumber(SGKeyStageWidth) / 100 : 1);
     SGSingStageSetVenue(stage, on ? SGStageVenueNow() : SGStageVenueOff, (float)SGStageNumber(SGKeyStageRoom) / 100);
     SGSingStageSetReverb(stage, (float)SGStageNumber(SGKeyStageReverb) / 100);
@@ -741,7 +754,7 @@ static void updateBand(void) {
     applyStage(atomic_load(&sg_engine));
 }
 
-void SGStageChanged(void) {
+static void refreshStage(void) {
     sg_frontSeconds = SGStageNumber(SGKeyStageFront);
     applyStage(atomic_load(&sg_engine));
     updateHead();
@@ -749,10 +762,101 @@ void SGStageChanged(void) {
     reconcileWatch();
 }
 
+static NSInteger sg_activePreset = -1;
+
+static NSDictionary *stagePreset(NSInteger slot) {
+    if (slot < 0 || slot >= kSGStageUserPresetCount) return nil;
+    NSDictionary *preset = [NSUserDefaults.standardUserDefaults dictionaryForKey:SGStagePresetKey(slot)];
+    return SGStageValidPreset(preset) ? preset : nil;
+}
+
+BOOL SGStageHasPreset(NSInteger slot) {
+    return stagePreset(slot) != nil;
+}
+
+NSString *SGStagePresetName(NSInteger slot) {
+    return stagePreset(slot)[@"name"] ?: [NSString stringWithFormat:SGL(@"settings.stage.slot", @"Slot %ld"), (long)slot + 1];
+}
+
+NSInteger SGStageActivePreset(void) {
+    return SGStageHasPreset(sg_activePreset) ? sg_activePreset : -1;
+}
+
+void SGSaveStagePreset(NSInteger slot, NSString *name) {
+    if (slot < 0 || slot >= kSGStageUserPresetCount) return;
+    NSMutableDictionary *layout = [NSMutableDictionary dictionary];
+    for (int place = 0; place < SGStagePlaces; ++place) {
+        SGStageSpot spot = SGStageSpotOf(place);
+        layout[spotKey(place, YES)] = @(spot.degrees);
+        layout[spotKey(place, NO)] = @(spot.meters);
+        layout[spreadKey(place)] = @(SGStageSpreadOf(place));
+        layout[gainKey(place)] = @(SGStageGainOf(place));
+    }
+    for (NSString *key in @[SGKeyStageWidth, SGKeyStageRoom, SGKeyStageReverb]) layout[key] = @(SGStageNumber(key));
+    layout[SGKeyStageVenue] = @(SGStageVenueNow());
+    if (!name) name = stagePreset(slot)[@"name"];
+    name = [name stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (name.length && name.length <= kSGStageNameLimit) layout[@"name"] = name;
+    [NSUserDefaults.standardUserDefaults setObject:layout forKey:SGStagePresetKey(slot)];
+    SGSetInt(SGKeyStageSeat, SGStageSeatCustom);
+    sg_activePreset = slot;
+    announce();
+}
+
+void SGApplyStagePreset(NSInteger slot) {
+    NSDictionary *layout = stagePreset(slot);
+    if (!layout) return;
+    for (NSString *key in SGStageLayoutRanges()) [NSUserDefaults.standardUserDefaults setObject:layout[key] forKey:key];
+    SGSetInt(SGKeyStageSeat, SGStageSeatCustom);
+    sg_activePreset = slot;
+    refreshStage();
+    announce();
+}
+
+void SGDeleteStagePreset(NSInteger slot) {
+    if (slot < 0 || slot >= kSGStageUserPresetCount) return;
+    if (slot == sg_activePreset) sg_activePreset = -1;
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:SGStagePresetKey(slot)];
+    announce();
+}
+
+void SGStageChanged(void) {
+    sg_activePreset = -1;
+    if (SGStageSeatNow() != SGStageSeatCustom) SGSetInt(SGKeyStageSeat, SGStageSeatCustom);
+    refreshStage();
+}
+
+void SGToggleStageMute(SGStagePlace place) {
+    if (place < 0 || place >= SGStagePlaces) return;
+    sg_stageMuted ^= 1u << place;
+    sg_stageSoloed &= ~(1u << place);
+    refreshStage();
+    announce();
+}
+
+void SGToggleStageSolo(SGStagePlace place) {
+    if (place < 0 || place >= SGStagePlaces) return;
+    sg_stageSoloed ^= 1u << place;
+    sg_stageMuted &= ~(1u << place);
+    refreshStage();
+    announce();
+}
+
+void SGSetStageGain(SGStagePlace place, float gain) {
+    if (place < 0 || place >= SGStagePlaces) return;
+    gain = isfinite(gain) ? fminf(2, fmaxf(0, gain)) : 1;
+    [NSUserDefaults.standardUserDefaults setDouble:gain forKey:gainKey(place)];
+    SGStageChanged();
+    announce();
+}
+
 void SGSetStageSpot(SGStagePlace place, SGStageSpot spot) {
+    if (place < 0 || place >= SGStagePlaces) return;
+    SGStageSpot home = SGStageHome(place);
+    spot.degrees = isfinite(spot.degrees) ? fminf(90, fmaxf(-90, spot.degrees)) : home.degrees;
+    spot.meters = isfinite(spot.meters) ? fminf(SGStageFarthest, fmaxf(SGStageNearest, spot.meters)) : home.meters;
     [NSUserDefaults.standardUserDefaults setDouble:spot.degrees forKey:spotKey(place, YES)];
     [NSUserDefaults.standardUserDefaults setDouble:spot.meters forKey:spotKey(place, NO)];
-    if (SGStageSeatNow() != SGStageSeatCustom) SGSetInt(SGKeyStageSeat, SGStageSeatCustom);
     SGStageChanged();
 }
 
@@ -760,21 +864,27 @@ void SGSetStageSpread(SGStagePlace place, float spread) {
     if (place < 0 || place >= SGStagePlaces) return;
     spread = isfinite(spread) ? fminf(2, fmaxf(0, spread)) : 1;
     [NSUserDefaults.standardUserDefaults setDouble:spread forKey:spreadKey(place)];
-    if (SGStageSeatNow() != SGStageSeatCustom) SGSetInt(SGKeyStageSeat, SGStageSeatCustom);
     SGStageChanged();
     announce();
 }
 
-void SGStageResetSpots(void) {
+static void resetStageParts(void) {
+    sg_stageMuted = sg_stageSoloed = 0;
     for (int place = 0; place < SGStagePlaces; place++) {
         for (int angle = 0; angle < 2; angle++) [NSUserDefaults.standardUserDefaults removeObjectForKey:spotKey(place, angle)];
         [NSUserDefaults.standardUserDefaults removeObjectForKey:spreadKey(place)];
+        [NSUserDefaults.standardUserDefaults removeObjectForKey:gainKey(place)];
     }
-    SGSetInt(SGKeyStageSeat, SGStageSeatCustom);
+}
+
+void SGStageResetSpots(void) {
+    resetStageParts();
     SGStageChanged();
+    announce();
 }
 
 void SGApplyStageSeat(SGStageSeat seat) {
+    sg_activePreset = -1;
     if (seat < 0 || seat >= SGStageSeatCount) seat = SGStageSeatCustom;
     SGSetInt(SGKeyStageSeat, seat);
     if (seat == SGStageSeatCustom) {
@@ -822,21 +932,17 @@ void SGApplyStageSeat(SGStageSeat seat) {
     SGSetInt(SGKeyStageVenue, p->venue);
     [defaults setDouble:p->room forKey:SGKeyStageRoom];
     [defaults setDouble:p->reverb forKey:SGKeyStageReverb];
-    SGStageChanged();
+    refreshStage();
     announce();
 }
 
 void SGStageResetAll(void) {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    for (int place = 0; place < SGStagePlaces; place++) {
-        for (int angle = 0; angle < 2; angle++) [defaults removeObjectForKey:spotKey(place, angle)];
-        [defaults removeObjectForKey:spreadKey(place)];
-    }
+    resetStageParts();
     [defaults removeObjectForKey:SGKeyStageWidth];
     [defaults removeObjectForKey:SGKeyStageRoom];
     [defaults removeObjectForKey:SGKeyStageReverb];
     SGSetInt(SGKeyStageVenue, SGStageVenueOff);
-    SGSetInt(SGKeyStageSeat, SGStageSeatCustom);
     SGStageChanged();
     announce();
 }
@@ -845,7 +951,7 @@ void SGSetStageHead(BOOL on) {
     SGSetEnabled(SGKeyStageHead, on);
     // Asked while the page is in front, rather than with the next song.
     if (on) SGHeadMotionAskPermission();
-    SGStageChanged();
+    refreshStage();
 }
 
 // Spatial voice, which the stage took over, was on with its own sound where none was stored: 1.5 m off, a room for the
@@ -1175,13 +1281,16 @@ BOOL SGSingReadLevels(float *vocals, float *rest, int count) {
 BOOL SGStageReadLoudness(float loudness[SGStageParts]) {
     _Static_assert(SGStageVoice == 0 && SGStageDrums == 1 && SGStageBass == 2 && SGStageOther == 3 && SGStageParts == 4, "the engine's order");
     SGSingEngine *engine = atomic_load(&sg_engine);
-    if (engine && stageSource() == SGStageBands && SGStageCurrentState() == SGSingStateSinging) {
-        SGSingStageBandLevels(SGSingEngineStage(engine), loudness);
-        return YES;
+    if (!engine || SGStageCurrentState() != SGSingStateSinging) return NO;
+    SGSingStage *stage = SGSingEngineStage(engine);
+    if (stageSource() == SGStageBands) {
+        SGSingStageBandLevels(stage, loudness);
+    } else {
+        if (!SGSingEngineReadParts(engine, loudness)) return NO;
+        float level = levelNow(), restGain = level <= 1 ? 1 : 2 - level;
+        for (int part = 0; part < SGStageParts; part++) loudness[part] *= part == SGStageVoice ? fminf(level, 1) : restGain;
     }
-    if (!engine || SGStageCurrentState() != SGSingStateSinging || !SGSingEngineReadParts(engine, loudness)) return NO;
-    float level = levelNow(), restGain = level <= 1 ? 1 : 2 - level;
-    for (int part = 0; part < SGStageParts; part++) loudness[part] *= part == SGStageVoice ? fminf(level, 1) : restGain;
+    for (int part = 0; part < SGStageParts; part++) loudness[part] *= SGSingStageMixLevel(stage, part);
     return YES;
 }
 

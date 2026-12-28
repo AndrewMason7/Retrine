@@ -448,6 +448,50 @@ static void checkPresetBackups(NSUserDefaults *store, NSString *suite) {
                               @"spotifyglass.sing.spatial.distance": @3.5, @"spotifyglass.sing.spatial.room": @20};
     importSettings(spatial, store, mix);
     HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:spatial]);
+    NSString *slot = @"retrine.sing.stage.preset.2", *voiceLevel = @"retrine.sing.stage.voice.gain";
+    NSMutableDictionary *layout = [@{@"name": @"Desk", SGKeyStageVenue: @2, SGKeyStageRoom: @35,
+                                     SGKeyStageReverb: @25, SGKeyStageWidth: @120} mutableCopy];
+    for (NSString *part in @[@"voice", @"drums", @"bass", @"other", @"band"]) {
+        layout[[NSString stringWithFormat:@"spotifyglass.sing.stage.%@.angle", part]] = @-35;
+        layout[[part isEqual:@"voice"] ? SGKeyStageVoiceDistance : [NSString stringWithFormat:@"spotifyglass.sing.stage.%@.distance", part]] = @2.5;
+        layout[[NSString stringWithFormat:@"retrine.sing.stage.%@.gain", part]] = @1.25;
+        layout[[NSString stringWithFormat:@"retrine.sing.stage.%@.spread", part]] = @0.75;
+    }
+    NSMutableDictionary *first = [layout mutableCopy], *second = [layout mutableCopy];
+    first[@"name"] = @"Club";
+    second[@"name"] = @"Hall";
+    NSDictionary *presets = @{@"retrine.sing.stage.preset.0": first, @"retrine.sing.stage.preset.1": second, slot: layout};
+    NSMutableDictionary *savedStage = [presets mutableCopy];
+    [savedStage addEntriesFromDictionary:@{voiceLevel: @1.5, SGKeyStageSeat: @3, SGKeyStageReverb: @50,
+                                           SGKeyStageBands: @YES, @"retrine.sing.stage.band.spread": @2}];
+    NSData *stageJSON = [NSJSONSerialization dataWithJSONObject:exportSettings(savedStage) options:0 error:nil];
+    importSettings([NSJSONSerialization JSONObjectWithData:stageJSON options:0 error:nil], store, spatial);
+    HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:savedStage]);
+    importSettings(spatial, store, savedStage);
+    NSMutableDictionary *legacyStage = [presets mutableCopy];
+    [legacyStage addEntriesFromDictionary:spatial];
+    HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:legacyStage]);
+    for (NSDictionary *bad in @[@{voiceLevel: @YES}, @{voiceLevel: @"1"}, @{voiceLevel: @(NAN)}, @{voiceLevel: @2.1},
+                                @{SGKeyStageSeat: @5}, @{SGKeyStageVenue: @1.5}, @{SGKeyStageVoiceDistance: @0},
+                                @{SGKeyStageWidth: @201}, @{SGKeyStageRoom: @-1}, @{SGKeyStageReverb: @101},
+                                @{@"retrine.sing.stage.band.spread": @-1}, @{@"spotifyglass.sing.stage.voice.angle": @91},
+                                @{@"retrine.sing.stage.preset.3": layout}, @{slot: tooMany}, @{slot: @[]}, @{slot: @{}}]) {
+        HARNESS_CHECK(!exportSettings(bad).count);
+        importSettings(bad, store, [store persistentDomainForName:suite]);
+        HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:presets]);
+    }
+    for (NSDictionary *bad in @[@{voiceLevel: @YES}, @{SGKeyStageReverb: @(NAN)}, @{@"name": oversized},
+                                @{@"name": @1}, @{@"spotifyglass.sing": @YES}]) {
+        NSMutableDictionary *corrupt = [layout mutableCopy];
+        [corrupt addEntriesFromDictionary:bad];
+        importSettings(@{slot: corrupt}, store, [store persistentDomainForName:suite]);
+        HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:presets]);
+    }
+    importSettings(@{slot: first}, store, presets);
+    NSMutableDictionary *replaced = [presets mutableCopy];
+    replaced[slot] = first;
+    HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:replaced]);
+    [store setPersistentDomain:spatial forName:suite];
     NSDictionary *exported = exportSettings(@{key: catalog, SGKeyDSPOutputs: foreign});
     HARNESS_CHECK(([exported isEqual:@{key: catalog}]));
     NSDictionary *bindings = @{@"local1": @{@"preset": @{@"factory": @"bass_boost"}, @"path": @"local/hp", @"nodes": @"GraphicEQ: 70 4"},

@@ -6142,3 +6142,9 @@ Przeniesione z niego na stronę Premium, reklamy i prywatność: Ukryj reklamy (
 "settings.stage.seat.front_row" = "Pierwszy rząd";
 "settings.stage.seat.on_stage" = "Na scenie";
 "settings.stage.seat.title" = "Miejsce";
+"settings.stage.muted" = "Wyciszono";
+"settings.stage.preset.apply" = "Zastosuj";
+"settings.stage.preset.empty" = "Puste";
+"settings.stage.preset.save" = "Zapisz bieżący układ";
+"settings.stage.slot" = "Miejsce %ld";
+"settings.stage.solo" = "Solo";

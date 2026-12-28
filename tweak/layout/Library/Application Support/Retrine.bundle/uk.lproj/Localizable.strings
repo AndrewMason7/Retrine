@@ -6278,3 +6278,9 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.stage.seat.front_row" = "Перший ряд";
 "settings.stage.seat.on_stage" = "На сцені";
 "settings.stage.seat.title" = "Місце";
+"settings.stage.muted" = "Звук вимкнено";
+"settings.stage.preset.apply" = "Застосувати";
+"settings.stage.preset.empty" = "Порожньо";
+"settings.stage.preset.save" = "Зберегти поточне розташування";
+"settings.stage.slot" = "Комірка %ld";
+"settings.stage.solo" = "Соло";

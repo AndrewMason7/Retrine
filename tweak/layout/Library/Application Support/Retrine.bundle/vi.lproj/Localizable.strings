@@ -6229,3 +6229,9 @@
 "settings.stage.seat.front_row" = "Hàng đầu";
 "settings.stage.seat.on_stage" = "Trên sân khấu";
 "settings.stage.seat.title" = "Vị trí ngồi";
+"settings.stage.muted" = "Đã tắt tiếng";
+"settings.stage.preset.apply" = "Áp dụng";
+"settings.stage.preset.empty" = "Trống";
+"settings.stage.preset.save" = "Lưu bố cục hiện tại";
+"settings.stage.slot" = "Ô %ld";
+"settings.stage.solo" = "Độc tấu";

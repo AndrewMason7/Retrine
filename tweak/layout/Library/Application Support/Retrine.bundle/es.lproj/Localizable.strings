@@ -6307,3 +6307,9 @@ Portado de él, en la página Premium, anuncios y privacidad: Ocultar anuncios (
 "settings.stage.seat.front_row" = "Primera fila";
 "settings.stage.seat.on_stage" = "En el escenario";
 "settings.stage.seat.title" = "Asiento";
+"settings.stage.muted" = "En silencio";
+"settings.stage.preset.apply" = "Aplicar";
+"settings.stage.preset.empty" = "Vacío";
+"settings.stage.preset.save" = "Guardar disposición actual";
+"settings.stage.slot" = "Espacio %ld";
+"settings.stage.solo" = "Solo";

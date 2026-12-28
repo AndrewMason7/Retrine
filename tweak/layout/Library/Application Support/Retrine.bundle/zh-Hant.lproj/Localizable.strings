@@ -6447,3 +6447,9 @@
 "settings.stage.seat.front_row" = "前排";
 "settings.stage.seat.on_stage" = "舞台上";
 "settings.stage.seat.title" = "座位";
+"settings.stage.muted" = "已靜音";
+"settings.stage.preset.apply" = "套用";
+"settings.stage.preset.empty" = "空白";
+"settings.stage.preset.save" = "儲存目前配置";
+"settings.stage.slot" = "預設 %ld";
+"settings.stage.solo" = "獨奏";

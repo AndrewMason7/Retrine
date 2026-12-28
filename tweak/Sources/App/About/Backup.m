@@ -15,6 +15,7 @@
 #import "Shared/AppBackground/SGParticles.h"
 #import "Shared/AudioEffects/AudioEffects.h"
 #import "Shared/AudioEffects/AudioEffectsPresets.h"
+#import "Shared/Sing/SGStageLayout.h"
 #import "Shared/CustomVideo/CustomVideo.h"
 #import "Shared/AutoMix/AutoMix.h"
 #import "Shared/PlanLabel/PlanLabel.h"
@@ -86,7 +87,15 @@
 #import "Shared/Player/SpeedPitchSongs.h"
 #import "Shared/LyricsSources/LyricsSources.h"
 
+static BOOL stagePresetKey(NSString *key) {
+    if (![key hasPrefix:@"retrine.sing.stage.preset."]) return NO;
+    for (NSInteger slot = 0; slot < kSGStageUserPresetCount; ++slot) if ([key isEqual:SGStagePresetKey(slot)]) return YES;
+    return NO;
+}
+
 static BOOL isRetrineSetting(NSString *key) {
+    if ([key hasPrefix:@"retrine.sing.stage."])
+        return [key isEqual:SGKeyStageSeat] || SGStageLayoutRanges()[key] || stagePresetKey(key);
     return [key isEqual:SGRKeyFollowingHideNonReleases] || [key isEqual:SGRKeyFollowingHiddenReleases] ||
         [key isEqual:SGKeyArtistAIBadge] || [key isEqual:SGKeyArtistAIOverrides];
 }
@@ -394,14 +403,13 @@ static Class settingClass(NSString *key, NSDictionary *registered) {
             "redesign.playingTrackInPageColour redesign.playlist.coverViewer redesign.playlist.glassAddButtons redesign.playlist.glassChips redesign.playlist.motion redesign.playlist.creatorLine "
             "redesign.playlist.creatorPicture redesign.playlist.description redesign.playlist.menuSortMix redesign.savedMark "
             "redesign.search.completion redesign.search.glassCards redesign.search.topCard showCacheLimit simplifyTitles "
-            "sing sing.button sing.ignoreHeat sing.ignoreMemory sing.prepareAhead sing.runsOn sing.spatial sleepTimer.fade songMenu.album speed.pitchFollows speed.remember sponsorblock.enabled sponsorblock.haptics "
+            "sing sing.button sing.ignoreHeat sing.ignoreMemory sing.prepareAhead sing.runsOn sleepTimer.fade songMenu.album speed.pitchFollows speed.remember sponsorblock.enabled sponsorblock.haptics "
             "sponsorblock.minDuration sponsorblock.overlay sponsorblock.respectManualSeek stats.recap.announce stats.record stock visualizer.ignoreHeat visualizer.shuffle "
             "trimSilence dsp.ambient dsp.ambient.sound dsp.ambient.level "
             "dsp dsp.bass dsp.bass.gain dsp.compander dsp.compander.time dsp.convolver dsp.convolver.mode dsp.crossfeed dsp.crossfeed.mode dsp.ddc dsp.eq dsp.geq dsp.limiterRelease "
             "dsp.limiterThreshold dsp.liveprog dsp.postGain dsp.reverb dsp.reverb.amount dsp.reverb.preset dsp.tube dsp.tube.drive dsp.wide dsp.wide.level "
-            "headgestures.nodaction headgestures.shakeaction sing.model sing.level sing.spatial.distance sing.spatial.room sing.spatial.front sing.spatial.width lyrics.ai.timeout "
-            "sing.drums sing.bass sing.other sing.part sing.keepBacking sing.restInBreaks sing.stage.head sing.stage.venue sing.stage.voice.angle "
-            "sing.stage.drums.angle sing.stage.drums.distance sing.stage.bass.angle sing.stage.bass.distance sing.stage.other.angle sing.stage.other.distance sing.stage.band.angle sing.stage.band.distance "
+            "headgestures.nodaction headgestures.shakeaction sing.model sing.level lyrics.ai.timeout "
+            "sing.drums sing.bass sing.other sing.part sing.keepBacking sing.restInBreaks "
             "localfiles.suggest lyrics.pixie.enabled lyrics.pixie.paused player.keepPausedOnSkip redesign.animatedCoversEverywhere redesign.explicitBadgeStyle "
             "redesign.home.playingColor redesign.library.playingColor redesign.lyrics.keepMic redesign.lyrics.behindMic redesign.lyrics.progressiveBacking redesign.lyrics.tapHighlight "
             "redesign.lyricsSize.fullScreen redesign.lyricsSize.player redesign.menuIcons redesign.navbar.minimize.expandOnScrollUp redesign.nowPlayingBar.artists "
@@ -466,6 +474,14 @@ static BOOL validParticleRange(id value, SGParticleRange range) {
 
 static BOOL importable(NSString *key, id value, NSDictionary *registered, NSDictionary *catalog) {
     if (!isSetting(key)) return NO;
+    if ([key hasPrefix:@"retrine.sing.stage."] || [key hasPrefix:@"spotifyglass.sing.stage."] || [key hasPrefix:SGKeyStage]) {
+        if ([key isEqual:SGKeyStage] || [key isEqual:SGKeyStageHead] || [key isEqual:SGKeyStageBands])
+            return [value isEqual:@0] || [value isEqual:@1];
+        if ([key isEqual:SGKeyStageSeat]) return SGStageValidNumber(value, 0, SGStageSeatCount - 1, YES);
+        if ([key isEqual:SGKeyStageFront]) return SGStageValidNumber(value, 5, 60, NO);
+        if (stagePresetKey(key)) return SGStageValidPreset(value);
+        return SGStageValidField(key, value);
+    }
     if ([key isEqual:SGKeyDSPAutoSwitch]) return [value isEqual:@YES] || [value isEqual:@NO];
     if ([key isEqual:SGKeyDSPTrackPresets] || [key isEqual:SGKeyDSPGenrePresets])
         return SGDSPValidPresetMap(value, [key isEqual:SGKeyDSPTrackPresets], catalog);
@@ -772,7 +788,7 @@ static NSDictionary *fromSpotiExport(NSDictionary *settings) {
 
 // Older files without per-item customizations should not erase them.
 static BOOL keptWhenMissing(NSString *key) {
-    if ([key isEqual:SGRKeyArtistReleaseOverrides]) return YES;
+    if ([key isEqual:SGRKeyArtistReleaseOverrides] || stagePresetKey(key)) return YES;
     return [key isEqual:SGKeyArtworkDesigns] || [key isEqual:SGKeyLyricsPins] ||
         [key isEqual:SGKeyLyricsAlsongPins] || [key isEqual:SGKeySpeedPitchSongs];
 }

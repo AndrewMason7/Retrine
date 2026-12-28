@@ -6405,3 +6405,9 @@
 "settings.stage.seat.front_row" = "Prima fila";
 "settings.stage.seat.on_stage" = "Sul palco";
 "settings.stage.seat.title" = "Posto";
+"settings.stage.muted" = "Audio disattivato";
+"settings.stage.preset.apply" = "Applica";
+"settings.stage.preset.empty" = "Vuoto";
+"settings.stage.preset.save" = "Salva disposizione attuale";
+"settings.stage.slot" = "Slot %ld";
+"settings.stage.solo" = "Solo";

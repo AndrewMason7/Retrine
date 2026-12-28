@@ -5267,6 +5267,7 @@
 "settings.stage.karaoke" = "The levels of the vocals and the instruments";
 "settings.stage.left" = "%ld° left";
 "settings.stage.location" = "%@, %.1f m";
+"settings.stage.muted" = "Muted";
 "settings.stage.nearer" = "Nearer";
 "settings.stage.note.airplay" = "Stage is unavailable over AirPlay because its delay varies.";
 "settings.stage.note.background" = "Preparing the Neural Engine in the background for a faster start (%.0f s so far).";
@@ -5300,6 +5301,9 @@
 "settings.stage.note.wifi" = "Waiting for Wi-Fi to resume downloading %@ at %.0f%%. You can allow cellular data on the Stage page.";
 "settings.stage.open_air" = "Open air";
 "settings.stage.permission" = "Motion & Fitness is off for Spotify, so the stage does not follow your head. Settings > Privacy & Security > Motion & Fitness turns it on.";
+"settings.stage.preset.apply" = "Apply";
+"settings.stage.preset.empty" = "Empty";
+"settings.stage.preset.save" = "Save current layout";
 "settings.stage.recenter" = "Recenter";
 "settings.stage.reset_all" = "Put every part back";
 "settings.stage.reset_part" = "Put back";
@@ -5311,6 +5315,8 @@
 "settings.stage.seat.on_stage" = "On Stage";
 "settings.stage.seat.title" = "Seat";
 "settings.stage.shared" = "Karaoke uses this model too.";
+"settings.stage.slot" = "Slot %ld";
+"settings.stage.solo" = "Solo";
 "settings.stage.source" = "Separation";
 "settings.stage.status" = "Status";
 "settings.stage.stems" = "AI stems";

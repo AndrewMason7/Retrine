@@ -6312,3 +6312,9 @@
 "settings.stage.seat.front_row" = "Первый ряд";
 "settings.stage.seat.on_stage" = "На сцене";
 "settings.stage.seat.title" = "Место";
+"settings.stage.muted" = "Звук выключен";
+"settings.stage.preset.apply" = "Применить";
+"settings.stage.preset.empty" = "Пусто";
+"settings.stage.preset.save" = "Сохранить текущее расположение";
+"settings.stage.slot" = "Ячейка %ld";
+"settings.stage.solo" = "Соло";
