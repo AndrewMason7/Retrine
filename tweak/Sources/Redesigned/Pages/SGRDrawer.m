@@ -111,11 +111,11 @@ static BOOL bandFill(CGColorRef fill, SGRThemePalette *theme) {
 
 BOOL SGRDrawerActivityList(UIView *view) {
     if (![view isKindOfClass:UICollectionView.class]) return NO;
-    BOOL activity = NO;
+    BOOL insideCell = NO;
     for (UIView *parent = view.superview; parent; parent = parent.superview) {
         if ([parent isKindOfClass:UIScrollView.class])
-            return activity && SGClassNamed(parent.class, @"SideDrawerListCollectionView");
-        if (SGClassNamed(parent.class, @"ListeningActivity")) activity = YES;
+            return insideCell && SGClassNamed(parent.class, @"SideDrawerListCollectionView");
+        if ([parent isKindOfClass:UICollectionViewCell.class]) insideCell = YES;
     }
     return NO;
 }
@@ -124,14 +124,20 @@ static BOOL clearBand(UIView *view, CGFloat width, SGRThemePalette *theme) {
     if ([view isKindOfClass:SGRDrawerWash.class] || SGKeepsColor(view) || view.layer.cornerRadius > 0 || SGRIsGlassShape(view) ||
         SGClassNamed(view.class, @"SGAppBackgroundView")) return NO;
     BOOL scroll = [view isKindOfClass:UIScrollView.class];
-    if (scroll && !SGRDrawerActivityList(view)) return NO;
-    if (width > 0 && view.bounds.size.width >= width - 2 * SGRSideMargin && bandFill(view.layer.backgroundColor, theme)) {
+    if (scroll) {
+        if (!SGRDrawerActivityList(view)) return NO;
+        UIView *back = ((UICollectionView *)view).backgroundView;
+        // A reused collection can still have the canvas binding from its previous parent.
+        if (SGRThemeStyle) {
+            SGRThemeStyle(view, nil, nil);
+            if (back) SGRThemeStyle(back, nil, nil);
+        }
+        if (back) clearBand(back, view.bounds.size.width, theme);
+    }
+    if ((scroll || (width > 0 && view.bounds.size.width >= width - 2 * SGRSideMargin)) &&
+        bandFill(view.layer.backgroundColor, theme)) {
         view.backgroundColor = UIColor.clearColor;
         view.opaque = NO;
-    }
-    if (scroll) {
-        UIView *back = ((UICollectionView *)view).backgroundView;
-        if (back) clearBand(back, width, theme);
     }
     return !scroll;
 }
@@ -220,7 +226,7 @@ void SGRDrawerList(UICollectionView *list, BOOL refreshAccent) {
             !CGRectIsEmpty(frame) && MAX(frame.size.width, frame.size.height) <= wellSide() &&
             !SGClassNamed(cell.class, @"AddAccountCell") && !SGClassNamed(cell.class, @"ListeningActivity");
         for (UIView *v = icon; leading && v != host; v = v.superview)
-            if (v.layer.cornerRadius > 0 || SGClassNamed(v.class, @"Facepile")) leading = NO;
+            if (v.layer.cornerRadius > 0 || [v isKindOfClass:UIScrollView.class] || SGClassNamed(v.class, @"Facepile")) leading = NO;
         UIView *previous = objc_getAssociatedObject(host, &leadingKey);
         UIView *current = leading && theme ? icon : nil;
         if (previous != current) {

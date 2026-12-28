@@ -696,17 +696,19 @@ static void checkSearchTransition(UIView *page, UIView *field) {
 @implementation SideDrawerListCollectionView
 - (NSArray *)visibleCells { return self.row ? @[self.row] : @[]; }
 @end
-@interface ListeningActivityCell : UICollectionViewCell @end
-@implementation ListeningActivityCell @end
 
 static UICollectionView *drawerCarousel(UICollectionView *list) {
     CGFloat width = list.bounds.size.width;
-    ListeningActivityCell *cell = [[ListeningActivityCell alloc] initWithFrame:CGRectMake(0, 64, width, 124)];
+    UICollectionViewCell *cell = [[UICollectionViewCell alloc] initWithFrame:CGRectMake(0, 64, width, 112)];
+    ElementView *element = [[ElementView alloc] initWithFrame:cell.contentView.bounds];
+    UIView *host = [[UIView alloc] initWithFrame:element.bounds];
     UICollectionViewFlowLayout *layout = [UICollectionViewFlowLayout new];
     layout.scrollDirection = UICollectionViewScrollDirectionHorizontal;
     UICollectionView *carousel = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 12, width, 100) collectionViewLayout:layout];
     carousel.backgroundColor = SGColorRGB(0x1F1F1F);
-    [cell.contentView addSubview:carousel];
+    [host addSubview:carousel];
+    [element addSubview:host];
+    [cell.contentView addSubview:element];
     [list addSubview:cell];
     return carousel;
 }
@@ -962,7 +964,15 @@ static void checkDrawer(UIWindow *window) {
     HARNESS_CHECK(SGRThemeSelect(@"dark"));
     HARNESS_CHECK(rgb(root.backgroundColor) == 0 && rgb(title.textColor) == 0xFFFFFF);
     HARNESS_CHECK(viewPixel(icon, 12, 12) == 0xFFFFFF);
+    HARNESS_CHECK(CGColorGetAlpha(carousel.layer.backgroundColor) == 0);
     checkDrawerContrast(root, title, UIColor.whiteColor);
+    HARNESS_CHECK(SGRThemeSelect(@"light"));
+    HARNESS_CHECK(viewPixel(icon, 12, 12) == 0x15171A && rgb(title.textColor) == 0x15171A);
+    HARNESS_CHECK(CGColorGetAlpha(carousel.layer.backgroundColor) == 0);
+    carousel.backgroundColor = stock;
+    SGRThemeStyle(carousel, nil, SGRThemeForPage(@"drawer").canvas);
+    SGRDrawerList(list, NO);
+    HARNESS_CHECK(CGColorGetAlpha(carousel.layer.backgroundColor) == 0);
     drawerTint = SGColorRGB(0x111111);
     changed(SGRPlayingColourDidChangeNotification);
     custom = SGRThemeDuplicate(@"light", @"Low contrast drawer");
