@@ -224,6 +224,21 @@ int main(void) { @autoreleasepool {
         CGColorSpaceRelease(rgb);
         CHECK(pixel[0] == 0 && pixel[1] == 0 && pixel[2] == 255 && pixel[3] == 255);
         CHECK(spotify.image == blue);
+        __weak UIImage *superseded;
+        UIImageView *replaced = [UIImageView new];
+        @autoreleasepool {
+            UIImage *fallbackImage = [UIImage imageWithCGImage:image.CGImage];
+            superseded = fallbackImage;
+            play(track(@{@"image_url": fallbackImage}));
+            SGLocalCoverFill(replaced);
+            CHECK(replaced.image == fallbackImage);
+            state.track.metadata = @{};
+            replaced.image = blue;
+            SGLocalCoverFill(replaced);
+        }
+        CHECK(replaced.image == blue && !superseded);
+        CHECK(!objc_getAssociatedObject(replaced, &imageKey) && !objc_getAssociatedObject(replaced, &trackKey)
+              && !objc_getAssociatedObject(replaced, &metadataKey));
         // System artwork is provisional: the previous track's artwork agrees by title and artist and is
         // taken, then replaced when the now playing info holds the new track's own artwork. Info that
         // stops agreeing with the track gives nothing.

@@ -713,15 +713,19 @@ static void tick(void) API_AVAILABLE(ios(17.0)) {
     wakeIn(sg_absentInBackground ? INFINITY : wait, lyricDeadline);
 }
 
-// A tap on a track up next: skips ahead to it, found again by its URI in case the queue moved since
-// the card was drawn.
-static BOOL playQueued(NSString *uri) {
+// Prefer the tapped occurrence. Older cards and shifted queues use the first matching URI.
+static BOOL playQueued(NSString *uri, NSNumber *offset) {
     id<SPTPlayer> player = songPlayer();
     SPTPlayerTrack *target = nil;
-    NSArray *tracks = SGPlayerUpcomingTracks(player.state ?: SGPlayerState(), NSUIntegerMax);
+    NSArray<SPTPlayerTrack *> *tracks = SGPlayerUpcomingTracks(player.state ?: SGPlayerState(), NSUIntegerMax);
     if (!tracks.count) return NO;
-    for (SPTPlayerTrack *track in tracks) {
-        if ([SGURIString(track.URI) isEqualToString:uri]) { target = track; break; }
+    NSUInteger index = [offset isKindOfClass:NSNumber.class] ? offset.unsignedIntegerValue : NSNotFound;
+    if (index < tracks.count && [SGURIString(tracks[index].URI) isEqualToString:uri]) {
+        target = tracks[index];
+    } else {
+        for (SPTPlayerTrack *track in tracks) {
+            if ([SGURIString(track.URI) isEqualToString:uri]) { target = track; break; }
+        }
     }
     if (!target || ![player respondsToSelector:@selector(skipToNextTrackWithOptions:track:)]) {
         SGLog(@"live activity: cannot play %@ (in the queue: %@, player %@)", uri, target ? @"yes" : @"no", player ? NSStringFromClass([player class]) : @"nil");
@@ -972,7 +976,7 @@ void SGSetLiveActivityEnabled(BOOL on) {
             // Leave the post unanswered until the player or queue is available after a cold launch.
             [center addObserverForName:@"SGLiveActivityPlay" object:nil queue:nil usingBlock:^(NSNotification *note) {
                 NSMutableDictionary *reply = replyIn(note);
-                if (!sg_timer || !reply || !playQueued(note.object)) return;
+                if (!sg_timer || !reply || !playQueued(note.object, note.userInfo[@"offset"])) return;
                 sg_absentInBackground = NO;
                 tick();
                 reply[@"said"] = @"";
