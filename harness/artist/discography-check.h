@@ -7,7 +7,7 @@
 #import "Shared/SpotifyMetadata/SGSpotifyMetadata.h"
 #import "Shared/SpotifyMetadata/SGSpotifyDiscography.h"
 #import "Shared/SpotifyMetadata/SGSpotifyReleases.h"
-#import "Redesigned/Artist/ArtistDiscography.h"
+#import "Redesigned/Artist/ArtistReleasesPass.h"
 #import "Redesigned/Artist/ArtistReleaseOverrides.h"
 #import "Shared/LocalFiles/LocalMusicStore.h"
 
@@ -1131,50 +1131,86 @@ static UIButton *localLinkButton(SGRArtistDiscography *view) {
     });
 }
 
-static void verifyReleaseControls(SGRArtistDiscography *view) {
+static CGRect checkReleaseEdges(SGRArtistDiscography *view) {
+    [view layoutIfNeeded];
     UIButton *link = localLinkButton(view);
-    UIStackView *bar = (id)link.superview;
-    UIButton *mode = (id)bar.arrangedSubviews.lastObject;
+    UIView *bar = link.superview;
+    UIButton *mode = (id)SGFirstView(bar, ^BOOL(UIView *part) {
+        if (![part isKindOfClass:UIButton.class]) return NO;
+        NSString *title = ((UIButton *)part).currentTitle;
+        return [title isEqual:@"Select"] || [title isEqual:@"Cancel"];
+    });
+    BOOL rtl = view.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+    HARNESS_CHECK(mode.window && mode.bounds.size.width > 0 && link.bounds.size.width > 0);
+    HARNESS_CHECK(fabs(rtl ? bar.bounds.size.width - CGRectGetMaxX(link.frame) : CGRectGetMinX(link.frame)) < 1);
+    HARNESS_CHECK(!CGRectIntersectsRect(link.frame, mode.frame));
+    CGRect title = [mode.titleLabel convertRect:mode.titleLabel.bounds toView:bar];
+    HARNESS_CHECK(title.size.width > 0 && fabs(rtl ? CGRectGetMinX(title) : bar.bounds.size.width - CGRectGetMaxX(title)) < 1);
+    HARNESS_CHECK(fabs(rtl ? CGRectGetMinX(mode.frame) : bar.bounds.size.width - CGRectGetMaxX(mode.frame)) < 1);
+    return mode.frame;
+}
+
+static void verifyReleaseControls(SGRArtistDiscography *view, UICollectionView *native, UIViewController *page) {
+    UIButton *link = localLinkButton(view);
+    UIView *bar = link.superview;
     UIButton *eye = (id)SGFirstView(bar, ^BOOL(UIView *part) {
         return [part.accessibilityLabel isEqual:@"Hidden releases"];
     });
     HARNESS_CHECK(eye && eye.hidden);
-    UISemanticContentAttribute original = view.semanticContentAttribute;
-    CGRect frame = view.frame;
-    view.traitOverrides.preferredContentSizeCategory = UIContentSizeCategoryAccessibilityExtraLarge;
-    for (NSUInteger rtl = 0; rtl < 2; rtl++) {
-        view.semanticContentAttribute = rtl ? UISemanticContentAttributeForceRightToLeft : UISemanticContentAttributeForceLeftToRight;
-        view.frame = CGRectMake(frame.origin.x, frame.origin.y, 320, frame.size.height);
+    UISemanticContentAttribute original = native.semanticContentAttribute;
+    CGRect frame = native.frame;
+    void (^fit)(CGRect) = ^(CGRect target) {
+        native.frame = target;
+        [SGRArtistDiscography insetsChanged:native controller:page];
         [view setNeedsLayout];
         [view layoutIfNeeded];
-        [bar layoutIfNeeded];
-        CGRect select = mode.frame;
-        HARNESS_CHECK(fabs(rtl ? CGRectGetMinX(select) : bar.bounds.size.width - CGRectGetMaxX(select)) < 1);
-        HARNESS_CHECK(!CGRectIntersectsRect(link.frame, select));
-        SGRArtistSetReleaseHidden(kHiddenArtist, kAlbumHandwritten, @"Handwritten", nil, YES);
-        for (NSString *action in @[@"Select", @"Cancel"]) {
-            [view layoutIfNeeded];
-            [bar layoutIfNeeded];
-            HARNESS_CHECK(!eye.hidden && CGRectEqualToRect(mode.frame, select));
-            HARNESS_CHECK(!CGRectIntersectsRect(link.frame, eye.frame) && !CGRectIntersectsRect(eye.frame, select));
-            HARNESS_CHECK(fabs((rtl ? CGRectGetMinX(eye.frame) - CGRectGetMaxX(select) :
-                CGRectGetMinX(select) - CGRectGetMaxX(eye.frame)) - 8) < 1);
-            HARNESS_CHECK(fabs(rtl ? bar.bounds.size.width - CGRectGetMaxX(link.frame) : CGRectGetMinX(link.frame)) < 1);
-            HARNESS_CHECK(CGRectContainsRect(link.bounds, link.titleLabel.frame) && link.titleLabel.bounds.size.width > 0);
-            HARNESS_CHECK(rtl ? CGRectGetMinX(link.imageView.frame) > CGRectGetMaxX(link.titleLabel.frame) :
-                CGRectGetMaxX(link.imageView.frame) < CGRectGetMinX(link.titleLabel.frame));
-            discPress(view, action);
+    };
+    view.traitOverrides.displayScale = 3;
+    UIButtonConfiguration *originalConfig = link.configuration;
+    for (NSUInteger rtl = 0; rtl < 2; rtl++) {
+        native.semanticContentAttribute = rtl ? UISemanticContentAttributeForceRightToLeft : UISemanticContentAttributeForceLeftToRight;
+        for (NSNumber *width in @[@428, @320, @240]) {
+            fit(CGRectMake(frame.origin.x, frame.origin.y, 0, native.adjustedContentInset.top));
+            HARNESS_CHECK(view.bounds.size.width == 0 && bar.bounds.size.width == 0);
+            for (UIView *button in bar.subviews)
+                HARNESS_CHECK(button.frame.origin.x == 0 && button.bounds.size.width == 0);
+            UIButtonConfiguration *config = [originalConfig copy];
+            if (width.integerValue == 240)
+                config.attributedTitle = [[NSAttributedString alloc] initWithString:@"Lokal gespeicherte Alben verknüpfen"
+                    attributes:[originalConfig.attributedTitle attributesAtIndex:0 effectiveRange:NULL]];
+            link.configuration = config;
+            view.traitOverrides.preferredContentSizeCategory = UIContentSizeCategoryLarge;
+            fit(CGRectMake(frame.origin.x, frame.origin.y, width.doubleValue, frame.size.height));
+            HARNESS_CHECK(view.bounds.size.width == width.doubleValue && view.semanticContentAttribute == native.semanticContentAttribute);
+            CGRect select = checkReleaseEdges(view);
+            CGFloat expanded = link.bounds.size.width;
+            SGRArtistSetReleaseHidden(kHiddenArtist, kAlbumHandwritten, @"Handwritten", nil, YES);
+            view.traitOverrides.preferredContentSizeCategory = UIContentSizeCategoryAccessibilityExtraLarge;
+            for (NSString *action in @[@"Select", @"Cancel"]) {
+                HARNESS_CHECK(CGRectEqualToRect(checkReleaseEdges(view), select));
+                HARNESS_CHECK(!eye.hidden && eye.bounds.size.width == 48);
+                HARNESS_CHECK(!CGRectIntersectsRect(link.frame, eye.frame) && !CGRectIntersectsRect(eye.frame, select));
+                HARNESS_CHECK(fabs((rtl ? CGRectGetMinX(eye.frame) - CGRectGetMaxX(select) :
+                    CGRectGetMinX(select) - CGRectGetMaxX(eye.frame)) - 8) < 1);
+                HARNESS_CHECK(CGRectContainsRect(link.bounds, link.titleLabel.frame) && link.titleLabel.bounds.size.width > 0);
+                HARNESS_CHECK(rtl ? CGRectGetMinX(link.imageView.frame) > CGRectGetMaxX(link.titleLabel.frame) :
+                    CGRectGetMaxX(link.imageView.frame) < CGRectGetMinX(link.titleLabel.frame));
+                CGRect visibleEye = eye.frame;
+                [view setNeedsLayout];
+                HARNESS_CHECK(CGRectEqualToRect(checkReleaseEdges(view), select) && CGRectEqualToRect(eye.frame, visibleEye));
+                discPress(view, action);
+            }
+            SGRArtistSetReleaseHidden(kHiddenArtist, kAlbumHandwritten, nil, nil, NO);
+            HARNESS_CHECK(CGRectEqualToRect(checkReleaseEdges(view), select));
+            HARNESS_CHECK(eye.hidden && link.bounds.size.width == expanded);
+            HARNESS_CHECK(expanded == bar.bounds.size.width - select.size.width - 8);
         }
-        SGRArtistSetReleaseHidden(kHiddenArtist, kAlbumHandwritten, nil, nil, NO);
-        [view layoutIfNeeded];
-        [bar layoutIfNeeded];
-        HARNESS_CHECK(eye.hidden && CGRectEqualToRect(mode.frame, select));
     }
-    view.frame = frame;
+    link.configuration = originalConfig;
+    [view.traitOverrides removeTrait:[UITraitDisplayScale class]];
     [view.traitOverrides removeTrait:[UITraitPreferredContentSizeCategory class]];
-    view.semanticContentAttribute = original;
-    [view setNeedsLayout];
-    [view layoutIfNeeded];
+    native.semanticContentAttribute = original;
+    fit(frame);
 }
 
 static void verifyReleaseRows(SGRArtistDiscography *view, UICollectionView *list) {
@@ -1245,7 +1281,6 @@ static void verifyFullLocal(SGRArtistDiscography *view, UICollectionView *list, 
 static void verifyFullEditor(SGRArtistDiscography *view, UICollectionView *list, dispatch_block_t done) {
     extern NSURL *artistHarnessRoute;
     HARNESS_CHECK([list numberOfItemsInSection:3] == 14);
-    verifyReleaseControls(view);
     verifyReleaseRows(view, list);
     releasePreference(SGRKeyReleaseDetails, SGRReleaseType, ^{
         HARNESS_CHECK([fullRelease(list, 0, 0).accessibilityValue isEqual:@"Album"]);
@@ -1463,6 +1498,7 @@ static void verifyMixedChips(UIViewController *page, UIView *pills, UICollection
             [chip setNeedsLayout];
         }
         for (UIView *chip in pills.subviews) [chip layoutIfNeeded];
+        checkReleaseEdges((id)list.superview);
     };
     select(@"album");
     HARNESS_CHECK(list.numberOfSections == 1 && [list numberOfItemsInSection:0] == 2 &&
@@ -1523,6 +1559,7 @@ static void verifyReleaseFilters(UINavigationController *navigation, dispatch_bl
         releaseSnapshot(page, native, @[@"Singles and EPs", kAlbumWonder]);
         HARNESS_CHECK(native.hidden && list.numberOfSections == 1 && [fullRelease(list, 0, 0).accessibilityLabel isEqual:@"Single"]);
         releaseSnapshot(page, native, @[@"Featured on", guest]);
+        checkReleaseEdges((id)list.superview);
         HARNESS_CHECK(native.hidden && list.numberOfSections == 1 && [fullRelease(list, 0, 0).accessibilityLabel isEqual:@"Guest Compilation"]);
         HARNESS_CHECK([fullRelease(list, 0, 0).accessibilityValue containsString:@"Appears on"]);
         releaseSnapshot(page, native, catalog);
@@ -1634,6 +1671,7 @@ static void verifyReleasesPage(UINavigationController *navigation, UICollectionV
             [view layoutIfNeeded];
             UICollectionView *list = (id)SGFirstView(view, ^BOOL(UIView *part) { return [part isKindOfClass:UICollectionView.class]; });
             verifyFullListBottomInsets(view, original, list);
+            verifyReleaseControls(view, original, page);
             verifyFullEditor(view, list, ^{
                 HARNESS_CHECK([original numberOfItemsInSection:0] == 4);
                 populateReleases(page, original, YES);

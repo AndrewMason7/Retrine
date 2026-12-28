@@ -311,6 +311,10 @@ static UIButton *discButton(id owner, SEL action, UIColor *color) {
     return button;
 }
 
+static NSString *discModeTitle(BOOL selecting) {
+    return selecting ? SGL(@"common.cancel", @"Cancel") : SGL(@"settings.pixie.library.select", @"Select");
+}
+
 static void presentEditor(UIAlertController *sheet, UIView *anchor) {
     [sheet addAction:[UIAlertAction actionWithTitle:SGL(@"common.cancel", @"Cancel") style:UIAlertActionStyleCancel handler:nil]];
     sheet.popoverPresentationController.sourceView = anchor;
@@ -345,9 +349,10 @@ static char releasesKey;
     NSDictionary *_hidden;
     NSMutableDictionary<NSNumber *, NSArray<SGRDiscRecord *> *> *_sections;
     UISearchTextField *_search;
-    UIStackView *_bar, *_actions;
+    UIView *_bar;
+    UIStackView *_actions;
     UILabel *_empty, *_count;
-    UIButton *_mode, *_all, *_hide;
+    UIButton *_link, *_mode, *_all, *_hide;
     UIButton *_songActions;
     NSArray<NSString *> *_selectableSongs;
     BOOL _filteredSelection;
@@ -565,7 +570,9 @@ static UIView *releaseChips(UIViewController *controller) {
     [self filterHidden:SGRArtistHiddenReleases()[_artist] ?: @{}];
 }
 - (void)colorsChanged:(NSNotification *)note {
-    for (UIButton *button in _bar.arrangedSubviews) {
+    for (UIView *part in _bar.subviews) {
+        if (![part isKindOfClass:UIButton.class]) continue;
+        UIButton *button = (id)part;
         [button setTitleColor:SGRPrimary() forState:UIControlStateNormal];
         button.tintColor = SGRPrimary();
     }
@@ -748,7 +755,9 @@ static UIView *releaseChips(UIViewController *controller) {
 }
 - (void)traitCollectionDidChange:(UITraitCollection *)previous {
     [super traitCollectionDidChange:previous];
-    if (!_songs || [previous.preferredContentSizeCategory isEqual:self.traitCollection.preferredContentSizeCategory]) return;
+    if ([previous.preferredContentSizeCategory isEqual:self.traitCollection.preferredContentSizeCategory]) return;
+    if (_fullList) [self setNeedsLayout];
+    if (!_songs) return;
     CGFloat before = self.height;
     [self sizeSongRows];
     [_songs reloadData];
@@ -776,7 +785,6 @@ static UIView *releaseChips(UIViewController *controller) {
     if (SGRArtistReleaseOverrides(_artist)[@"local"]) [SGLocalMusicStore.sharedStore reload];
     if (!_fullList) [self buildSearchShelves];
     _mode = discButton(self, @selector(toggleMode), SGRPrimary());
-    [_mode setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
     UIButton *link = discButton(self, @selector(linkAlbums), SGRPrimary());
     link.accessibilityLabel = SGL(@"settings.artist.disc.link", @"Link local albums");
     UIImage *plus = [UIImage systemImageNamed:@"plus.circle"];
@@ -788,29 +796,28 @@ static UIView *releaseChips(UIViewController *controller) {
         config.imagePadding = SGRGrid;
         config.attributedTitle = [[NSAttributedString alloc] initWithString:link.accessibilityLabel
             attributes:@{NSFontAttributeName:link.titleLabel.font}];
-        config.titleLineBreakMode = NSLineBreakByWordWrapping;
+        config.titleLineBreakMode = NSLineBreakByTruncatingTail;
         link.configuration = config;
         link.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeading;
-        CGFloat modeWidth = 0;
-        for (NSString *title in @[SGL(@"common.cancel", @"Cancel"), SGL(@"settings.pixie.library.select", @"Select")]) {
-            [_mode setTitle:title forState:UIControlStateNormal];
-            modeWidth = MAX(modeWidth, _mode.intrinsicContentSize.width);
-        }
-        [_mode.widthAnchor constraintEqualToConstant:modeWidth].active = YES;
+        _link = link;
         _mode.contentHorizontalAlignment = UIControlContentHorizontalAlignmentTrailing;
         _hiddenButton = [UIButton buttonWithType:UIButtonTypeSystem];
         _hiddenButton.accessibilityLabel = SGL(@"settings.artist.hidden_releases.title", @"Hidden releases");
         [_hiddenButton setImage:[UIImage systemImageNamed:@"eye.slash"] forState:UIControlStateNormal];
         _hiddenButton.tintColor = SGRPrimary();
         _hiddenButton.showsMenuAsPrimaryAction = YES;
-        NSLayoutConstraint *width = [_hiddenButton.widthAnchor constraintEqualToConstant:SGRReleaseHeadingHeight];
-        width.priority = UILayoutPriorityDefaultHigh;
-        width.active = YES;
-        _bar = [[UIStackView alloc] initWithArrangedSubviews:@[link, _hiddenButton, _mode]];
+        _bar = [UIView new];
+        for (UIButton *button in @[link, _hiddenButton, _mode]) {
+            button.clipsToBounds = YES;
+            [_bar addSubview:button];
+        }
     } else {
+        [_mode setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
         [link setImage:plus forState:UIControlStateNormal];
         [link.widthAnchor constraintEqualToConstant:SGRReleaseHeadingHeight].active = YES;
-        _bar = [[UIStackView alloc] initWithArrangedSubviews:@[_search, link, _mode]];
+        UIStackView *bar = [[UIStackView alloc] initWithArrangedSubviews:@[_search, link, _mode]];
+        bar.spacing = SGRGrid;
+        _bar = bar;
     }
     _all = discButton(self, @selector(toggleAll), SGRPrimary());
     _count = [UILabel new];
@@ -835,7 +842,7 @@ static UIView *releaseChips(UIViewController *controller) {
     }
     _actions.distribution = UIStackViewDistributionFillProportionally;
     _actions.hidden = YES;
-    _bar.spacing = _actions.spacing = SGRGrid;
+    _actions.spacing = SGRGrid;
     _empty = [UILabel new];
     _empty.numberOfLines = 0;
     _empty.lineBreakMode = NSLineBreakByWordWrapping;
@@ -1226,8 +1233,7 @@ static UIView *releaseChips(UIViewController *controller) {
     _actions.hidden = !selecting;
     _mode.menu = !selecting && _selectableSongs.count ? [self selectionMenu] : nil;
     _mode.showsMenuAsPrimaryAction = _mode.menu != nil;
-    [_mode setTitle:selecting ? SGL(@"common.cancel", @"Cancel") : SGL(@"settings.pixie.library.select", @"Select")
-           forState:UIControlStateNormal];
+    [_mode setTitle:discModeTitle(selecting) forState:UIControlStateNormal];
     _all.enabled = _songSelection ? _selectableSongs.count > 0 : _matches.count > 0;
     BOOL all = _songSelection ? _songSelection.count == _selectableSongs.count :
         _selection && _all.enabled && [_matches isSubsetOfSet:_selection];
@@ -1465,6 +1471,23 @@ static void editRelease(NSString *artist, SGRDiscRecord *item, NSArray *items, U
     return [self barInset] + SGRReleaseHeadingHeight * (1 + !_actions.hidden) + _messageHeight + [self songHeight] +
         _sections.count * (SGRReleaseHeadingHeight + SGRReleaseCoverSide + SGRReleaseCaptionHeight);
 }
+- (void)layoutReleaseBar {
+    CGFloat width = _bar.bounds.size.width, height = _bar.bounds.size.height;
+    BOOL rtl = _bar.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+    for (UIView *button in _bar.subviews) button.semanticContentAttribute = _bar.semanticContentAttribute;
+    CGFloat gap = MIN(SGRGrid, width / 5);
+    CGFloat eye = MIN(height, (width - 2 * gap) / 3);
+    // Budget for the visible eye and both titles even while the eye is hidden.
+    NSDictionary *attributes = @{NSFontAttributeName:_mode.titleLabel.font};
+    CGFloat select = [discModeTitle(NO) sizeWithAttributes:attributes].width;
+    CGFloat cancel = [discModeTitle(YES) sizeWithAttributes:attributes].width;
+    CGFloat mode = MIN(MAX(height, ceil(MAX(select, cancel))), (width - eye - 2 * gap) / 2);
+    CGFloat link = width - mode - gap - (_hiddenButton.hidden ? 0 : eye + gap);
+    _mode.frame = CGRectMake(rtl ? 0 : width - mode, 0, mode, height);
+    _hiddenButton.frame = _hiddenButton.hidden ? CGRectZero :
+        CGRectMake(rtl ? mode + gap : link + gap, 0, eye, height);
+    _link.frame = CGRectMake(rtl ? width - link : 0, 0, link, height);
+}
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat y = [self barInset];
@@ -1474,10 +1497,6 @@ static void editRelease(NSString *artist, SGRDiscRecord *item, NSArray *items, U
         _messageHeight = measured;
         if (_heightChanged) _heightChanged();
     }
-    if (_fullList) {
-        for (UIView *button in _bar.arrangedSubviews)
-            button.semanticContentAttribute = self.semanticContentAttribute;
-    }
     for (UIView *control in @[_bar, _actions, _empty]) {
         if (control.hidden) continue;
         control.semanticContentAttribute = self.semanticContentAttribute;
@@ -1486,6 +1505,7 @@ static void editRelease(NSString *artist, SGRDiscRecord *item, NSArray *items, U
         y += height;
     }
     if (_fullList) {
+        [self layoutReleaseBar];
         _fullList.frame = CGRectMake(0, y, self.bounds.size.width, MAX(0, self.bounds.size.height - y));
         return;
     }
