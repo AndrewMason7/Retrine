@@ -242,7 +242,7 @@ static CGFloat visibleChipTop(UIView *host, CGRect area) {
 
 static NSUInteger sg_writingFloatingMask;
 static void refreshEmptyStrip(UIView *host);
-static void keepRoomUnderCover(UIView *host);
+static void keepRoomUnderCover(UIView *host, BOOL progress);
 
 // With the lyric clock off, follow the inputs to the same chip measurement.
 // Watch only the floating unit (including its masks); sublayers changes catch
@@ -907,5 +907,5 @@ static void refreshEmptyStrip(UIView *host) {
     }
     watchLineChip(floatingWatchRootFor(host));
     SGRPlayerEmptyStripIn(empty ? host : nil);
-    if (!lyricLineAnyEnabled()) keepRoomUnderCover(host);
+    if (!lyricLineAnyEnabled()) keepRoomUnderCover(host, NO);
 }

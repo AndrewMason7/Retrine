@@ -220,8 +220,13 @@ BOOL SGRPlayerLyricLineWanted(void) {
 static void settlePreview(UIView *host, UIView *tilt, BOOL takes) {
     for (UIView *preview in SGRPlayerPreviewsToGiveBack(sg_hiddenPreviews, takes)) showPreview(preview);
     if (takes) {
-        UIView *covers = SGRPlayerCoverList();
-        SGForEachView(covers && [tilt isDescendantOfView:covers] ? covers : tilt.superview, ^(UIView *view) {
+        // A native preview can shrink an iPad panel's tilt below PlayerArtwork's tracking threshold.
+        UIView *root = host;
+        if ([tilt isDescendantOfView:host]) {
+            UIView *covers = SGRPlayerCoverList();
+            root = covers && [tilt isDescendantOfView:covers] ? covers : tilt.superview;
+        }
+        SGForEachView(root, ^(UIView *view) {
             if (isPreview(view)) hidePreview(view);
         });
     }
@@ -264,12 +269,16 @@ static void reclaimPreviewRoom(UIView *host, UIView *tilt, BOOL hides) {
     SGRPlayerReserveCover(CGRectIsNull(normal) ? nil : tilt, CGRectIsNull(normal) ? 0 : normal.size.width, NO);
 }
 
-static void keepRoomUnderCover(UIView *host) {
+static void keepRoomUnderCover(UIView *host, BOOL progress) {
     static BOOL keeping;
     UIView *tilt = SGRPlayerShowingCover().superview;
-    if (!host || keeping || (tilt && ![tilt isDescendantOfView:host])) return;
+    if (!host || keeping) return;
+    if (tilt && ![tilt isDescendantOfView:host]) {
+        if (!progress) return;
+        tilt = nil;
+    }
     keeping = YES;
-    BOOL hides = tilt && SGRPlayerHidesPreview(NO, host.bounds.size.height > host.bounds.size.width, NO);
+    BOOL hides = (tilt || progress) && SGRPlayerHidesPreview(NO, host.bounds.size.height > host.bounds.size.width, NO);
     settlePreview(host, tilt, hides);
     reclaimPreviewRoom(host, tilt, hides);
     keeping = NO;
@@ -304,7 +313,7 @@ static void coverLaidOut(UIView *view) {
         return;
     }
     if (lyricLineAnyEnabled()) placeLine();
-    else keepRoomUnderCover(host);
+    else keepRoomUnderCover(host, NO);
 }
 
 static BOOL placeProgressLine(UIView *host) {
@@ -351,7 +360,7 @@ static void placeLine(void) {
         [line removeFromSuperview];
         if (wasOverClip) SGRPlayerMotionLineMoved();
         refreshEmptyStrip(host);
-        keepRoomUnderCover(host);
+        keepRoomUnderCover(host, progress);
     } else placeCoverLine(host, line);
     sg_placingLine = NO;
     if (sg_floatingRefreshFollowUp && !sg_reconcilingFloating) {
@@ -453,7 +462,7 @@ static void placeCoverLine(UIView *host, SGRLyricLineView *line) {
 void SGRPlayerLyricClipChanged(void) {
     if (lyricLineAnyEnabled()) placeLine();
     else if (sg_host) {
-        if (lineActiveFor(sg_host)) keepRoomUnderCover(sg_host);
+        if (lineActiveFor(sg_host)) keepRoomUnderCover(sg_host, NO);
         else deferHostPlace(sg_host);
     }
 }

@@ -797,6 +797,58 @@ static UIView *buildPlayerHierarchy(GateHostView *host, UIView **outCover) {
 
 #pragma mark - Tests
 
+static void checkCompactPanel(UIWindow *window) {
+    SGRSetPlayerLineCompact();
+    _TtC19NowPlaying_ViewImpl24NowPlayingViewController *player = [_TtC19NowPlaying_ViewImpl24NowPlayingViewController new];
+    UIView *host = player.view;
+    host.frame = CGRectMake(0, 0, 394, 769);
+    [window addSubview:host];
+    UIView *stack = [[UIView alloc] initWithFrame:CGRectMake(35, 395, 324, 120)];
+    stack.accessibilityIdentifier = @"npv.bottomStackView";
+    [host addSubview:stack];
+    UIView *title = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 324, 24)];
+    title.accessibilityIdentifier = @"now-playing-title-label";
+    [stack addSubview:title];
+    UIView *artist = [[UIView alloc] initWithFrame:CGRectMake(0, 24, 324, 20)];
+    artist.accessibilityIdentifier = @"now-playing-subtitle-label";
+    [stack addSubview:artist];
+    UIView *slider = [[UIView alloc] initWithFrame:CGRectMake(0, 75, 324, 20)];
+    slider.accessibilityIdentifier = @"SPTNowPlayingSliderV2";
+    [stack addSubview:slider];
+    UIView *tilt = [[UIView alloc] initWithFrame:CGRectMake(66, 84, 262, 262)];
+    UIView *cover = [[UIView alloc] initWithFrame:tilt.bounds];
+    [tilt addSubview:cover];
+    [host addSubview:tilt];
+    UIView *previousCover = g_showingCover;
+    g_showingCover = cover;
+    publishTrack(@"spotify:track:panel", @"Panel line", nil, nil);
+    [player viewDidLayoutSubviews];
+    UIView *line = findLyricLineIn(host);
+    HARNESS_CHECK([line.accessibilityLabel isEqualToString:@"Panel line"]);
+
+    tilt.frame = CGRectMake(112, 84, 170, 170);
+    cover.frame = tilt.bounds;
+    g_showingCover = nil;
+    UIView *preview = [[_TtC22Lyrics_NPVContainerKit19LyricsContainerView alloc] initWithFrame:CGRectMake(32, 280, 330, 50)];
+    CALayer *original = [CALayer layer];
+    original.frame = preview.bounds;
+    original.backgroundColor = UIColor.blackColor.CGColor;
+    preview.layer.mask = original;
+    [host addSubview:preview];
+    [preview layoutSubviews];
+    CGRect slot = SGRPlayerLyricLineIn(stack);
+    HARNESS_CHECK(!CGRectIsNull(slot) && CGRectGetMinY(slot) >= CGRectGetMaxY(artist.frame)
+                  && CGRectGetMaxY(slot) < CGRectGetMidY(slider.frame));
+    HARNESS_CHECK(preview.layer.mask && preview.layer.mask != original && CGRectIsEmpty(preview.layer.mask.bounds)
+                  && preview.accessibilityElementsHidden);
+    publishTrackWithoutLyrics(@"spotify:track:panel-unsynced");
+    [player viewDidLayoutSubviews];
+    HARNESS_CHECK(preview.layer.mask == original && !preview.accessibilityElementsHidden);
+    [host removeFromSuperview];
+    g_showingCover = previousCover;
+    SGRSetPlayerLineSmall(YES);
+}
+
 static void runLyricLineOffChecks(UIWindowScene *scene) {
         installSpies();
         g_linesByTrack = [NSMutableDictionary dictionary];
@@ -1311,6 +1363,7 @@ static void runSceneGateChecks(UIWindowScene *scene) {
         puts("lyrics: native requests still loading after grace keep split eligibility until lines or a miss");
         HarnessStopClock();
 
+        checkCompactPanel(windowB);
         puts("lyrics scene gate: multi-scene isolation, B1 karaoke restyle/size, B2 no-lyrics grace/close, B3 karaoke reattach/transition passed");
         fflush(stdout);
         exit(0);
