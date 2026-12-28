@@ -1090,6 +1090,123 @@ static void checkM7BenchmarkAndGallery(void) {
     SGShaderPortSetPick(SGShaderPortSpotPlayer, nil);
 }
 
+@interface PaletteFixture : NSObject
+@property(nonatomic) UIApplicationState applicationState;
+@property(nonatomic, copy) NSString *URI, *trackTitle, *artistName;
+@property(nonatomic, copy) NSDictionary *metadata;
+@end
+static PaletteFixture *fixture;
+@implementation PaletteFixture
+- (SPTPlayerTrack *)track { return (id)self; }
+@end
+
+@interface UIApplication (PaletteHost)
++ (UIApplication *)paletteHost;
+@end
+@implementation UIApplication (PaletteHost)
++ (UIApplication *)paletteHost { return (id)fixture; }
+@end
+
+static atomic_uint paletteDraws;
+static void drawPaletteImage(CGContextRef context, CGRect rect, CGImageRef image) {
+    HARNESS_CHECK(!NSThread.isMainThread);
+    atomic_fetch_add(&paletteDraws, 1);
+    CGContextDrawImage(context, rect, image);
+}
+
+#define sharedApplication paletteHost
+#define CGContextDrawImage drawPaletteImage
+#define SGRedesignedUI() NO
+#import "Redesigned/ShaderPort/SGRShaderPlayer.m"
+#undef SGRedesignedUI
+#undef CGContextDrawImage
+#undef sharedApplication
+
+static UIImage *paletteImage;
+static NSString *paletteID;
+static SGShaderPortFeed *paletteFeed;
+NSNotificationName const SGRNowPlayingArtworkDidChangeNotification = @"PaletteFixtureArtwork";
+void SGAddPlayerStateObserver(id<SGPlayerStateObserver> observer) {}
+SPTPlayerState *SGPlayerState(void) { return (id)fixture; }
+NSString *SGURIString(id uri) { return uri; }
+NSInteger SGRAccentRGB(void) { return 0; }
+SGShaderPortFeed *SGShaderPortCurrentFeed(void) {
+    HARNESS_CHECK(NSThread.isMainThread);
+    return paletteFeed;
+}
+UIImage *SGRNowPlayingArtwork(NSString **track, NSString **identity) {
+    HARNESS_CHECK(NSThread.isMainThread);
+    if (track) *track = fixture.URI;
+    if (identity) *identity = paletteID;
+    return paletteImage;
+}
+
+static void drainPalette(void) {
+    __block BOOL drained = NO;
+    dispatch_async(paletteQueue, ^{
+        dispatch_async(dispatch_get_main_queue(), ^{ drained = YES; });
+    });
+    HARNESS_AWAIT(drained);
+}
+
+static void checkPalette(UIImage *red, UIImage *blue) {
+    fixture = [PaletteFixture new];
+    fixture.URI = @"palette-track";
+    paletteFeed = [SGShaderPortFeed new];
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    SGSetEnabled(SGKeyShaderPort, YES);
+    __block NSUInteger ready = 0;
+    id token = [center addObserverForName:SGShaderPortPaletteReadyNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
+        HARNESS_CHECK(NSThread.isMainThread && [note.object isEqual:fixture.URI]);
+        HARNESS_CHECK([paletteFeed.artworkID isEqual:paletteID] && paletteFeed.artwork == paletteImage);
+        ready++;
+    }];
+    paletteImage = red;
+    paletteID = @"first";
+    [center postNotificationName:SGRNowPlayingArtworkDidChangeNotification object:nil];
+    HARNESS_CHECK(paletteQueue != nil);
+    paletteImage = blue;
+    paletteID = @"replacement";
+    [center postNotificationName:SGRNowPlayingArtworkDidChangeNotification object:nil];
+    HARNESS_AWAIT(ready);
+    HARNESS_CHECK(ready == 1 && [paletteFeed.trackURI isEqual:fixture.URI]);
+    for (UIColor *color in @[paletteFeed.color0 ?: UIColor.clearColor, paletteFeed.color1 ?: UIColor.clearColor,
+                             paletteFeed.color2 ?: UIColor.clearColor, paletteFeed.barPrimary ?: UIColor.clearColor]) {
+        CGFloat r, g, b, a;
+        HARNESS_CHECK([color getRed:&r green:&g blue:&b alpha:&a] && r < .01 && g < .01 && b > .99 && a == 1);
+    }
+    CGFloat r, g, b, a;
+    HARNESS_CHECK([paletteFeed.barSecondary getRed:&r green:&g blue:&b alpha:&a] &&
+                  fabs(r-.24) < .01 && fabs(g-.24) < .01 && b > .99);
+    unsigned draws = atomic_load(&paletteDraws);
+    HARNESS_CHECK(draws > 0);
+    paletteImage = red;
+    for (NSNumber *state in @[@(UIApplicationStateInactive), @(UIApplicationStateBackground)]) {
+        fixture.applicationState = state.integerValue;
+        paletteID = state.stringValue;
+        [center postNotificationName:SGRNowPlayingArtworkDidChangeNotification object:nil];
+        drainPalette();
+        HARNESS_CHECK(ready == 1 && atomic_load(&paletteDraws) == draws);
+    }
+    fixture.applicationState = UIApplicationStateActive;
+    [center postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
+    HARNESS_AWAIT(ready == 2);
+    HARNESS_CHECK([paletteFeed.color0 getRed:&r green:&g blue:&b alpha:&a] && r > .99 && b < .01);
+    draws = atomic_load(&paletteDraws);
+    paletteID = @"disabled";
+    [center postNotificationName:SGRNowPlayingArtworkDidChangeNotification object:nil];
+    SGSetEnabled(SGKeyShaderPort, NO);
+    [center postNotificationName:SGShaderPortDidChangeNotification object:nil];
+    drainPalette();
+    HARNESS_CHECK(atomic_load(&paletteDraws) > draws);
+    HARNESS_CHECK(ready == 2 && !paletteFeed.artwork && !paletteFeed.trackURI && !paletteFeed.color0 && !paletteFeed.barPrimary);
+    [center removeObserver:token];
+    paletteFeed = nil;
+    fixture = nil;
+    paletteImage = nil;
+    paletteID = nil;
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     if (argc != 8) return 2;
     root = [NSURL fileURLWithPath:@(argv[1]) isDirectory:YES];
@@ -1201,5 +1318,9 @@ int main(int argc, char **argv) { @autoreleasepool {
     HARNESS_CHECK([manager fileExistsAtPath:leased.path] && ![manager fileExistsAtPath:late.path]);
     NSLog(@"Fresh motion store, active lease and clear during encode passed");
     checkM7BenchmarkAndGallery();
+    UIImage *red = [image imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+        [UIColor.redColor setFill]; UIRectFill(CGRectMake(0, 0, 4, 4));
+    }];
+    checkPalette(red, replacement);
     return 0;
 } }

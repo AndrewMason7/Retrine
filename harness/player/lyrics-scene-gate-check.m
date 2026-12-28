@@ -809,6 +809,18 @@ static void runLyricLineOffChecks(UIWindowScene *scene) {
         [foreignPreview removeFromSuperview];
         g_trackedPreview = nil;
 
+        _TtC19NowPlaying_ViewImpl24NowPlayingViewController *other = [_TtC19NowPlaying_ViewImpl24NowPlayingViewController new];
+        [windowB addSubview:other.view];
+        [other viewDidLayoutSubviews];
+        [npvB viewDidLayoutSubviews];
+        for (NSString *name in @[@"SGRPlayerTouchWatcher", @"SGRPlayerWake"]) {
+            NSUInteger count = 0;
+            for (UIGestureRecognizer *gesture in hostB.gestureRecognizers)
+                if ([gesture isKindOfClass:NSClassFromString(name)]) ++count;
+            HARNESS_CHECK(count == 1);
+        }
+        [other.view removeFromSuperview];
+
         puts("lyrics scene gate (line off): B4 single cover reconcile and Note 2 preview ancestry passed");
         fflush(stdout);
         exit(0);

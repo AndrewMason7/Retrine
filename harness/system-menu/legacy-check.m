@@ -279,6 +279,72 @@ static void testDeferredCommand(UIWindow *window, UIButton *anchor) {
     });
 }
 
+@interface SGRQueueControls : NSObject
+- (void)styleIn:(UIView *)root;
+@end
+
+@interface QueueProbe : UIView
+@property(nonatomic) BOOL inspected;
+@end
+@implementation QueueProbe
+- (NSString *)accessibilityIdentifier {
+    self.inspected = YES;
+    return super.accessibilityIdentifier;
+}
+@end
+
+static void testQueueControls(void) {
+    UIView *root = [UIView new];
+    root.traitOverrides.displayScale = 2;
+    UITableView *table = [UITableView new];
+    UICollectionView *collection = [[UICollectionView alloc] initWithFrame:CGRectZero
+                                                       collectionViewLayout:[UICollectionViewFlowLayout new]];
+    [root addSubview:table];
+    [root addSubview:collection];
+    UITableViewCell *rowCell = [UITableViewCell new];
+    UICollectionViewCell *itemCell = [UICollectionViewCell new];
+    [table addSubview:rowCell];
+    [collection addSubview:itemCell];
+    QueueProbe *rowProbe = [QueueProbe new], *itemProbe = [QueueProbe new], *header = [QueueProbe new];
+    [rowCell.contentView addSubview:rowProbe];
+    [itemCell.contentView addSubview:itemProbe];
+    header.frame = CGRectMake(0, 0, 320, 44);
+    table.tableHeaderView = header;
+    SGRQueueControls *controls = [SGRQueueControls new];
+    rowProbe.inspected = itemProbe.inspected = NO;
+    [controls styleIn:root];
+    header.inspected = NO;
+    [controls styleIn:root];
+    check(!header.inspected, @"unchanged queue header searched for absent controls");
+    CGRect frame = CGRectMake(0, 0, 84, 32);
+    UIView *shuffle = [[UIView alloc] initWithFrame:frame];
+    shuffle.accessibilityIdentifier = @"reshuffle-button";
+    [header addSubview:shuffle];
+    [controls styleIn:root];
+    check(shuffle.subviews.count > 0, @"late reshuffle missing glass");
+    UIView *close = [[UIView alloc] initWithFrame:frame];
+    close.accessibilityIdentifier = @"queue-edit-button";
+    [shuffle removeFromSuperview];
+    [header addSubview:close];
+    [controls styleIn:root];
+    close.accessibilityIdentifier = @"queue-close-edit-button";
+    [controls styleIn:root];
+    check(close.subviews.count > 0, @"reused edit control missed close styling");
+    UIView *toolbar = [UIView new];
+    [root addSubview:toolbar];
+    [controls styleIn:root];
+    for (NSString *action in @[@"move-up", @"remove", @"clear-selection"]) {
+        UIView *holder = [[UIView alloc] initWithFrame:frame];
+        UIControl *button = [[UIControl alloc] initWithFrame:frame];
+        button.accessibilityIdentifier = [@"queue-edit-toolbar-" stringByAppendingString:action];
+        [holder addSubview:button];
+        [toolbar addSubview:holder];
+        [controls styleIn:root];
+        check(holder.subviews.count == 2 && holder.subviews.lastObject == button, @"late toolbar action missing glass");
+    }
+    check(!rowProbe.inspected && !itemProbe.inspected, @"queue discovery searched cell contents");
+}
+
 @interface SGRQueueShade : UIView
 @property(nonatomic, strong) CALayer *dimmer;
 @end
@@ -466,6 +532,7 @@ void runLegacyCheck(UIWindow *window) {
     watchDisplayLinks();
     testRedrawnInk(host);
     testDetentFilm(host);
+    testQueueControls();
     testControls(host);
     testDJ(host);
     printf("[harness] material %s\n", SGUseLegacyGlass() ? "Legacy" : "Chrome");
