@@ -20,6 +20,7 @@
 #import "Shared/WireGuard/SGWGCredentials.h"
 #import "Shared/VitrineDJ/SGDJEleven.h"
 #import "Shared/SponsorBlock/SGSponsorBlockContribute.h"
+#import "Shared/WebRemote/WebRemote.h"
 #if SG_WIREGUARD
 #import "Shared/WireGuard/SGWGCore.h"
 #endif
@@ -62,7 +63,8 @@ static void confirmReset(void) {
 static void confirmClearKeychain(void) {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"settings.mod.keychain.alert.title", @"Delete Saved Keys?")
                                                                   message:[@[SGL(@"settings.mod.keychain.alert.message", @"Retrine removes lyrics and translation keys, the personal fanart.tv key, the Deezer ARL, and the WireGuard profile and proxy credentials. WireGuard and proxy settings are cleared. Spotify restarts if either connection is active."),
-                                                                             SGL(@"sponsorblock.clear", @"This also removes all private SponsorBlock IDs. They cannot be recovered.")] componentsJoinedByString:@"\n\n"]
+                                                                             SGL(@"sponsorblock.clear", @"This also removes all private SponsorBlock IDs. They cannot be recovered."),
+                                                                             SGL(@"webremote.clear", @"Web remote will turn off and its passcode will be deleted.")] componentsJoinedByString:@"\n\n"]
                                                            preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:SGL(@"settings.mod.keychain.action.clear", @"Delete") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
         // Every service is asked even after one refuses, so a locked Keychain leaves as little as possible behind.
@@ -76,6 +78,7 @@ static void confirmClearKeychain(void) {
         cleared &= SGDeezerForgetKey();
         cleared &= SGFanartSaveKey(nil);
         cleared &= SGSponsorBlockForgetUserIDs();
+        cleared &= SGWebRemoteForget();
         BOOL networkCleared = SGWGForgetAllCredentials();
         cleared &= networkCleared;
         BOOL restart = NO;

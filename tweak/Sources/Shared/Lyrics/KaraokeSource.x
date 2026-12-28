@@ -867,11 +867,15 @@ void SGKaraokeForgetMissedPick(NSString *track) {
     announce(track);
 }
 
-void SGKaraokeResetSources(BOOL deleting) {
+static NSMutableSet<NSString *> *keeperTracks(void) {
     NSMutableSet *tracks = [NSMutableSet setWithArray:sg_requestMarks.allKeys ?: @[]];
     [tracks addObjectsFromArray:sg_lyrics.allKeys ?: @[]];
     [tracks addObjectsFromArray:sg_storeRequests.allKeys ?: @[]];
-    for (NSString *track in tracks) {
+    return tracks;
+}
+
+void SGKaraokeResetSources(BOOL deleting) {
+    for (NSString *track in keeperTracks()) {
         if (sg_sheetAuthorities[track] == fileAuthority || SGLocalFileIs(track)) continue;
         if (!deleting && (hasChoice(track) || sg_storeRequests[track].importedFirst || SGImportedLRCLinkedTo(track))) continue;
         forgetKeeper(track);
@@ -1874,6 +1878,7 @@ static void seen(SPTPlayerState *state) {
 // background and nothing on screen. The player's own reports come there too, so the next track's walk
 // begins as it starts and its lines are in for the lock screen.
 @interface SGKaraokeTrackWatcher : NSObject <SGPlayerStateObserver>
+@property (nonatomic, copy) NSArray *keeperObservers;
 @property (nonatomic, copy) NSString *ahead;
 @property (nonatomic) BOOL waitingForRecovery;
 @property (nonatomic) NSTimeInterval aheadAfter;
@@ -2082,11 +2087,12 @@ static BOOL mayLoadAhead(void) {
     });
 }
 - (void)dealloc {
+    for (id token in _keeperObservers) [NSNotificationCenter.defaultCenter removeObserver:token];
     [NSNotificationCenter.defaultCenter removeObserver:self];
 }
 @end
 
-static SGKaraokeTrackWatcher *sg_trackWatcher;
+static __weak SGKaraokeTrackWatcher *sg_trackWatcher;
 
 SGLyricsInterest *SGKaraokeAssignedInterest(NSString *track) {
     SGLyricsInterest *interest = sg_trackWatcher.current;
@@ -2152,19 +2158,48 @@ void SGLyricsPrefetch(NSString *track) {
 %end
 %end
 
-BOOL SGKaraokeRuns(void) { return sg_seenTracks != nil; }
+static id sg_launchReader;
+BOOL SGKaraokeRuns(void) { return sg_launchReader != nil; }
 
-static void startKeeper(void) {
-    sg_seenTracks = [NSMutableDictionary dictionary];
-    sg_lyrics = [NSMutableDictionary dictionary];
-    sg_requestMarks = [NSMutableDictionary dictionary];
-    sg_asking = [NSMutableSet set];
-    sg_losses = [NSMutableDictionary dictionary];
-    sg_looking = [NSMutableSet set];
+// A gap without readers can hide source, import and metadata changes. Retire only
+// in-memory deliveries; user picks and the on-disk library outlive a live reader.
+static void retireUnobservedSheets(void) {
+    NSMutableSet *tracks = keeperTracks();
+    [tracks addObjectsFromArray:sg_requests.allKeys ?: @[]];
+    [tracks addObjectsFromArray:sg_losses.allKeys ?: @[]];
+    [tracks addObjectsFromArray:sg_sourceRetries.allKeys ?: @[]];
+    for (NSString *track in tracks) {
+        if ([SGLyricsChosenSource(track) isEqual:SGImportedLRCKey] && !SGImportedLRCLinkedTo(track))
+            SGLyricsDropChoice(track, SGImportedLRCKey);
+        forgetKeeper(track);
+        [sg_requestMarks removeObjectForKey:track];
+        SGLyricsForgetAutomaticFallback(track);
+        SGLyricsForgetCredit(track);
+        SGLyricsForgetAnswerForImportChange(track);
+    }
+    @synchronized (sg_seenTracks) {
+        [sg_seenTracks removeAllObjects];
+        sg_lastSeen = nil;
+        sg_lastSeenID = nil;
+    }
+    noteVideo(nil, nil);
+}
+
+id SGKaraokeAcquireReader(void) {
+    SGKaraokeTrackWatcher *watcher = sg_trackWatcher;
+    if (watcher) return watcher;
+    if (sg_seenTracks) retireUnobservedSheets();
+    else sg_seenTracks = [NSMutableDictionary dictionary];
+    if (!sg_lyrics) sg_lyrics = [NSMutableDictionary dictionary];
+    if (!sg_requestMarks) sg_requestMarks = [NSMutableDictionary dictionary];
+    if (!sg_asking) sg_asking = [NSMutableSet set];
+    if (!sg_losses) sg_losses = [NSMutableDictionary dictionary];
+    if (!sg_looking) sg_looking = [NSMutableSet set];
     sg_ownSources = SGLyricsEnabled();
     __block NSArray *selection = SGLyricsSelection();
     __block NSString *target = SGLyricsTranslationLanguage();
-    [NSNotificationCenter.defaultCenter addObserverForName:NSUserDefaultsDidChangeNotification object:nil queue:nil
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    id preferences = [center addObserverForName:NSUserDefaultsDidChangeNotification object:nil queue:nil
         usingBlock:^(NSNotification *note) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 NSArray *current = SGLyricsSelection();
@@ -2180,12 +2215,12 @@ static void startKeeper(void) {
                 SGLyricsSourcesChanged(current);
             });
         }];
-    [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidReceiveMemoryWarningNotification object:nil queue:nil
+    id memory = [center addObserverForName:UIApplicationDidReceiveMemoryWarningNotification object:nil queue:nil
         usingBlock:^(NSNotification *note) { dispatch_async(dispatch_get_main_queue(), ^{ trimSheets(); }); }];
     // A rename gives the file playing a new lyrics key at once, with no new state from the player to
     // bring it here, so the new key is asked for now; the redesign's lyrics view shows what comes in.
     // Posted on the main thread.
-    [NSNotificationCenter.defaultCenter addObserverForName:SGLocalFileEditsDidChangeNotification object:nil queue:nil
+    id edits = [center addObserverForName:SGLocalFileEditsDidChangeNotification object:nil queue:nil
                                                 usingBlock:^(NSNotification *note) {
         NSString *key = SGLocalFileLyricsKey(note.object);
         if (key && [key isEqualToString:SGKaraokePlayingTrack()]) {
@@ -2195,7 +2230,7 @@ static void startKeeper(void) {
     }];
     // An imported or deleted LRC file can change any local file's lyrics, found or missed: they are
     // forgotten, but for a look still out, and the file playing is asked for again.
-    [NSNotificationCenter.defaultCenter addObserverForName:SGImportedLRCDidChangeNotification object:nil queue:nil
+    id imports = [center addObserverForName:SGImportedLRCDidChangeNotification object:nil queue:nil
                                                 usingBlock:^(NSNotification *note) {
         importsChanged(note.object);
     }];
@@ -2203,8 +2238,13 @@ static void startKeeper(void) {
     // moved on to in the background came back to the app with none, and the redesign's lyrics, which
     // ask for nothing themselves, stayed empty. They are asked for here as the app becomes active again,
     // which also follows Control Center, a call or Siri without the background.
-    sg_trackWatcher = [SGKaraokeTrackWatcher new];
-    SGAddPlayerStateObserver(sg_trackWatcher);
+    watcher = [SGKaraokeTrackWatcher new];
+    watcher.keeperObservers = @[preferences, memory, edits, imports];
+    sg_trackWatcher = watcher;
+    SGAddPlayerStateObserver(watcher);
+    SPTPlayerState *playing = SGPlayerState();
+    if (playing) [watcher playerStateDidChange:playing];
+    return watcher;
 }
 
 void SGKaraokeReaderWillChange(void) {
@@ -2222,7 +2262,7 @@ void SGKaraokeReaderWillChange(void) {
 #if SG_CLOVER
         if (@available(iOS 26.0, *)) {
             // A card can be enabled live even without the redesigned player or custom sources.
-            if (SGShaderPortLockPick().lockStyle) startKeeper();
+            if (SGShaderPortLockPick().lockStyle) sg_launchReader = SGKaraokeAcquireReader();
             else {
                 __block id token;
                 token = [NSNotificationCenter.defaultCenter addObserverForName:SGShaderPortDidChangeNotification object:nil
@@ -2230,14 +2270,14 @@ void SGKaraokeReaderWillChange(void) {
                         if (!token || !SGShaderPortLockPick().lockStyle) return;
                         [NSNotificationCenter.defaultCenter removeObserver:token];
                         token = nil;
-                        startKeeper();
+                        sg_launchReader = SGKaraokeAcquireReader();
                     }];
             }
         }
 #endif
         return;
     }
-    startKeeper();
+    sg_launchReader = SGKaraokeAcquireReader();
     %init;
     SGLog(@"karaoke: on");
     SGRequireClasses(@[

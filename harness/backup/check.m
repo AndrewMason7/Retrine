@@ -271,7 +271,7 @@ static UIAlertController *waitForImportAlert(ImportNavigation *nav, NSString *ti
     HARNESS_CHECK([nav.modal isKindOfClass:UIAlertController.class]);
     UIAlertController *alert = (UIAlertController *)nav.modal;
     HARNESS_CHECK(alert.overrideUserInterfaceStyle == UIUserInterfaceStyleDark);
-    HARNESS_CHECK([alert.title isEqualToString:title]);
+    if (![alert.title isEqualToString:title]) HARNESS_FAIL(@"Expected import alert '%@', got '%@'", title, alert.title);
     return alert;
 }
 

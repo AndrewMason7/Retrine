@@ -54,6 +54,14 @@ TWEAK = "tweak/Sources"
 # Explicit weights estimate CI minutes. Mutation checks prove a check catches its
 # bug while it is written; they run by hand, not on every push.
 HARNESSES = [
+    {"name": "Web remote server", "dir": "web-remote", "simulator": False,
+     "inputs": ["tweak/layout/Library/Application Support/Retrine.bundle/WebRemote/index.html",
+                "tweak/layout/Library/Application Support/Retrine.bundle/WebRemote/app.css",
+                "tweak/layout/Library/Application Support/Retrine.bundle/WebRemote/app.js"],
+     "run": "sh harness/web-remote/check.sh"},
+    {"name": "Web remote settings", "dir": "web-remote-ui", "simulator": True, "weight": 8, "theos": True,
+     "builders": ["harness/mod-settings/build.sh"],
+     "run": "sh harness/web-remote-ui/check.sh"},
     {"name": "Clover shaders", "dir": "shader-port", "theos": True,
      "inputs": ["tweak/Sources/Redesigned/ShaderPort/SGRShaderPlayer.m",
                 "tweak/layout/Library/Application Support/Retrine.bundle/ko.lproj/Localizable.strings",

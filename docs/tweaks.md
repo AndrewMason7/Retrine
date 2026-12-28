@@ -116,6 +116,7 @@ Features that work identically under both Native and Redesigned UI (plus top-lev
 | `SponsorBlock/` | Podcast hash-prefix lookup, per-category skip/Ask/Undo state machine and progress markers. Optional **Submit and vote** opens a segment editor from both player menus and adds voting to skip banners. |
 | `SpotifyMetadata/` | Account-scoped Spotify metadata/album/track fetch helpers (`SGScopedHeaders`). |
 | `SpotifyPrefs/` | Capture and read/write bridge for Spotify's internal playback preferences object. |
+| `WebRemote/` | Opt-in foreground HTTP remote (port 8492). Binds only to private Wi-Fi/Ethernet IPv4; use only on a trusted LAN because HTTP is unencrypted. A device-only Keychain passcode is required by default. The serial socket server serves `Retrine.bundle/WebRemote` and sends state, upcoming tracks and timed lyrics over SSE; player reads and controls run on main. |
 | `WireGuard/` | Optional app-local WireGuard/proxy C ABI bridge, admission/loader policy, credentials/Keychain, transport hooks, and settings UI. |
 
 SponsorBlock submissions and votes are off by default. With both switches on, the episode’s ⋯ menu opens the editor beside the speed controls in Native and as a menu item in Redesigned. Mark or adjust either edge, preview it, and choose a category and Skip, Mute or Whole episode. Only Skip segments affect playback. Drafts stay on the device until deleted or accepted. Review shows what becomes public; only **Submit publicly** or an explicit vote posts to the server. A missing answer leaves the draft in place without retrying.

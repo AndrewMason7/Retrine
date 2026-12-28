@@ -132,6 +132,9 @@ BOOL SGDeepLForgetKey(void) { return YES; }
 BOOL SGSpicyLyricsForgetKey(void) { return YES; }
 BOOL SGDeezerForgetKey(void) { return YES; }
 BOOL SGSponsorBlockForgetUserIDs(void) { return YES; }
+void SGWebRemoteApply(void) {}
+NSString *SGWebRemoteURL(void) { return nil; }
+int SGWebRemoteError(void) { return 0; }
 void SGLyricsTranslationServiceSettingsChanged(void) {}
 NSString *SGKaraokePlayingTrack(void) { return nil; }
 NSNotificationName const SGLyricsDidReloadNotification = @"harness.lyrics.reload";

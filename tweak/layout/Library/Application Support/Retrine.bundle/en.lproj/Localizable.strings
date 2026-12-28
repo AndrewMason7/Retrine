@@ -6422,3 +6422,21 @@
 "updater.whats_new" = "%@ What’s New";
 
 "updater.widgets" = "Widgets will not be preserved";
+
+"webremote.clear" = "Web remote will turn off and its passcode will be deleted.";
+"webremote.copied" = "Copied to clipboard";
+"webremote.failed" = "Cannot listen (error %d)";
+"webremote.footer" = "Open the address on the same trusted LAN. HTTP is not encrypted. Without a passcode anyone on the network can control playback. Pauses in the background and resumes on return.";
+"webremote.key_error" = "Keychain unavailable";
+"webremote.keywords" = "browser LAN Wi-Fi playback queue synced lyrics passcode";
+"webremote.length" = "4–128 characters";
+"webremote.network" = "Network";
+"webremote.no_wifi" = "Connect to Wi-Fi or Ethernet";
+"webremote.regenerate" = "Generate new passcode";
+"webremote.require" = "Require passcode";
+"webremote.security" = "Security";
+"webremote.set" = "Set passcode";
+"webremote.show" = "Show or copy passcode";
+"webremote.starting" = "Starting…";
+"webremote.title" = "Web remote";
+"webremote.url" = "LAN address";

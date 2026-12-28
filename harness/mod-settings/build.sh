@@ -9,6 +9,19 @@ rm -rf "$OUT"; mkdir -p "$OUT/gen" "$OUT/ModSettingsHarness.app"
 
 SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
 set --
+if [ "${WEB_REMOTE_HARNESS:-0}" = 1 ]; then
+    HERE=$(cd "$(dirname "$0")" && pwd)
+    sed '/^static NSDictionary \*storedDefaults/,$d' "$SRC/App/About/Backup.m" > "$OUT/gen/settings-filter.inc"
+    cat > "$OUT/gen/entitlements.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>application-identifier</key><string>com.retrine.modsettingsharness</string>
+</dict></plist>
+PLIST
+    set -- -DSG_REMOTE_SETTINGS_TEST=1 -I"$OUT/gen" -I"$SRC/App/About" "$HERE/../web-remote-ui/check.m" "$SRC/App/About/SGDiagnosticRedaction.m" \
+        -Wl,-sectcreate,__TEXT,__entitlements,"$OUT/gen/entitlements.plist"
+fi
 if [ "${PIXIE_HARNESS:-0}" = 1 ]; then
     HERE=$(cd "$(dirname "$0")" && pwd)
     python3 -B "$HERE/../pixie-settings/objects" "$OUT"
@@ -22,6 +35,7 @@ xcrun -sdk iphonesimulator clang -target $(uname -m)-apple-ios17.0-simulator -fo
     "$SRC/Redesigned/Pages/SGRDrawer.m" "$SRC/Redesigned/Kit/SGRGlass.m" \
     "$(dirname "$0")/playback-probe.m" "$SRC"/App/About/Signing.m "$SRC"/App/About/AboutSettings.m "$SRC"/Shared/AnimatedArtwork/AnimatedArtworkSettings.m \
     "$SRC/Shared/AnimatedArtwork/SGFanartKey.m" "$SRC/Core/SGKeychain.m" \
+    "$SRC/Shared/WebRemote/WebRemoteSettings.m" "$SRC/Shared/WebRemote/SGRemoteHTTP.m" \
     "$SRC"/Shared/AnimatedArtwork/SGLyricsClipPicture.m "$SRC"/Shared/LockScreenLyrics/SGLyricsClip.m \
     "$SRC"/Shared/LockScreenLyrics/SGLyricsClipDrawing.m "$SRC"/Shared/LyricsBackground/LyricsBackground.m \
     "${APP_ICON_SOURCE:-$SRC/Shared/AppIcon/AppIcon.m}" "$SRC"/Shared/ArtistBlock/ArtistBlockSettings.m \

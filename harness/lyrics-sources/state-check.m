@@ -7930,6 +7930,8 @@ static void checkCreditTrimPersistence(void) {
     puts("credit trim persistence: trimmed cached file rewritten with active lease, wrong-song cache untouched");
 }
 
+#import "web-remote.inc"
+
 int main(void) {
     @autoreleasepool {
         NSString *line = @"<p begin=\"0\" end=\"1\"><span begin=\"0\">verse</span></p>";
@@ -7972,6 +7974,7 @@ int main(void) {
         method_setImplementation(class_getClassMethod(UIApplication.class, @selector(sharedApplication)), (IMP)fakeApplication);
         NSUserDefaults *defaults = sg_testDefaults;
         SGLyricsProviderFor(@"musixmatch").ask = heldMusixmatchAsk;
+        if (getenv("RETRINE_REMOTE_ONLY")) { checkRemoteReader(); return 0; }
         if (getenv("RETRINE_PIXIE_ONLY")) { checkPixieQueue(); return 0; }
         if (getenv("RETRINE_PIXIE_COLD")) { checkColdQueue(@(getenv("RETRINE_PIXIE_COLD"))); return 0; }
         if (!aheadOnly) {
