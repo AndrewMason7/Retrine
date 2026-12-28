@@ -44,6 +44,8 @@ SGFlagCatalog SGGetFlagCatalog(void) {
 #import "App/Onboarding/Onboarding.h"
 #import "Redesigned/Kit/SGRLayout.h"
 #import "Redesigned/Kit/SGRAccent.h"
+#import "Redesigned/Home/Home.h"
+#import "Redesigned/Home/SGRPageAmbient.h"
 #import "Redesigned/Kit/SGRGlass.h"
 #import "Shared/AutoMix/AutoMix.h"
 #import "Shared/VitrineDJ/VitrineDJ.h"
@@ -1167,6 +1169,9 @@ static void addBars(UIWindow *window) {
         BOOL redesigned = [NSProcessInfo.processInfo.arguments containsObject:@"redesign"];
         HARNESS_CHECK(SGRedesignedUI() == redesigned);
         UIViewController *side = [NSClassFromString(@(kDrawerController)) new];
+        side.traitOverrides.displayScale = 2;
+        SGSetEnabled(SGRKeyHomePlayingColour, YES);
+        SGSetEnabled(SGRKeyPageAmbient, YES);
         UIColor *grey = [UIColor colorWithWhite:31.0/255 alpha:1];
         side.view.backgroundColor = drawer.backgroundColor = grey;
         [side.view addSubview:drawer];
@@ -1185,6 +1190,9 @@ static void addBars(UIWindow *window) {
         HARNESS_CHECK(glyph && CGRectGetMaxX(glyph.frame) == 374);
         UIView *first = entry.subviews.firstObject;
         if (redesigned) {
+            UIView *wash = side.view.subviews.firstObject;
+            HARNESS_CHECK([wash.layer isKindOfClass:CAGradientLayer.class] && ((CAGradientLayer *)wash.layer).colors.count == 2);
+            HARNESS_CHECK(!wash.hidden && wash.subviews.count == 1 && wash != drawer);
             HARNESS_CHECK([side.view.backgroundColor isEqual:UIColor.blackColor] && !SGIsVisibleColor(drawer.layer.backgroundColor));
             HARNESS_CHECK(SGRIsGlassShape(first) && CGPointEqualToPoint(first.center, glyph.center));
             CGFloat r, g, b;
@@ -1199,6 +1207,8 @@ static void addBars(UIWindow *window) {
         empty(drawer);
         HARNESS_CHECK(count(drawer) == 1 && drawer.contentInset.top == 56);
         HARNESS_CHECK(entry.superview == drawer && entry.subviews.firstObject == first);
+        [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyHomePlayingColour];
+        [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyPageAmbient];
         UIViewController *settings = [NSClassFromString(@(kSettingsClass)) new];
         UICollectionView *list = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 390, 600) collectionViewLayout:[UICollectionViewFlowLayout new]];
         list.contentInset = UIEdgeInsetsMake(2, 3, 17, 5);

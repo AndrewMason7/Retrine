@@ -22,6 +22,20 @@
 #import "Shared/Navigation/StartPage.h"
 #import "Shared/AnimatedArtwork/SGArtistLogos.h"
 #import "../shared/no-profile-storage.h"
+#import "../shared/no-music-spectrum.h"
+#import "Redesigned/Kit/SGRPlayingColour.h"
+#import "Redesigned/Theme/AppLook.h"
+#import "Shared/AppBackground/SGAppBackgroundStore.h"
+SGRLook *SGRLookNow(void) { return nil; }
+BOOL SGRHomeLook(void) { return YES; }
+NSNotificationName const SGAppBackgroundChanged = @"fixture.background";
+SGBackgroundMode SGBackgroundEffectiveMode(void) { return SGBackgroundDefault; }
+NSNotificationName const SGRPlayerVisibilityDidChangeNotification = @"fixture.visibility";
+BOOL SGRPlayerIsVisible(void) { return NO; }
+BOOL SGRPlayerLandscapeCovers(UIWindow *window) { return NO; }
+@implementation SGRPalette (PlayingColour)
++ (UIColor *)playingColour { return UIColor.blueColor; }
+@end
 UIViewController *SGRArtworkManager(void) { return nil; }
 UIViewController *SGRFolderCoverManager(void) { return nil; }
 NSString *SGArtworkCount(void) { return @"0"; }

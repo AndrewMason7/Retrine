@@ -33,6 +33,7 @@ xcrun -sdk iphonesimulator clang -target $(uname -m)-apple-ios17.0-simulator -fo
     "$(dirname "$0")/main.m" "$(dirname "$0")/background-check.m" "$(dirname "$0")/information-check.m" "$(dirname "$0")/prompt-check.m" "$(dirname "$0")/search-pull-check.m" "$(dirname "$0")/../tabbar/touch.m" "$(dirname "$0")/../scene.m" "$(dirname "$0")/stubs.m" \
     "$OUT"/gen/ModSettings.m "$SRC"/App/RootHeader.m "$SRC"/App/ModePicker.m "$SRC"/App/Onboarding/LayoutChoice.m \
     "$SRC/Redesigned/Pages/SGRDrawer.m" "$SRC/Redesigned/Kit/SGRGlass.m" \
+    "$SRC/Redesigned/Home/SGRPageAmbient.m" "$SRC/Redesigned/Kit/SGRFlow.m" \
     "$(dirname "$0")/playback-probe.m" "$SRC"/App/About/Signing.m "$SRC"/App/About/AboutSettings.m "$SRC"/Shared/AnimatedArtwork/AnimatedArtworkSettings.m \
     "$SRC/Shared/AnimatedArtwork/SGFanartKey.m" "$SRC/Core/SGKeychain.m" \
     "$SRC/Shared/WebRemote/WebRemoteSettings.m" "$SRC/Shared/WebRemote/SGRemoteHTTP.m" \

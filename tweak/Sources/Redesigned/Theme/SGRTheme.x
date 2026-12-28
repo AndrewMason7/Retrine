@@ -114,6 +114,7 @@ ThemeAppClass(searchHeaderClass, "_TtC18Search_FeatureImpl20HeaderViewController
 ThemeAppClass(settingsClass, "_TtC21Settings_PlatformImpl26SettingsListViewController")
 ThemeClass(appBackgroundClass, "SGAppBackgroundView")
 ThemeClass(ambientClass, "SGRPageAmbient")
+ThemeClass(drawerWashClass, "SGRDrawerWash")
 ThemeClass(glassClass, "SGRGlassShape")
 ThemeClass(veilClass, "SGRHeroVeil")
 ThemeClass(searchPlateClass, "SGRSearchCardPlate")
@@ -589,7 +590,7 @@ static SGRThemePalette *attachedPalette(UIView *view, NSString *page, BOOL *shee
             ([v isKindOfClass:UITableView.class] && [((UITableView *)v).delegate isKindOfClass:SGPage.class]))) return nil;
         // The Play label and glyph share ink resolved against the control's own fill.
         if ([v isKindOfClass:SGRPlayCapsule.class] || [v isKindOfClass:appBackgroundClass()] ||
-            [v isKindOfClass:ambientClass()] || [v isKindOfClass:glassClass()] ||
+            [v isKindOfClass:ambientClass()] || [v isKindOfClass:drawerWashClass()] || [v isKindOfClass:glassClass()] ||
             [v isKindOfClass:veilClass()] || [v isKindOfClass:searchPlateClass()] ||
             [v isKindOfClass:surfaceClass()] || [v isKindOfClass:likedClass()] ||
             [v isKindOfClass:tabBarClass()] || [v isKindOfClass:barTextClass()]) return nil;
