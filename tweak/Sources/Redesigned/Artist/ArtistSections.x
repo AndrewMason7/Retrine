@@ -31,7 +31,7 @@
 #import "Redesigned/Kit/SGRRefit.h"
 #import "Artist.h"
 #import "ArtistArtwork.h"
-#import "ArtistDiscography.h"
+#import "ArtistReleasesPass.h"
 #import "ArtistHiddenReleases.h"
 #import "ArtistReleaseOverrides.h"
 #import "Redesigned/Kit/SGRPlayingBarsView.h"
@@ -654,12 +654,24 @@ static void forgetKinds(UICollectionView *list, NSIndexPath *first) {
     objc_setAssociatedObject(list, &kInvalidateKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
+BOOL SGRArtistHasPopularToggle(UICollectionView *list) {
+    if (!objc_getAssociatedObject(list, &kKindsKey) || !SGRArtistPageOf(list)) return NO;
+    for (UICollectionViewCell *cell in list.visibleCells)
+        if (SGPopularButton(cell) && !cell.contentView.hidden) return YES;
+    return NO;
+}
+
 // Popular edits precede the release run. UIKit moves surviving cells without necessarily
 // fitting them again, so move their measurements and ownership together, including zeroes.
 static BOOL updateArtistRows(UICollectionView *list, NSArray<UICollectionViewUpdateItem *> *updates) {
     SGRReleaseSizes *sizes = objc_getAssociatedObject(list, &kReleaseSizesKey);
     NSIndexPath *heading = sizes.nativeHeading;
     NSIndexPath *first = SGRFirstChangedItem(updates);
+#if SG_DRIVER
+    for (UICollectionViewUpdateItem *update in updates)
+        SGLog(@"artist disc: batch animated=%d heading=%@ action=%ld %@ -> %@", UIView.areAnimationsEnabled, heading,
+              (long)update.updateAction, update.indexPathBeforeUpdate, update.indexPathAfterUpdate);
+#endif
     if (!heading || !first || first.section > heading.section) {
         forgetKinds(list, first);
         return NO;
@@ -717,6 +729,9 @@ static BOOL updateArtistRows(UICollectionView *list, NSArray<UICollectionViewUpd
     sizes.slots = remap(sizes.slots);
     sizes.previousHost = sizes.host;
     sizes.host = move(sizes.host);
+#if SG_DRIVER
+    SGLog(@"artist disc: remapped host %@ -> %@", sizes.previousHost, sizes.host);
+#endif
     sizes.nativeHeading = move(heading);
     sizes.nativeLatest = move(sizes.nativeLatest);
     sizes.footer = move(sizes.footer);

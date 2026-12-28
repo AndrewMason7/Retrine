@@ -317,6 +317,14 @@ static NSArray<NSArray *> *musicList(void) {
         return cell;
     }
     UIView *content = box(cell.contentView, UIView.class, CGRectMake(0, 0, view.bounds.size.width, height), nil);
+    if ([kind isEqual:@"Components.UI.ListSectionFooter.Button"]) {
+        UIButton *button = (id)box(content, UIButton.class, CGRectMake(150, item.count > 3 ? 48 : 8, 90, 32), kind);
+        [button setTitle:item[2] forState:UIControlStateNormal];
+        if (item.count == 3) return cell;
+        kind = @"Components.UI.RetrievalRowElementUI";
+        item = @[kind, @64, item[3]];
+        height = 64;
+    }
     if ([kind isEqual:@"Components.UI.NavigationButtonHome"]) {
         content.accessibilityIdentifier = kind;
         return cell;

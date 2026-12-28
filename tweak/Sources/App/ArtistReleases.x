@@ -23,6 +23,14 @@ static void snapshotChanged(UICollectionView *list) {
 }
 - (void)performBatchUpdates:(dispatch_block_t)updates completion:(void (^)(BOOL))completion {
     UICollectionView *list = (id)self;
+    // The preview (track six + More) and the expanded tracks + Less replace one another.
+    // Cross-fading both sets at fixed positions while the releases slide through them overlaps them.
+    if (SGRArtistHasPopularToggle(list)) {
+        [UIView performWithoutAnimation:^{
+            %orig(updates, completion);
+        }];
+        return;
+    }
     if (![list.accessibilityIdentifier isEqual:listID]) {
         %orig;
         return;

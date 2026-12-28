@@ -1831,63 +1831,87 @@ static void verifyLatestOrder(UICollectionView *list, SGRArtistDiscography *(^sh
     });
 }
 
-static void verifyPopularToggle(UICollectionView *list, SGRListSource *source, SGRArtistDiscography *view, dispatch_block_t done) {
-    NSArray *releases = source.items;
+static void verifyPopularToggle(UICollectionView *music, dispatch_block_t done) {
+    UICollectionView *list = scrollList(music.superview, 64);
+    list.frame = music.frame;
+    list.traitOverrides.displayScale = 3;
+    SGRListSource *source = [SGRListSource new];
+    UICollectionViewDiffableDataSource *data = [[UICollectionViewDiffableDataSource alloc] initWithCollectionView:list
+        cellProvider:^UICollectionViewCell *(UICollectionView *collection, NSIndexPath *path, id item) {
+            return [source collectionView:collection cellForItemAtIndexPath:path];
+        }];
+    NSArray *rows = hiddenReleasesMusicList();
+    NSArray *releases = @[rows[0], @[@"Fixture.Latest", @104, @"Shawn", kAlbumShawn], rows[1], rows[2], rows[3], rows[4]];
     NSMutableArray *tracks = [NSMutableArray array];
     for (NSInteger i = 1; i <= 10; i++)
         [tracks addObject:@[@"Components.UI.RetrievalRowElementUI", @64, @(i).stringValue]];
-    NSArray *(^items)(NSInteger) = ^NSArray *(NSInteger count) {
-        NSArray *songs = [tracks subarrayWithRange:NSMakeRange(0, count)];
-        NSArray *button = @[@"Components.UI.NavigationButtonHome", @48, count == 6 ? @"Show more" : @"Show less"];
-        return [[songs arrayByAddingObject:button] arrayByAddingObjectsFromArray:releases];
+    NSDiffableDataSourceSnapshot *(^snapshot)(BOOL) = ^NSDiffableDataSourceSnapshot *(BOOL expanded) {
+        NSArray *songs = expanded ? tracks : [tracks subarrayWithRange:NSMakeRange(0, 5)];
+        NSString *button = @"Components.UI.ListSectionFooter.Button";
+        NSArray *footer = expanded ? @[button, @60, @"Show less"] : @[button, @88, @"Show more", @"6"];
+        source.items = [[songs arrayByAddingObject:footer] arrayByAddingObjectsFromArray:releases];
+        NSDiffableDataSourceSnapshot *next = [NSDiffableDataSourceSnapshot new];
+        [next appendSectionsWithIdentifiers:@[@0]];
+        [next appendItemsWithIdentifiers:source.items];
+        return next;
     };
-    UICollectionViewCell *host = (id)view.superview;
-    CGFloat height = view.height;
-    NSArray *changed = @[discPath(6), discPath(7), discPath(8), discPath(9)];
+    [data applySnapshotUsingReloadData:snapshot(NO) completion:nil];
+    __block SGRArtistDiscography *view;
     void (^toggle)(BOOL, dispatch_block_t) = ^(BOOL expand, dispatch_block_t next) {
-        NSInteger count = expand ? 10 : 6;
+        NSInteger footer = expand ? 10 : 5;
+        UICollectionViewCell *host = (id)view.superview;
+        CGFloat height = view.height;
+        NSMutableArray<UICollectionViewCell *> *outgoing = [NSMutableArray array];
+        for (NSInteger i = 5; i <= (expand ? 5 : 10); i++)
+            [outgoing addObject:[list cellForItemAtIndexPath:discPath(i)]];
         __block BOOL finished = NO;
-        [list performBatchUpdates:^{
-            source.items = items(count);
-            if (expand) [list insertItemsAtIndexPaths:changed];
-            else [list deleteItemsAtIndexPaths:changed];
-        } completion:^(BOOL completed) {
-            HARNESS_CHECK(completed);
-            finished = YES;
-        }];
+        [data applySnapshot:snapshot(expand) animatingDifferences:YES completion:^{ finished = YES; }];
         HarnessWhen(expand ? @"Popular expanded" : @"Popular collapsed", ^BOOL {
-            HARNESS_CHECK(view.superview == host && [list cellForItemAtIndexPath:discPath(count + 1)] == host);
+            if ([data snapshot].numberOfItems != source.items.count || [list numberOfItemsInSection:0] != source.items.count) return NO;
+            HARNESS_CHECK(view.superview == host && [list cellForItemAtIndexPath:discPath(footer + 3)] == host);
+            UICollectionViewCell *latest = [list cellForItemAtIndexPath:discPath(footer + 2)];
+            CALayer *card = latest.layer.presentationLayer;
             CALayer *presentation = host.layer.presentationLayer;
-            if (presentation) {
-                CGFloat y = CGRectGetMinY(presentation.frame);
-                HARNESS_CHECK(y >= 432 && y <= 688 && presentation.bounds.size.height == height);
+            HARNESS_CHECK(card && presentation && presentation.bounds.size.height == height);
+            HARNESS_CHECK(CGRectGetMinY(card.frame) == (expand ? 700 : 408) && CGRectGetMaxY(card.frame) == CGRectGetMinY(presentation.frame));
+            for (NSInteger i = 5; i <= footer; i++) {
+                UICollectionViewCell *cell = [list cellForItemAtIndexPath:discPath(i)];
+                CALayer *row = cell.layer.presentationLayer;
+                HARNESS_CHECK(row && !row.hidden && !cell.contentView.hidden && row.opacity == 1);
+                HARNESS_CHECK(CGRectGetMinY(row.frame) == i * 64 && CGRectGetMaxY(row.frame) <= CGRectGetMinY(card.frame));
+            }
+            for (UICollectionViewCell *cell in outgoing) {
+                if (!cell.window || [list indexPathForCell:cell]) continue;
+                CALayer *old = cell.layer.presentationLayer;
+                HARNESS_CHECK(!old || old.hidden || old.opacity == 0);
             }
             return finished;
         }, ^{
             [list.collectionViewLayout invalidateLayout];
             [list layoutIfNeeded];
-            for (NSInteger i = 0; i <= count; i++) {
+            for (NSInteger i = 0; i <= footer; i++) {
                 UICollectionViewCell *cell = [list cellForItemAtIndexPath:discPath(i)];
                 HARNESS_CHECK(cell && !cell.contentView.hidden && CGRectGetMinY(cell.frame) == i * 64);
-                HARNESS_CHECK(cell.bounds.size.height == (i == count ? 48 : 64));
+                HARNESS_CHECK(cell.bounds.size.height == (i == footer ? (expand ? 60 : 88) : 64));
             }
-            HARNESS_CHECK(CGRectGetMinY(host.frame) == (expand ? 688 : 432) && host.bounds.size.height == height);
-            for (NSInteger i = 2; i <= 4; i++)
-                HARNESS_CHECK([list layoutAttributesForItemAtIndexPath:discPath(count + i)].size.height == 0);
+            HARNESS_CHECK(CGRectGetMinY(host.frame) == (expand ? 804 : 512) && host.bounds.size.height == height);
+            for (NSNumber *offset in @[@1, @4, @5])
+                HARNESS_CHECK([list layoutAttributesForItemAtIndexPath:discPath(footer + offset.integerValue)].size.height == 0);
             next();
         });
     };
-    [UIView performWithoutAnimation:^{
-        [list performBatchUpdates:^{
-            source.items = items(6);
-            [list insertItemsAtIndexPaths:@[discPath(0), discPath(1), discPath(2), discPath(3), discPath(4), discPath(5), discPath(6)]];
-        } completion:^(BOOL completed) {
-            HARNESS_CHECK(completed);
-            dispatch_async(dispatch_get_main_queue(), ^{
-                toggle(YES, ^{ toggle(NO, done); });
+    HarnessWhen(@"Popular preview with native Latest and mounted shelves", ^BOOL {
+        [list layoutIfNeeded];
+        view = (id)SGFirstView(list, ^BOOL(UIView *v) { return [v isKindOfClass:SGRArtistDiscography.class]; });
+        return view.height > 0 && view.bounds.size.height == view.height && CGRectGetMinY(view.superview.frame) == 512;
+    }, ^{
+        toggle(YES, ^{
+            toggle(NO, ^{
+                [list removeFromSuperview];
+                done();
             });
-        }];
-    }];
+        });
+    });
 }
 
 static void verifyDiscography(UICollectionView *list, SGRListSource *source, UIView *header) {
@@ -2138,7 +2162,7 @@ static void verifyDiscography(UICollectionView *list, SGRListSource *source, UIV
                         for (NSString *uri in view.albums) SGRArtistSetReleaseHidden(kHiddenArtist, uri, nil, nil, NO);
                     });
                     HarnessWhen(@"album shelf restored", ^BOOL { return shelves().bounds.size.height == full; }, ^{
-                        verifyPopularToggle(list, source, shelves(), ^{
+                        verifyPopularToggle(list, ^{
                         source.items = @[@[@"Components.UI.PinnedItemUI", @120]];
                         [list reloadData];
                         HarnessWhen(@"artist pick visible after reload", ^BOOL {
