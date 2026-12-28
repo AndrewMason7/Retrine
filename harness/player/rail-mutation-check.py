@@ -59,11 +59,9 @@ CASES = {
         [("SGRSliderModel920 model) {\n    [rail stopTail];", "SGRSliderModel920 model) {")],
         "old link survived a receiver model reset"),
     "suspend-on-inactive": (
-        [("@[UIApplicationDidEnterBackgroundNotification, UIApplicationWillEnterForegroundNotification,",
-          "@[UIApplicationWillResignActiveNotification, UIApplicationDidEnterBackgroundNotification, UIApplicationWillEnterForegroundNotification,"),
-         ("if ([note.name isEqual:UIApplicationDidEnterBackgroundNotification]) _appBackground = YES;",
-          "if ([note.name isEqual:UIApplicationWillResignActiveNotification] || [note.name isEqual:UIApplicationDidEnterBackgroundNotification]) _appBackground = YES;")],
-        "inactive visible rail keeps advancing"),
+        [("for (NSString *event in @[UIApplicationWillResignActiveNotification, UIApplicationDidEnterBackgroundNotification,",
+          "for (NSString *event in @[UIApplicationDidEnterBackgroundNotification,")],
+        "tail link survived resign-active"),
 }
 
 parser = argparse.ArgumentParser(description=__doc__)

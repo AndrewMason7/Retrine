@@ -416,7 +416,7 @@ static UIView *restingRail(UISlider *slider) {
             HarnessTailLink *link = tailLinks.lastObject;
             NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
             [center postNotificationName:UIApplicationWillResignActiveNotification object:UIApplication.sharedApplication];
-            HARNESS_CHECK(link.invalid);
+            if (!link.invalid) HARNESS_FAIL(@"tail link survived resign-active");
             SGRHarnessSetMediaTime(now+=.375); [link fire];
             cut(304.5,@"inactive visible rail holds its last displayed sample");
             [center postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
