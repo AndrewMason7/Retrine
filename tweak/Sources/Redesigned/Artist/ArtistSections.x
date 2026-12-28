@@ -591,13 +591,88 @@ static void updateSuppression(UICollectionView *list, NSIndexPath *path) {
 @property (nonatomic, strong) NSMutableSet<NSArray *> *failures;
 @property (nonatomic) BOOL loggedMount;
 @property (nonatomic, strong) NSMutableSet<NSIndexPath *> *cards;
+@property (nonatomic, strong) NSIndexPath *previewPath, *lessPath;
+@property (nonatomic, copy) NSString *previewArtist, *previewCategory;
+@property (nonatomic) CGFloat previewHeight, previewWidth;
+@property (nonatomic) NSUInteger previewGeneration;
+@property (nonatomic, weak) UICollectionView *pendingList;
+@property (nonatomic, weak) UIPanGestureRecognizer *previewPan;
+- (void)previewScrolled:(UIPanGestureRecognizer *)pan;
 @end
-@implementation SGRReleaseSizes @end
 
 static char kReleaseSizesKey;
 static UIViewController *showAllController(UICollectionView *list);
 static void scheduleReleaseFit(UICollectionView *list, SGRReleaseSizes *sizes);
-static void mountShelves(UICollectionViewCell *cell, SGRArtistDiscography *shelves, CGFloat natural);
+static void mountShelves(UICollectionViewCell *cell, SGRReleaseSizes *sizes, CGFloat natural);
+
+static CGFloat previewInset(SGRReleaseSizes *sizes, NSIndexPath *path) {
+    return sizes.pendingList && [sizes.nativeHeading isEqual:path] ? sizes.previewHeight : 0;
+}
+
+static CGFloat releaseHeight(SGRReleaseSizes *sizes, NSIndexPath *path) {
+    return previewInset(sizes, path) + ([path isEqual:sizes.host] ? sizes.shelves.height : 0);
+}
+
+static BOOL previewMatches(UICollectionView *list, SGRReleaseSizes *sizes) {
+    return sizes.previewPath && sizes.previewHeight > 0 && sizes.previewWidth == list.bounds.size.width &&
+        [sizes.previewCategory isEqual:list.traitCollection.preferredContentSizeCategory] &&
+        [sizes.previewArtist isEqual:SGRArtistPageArtist(SGRArtistPageOf(list), NULL)];
+}
+
+typedef NS_ENUM(NSInteger, SGRPreviewEnd) { SGRPreviewCancel, SGRPreviewTransfer, SGRPreviewDiscard };
+
+static void finishPreview(SGRReleaseSizes *sizes, SGRPreviewEnd end) {
+    UICollectionView *list = sizes.pendingList;
+    if (!list) return;
+    sizes.pendingList = nil;
+    sizes.previewGeneration++;
+    [sizes.previewPan removeTarget:sizes action:@selector(previewScrolled:)];
+    sizes.previewPan = nil;
+    NSIndexPath *heading = sizes.nativeHeading;
+    if (!heading || objc_getAssociatedObject(list, &kReleaseSizesKey) != sizes) return;
+    if ([heading isEqual:sizes.host]) {
+        sizes.shelves.frame = CGRectMake(0, 0, sizes.shelves.bounds.size.width, sizes.shelves.height);
+        [sizes.shelves.superview setNeedsLayout];
+    }
+    CGFloat height = releaseHeight(sizes, heading);
+    if (end == SGRPreviewTransfer) {
+        SGRPageMeasurements(list.collectionViewLayout).sgr_pageRowHeights[heading] = @(height);
+    } else if (end == SGRPreviewCancel) {
+        SGRFitHeight(list.collectionViewLayout, heading, height);
+        [list setNeedsLayout];
+    }
+    sizes.previewPath = nil;
+#if SG_DRIVER
+    SGLog(@"artist disc: preview %@ heading=%@ height=%.1f", end == SGRPreviewTransfer ? @"transfer" : @"cancel", heading, height);
+#endif
+}
+
+@implementation SGRReleaseSizes
+- (void)previewScrolled:(UIPanGestureRecognizer *)pan {
+    if (pan.state == UIGestureRecognizerStateBegan || pan.state == UIGestureRecognizerStateChanged)
+        finishPreview(self, SGRPreviewCancel);
+}
+@end
+
+// Spotify deletes the expanded run before it inserts the combined sixth track and More.
+// Until that second snapshot, the release heading owns the missing preview's space.
+static void reservePreview(UICollectionView *list, SGRReleaseSizes *sizes) {
+    sizes.pendingList = list;
+    NSUInteger generation = ++sizes.previewGeneration;
+    UIScrollView *overlay = (id)SGRFindByIdentifier(SGRArtistPageOf(list), @"PCFFTabLayoutViewController.overlayScrollView", NULL);
+    sizes.previewPan = [overlay isKindOfClass:UIScrollView.class] ? overlay.panGestureRecognizer : list.panGestureRecognizer;
+    [sizes.previewPan addTarget:sizes action:@selector(previewScrolled:)];
+    __weak SGRReleaseSizes *weakSizes = sizes;
+    // A cancelled Spotify request may never deliver the preview.
+    const NSTimeInterval previewExpirySeconds = 0.45;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, previewExpirySeconds * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        SGRReleaseSizes *current = weakSizes;
+        if (current.previewGeneration == generation) finishPreview(current, SGRPreviewCancel);
+    });
+#if SG_DRIVER
+    SGLog(@"artist disc: preview reserve heading=%@ height=%.1f", sizes.nativeHeading, sizes.previewHeight);
+#endif
+}
 
 static void recordKind(UICollectionView *list, NSIndexPath *path, SGRArtistCell kind) {
     NSMutableDictionary *kinds = kindsOf(list);
@@ -616,6 +691,9 @@ static void recordKind(UICollectionView *list, NSIndexPath *path, SGRArtistCell 
 
 static void forgetKinds(UICollectionView *list, NSIndexPath *first) {
     SGRReleaseSizes *sizes = objc_getAssociatedObject(list, &kReleaseSizesKey);
+    // A discarded heading no longer owns its path in the new snapshot.
+    finishPreview(sizes, first && [sizes.nativeHeading compare:first] == NSOrderedAscending ? SGRPreviewCancel : SGRPreviewDiscard);
+    sizes.previewPath = sizes.lessPath = nil;
     if (sizes.shelves.superview && (!first || [sizes.host compare:first] != NSOrderedAscending))
         mountShelves((id)sizes.shelves.superview, nil, 0);
     if (sizes && !first) {
@@ -656,8 +734,27 @@ static void forgetKinds(UICollectionView *list, NSIndexPath *first) {
 
 BOOL SGRArtistHasPopularToggle(UICollectionView *list) {
     if (!objc_getAssociatedObject(list, &kKindsKey) || !SGRArtistPageOf(list)) return NO;
-    for (UICollectionViewCell *cell in list.visibleCells)
-        if (SGPopularButton(cell) && !cell.contentView.hidden) return YES;
+    SGRReleaseSizes *sizes = objc_getAssociatedObject(list, &kReleaseSizesKey);
+    if (sizes.pendingList) {
+        if (previewMatches(list, sizes)) return YES;
+        finishPreview(sizes, SGRPreviewCancel);
+    }
+    sizes.lessPath = nil;
+    for (UICollectionViewCell *cell in list.visibleCells) {
+        if (cell.contentView.hidden || !SGPopularButton(cell)) continue;
+        if (sizes && !popularLimit) {
+            SGPopularSong song = SGPopularSongIn(cell.contentView);
+            NSIndexPath *path = [list indexPathForCell:cell];
+            if (song.more && song.rank == SGPopularCollapsed + 1 && cell.bounds.size.height > 0) {
+                sizes.previewPath = path;
+                sizes.previewHeight = cell.bounds.size.height;
+                sizes.previewWidth = list.bounds.size.width;
+                sizes.previewCategory = list.traitCollection.preferredContentSizeCategory;
+                sizes.previewArtist = SGRArtistPageArtist(SGRArtistPageOf(list), NULL);
+            } else if (song.less) sizes.lessPath = path;
+        }
+        return YES;
+    }
     return NO;
 }
 
@@ -676,8 +773,10 @@ static BOOL updateArtistRows(UICollectionView *list, NSArray<UICollectionViewUpd
         forgetKinds(list, first);
         return NO;
     }
+    BOOL deletesOnly = YES;
     NSMutableIndexSet *removed = [NSMutableIndexSet indexSet], *inserted = [NSMutableIndexSet indexSet];
     for (UICollectionViewUpdateItem *update in updates) {
+        if (update.updateAction != UICollectionUpdateActionDelete) deletesOnly = NO;
         NSIndexPath *before = update.indexPathBeforeUpdate, *after = update.indexPathAfterUpdate;
         if ((before && (before.item == NSNotFound || before.section != first.section || [before compare:heading] != NSOrderedAscending)) ||
             (after && (after.item == NSNotFound || after.section != first.section))) {
@@ -692,6 +791,14 @@ static BOOL updateArtistRows(UICollectionView *list, NSArray<UICollectionViewUpd
         forgetKinds(list, first);
         return NO;
     }
+    BOOL transfer = sizes.pendingList && updates.count == 1 && updates.firstObject.updateAction == UICollectionUpdateActionInsert &&
+        [updates.firstObject.indexPathAfterUpdate isEqual:sizes.previewPath] && previewMatches(list, sizes);
+    BOOL reserve = !popularLimit && sizes.lessPath && deletesOnly &&
+        heading.section == first.section && [first isEqual:sizes.previewPath] &&
+        sizes.lessPath.section == first.section && [removed containsIndex:sizes.lessPath.item] &&
+        removed.lastIndex + 1 == (NSUInteger)heading.item && removed.count == (NSUInteger)(heading.item - first.item) &&
+        sizes.host && sizes.shelves.albums.count && [sizes.shelves.artist isEqual:sizes.previewArtist] && previewMatches(list, sizes);
+    sizes.lessPath = nil;
     NSIndexPath *(^move)(NSIndexPath *) = ^NSIndexPath *(NSIndexPath *path) {
         if (!path || path.section != first.section || path.item < first.item) return path;
         if ([removed containsIndex:path.item]) return nil;
@@ -737,6 +844,14 @@ static BOOL updateArtistRows(UICollectionView *list, NSArray<UICollectionViewUpd
     sizes.footer = move(sizes.footer);
     SGRPageRowSizes *rows = SGRPageMeasurements(list.collectionViewLayout);
     rows.sgr_pageRowHeights = remap(rows.sgr_pageRowHeights);
+    if (sizes.pendingList) {
+        finishPreview(sizes, transfer ? SGRPreviewTransfer : SGRPreviewCancel);
+        if (transfer) rows.sgr_pageRowHeights[first] = @(sizes.previewHeight);
+    } else if (reserve) {
+        reservePreview(list, sizes);
+        rows.sgr_pageRowHeights[sizes.nativeHeading] = @(releaseHeight(sizes, sizes.nativeHeading));
+        if ([sizes.host isEqual:sizes.nativeHeading]) [sizes.shelves.superview setNeedsLayout];
+    }
     scheduleReleaseFit(list, sizes);
     return YES;
 }
@@ -749,6 +864,8 @@ static BOOL updateArtistRows(UICollectionView *list, NSArray<UICollectionViewUpd
     if (!sizes) return;
     if (list.window) scheduleReleaseFit(list, sizes);
     else {
+        finishPreview(sizes, SGRPreviewCancel);
+        sizes.previewPath = sizes.lessPath = nil;
         [sizes.shelves invalidate];
         if (!sizes.shelves.albums) sizes.shelves = nil;
     }
@@ -879,7 +996,8 @@ static UIView *releasesPage(UICollectionViewCell *cell, BOOL onPage) {
 
 static char kShelvesKey;
 
-static void mountShelves(UICollectionViewCell *cell, SGRArtistDiscography *shelves, CGFloat natural) {
+static void mountShelves(UICollectionViewCell *cell, SGRReleaseSizes *sizes, CGFloat natural) {
+    SGRArtistDiscography *shelves = sizes.shelves;
     SGRArtistDiscography *previous = objc_getAssociatedObject(cell, &kShelvesKey);
     if (previous && previous != shelves) {
         if (previous.superview == cell) [previous removeFromSuperview];
@@ -892,7 +1010,8 @@ static void mountShelves(UICollectionViewCell *cell, SGRArtistDiscography *shelv
     shelves.semanticContentAttribute = listOf(cell).semanticContentAttribute;
     BOOL mounting = shelves.superview != cell;
     if (mounting) [cell addSubview:shelves];
-    shelves.frame = cell.bounds;
+    CGFloat inset = previewInset(sizes, sizes.host);
+    shelves.frame = inset ? CGRectMake(0, inset, cell.bounds.size.width, shelves.height) : cell.bounds;
     objc_setAssociatedObject(cell, &kShelvesKey, shelves, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (mounting) SGRArtistSupplyCellEvidence(cell);
 }
@@ -919,7 +1038,7 @@ static BOOL applyHost(UICollectionViewCell *cell, UICollectionView *list, SGRRel
         mountShelves(cell, nil, 0);
         return NO;
     }
-    mountShelves(cell, sizes.shelves, [sizes.natural[path] doubleValue]);
+    mountShelves(cell, sizes, [sizes.natural[path] doubleValue]);
     if (!sizes.loggedMount && cell.window && !CGRectIsEmpty(sizes.shelves.frame) && sizes.shelves.height > 0) {
         sizes.loggedMount = YES;
         NSUInteger collapsed = sizes.slots.count + (sizes.hostAlbum != nil) + (sizes.footer != nil);
@@ -1088,6 +1207,9 @@ static void fitDiscography(UICollectionView *list, SGRReleaseSizes *sizes, NSDic
     NSOrderedSet *albums = discographyAlbums(paths, rows, latest);
     NSSet *required = albums.set;
     NSArray *key = discographyKey(artist, required, featured);
+    if (sizes.pendingList && (!previewMatches(list, sizes) || ![sizes.nativeHeading isEqual:heading] ||
+                              ![sizes.host isEqual:host] || !matchesRequest(sizes.shelves, key)))
+        finishPreview(sizes, SGRPreviewCancel);
     if (sizes.shelves && !matchesRequest(sizes.shelves, key)) {
         [sizes.shelves invalidate];
         mountShelves((id)sizes.shelves.superview, nil, 0);
@@ -1122,6 +1244,7 @@ static void fitDiscography(UICollectionView *list, SGRReleaseSizes *sizes, NSDic
     sizes.hostAlbum = ready && latest ? rows[host] : nil;
     UICollectionViewCell *cell = ready ? [list cellForItemAtIndexPath:host] : nil;
     if (cell && !matchesHost(cell, list, sizes, host)) {
+        finishPreview(sizes, SGRPreviewCancel);
         mountShelves(cell, nil, 0);
         sizes.host = nil;
         sizes.hostAlbum = nil;
@@ -1188,11 +1311,11 @@ static void fitDiscography(UICollectionView *list, SGRReleaseSizes *sizes, NSDic
         }
         if ([path isEqual:sizes.host]) {
             if (cell) applyHost(cell, list, sizes, path);
-            if (compositional) SGRFitHeight(layout, path, sizes.shelves.height);
+            if (compositional) SGRFitHeight(layout, path, releaseHeight(sizes, path));
         } else if (!sizes.slots[path]) {
             UICollectionViewCell *native = [list cellForItemAtIndexPath:path];
             if (native) SGRCollapseCell(native, [sizes.natural[path] doubleValue], &kSettledKey);
-            if (compositional) SGRFitHeight(layout, path, 0);
+            if (compositional) SGRFitHeight(layout, path, previewInset(sizes, path));
         }
     }
 }
@@ -1319,7 +1442,11 @@ static void refitReleaseLists(UIView *page) {
         BOOL artistChanged = page && SGRArtistPageOf(list) == page;
         if (page && !artistChanged && showAllOrigin(list) != page) continue;
         SGRReleaseSizes *sizes = objc_getAssociatedObject(list, &kReleaseSizesKey);
-        if (artistChanged) concealFirstRun(list, sizes, nil, nil);
+        if (artistChanged) {
+            finishPreview(sizes, SGRPreviewCancel);
+            sizes.previewPath = sizes.lessPath = nil;
+            concealFirstRun(list, sizes, nil, nil);
+        }
         scheduleReleaseFit(list, sizes);
     }
 }
@@ -1458,18 +1585,22 @@ static UICollectionViewLayoutAttributes *dropCell(UICollectionViewCell *cell, UI
     recordKind(list, path, kind);
 
     if (!sizes) sizes = objc_getAssociatedObject(list, &kReleaseSizesKey);
+    if (sizes.pendingList && !previewMatches(list, sizes)) finishPreview(sizes, SGRPreviewCancel);
     if ((sizes.natural[path] || (release && [sizes.cards containsObject:path])) && result.size.height > 0)
         sizes.natural[path] = @(result.size.height);
     if (applyHost(cell, list, sizes, path)) {
-        result.size = CGSizeMake(result.size.width, sizes.shelves.height);
+        result.size = CGSizeMake(result.size.width, releaseHeight(sizes, path));
         return result;
     }
     BOOL live = sizes.nativeHeading && [sizes.shelves.artist isEqual:SGRArtistPageArtist(owner, NULL)];
     if (live && (([sizes.nativeHeading isEqual:path] && kind == SGRArtistCellHeading && ![sizes.host isEqual:path]) ||
                  ([sizes.nativeLatest isEqual:path] && kind == SGRArtistCellLatest && [sizes.shelves.required containsObject:row]) ||
                  ([sizes.footer isEqual:path] && kind == SGRArtistCellNavigation) ||
-                 ([sizes.slots[path] isEqual:row] && kind == SGRArtistCellOther && ![sizes.cards containsObject:path])))
-        return dropCell(cell, result);
+                 ([sizes.slots[path] isEqual:row] && kind == SGRArtistCellOther && ![sizes.cards containsObject:path]))) {
+        dropCell(cell, result);
+        result.size = CGSizeMake(result.size.width, previewInset(sizes, path));
+        return result;
+    }
 
     if (hide && kind >= SGRArtistCellVideos && dropped[kind]) {
         SGLogOnce(&sg_loggedMessages, [dropped[kind] stringByAppendingString:@" dropped from the Music list"], kLogFormat);
@@ -1496,6 +1627,7 @@ static UICollectionViewLayoutAttributes *dropCell(UICollectionViewCell *cell, UI
     BOOL onPage = onPageList(cell);
     UICollectionView *list = onPage ? listOf(cell) : nil;
     SGRReleaseSizes *sizes = objc_getAssociatedObject(list, &kReleaseSizesKey);
+    if (sizes.pendingList && !previewMatches(list, sizes)) finishPreview(sizes, SGRPreviewCancel);
     if (shelves || sizes.host) {
         applyHost(cell, list, sizes, hostPath(cell, list, sizes));
         settled = objc_getAssociatedObject(self, &kSettledKey);
