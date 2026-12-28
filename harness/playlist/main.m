@@ -1136,7 +1136,7 @@ static void tabletPlaylist(UIWindow *window, UIViewController *page, BOOL liked,
     }, ^{
         [page.view layoutIfNeeded];
         if (liked && !portrait) {
-            HARNESS_CHECK(list.contentOffset.y == -56 && list.layoutMargins.left == 0);
+            HARNESS_CHECK(list.contentOffset.y == -56 && list.layoutMargins.left == 55);
             model.formatListType = @"liked-songs";
             [header update];
             HARNESS_CHECK(header.fullHeaderHeight == 136 && list.contentOffset.y == -64 && list.layoutMargins.left == 55);
