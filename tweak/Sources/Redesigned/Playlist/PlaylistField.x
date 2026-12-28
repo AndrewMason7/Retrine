@@ -98,12 +98,17 @@ static BOOL sWritingMargins;
 
 static NSDirectionalEdgeInsets songMargins(UIView *list, NSDirectionalEdgeInsets margins) {
     UIView *page = SGRPlaylistPageOf(list);
-    if (![SGRWidePane on:page]) {
+    SGRWidePane *pane = [SGRWidePane on:page];
+    if (!pane) {
         objc_setAssociatedObject(list, &kMarginsKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         return margins;
     }
     objc_setAssociatedObject(list, &kMarginsKey, [NSValue valueWithDirectionalEdgeInsets:margins], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    return NSDirectionalEdgeInsetsMake(0, 0, 0, SGRRightToLeft(list) ? page.safeAreaInsets.left : page.safeAreaInsets.right);
+    CGFloat trailing = SGRRightToLeft(list) ? page.safeAreaInsets.left : page.safeAreaInsets.right;
+    // Liked genre chips and Add Songs keep Spotify's centered readable column.
+    CGFloat inset = page.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomPad && SGRPlaylistPageIsLiked(page)
+        ? MAX(0, (page.bounds.size.width - pane.width - trailing - SGRHeaderColumn) / 2) : 0;
+    return NSDirectionalEdgeInsetsMake(0, inset, 0, inset + trailing);
 }
 
 void SGRPlaylistWideMargins(UIScrollView *list) {
