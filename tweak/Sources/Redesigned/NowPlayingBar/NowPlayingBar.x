@@ -465,6 +465,11 @@ static UIView *shapeArtwork(UIView *view, UIView *card, CGFloat visibleHeight) {
     return outer;
 }
 
+void SGRBarRestoreArtworkShape(UIView *artwork) {
+    if (artwork != sg_videoCover && objc_getAssociatedObject(artwork, &kRoundedKey))
+        shapeArtwork(artwork, sg_card, sg_cardGlass.bounds.size.height);
+}
+
 static void restyleCardContent(UIView *card, CGFloat visibleHeight) {
     BOOL hideCover = SGHidden(SGRHideBarCover);
     if (!hideCover && sg_hiddenCover) {
@@ -477,11 +482,12 @@ static void restyleCardContent(UIView *card, CGFloat visibleHeight) {
     eachOutsideStrip(card, card, ^BOOL(UIView *v) {
         CGSize size = v.bounds.size;
         // 40 pt on the phone's card, 60 pt on the iPad's capsule (the iPad's bar, 9.1.90).
-        BOOL square = size.width >= 36 && size.width <= (sg_capsule ? kCapsuleArtworkMax : kCardArtworkMax) && fabs(size.width - size.height) < 1;
+        BOOL holder = [v.accessibilityIdentifier isEqual:@"Encore.ImageView"];
+        BOOL square = size.width >= 36 && size.width <= (sg_capsule || holder ? kCapsuleArtworkMax : kCardArtworkMax) && fabs(size.width - size.height) < 1;
         if (!square || isTextOrControl(v)) return NO;
         // The bridge can put a still in the empty Encore holder before the native bitmap arrives.
         if (v.layer.cornerRadius <= 0) {
-            if (![v.accessibilityIdentifier isEqual:@"Encore.ImageView"] && ![v isKindOfClass:UIImageView.class] &&
+            if (!holder && ![v isKindOfClass:UIImageView.class] &&
                 !objc_getAssociatedObject(v, &kRoundedKey)) return NO;
             CGRect box = [v convertRect:v.bounds toView:card];
             BOOL rtl = card.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
@@ -492,7 +498,7 @@ static void restyleCardContent(UIView *card, CGFloat visibleHeight) {
         BOOL shown = SGShownUnder(v, card);
         if (shown) squareCover = YES;
         UIView *outer = shapeArtwork(v, card, visibleHeight);
-        if (shown) shownArtwork = outer ?: shownArtwork ?: v;
+        if (shown && (!shownArtwork || ![v isDescendantOfView:shownArtwork])) shownArtwork = outer ?: shownArtwork ?: v;
         return NO;
     });
     if (SGCurrentVisualMode() == SGModeBubbles && shownArtwork && objc_getAssociatedObject(shownArtwork, &kRoundedKey) && !shownArtwork.layer.borderWidth) {
@@ -857,11 +863,72 @@ static void placeNextButton(UIView *bar, SGRBarButtons layout, BOOL show) {
 
 static void placePreviousButton(UIView *bar, SGRBarButtons layout, BOOL show);
 typedef NS_ENUM(NSInteger, SGRBarTuck) { SGRBarTuckNone, SGRBarTuckRow, SGRBarTuckCapsule };
-static NSHashTable<UIView *> *sg_tucked;
 static BOOL sg_keepConnect;
 
 BOOL SGRBarRowKeepsConnect(void) {
     return sg_keepConnect;
+}
+
+// Spotify updates the arranged item's visibility independently of the bar controller (including on paused restores).
+@interface SGRBarTuckedItem : NSObject
+@property(nonatomic) BOOL nativeHidden, applying;
+@property(nonatomic, strong) UIView *item;
+- (void)stop;
+@end
+
+@implementation SGRBarTuckedItem
+- (void)stop {
+    [_item removeObserver:self forKeyPath:@"hidden"];
+    _item = nil;
+}
+
+- (void)dealloc { [self stop]; }
+
+- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(UIView *)item change:(NSDictionary *)change context:(void *)context {
+    if (_applying) return;
+    _nativeHidden = item.hidden;
+    if (_nativeHidden) return;
+    _applying = YES;
+    [UIView performWithoutAnimation:^{ item.hidden = YES; }];
+    _applying = NO;
+}
+@end
+
+static void tuckNativeItems(UIView *bar, UIView *root, BOOL like, BOOL tuckConnect) {
+    static char tuckKey;
+    // The bar owns each observation, which keeps its item alive until after unregistering.
+    NSMapTable<UIView *, SGRBarTuckedItem *> *items = objc_getAssociatedObject(bar, &tuckKey);
+    if (!items) {
+        items = [NSMapTable strongToStrongObjectsMapTable];
+        objc_setAssociatedObject(bar, &tuckKey, items, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    for (UIView *item in items.keyEnumerator.allObjects) {
+        if ([item isDescendantOfView:root]) continue;
+        [[items objectForKey:item] stop];
+        [items removeObjectForKey:item];
+    }
+    SGForEachView(root, ^(UIView *v) {
+        NSString *name = v.accessibilityIdentifier;
+        BOOL connect = [name isEqualToString:@"Components.ConnectButtonOutputSwitcher"];
+        if (!connect && ![name hasPrefix:@"Components.UI.AddToButton"]) return;
+        UIView *item = v;
+        while (item.superview && item.superview != bar && ![item.superview isKindOfClass:UIStackView.class]) item = item.superview;
+        if (![item.superview isKindOfClass:UIStackView.class]) return;
+        SGRBarTuckedItem *tucked = [items objectForKey:item];
+        if (connect ? tuckConnect : !like) {
+            if (tucked) return;
+            tucked = [SGRBarTuckedItem new];
+            tucked.nativeHidden = item.hidden;
+            if (!item.hidden) [UIView performWithoutAnimation:^{ item.hidden = YES; }];
+            tucked.item = item;
+            [item addObserver:tucked forKeyPath:@"hidden" options:0 context:NULL];
+            [items setObject:tucked forKey:item];
+        } else if (tucked) {
+            [tucked stop];
+            [items removeObjectForKey:item];
+            if (!tucked.nativeHidden) [UIView performWithoutAnimation:^{ item.hidden = NO; }];
+        }
+    });
 }
 
 static void tuckExtras(UIView *bar, SGRBarButtons layout, SGRBarTuck tuck, CGFloat slotWidth) {
@@ -886,31 +953,8 @@ static void tuckExtras(UIView *bar, SGRBarButtons layout, SGRBarTuck tuck, CGFlo
     }
     placeNextButton(bar, layout, sg_wide || next);
     placePreviousButton(bar, layout, sg_wide || previous);
-    if (!sg_tucked) sg_tucked = [NSHashTable weakObjectsHashTable];
+    tuckNativeItems(bar, layout.row ?: bar, like, tuck != SGRBarTuckNone && !sg_keepConnect);
     SGRBarPlaceConnect(bar);
-    __block BOOL unhidConnect = NO;
-    SGForEachView(layout.row ?: bar, ^(UIView *v) {
-        NSString *name = v.accessibilityIdentifier;
-        BOOL connect = [name isEqualToString:@"Components.ConnectButtonOutputSwitcher"];
-        if (!connect && ![name isEqualToString:@"Components.UI.AddToButton"]) return;
-        // The stack's own item, so the stack closes the gap.
-        UIView *item = v;
-        while (item.superview && item.superview != bar && ![item.superview isKindOfClass:UIStackView.class]) item = item.superview;
-        if (![item.superview isKindOfClass:UIStackView.class]) return;
-        if (connect ? (tuck == SGRBarTuckNone || sg_keepConnect) : like) {
-            if (![sg_tucked containsObject:item]) return;
-            [sg_tucked removeObject:item];
-            item.hidden = NO;
-            SGRAnimate(SGRMotionRespond, ^{ item.alpha = 1; }, nil);
-            if (connect) unhidConnect = YES;
-            return;
-        }
-        if (item.hidden) return;
-        item.hidden = YES;
-        SGRAnimate(SGRMotionExit, ^{ item.alpha = 0; }, nil);
-        [sg_tucked addObject:item];
-    });
-    if (unhidConnect) SGRBarPlaceConnect(bar);
 }
 
 #pragma mark - the iPad capsule
@@ -1168,9 +1212,7 @@ static void showPlayerOptions(void) {
     UIWindow *window = sg_cardArtwork.window;
     BOOL visible = window && barIsActiveForView(sg_cardArtwork) && !SGRPlayerLandscapeCovers(window) &&
         !CGRectContainsRect(SGRSettledPlayerRect(window), [sg_cardArtwork convertRect:sg_cardArtwork.bounds toView:window]);
-    // The outgoing copy reads the live holder's corners before the next bar layout.
-    if (visible && sg_cardArtwork != sg_videoCover && objc_getAssociatedObject(sg_cardArtwork, &kRoundedKey))
-        shapeArtwork(sg_cardArtwork, sg_card, sg_cardGlass.bounds.size.height);
+    if (visible) SGRBarRestoreArtworkShape(sg_cardArtwork);
     [sg_swipe trackChanged:state.track visible:visible];
     NSString *uri = SGURIString(state.track.URI);
     BOOL newTrack = uri && ![uri isEqualToString:_uri];
@@ -2370,6 +2412,10 @@ static void styleNowPlayingBar(UIViewController *container) {
     sgr_nowPlayingRoot = bar;
     if (!barIsActiveForView(container.viewIfLoaded)) {
         sg_barNeedsStyle = YES;
+        if (sg_inline != container.view) {
+            BOOL capsule = SGRPlayerIPadRegular(container.view);
+            tuckNativeItems(bar, bar, !capsule && SGRBarFullControls() == SGRBarPlayLike, capsule);
+        }
         if (bar) placeTexts(bar);
         return;
     }
