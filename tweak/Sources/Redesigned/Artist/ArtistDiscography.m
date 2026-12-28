@@ -11,7 +11,7 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Artist.h"
 #import "ArtistArtwork.h"
-#import "ArtistDiscography.h"
+#import "ArtistReleasesPass.h"
 #import "ArtistHiddenReleases.h"
 #import "ArtistReleaseOverrides.h"
 #import "ReleaseCard.h"
@@ -334,6 +334,8 @@ static void presentEditor(UIAlertController *sheet, UIView *anchor) {
 }
 @end
 
+static char releasesKey;
+
 @implementation SGRArtistDiscography {
     SGSpotifyReleaseLoad *_load;
     dispatch_block_t _cancel;
@@ -367,6 +369,8 @@ static void presentEditor(UIAlertController *sheet, UIView *anchor) {
     BOOL _compact;
     NSArray<NSNumber *> *_categories;
     NSSet<NSString *> *_unfilteredRows;
+    NSSet<NSString *> *_compilationRows;
+    BOOL _snapshotChanged;
     NSString *_latestURI;
     ReleaseKind _filter;
     UIButton *_hiddenButton;
@@ -376,7 +380,7 @@ NSNumber *SGRArtistReleaseFilter(UIView *chips) {
     Class chipClass = NSClassFromString(SGRReleaseChipClass);
     __block NSNumber *filter = nil;
     SGFirstView(chips, ^BOOL(UIView *chip) {
-        if (![chip isKindOfClass:chipClass]) return NO;
+        if (![chip isKindOfClass:chipClass] || chip.hidden || !chip.alpha) return NO;
         NSString *identifier = chip.accessibilityIdentifier;
         ReleaseKind kind;
         if ([identifier isEqual:@"album"]) kind = Albums;
@@ -391,10 +395,48 @@ NSNumber *SGRArtistReleaseFilter(UIView *chips) {
     return filter;
 }
 
++ (void)snapshotChanged:(UIViewController *)controller {
+    SGRArtistDiscography *view = objc_getAssociatedObject(controller, &releasesKey);
+    if (view) view->_snapshotChanged = YES;
+    [controller.viewIfLoaded setNeedsLayout];
+}
+
+- (void)applyFilter:(ReleaseKind)filter latest:(NSString *)latest rows:(NSSet *)rows {
+    BOOL newMembership = filter == Compilations && rows && ![_compilationRows isEqual:rows];
+    if (newMembership) _compilationRows = rows;
+    if (!newMembership && _filter == filter && (_latestURI == latest || [_latestURI isEqual:latest])) return;
+    _latestURI = latest;
+    _filter = filter;
+    if (self.selection) [self endSelection];
+    [self refresh];
+    _fullList.contentOffset = CGPointZero;
+}
+
++ (void)chipsChanged:(UIView *)chips controller:(UIViewController *)controller {
+    SGRArtistDiscography *view = objc_getAssociatedObject(controller, &releasesKey);
+    if (!view.superview) return;
+    NSNumber *selection = SGRArtistReleaseFilter(chips);
+    if (selection && selection.unsignedIntegerValue != view->_filter)
+        [self layoutReleases:view->_nativeList controller:controller];
+}
+
 + (void)layoutReleases:(UICollectionView *)list controller:(UIViewController *)controller {
-    static char key;
-    SGRArtistDiscography *view = objc_getAssociatedObject(controller, &key);
+    SGRArtistDiscography *view = objc_getAssociatedObject(controller, &releasesKey);
     NSString *artist = list ? originArtist(SGRArtistReleasesOrigin(controller), NULL) : nil;
+    BOOL samePage = view && view->_nativeList == list && [view.artist isEqual:artist];
+    static char chipsKey;
+    UIView *chips = SGRFindByIdentifier(controller.viewIfLoaded, SGRReleaseChipsID, &chipsKey);
+    NSNumber *selection = SGRArtistReleaseFilter(chips);
+    ReleaseKind filter = selection.unsignedIntegerValue;
+    // Element_List can advance without a collection update. Only Compilations and
+    // Show all need its current membership or Latest row on a chip transition.
+    BOOL needsRows = selection && samePage && view->_filter != filter && (!filter || filter == Compilations);
+    if (samePage && view.superview && !view->_snapshotChanged && selection && !needsRows) {
+        [view applyFilter:filter latest:view->_latestURI rows:nil];
+        [view fitList:list chips:chips];
+        return;
+    }
+    if (view) view->_snapshotChanged = NO;
     NSDictionary *rows = artist ? [NSClassFromString(@"SGRArtistReleaseRow") rowsIn:nil controller:controller] : nil;
     NSMutableOrderedSet *albums = [NSMutableOrderedSet orderedSet];
     NSString *firstRelease = nil;
@@ -412,7 +454,6 @@ NSNumber *SGRArtistReleaseFilter(UIView *chips) {
         [albums addObject:rows[path]];
     }
     NSSet *required = albums.set;
-    BOOL samePage = view && view->_nativeList == list && [view.artist isEqual:artist];
     // A failed catalog can be retried with just the active pill's rows.
     NSSet *unfiltered = samePage ? view->_unfilteredRows : required;
     if (view && (!samePage ||
@@ -420,7 +461,7 @@ NSNumber *SGRArtistReleaseFilter(UIView *chips) {
         if (view.superview) view->_nativeList.hidden = NO;
         [view removeFromSuperview];
         [view invalidate];
-        objc_setAssociatedObject(controller, &key, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(controller, &releasesKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         view = nil;
     }
     if (!artist || !list.superview) return;
@@ -440,7 +481,7 @@ NSNumber *SGRArtistReleaseFilter(UIView *chips) {
         view->_unfilteredRows = unfiltered;
         view->_required = required;
         view->_load = [SGSpotifyReleaseLoad new];
-        objc_setAssociatedObject(controller, &key, view, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(controller, &releasesKey, view, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         __weak SGRArtistDiscography *weakView = view;
         [view->_load discography:artist rows:albums.array finished:^(NSArray *records) {
             SGRArtistDiscography *disc = weakView;
@@ -456,12 +497,8 @@ NSNumber *SGRArtistReleaseFilter(UIView *chips) {
         }];
     }
     if (!view->_fullList) return;
-    static char chipsKey;
-    UIView *chips = SGRFindByIdentifier(controller.viewIfLoaded, SGRReleaseChipsID, &chipsKey);
-    NSNumber *selection = SGRArtistReleaseFilter(chips);
     NSString *latest = nil;
-    ReleaseKind filter = selection.unsignedIntegerValue;
-    if (!filter && firstRelease && laterGroups.count) {
+    if (firstRelease && laterGroups.count) {
         for (SGSpotifyRelease *record in view->_records)
             if ([record.editions containsObject:firstRelease] && [record.editions intersectsSet:laterGroups]) {
                 latest = firstRelease;
@@ -476,17 +513,15 @@ NSNumber *SGRArtistReleaseFilter(UIView *chips) {
             filter = group;
         }
     }
-    if (view->_filter != filter || !(view->_latestURI == latest || [view->_latestURI isEqual:latest])) {
-        view->_latestURI = latest;
-        view->_filter = filter;
-        if (view.selection) [view endSelection];
-        [view refresh];
-        view->_fullList.contentOffset = CGPointZero;
-    }
-    if (view.superview != list.superview) [list.superview insertSubview:view aboveSubview:list];
+    // A mixed snapshot is not a membership list for the selected chip.
+    [view applyFilter:filter latest:latest rows:headings <= 1 ? required : nil];
+    [view fitList:list chips:chips];
+}
+- (void)fitList:(UICollectionView *)list chips:(UIView *)chips {
+    if (self.superview != list.superview) [list.superview insertSubview:self aboveSubview:list];
     if (!list.hidden) list.hidden = YES;
-    view.backgroundColor = list.backgroundColor ?: UIColor.clearColor;
-    view.semanticContentAttribute = list.semanticContentAttribute;
+    self.backgroundColor = list.backgroundColor ?: UIColor.clearColor;
+    self.semanticContentAttribute = list.semanticContentAttribute;
     UIEdgeInsets insets = list.adjustedContentInset;
     insets.top = MAX(insets.top, list.safeAreaInsets.top);
     insets.bottom = MAX(insets.bottom, list.safeAreaInsets.bottom);
@@ -495,7 +530,7 @@ NSNumber *SGRArtistReleaseFilter(UIView *chips) {
         if (CGRectIntersectsRect(strip, list.frame))
             insets.top = MAX(insets.top, CGRectGetMaxY(strip) - CGRectGetMinY(list.frame));
     }
-    view.frame = UIEdgeInsetsInsetRect(list.frame, insets);
+    self.frame = UIEdgeInsetsInsetRect(list.frame, insets);
 }
 - (BOOL)currentArtist:(NSString **)name {
     if (_invalidated) return NO;
@@ -647,6 +682,7 @@ NSNumber *SGRArtistReleaseFilter(UIView *chips) {
         item.featured = source.featured;
         item.editions = source.editions;
         SGReleaseKind kind = source.kind ?: SGAlbums;
+        item.kind = source.kind;
         item.shelf = type ? [kinds[type] unsignedIntegerValue] : _fullList && source.featured ? Appearances :
             _fullList && source.ep ? EPs : (ReleaseKind)kind;
         if (!_fullList && !_includesFeatured && !edit[@"date"] && date.length > 4) date = [date substringToIndex:4];
@@ -967,7 +1003,10 @@ NSNumber *SGRArtistReleaseFilter(UIView *chips) {
     NSSet *hidden = [NSSet setWithArray:_hidden.allKeys];
     for (SGRDiscRecord *item in _display) {
         if ([item hiddenBy:hidden]) continue;
-        if (_filter && item.shelf != _filter && !(_filter == Singles && item.shelf == EPs)) continue;
+        ReleaseKind shelf = item.shelf;
+        if (_filter == Compilations && shelf == Appearances &&
+            (item.kind == SGCompilations || [_compilationRows intersectsSet:item.editions])) shelf = Compilations;
+        if (_filter && shelf != _filter && !(_filter == Singles && shelf == EPs)) continue;
         BOOL displayed = item.local || [_albums containsObject:item.uri];
         if (!displayed && !_tokens.count) continue;
         if (displayed) available = YES;
@@ -998,12 +1037,12 @@ NSNumber *SGRArtistReleaseFilter(UIView *chips) {
         if (!match) match = containsTokens(item.searchText, _tokens);
         if (!match) continue;
         [matches addObject:item.uri];
-        if (_latestURI && [item.editions containsObject:_latestURI]) sections[@(Latest)] = @[item];
+        if (!_filter && _latestURI && [item.editions containsObject:_latestURI]) sections[@(Latest)] = @[item];
         if (_includesFeatured && !_tokens.count) {
             [latest addObject:item];
             featured |= item.featured;
         }
-        NSNumber *key = @(item.shelf);
+        NSNumber *key = @(shelf);
         if (!sections[key]) sections[key] = [NSMutableArray array];
         [sections[key] addObject:item];
     }

@@ -33,6 +33,7 @@ static dispatch_block_t suspendedDetails;
 static NSMutableArray<dispatch_block_t> *heldAlbums;
 static NSUInteger cancelledAlbums;
 static BOOL suspendNext;
+static BOOL guestCompilationsOnly;
 static BOOL featuredFixture;
 static NSData *discCoverPNG;
 
@@ -142,6 +143,10 @@ dispatch_block_t SGSpotifyMetadataRequest(NSString *path, NSData *body, SGSpotif
         for (uint8_t i = 150; i < (prolific ? 180 : 151); i++)
             [fields addObject:fixtureMessage(8, @[fixtureMessage(1, @[discID(i)])])];
         [array addObject:fixtureEntity(uri, @"type.googleapis.com/spotify.metadata.Artist",
+                                      guestCompilationsOnly ? @[artist, primaryAlbum,
+                                          fixtureMessage(8, @[fixtureMessage(1, @[discID(150)])]),
+                                          fixtureMessage(8, @[fixtureMessage(1, @[discID(151), SGPBString(2, @"Soundtrack"),
+                                              SGPBVarint(4, 3), cover, fixtureMessage(6, @[SGPBVarint(1, 4040)])])])] :
                                       albumsOnlyFixture ? @[artist, primaryAlbum] : fields)];
     } else if (kind == 10) {
         HARNESS_CHECK(!batchActive && NSThread.isMainThread);
@@ -1393,6 +1398,57 @@ __attribute__((objc_runtime_name("EncoreConsumerMobile_BaseKit.FilterChipView"))
 @interface ArtistFilterChip : UIView @end
 @implementation ArtistFilterChip @end
 
+static void verifyGuestCompilations(UINavigationController *navigation, BOOL lateChip, dispatch_block_t done) {
+    guestCompilationsOnly = YES;
+    UICollectionView *native = pushReleases(navigation, NO);
+    UIViewController *page = navigation.topViewController;
+    UIView *strip = [[UIView alloc] initWithFrame:CGRectMake(0, native.adjustedContentInset.top, native.bounds.size.width, 44)];
+    strip.accessibilityIdentifier = @"Components.UI.FilterChips";
+    [page.view addSubview:strip];
+    ArtistFilterChip *chip = [[ArtistFilterChip alloc] initWithFrame:CGRectMake(44, 0, 120, 44)];
+    chip.accessibilityIdentifier = @"compilation";
+    chip.hidden = lateChip;
+    [strip addSubview:chip];
+    NSString *guest = @"spotify:album:000000000000000000002q";
+    NSString *soundtrack = @"spotify:album:000000000000000000002r";
+    NSArray *catalog = @[@"Albums", kAlbumShawn, @"Compilations", guest, soundtrack];
+    suspendNext = YES;
+    releaseSnapshot(page, native, catalog);
+    HarnessWhen(@"Compilations tapped before toolbar", ^BOOL { return suspendedDetails != nil; }, ^{
+        chip.accessibilityTraits = UIAccessibilityTraitSelected;
+        releaseSnapshot(page, native, lateChip ? @[@"Compilations", guest, soundtrack] : @[@"Compilations", guest]);
+        HARNESS_CHECK(!native.hidden);
+        dispatch_block_t resume = suspendedDetails;
+        suspendedDetails = nil;
+        resume();
+    });
+    HarnessWhen(@"guest compilations survive toolbar mount", ^BOOL { return native.hidden; }, ^{
+        guestCompilationsOnly = NO;
+        UICollectionView *list = projectedReleases(page);
+        if (lateChip) {
+            chip.hidden = NO;
+            [chip setNeedsLayout];
+            [chip layoutIfNeeded];
+        }
+        HARNESS_CHECK(list.numberOfSections == 1 && [list numberOfItemsInSection:0] == 2 &&
+            [fullRelease(list, 0, 0).accessibilityLabel isEqual:@"Soundtrack"] &&
+            [fullRelease(list, 0, 1).accessibilityLabel isEqual:@"Guest Compilation"] && labelTitled(list, @"Compilations"));
+        chip.accessibilityTraits = UIAccessibilityTraitButton;
+        [chip setNeedsLayout];
+        [chip layoutIfNeeded];
+        HARNESS_CHECK(list.numberOfSections == 2 && [fullRelease(list, 0, 0).accessibilityLabel isEqual:@"Shawn"]);
+        releaseSnapshot(page, native, catalog);
+        chip.accessibilityTraits = UIAccessibilityTraitSelected;
+        [chip setNeedsLayout];
+        [chip layoutIfNeeded];
+        HARNESS_CHECK(list.numberOfSections == 1 && [list numberOfItemsInSection:0] == 2 &&
+            [fullRelease(list, 0, 0).accessibilityLabel isEqual:@"Soundtrack"]);
+        HARNESS_CHECK(native.hidden && CGRectGetMinY(list.superview.frame) >= CGRectGetMaxY(strip.frame));
+        [navigation popViewControllerAnimated:NO];
+        HarnessWhen(@"back after guest compilations", ^BOOL { return !native.window && navigation.topViewController.view.window; }, done);
+    });
+}
+
 static void verifyMixedChips(UIViewController *page, UIView *pills, UICollectionView *list) {
     for (NSString *identifier in @[@"album", @"single", @"compilation", @"featured"]) {
         ArtistFilterChip *chip = [[ArtistFilterChip alloc] initWithFrame:CGRectMake(0, 0, 44, 44)];
@@ -1407,7 +1463,6 @@ static void verifyMixedChips(UIViewController *page, UIView *pills, UICollection
             [chip setNeedsLayout];
         }
         for (UIView *chip in pills.subviews) [chip layoutIfNeeded];
-        [page.view layoutIfNeeded];
     };
     select(@"album");
     HARNESS_CHECK(list.numberOfSections == 1 && [list numberOfItemsInSection:0] == 2 &&
@@ -1422,6 +1477,13 @@ static void verifyMixedChips(UIViewController *page, UIView *pills, UICollection
     select(@"featured");
     HARNESS_CHECK(list.contentOffset.y == 0 && list.numberOfSections == 1 &&
         [fullRelease(list, 0, 0).accessibilityLabel isEqual:@"Guest Compilation"]);
+    pills.subviews.lastObject.hidden = YES;
+    pills.subviews.lastObject.accessibilityTraits = UIAccessibilityTraitSelected;
+    [pills.subviews.firstObject setNeedsLayout];
+    [pills.subviews.firstObject layoutIfNeeded];
+    HARNESS_CHECK(list.numberOfSections == 5);
+    pills.subviews.lastObject.hidden = NO;
+    select(@"featured");
     [SGRReleasesPageFixture setAlbums:@[@"Albums", kAlbumShawn] on:page];
     select(nil);
     HARNESS_CHECK(list.numberOfSections == 4);
@@ -1468,7 +1530,9 @@ static void verifyReleaseFilters(UINavigationController *navigation, dispatch_bl
         SGRArtistResetReleases(kHiddenArtist);
         [navigation popViewControllerAnimated:NO];
         HarnessWhen(@"back after filters", ^BOOL { return !native.window && navigation.topViewController.view.window; }, ^{
-            verifyInitialReleases(navigation, done);
+            verifyGuestCompilations(navigation, NO, ^{
+                verifyGuestCompilations(navigation, YES, ^{ verifyInitialReleases(navigation, done); });
+            });
         });
     });
 }
