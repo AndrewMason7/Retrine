@@ -2743,6 +2743,18 @@ static void checkPlayerLyricsPanel(UIWindow *window) {
     puts("theme: light Lyrics panel, rounded tools, close/reopen, Player status, override and Dark reset passed");
 }
 
+@interface QueueTitleButton : UIButton
+@property (nonatomic, strong) UIColor *titleAccent;
+@end
+
+@implementation QueueTitleButton
+- (UILabel *)titleLabel {
+    UILabel *label = super.titleLabel;
+    if (_titleAccent) label.textColor = _titleAccent;
+    return label;
+}
+@end
+
 static void checkQueueAccent(UIWindow *window) {
     UIView *sheet = [[UIView alloc] initWithFrame:window.bounds];
     sheet.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
@@ -2781,6 +2793,17 @@ static void checkQueueAccent(UIWindow *window) {
     HARNESS_CHECK(SGRAccentIsToken(token) && rgb(token) == 0x1A7500);
     UIColor *lifted = title.textColor;
     HARNESS_CHECK(rgb(lifted) == 0xA7CA9D && rgb(ordinary.textColor) == 0xFFFFFF);
+    QueueTitleButton *button = [QueueTitleButton new];
+    [button setTitle:@"Queue" forState:UIControlStateNormal];
+    [row addSubview:button];
+    button.titleAccent = token;
+    UILabel *buttonTitle = button.titleLabel;
+    HARNESS_CHECK(buttonTitle.superview == button && buttonTitle.window == window);
+    HARNESS_CHECK(rgb(buttonTitle.textColor) == 0x1A7500);
+    UILabel *subtitle = [UILabel new];
+    [button addSubview:subtitle];
+    subtitle.textColor = token;
+    HARNESS_CHECK(rgb(subtitle.textColor) == 0xA7CA9D);
     double ratio = brightness(lifted) / brightness(gray);
     HARNESS_CHECK(ratio >= 4.5 && brightness(lifted) / brightness(SGColorRGB(0x2C2C2E)) >= 4.5);
     UILabel *playing = [UILabel new];

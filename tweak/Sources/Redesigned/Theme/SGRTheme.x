@@ -698,10 +698,20 @@ static SGRThemePaint *bindSheetLabel(UILabel *label) {
     return paint;
 }
 
+static BOOL isButtonTitle(UIView *view) {
+    if (![view isKindOfClass:UILabel.class] || ![view.superview isKindOfClass:UIButton.class]) return NO;
+    // Resolving titleLabel can synchronously update the label's color or attributed text.
+    BOOL outer = painting;
+    painting = YES;
+    BOOL title = ((UIButton *)view.superview).titleLabel == view;
+    painting = outer;
+    return title;
+}
+
 static SGRThemePaint *labelPaint(UILabel *label, UIColor *color, NSAttributedString *text) {
     SGRThemePaint *paint = [bindings objectForKey:label];
     if (paint || !darkPanel || !label.window || !usesSheetAccent(color, text)) return paint;
-    if ([label.superview isKindOfClass:UIButton.class] && ((UIButton *)label.superview).titleLabel == label) return nil;
+    if (isButtonTitle(label)) return nil;
     BOOL sheet = NO;
     attachedPalette(label, rootPage(label), &sheet);
     return sheet ? bindSheetLabel(label) : nil;
@@ -1009,8 +1019,7 @@ static void attach(UIView *view) {
     }
     refreshPlayerOption(view);
     if ([bindings objectForKey:view]) return;
-    if ([view isKindOfClass:UILabel.class] && [view.superview isKindOfClass:UIButton.class] &&
-        ((UIButton *)view.superview).titleLabel == view) return;
+    if (isButtonTitle(view)) return;
     NSString *page = rootPage(view);
     BOOL sheet = NO;
     SGRThemePalette *theme = attachedPalette(view, page, &sheet);
