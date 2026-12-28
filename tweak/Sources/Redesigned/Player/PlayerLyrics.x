@@ -794,17 +794,24 @@ static void settleRide(void) {
 }
 
 static void placeTitleRow(SGRLyricsLayout l) {
-    UIView *info = sg_info.viewIfLoaded;
-    if (!info) return;
+    static __weak UIView *lifted, *slid;
+    UIView *info = sg_info.viewIfLoaded, *title = info ? sg_titleElement : nil;
+    if (lifted != info) lifted.transform = CGAffineTransformIdentity;
+    if (slid != title) slid.transform = CGAffineTransformIdentity;
+    lifted = sg_open ? info : nil;
+    slid = sg_open ? title : nil;
+    if (!info) {
+        SGRShownTitleSlide(0);
+        return;
+    }
     [SGRowIn(info) layoutIfNeeded];
     CGFloat lift = sg_open ? l.lift - pageShift() : 0, shift = sg_open ? l.shift : 0;
-    SGRShownTitleSlide(sg_titleElement ? fabs(round(shift)) : 0);
+    SGRShownTitleSlide(title ? fabs(round(shift)) : 0);
     // To the pixel, not the point: riding with the queue page's list, a whole point at a time stepped against rows that
     // move by the pixel, and the title looked to scroll at a lower rate than the list.
     CGFloat pixels = info.traitCollection.displayScale ?: UIScreen.mainScreen.scale;
     CGAffineTransform rise = CGAffineTransformMakeTranslation(0, round(lift * pixels) / pixels);
     if (!CGAffineTransformEqualToTransform(info.transform, rise)) info.transform = rise;
-    UIView *title = sg_titleElement;
     if (!title) return;
     CGAffineTransform slide = CGAffineTransformMakeTranslation(round(shift), 0);
     if (!CGAffineTransformEqualToTransform(title.transform, slide)) title.transform = slide;
@@ -1199,7 +1206,7 @@ static void setAlone(BOOL alone, BOOL animated) {
     UIView *host = sg_host;
     // The two columns deliberately keep the cover and controls beside the lines, even while browsing.
     if (alone && sg_wide) return;
-    if (alone == sg_alone || !host || (alone && (!sg_open || sg_queuePage))) return;
+    if (alone == sg_alone || (alone && (!host || !sg_open || sg_queuePage))) return;
     SGRLyricsLayout l = layoutIn(host, sg_wide);
     // Going alone needs somewhere to put the lines. Restoring the controls never waits for a measurement.
     if (alone && !l.ok) return;
@@ -1426,7 +1433,10 @@ static void replace(void) {
     }
     placeTitleRow(l);
     fadeFloating(sg_open);
-    if (!sg_open) return;
+    if (!sg_open) {
+        carryInfo(nil);
+        return;
+    }
     SGRPlayerLyricsOverlay *overlay = objc_getAssociatedObject(host, &kOverlayKey);
     if (!overlay.superview) return;
     if (overlay.superview == host && host.subviews.lastObject != overlay) [host bringSubviewToFront:overlay];
@@ -1455,6 +1465,14 @@ static void replace(void) {
 
 #pragma mark - the units
 
+static void adoptLyricsHost(UIView *host) {
+    forgetPreview();
+    leaveWide(sg_host);
+    closeNarrowPage();
+    sg_touching = sg_flickedAlone = NO;
+    sg_host = host;
+}
+
 %hook _TtC19NowPlaying_ViewImpl24NowPlayingViewController
 - (void)viewWillAppear:(BOOL)animated {
     %orig;
@@ -1469,9 +1487,7 @@ static void replace(void) {
     if (!host || host.bounds.size.height < kLivingHeight) return;
     sg_player = (UIViewController *)self;
     if (sg_host != host) {
-        forgetPreview();
-        leaveWide(sg_host);
-        sg_host = host;
+        adoptLyricsHost(host);
         [host addGestureRecognizer:[SGRPlayerTouchWatcher new]];
         SGRPlayerWake *wake = [SGRPlayerWake new];
         [host addGestureRecognizer:wake];
@@ -1736,8 +1752,8 @@ static UIView *informationUnitLaidOut(UIViewController *unit) {
             }
         }
     }
-    if (element && sg_titleElement != element) {
-        sg_titleElement = element;
+    sg_titleElement = element;
+    if (element) {
         static dispatch_once_t once;
         dispatch_once(&once, ^{ SGLog(@"redesign player: the title rides on %@ %@", NSStringFromClass(element.class), NSStringFromCGRect(element.frame)); });
     }

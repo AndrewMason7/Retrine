@@ -3,6 +3,7 @@
 set -eu
 cd "$(dirname "$0")"
 SRC=${SRC:-$(cd ../../tweak/Sources && pwd)}
+sh ../native-player/gesture-routing.sh "$SRC/Shared/Gestures/Gestures.x"
 OUT=$(mktemp -d "${TMPDIR:-/tmp}/tap-actions.XXXXXX")
 trap 'rm -rf "$OUT"' EXIT
 for f in Shared/Gestures/TapActions.x Shared/Navigation/StartPage.x; do
