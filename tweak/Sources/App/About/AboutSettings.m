@@ -284,7 +284,8 @@ UIViewController *SGAboutPage(void) {
           SGL(@"settings.mod.language.ukrainian", @"Українська"),
           SGL(@"settings.mod.language.polish", @"Polski"),
           SGL(@"settings.mod.language.italian", @"Italiano"),
-          SGL(@"settings.mod.language.chinese_traditional", @"繁體中文")], 0);
+          SGL(@"settings.mod.language.chinese_traditional", @"繁體中文"),
+          SGL(@"settings.mod.language.german", @"Deutsch")], 0);
     language.needsRestart = YES;
     SGModRow *reset = SGWithSymbol(SGEraseRow(SGL(@"settings.mod.reset.title", @"Reset all settings"), nil, ^{ confirmReset(); }), @"trash");
     // Reset all removes the settings; the keys live in the Keychain, which it leaves alone, so this takes them.

@@ -28,7 +28,7 @@ spec.loader.exec_module(planner)
 
 receipt_snapshots = planner.receipt_snapshots
 REGISTRY = {h["name"]: h for h in planner.HARNESSES}
-LOCALES = ("en", "ko", "es", "vi", "ru", "zh-Hans", "cs", "uk", "pl", "it", "zh-Hant")
+LOCALES = ("en", "ko", "es", "vi", "ru", "zh-Hans", "cs", "uk", "pl", "it", "zh-Hant", "de")
 
 
 def locale_table(locale):
