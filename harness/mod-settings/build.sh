@@ -27,6 +27,13 @@ if [ "${PIXIE_HARNESS:-0}" = 1 ]; then
     python3 -B "$HERE/../pixie-settings/objects" "$OUT"
     set -- -DSG_CLOVER=1 -DSG_PIXIE_HARNESS=1 -Wl,-export_dynamic "$HERE/clover-stubs.m" "$HERE/../pixie-settings/main.m"
 fi
+if [ "${MUSIC_RECOGNITION_HARNESS:-0}" = 1 ]; then
+    HERE=$(cd "$(dirname "$0")" && pwd)
+    set -- -DSG_MUSIC_RECOGNITION_TEST=1 "$HERE/../music-recognition-ui/check.m" \
+        "$SRC/Shared/MusicRecognition/MusicRecognitionSheet.m" "$SRC/Shared/MusicRecognition/RecognitionSession.m" \
+        "$SRC/Shared/MusicRecognition/MusicSettings.m" "$SRC/Shared/MusicRecognition/AudD.m" \
+        "$SRC/Shared/MusicRecognition/MusicResults.m" "$SRC/Shared/SpotifyMetadata/SGSongCovers.m"
+fi
 xcrun -sdk iphonesimulator clang -target $(uname -m)-apple-ios17.0-simulator -fobjc-arc -g -O0 \
     "$@" \
     -I"$SRC" -I"$SRC/App" -I"$SRC/Redesigned/Playlist" -I"$SRC/Redesigned/Search" -isysroot "$SDK" -Wall -Werror -Wno-deprecated-declarations -DSG_VERSION=\"1.0.0-harness\" \

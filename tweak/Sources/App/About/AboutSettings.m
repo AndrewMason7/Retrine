@@ -21,6 +21,7 @@
 #import "Shared/VitrineDJ/SGDJEleven.h"
 #import "Shared/SponsorBlock/SGSponsorBlockContribute.h"
 #import "Shared/WebRemote/WebRemote.h"
+#import "Shared/MusicRecognition/MusicRecognition.h"
 #if SG_WIREGUARD
 #import "Shared/WireGuard/SGWGCore.h"
 #endif
@@ -64,6 +65,7 @@ static void confirmClearKeychain(void) {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"settings.mod.keychain.alert.title", @"Delete Saved Keys?")
                                                                   message:[@[SGL(@"settings.mod.keychain.alert.message", @"Retrine removes lyrics and translation keys, the personal fanart.tv key, the Deezer ARL, and the WireGuard profile and proxy credentials. WireGuard and proxy settings are cleared. Spotify restarts if either connection is active."),
                                                                              SGL(@"sponsorblock.clear", @"This also removes all private SponsorBlock IDs. They cannot be recovered."),
+                                                                             SGL(@"recognition.forget", @"The AudD API key will also be deleted."),
                                                                              SGL(@"webremote.clear", @"Web remote will turn off and its passcode will be deleted.")] componentsJoinedByString:@"\n\n"]
                                                            preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:SGL(@"settings.mod.keychain.action.clear", @"Delete") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
@@ -79,6 +81,7 @@ static void confirmClearKeychain(void) {
         cleared &= SGFanartSaveKey(nil);
         cleared &= SGSponsorBlockForgetUserIDs();
         cleared &= SGWebRemoteForget();
+        cleared &= SGMusicForgetToken();
         BOOL networkCleared = SGWGForgetAllCredentials();
         cleared &= networkCleared;
         BOOL restart = NO;

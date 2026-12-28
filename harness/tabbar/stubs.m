@@ -76,6 +76,7 @@ void SGRRefreshTabBar(void) {
 // How often a hold opened Mod Settings, for `symbols hold`.
 NSUInteger sgHarnessModSettingsOpens = 0;
 void SGOpenModSettings(UIView *source) { sgHarnessModSettingsOpens++; }
+void SGPresentMusicRecognition(BOOL identifyNow) {}
 
 // The double taps and holds (TapActions.x): only that they were performed.
 void SGTapPerform(NSString *place, SGTapKind kind) { SGLog(@"taps: %@ on %@", kind == SGTapDouble ? @"double tap" : @"hold", place); }

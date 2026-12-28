@@ -16,7 +16,7 @@ NSString *SGRedactDiagnostics(NSString *text, NSDictionary<NSString *, id> *pref
         }
     }
     [preferences enumerateKeysAndObjectsUsingBlock:^(NSString *key, id value, BOOL *stop) {
-        if ([key hasPrefix:@"spotifyglass.webRemote."]) {
+        if ([key hasPrefix:@"spotifyglass.webRemote."] || [key hasPrefix:@"spotifyglass.musicRecognition."]) {
             [terms addObject:key];
             if ([value isKindOfClass:NSString.class] && [value length]) [terms addObject:value];
         }
@@ -30,6 +30,9 @@ NSString *SGRedactDiagnostics(NSString *text, NSDictionary<NSString *, id> *pref
             || [line rangeOfString:@"retrine_remote_session" options:NSCaseInsensitiveSearch].location != NSNotFound
             || [line rangeOfString:@"passcode" options:NSCaseInsensitiveSearch].location != NSNotFound
             || [line rangeOfString:@"spotifyglass.webRemote." options:NSCaseInsensitiveSearch].location != NSNotFound
+            || [line rangeOfString:@"spotifyglass.musicRecognition." options:NSCaseInsensitiveSearch].location != NSNotFound
+            || [line rangeOfString:@"AudD" options:NSCaseInsensitiveSearch].location != NSNotFound
+            || [line rangeOfString:@"api_token" options:NSCaseInsensitiveSearch].location != NSNotFound
             || [line rangeOfString:@"userID=" options:NSCaseInsensitiveSearch].location != NSNotFound
             || [line rangeOfString:@"\"userID\"" options:NSCaseInsensitiveSearch].location != NSNotFound
             || [line rangeOfString:@"X-Phone-Token" options:NSCaseInsensitiveSearch].location != NSNotFound;

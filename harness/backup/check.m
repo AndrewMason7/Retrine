@@ -1121,6 +1121,10 @@ static void runChecks(UIWindowScene *scene) {
         [store removePersistentDomainForName:suite];
         NSDictionary *optedIn = @{SGKeyRedesign:@YES, SGKeyRedesignUntested:@YES, SGKeyRedesignStarting:@"active", SGKeyLegacyGlass:@YES};
         NSDictionary *portableGlass = exportSettings(optedIn);
+        NSDictionary *recognition = @{@"spotifyglass.musicRecognition.history":@[@"song"], @"spotifyglass.musicRecognition.audd":@"fixture"};
+        HARNESS_CHECK(!exportSettings(recognition).count);
+        importSettings(recognition, store, @{});
+        HARNESS_CHECK(![store objectForKey:@"spotifyglass.musicRecognition.history"] && ![store objectForKey:@"spotifyglass.musicRecognition.audd"]);
         HARNESS_CHECK(([portableGlass isEqual:@{SGKeyRedesign:@YES, SGKeyLegacyGlass:@YES}]));
         for (NSDictionary *settings in @[@{}, @{SGKeyRedesign:@NO}, @{SGKeyRedesign:@[]}]) {
             [store setPersistentDomain:optedIn forName:suite];

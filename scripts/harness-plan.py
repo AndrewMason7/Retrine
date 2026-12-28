@@ -54,6 +54,13 @@ TWEAK = "tweak/Sources"
 # Explicit weights estimate CI minutes. Mutation checks prove a check catches its
 # bug while it is written; they run by hand, not on every push.
 HARNESSES = [
+    {"name": "Music recognition", "dir": "music-recognition", "simulator": False,
+     "inputs": ["tweak/Sources/Shared/MusicRecognition/MusicCapture.m",
+                "tweak/Sources/Shared/MusicRecognition/MusicLookup.m"],
+     "run": "sh harness/music-recognition/check.sh"},
+    {"name": "Music recognition sheet", "dir": "music-recognition-ui", "simulator": True, "weight": 8, "theos": True,
+     "builders": ["harness/mod-settings/build.sh"],
+     "run": "sh harness/music-recognition-ui/check.sh"},
     {"name": "Web remote server", "dir": "web-remote", "simulator": False,
      "inputs": ["tweak/layout/Library/Application Support/Retrine.bundle/WebRemote/index.html",
                 "tweak/layout/Library/Application Support/Retrine.bundle/WebRemote/app.css",

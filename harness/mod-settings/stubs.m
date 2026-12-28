@@ -146,6 +146,10 @@ BOOL SGDeepLForgetKey(void) { return YES; }
 BOOL SGSpicyLyricsForgetKey(void) { return YES; }
 BOOL SGDeezerForgetKey(void) { return YES; }
 BOOL SGSponsorBlockForgetUserIDs(void) { return YES; }
+#if !SG_MUSIC_RECOGNITION_TEST
+BOOL SGMusicForgetToken(void) { return YES; }
+SGModPage *SGMusicRecognitionPage(void) { return [[SGModPage alloc] initWithTitle:@"Music Recognition" intro:nil sections:@[] footer:nil]; }
+#endif
 void SGWebRemoteApply(void) {}
 NSString *SGWebRemoteURL(void) { return nil; }
 int SGWebRemoteError(void) { return 0; }

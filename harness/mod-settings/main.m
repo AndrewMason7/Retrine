@@ -939,15 +939,22 @@ static void addBars(UIWindow *window) {
         dispatch_async(dispatch_get_main_queue(), ^{ SGCheckInformationAlerts(); });
         return YES;
     }
-#if SG_REMOTE_SETTINGS_TEST
-    extern int SGRemoteSettingsCheck(UINavigationController *nav);
+#if SG_REMOTE_SETTINGS_TEST || SG_MUSIC_RECOGNITION_TEST
     HarnessWhen(@"home attached to scene", ^BOOL {
         return self.window.windowScene && home.viewIfLoaded.window && !self.nav.transitionCoordinator;
     }, ^{
         SGOpenModSettings(home.view);
         HarnessWhen(@"Mod Settings push settled", ^BOOL {
             return self.nav.topViewController.viewIfLoaded.window && !self.nav.transitionCoordinator;
-        }, ^{ exit(SGRemoteSettingsCheck(self.nav)); });
+        }, ^{
+#if SG_MUSIC_RECOGNITION_TEST
+            extern void SGMusicSheetCheck(UINavigationController *nav);
+            SGMusicSheetCheck(self.nav);
+#else
+            extern int SGRemoteSettingsCheck(UINavigationController *nav);
+            exit(SGRemoteSettingsCheck(self.nav));
+#endif
+        });
     });
 #else
     dispatch_async(dispatch_get_main_queue(), ^{ SGOpenModSettings(home.view); });

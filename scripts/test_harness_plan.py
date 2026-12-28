@@ -834,8 +834,8 @@ class BuildInputSelection(unittest.TestCase):
         ])
 
     def test_tier_manifest_matches_selected_matrix(self):
-        registered = 204
-        for tier, count in (("full", 196), ("weekly", registered)):
+        registered = 206
+        for tier, count in (("full", 198), ("weekly", registered)):
             with self.subTest(tier=tier), TemporaryDirectory() as tmp, \
                     patch.object(planner, "build_index", return_value=self.index), redirect_stdout(io.StringIO()) as out:
                 path = Path(tmp) / "output"
@@ -893,6 +893,13 @@ class BuildInputSelection(unittest.TestCase):
                     file.write_text(content)
                     selected, _, _ = planner.plan(self.index, [path], False, base="a" * 40)
                     self.assertCountEqual([entry["name"] for entry in selected], readers.get(locale, ["SponsorBlock screens"]), locale)
+
+    def test_music_recognition_lanes(self):
+        for source, name, simulator in (("AudD.m", "Music recognition", False),
+                                        ("MusicRecognitionSheet.m", "Music recognition sheet", True)):
+            path = "tweak/Sources/Shared/MusicRecognition/" + source
+            selected, _, _ = planner.plan(self.index, [path], False)
+            self.assertIn(name, {entry["name"] for entry in selected if entry.get("simulator") == simulator})
 
     def test_artist_logo_choices_inputs_independently_select_host_check(self):
         groups = {

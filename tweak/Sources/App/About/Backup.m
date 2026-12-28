@@ -94,7 +94,7 @@ static BOOL isRetrineSetting(NSString *key) {
 // Install-local state must survive replacement as well as stay out of the exported document.
 static BOOL isSetting(NSString *key) {
     if (![key hasPrefix:@"spotifyglass."] && !isRetrineSetting(key)) return NO;
-    if ([key hasPrefix:@"spotifyglass.webRemote."]) return NO;
+    if ([key hasPrefix:@"spotifyglass.webRemote."] || [key hasPrefix:@"spotifyglass.musicRecognition."]) return NO;
     if ([key isEqual:SGKeyTrimSilenceSaved] || [key isEqual:@"spotifyglass.home.savedWithoutPreviews"] ||
         [key isEqual:@"spotifyglass.redesign.home.savedWithoutPreviews"] || [key isEqual:@"spotifyglass.redesign.player.menuRows.glyphs"] ||
         [key isEqual:SGRKeyHomeShelvesSeen] || [key isEqual:SGRKeyLibrarySavedFilter] || [key isEqual:SGKeyLastTrack] ||

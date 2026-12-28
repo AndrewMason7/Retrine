@@ -25,6 +25,7 @@
 #import "NavbarRadio.h"
 #import "Shared/Navigation/BarTabs.h"
 #import "Shared/Navigation/Links.h"
+#import "Shared/MusicRecognition/MusicRecognition.h"
 #import "Shared/Navigation/StartPage.h"
 #import "Shared/Navigation/TabIcons.h"
 #import "Shared/WireGuard/SGWGABI.h"
@@ -176,6 +177,10 @@ static UIView *iconView(NSDictionary *entry) {
 // Through the app's own link dispatcher (Shared/Navigation/Links.h). What the dispatcher makes of the
 // URI goes to the log first, so a tab that ends in Spotify's "Couldn't open link" says why.
 - (void)open {
+    if (SGIsMusicURI(self.uri)) {
+        SGOpenSpotifyURI([NSURL URLWithString:self.uri]);
+        return;
+    }
     if (self.radio) {
         if (SGRRadioLocation() != SGRRadioTab) return;
         if (sg_radioTab == self) { [self.browser scrollToTop]; return; }
