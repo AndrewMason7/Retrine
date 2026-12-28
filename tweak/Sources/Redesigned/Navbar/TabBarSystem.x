@@ -375,9 +375,9 @@ static void styleSelection(UITabBarAppearance *appearance, UIColor *color) {
         [self syncSwipeOn:button direction:UISwipeGestureRecognizerDirectionLeft key:&kSwipeLeft enabled:wantSide];
         [self syncSwipeOn:button direction:UISwipeGestureRecognizerDirectionRight key:&kSwipeRight enabled:wantSide];
         UIView *plate = button.superview;
-        while (plate && !SGClassNamed(plate.class, @"PlatterView")) plate = plate.superview;
-        while (plate && SGClassNamed(plate.superview.class, @"PlatterView")) plate = plate.superview;
-        if (plate && ![styled containsObject:plate]) {
+        while (plate && !SGClassEndsWith(plate.class, @"PlatterView")) plate = plate.superview;
+        while (plate && SGClassEndsWith(plate.superview.class, @"PlatterView")) plate = plate.superview;
+        if (plate && ![styled containsObject:plate] && SGShownUnder(plate, container.tabBar)) {
             [styled addObject:plate];
             UIUserInterfaceStyle style = container.tabBar.overrideUserInterfaceStyle;
             if (plate.overrideUserInterfaceStyle != style) plate.overrideUserInterfaceStyle = style;
@@ -391,8 +391,9 @@ static void styleSelection(UITabBarAppearance *appearance, UIColor *color) {
         }
     }
     if (SGRUIKitTabBarMinimized()) for (UIView *view in container.tabBar.subviews) {
+        if (view.hidden) continue;
         for (UIView *plate in [@[view] arrayByAddingObjectsFromArray:view.subviews]) {
-            if (plate.hidden || !SGClassNamed(plate.class, @"PlatterView") || [styled containsObject:plate]) continue;
+            if (plate.hidden || !SGClassEndsWith(plate.class, @"PlatterView") || [styled containsObject:plate]) continue;
             [styled addObject:plate];
             UIUserInterfaceStyle style = container.tabBar.overrideUserInterfaceStyle;
             if (plate.overrideUserInterfaceStyle != style) plate.overrideUserInterfaceStyle = style;

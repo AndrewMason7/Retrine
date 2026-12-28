@@ -14,6 +14,7 @@
 #import "Core/SGViewTree.h"
 #import "Core/SGPrefs.h"
 #import "Settings/SGModPage.h"
+#import "Settings/SGPageStyle.h"
 #import "Redesigned/Navbar/Navbar.h"
 #import "Redesigned/Navbar/TabBarLegacy.h"
 #import "Redesigned/Radio/RadioBrowser.h"
@@ -1647,7 +1648,35 @@ NSArray<NSString *> *SGHarnessVisibleTabs(UITabBar *bar);
 @implementation SGHarnessApp
 @end
 
+extern BOOL sgHarnessAppleBar;
+
+API_AVAILABLE(ios(26.0))
+@interface HarnessAccessoryController : UITabBarController
+@property (nonatomic, strong) UIView *place;
+@end
+@implementation HarnessAccessoryController
+- (void)setBottomAccessory:(UITabAccessory *)accessory { self.place = accessory.contentView; }
+@end
+
+API_AVAILABLE(ios(26.0))
+static UIView *installAccessory(UIWindow *window, HarnessAccessoryController *controller) {
+    SGRUIKitTabBarLoaded(controller);
+    UIView *place = controller.place;
+    HARNESS_CHECK(place && SGPageAccessoryRow);
+    UIView *wrapper = [[UIView alloc] initWithFrame:window.bounds];
+    [window addSubview:wrapper];
+    [wrapper addSubview:place];
+    return place;
+}
+
 #ifdef HARNESS_COMPOSED
+@interface HarnessTabBarPlatterView : UIView @end
+@implementation HarnessTabBarPlatterView @end
+@interface Harness_TtCC5UIKit20_UITabBarPlatterViewP33_11ContentView : UIView @end
+@implementation Harness_TtCC5UIKit20_UITabBarPlatterViewP33_11ContentView @end
+@interface Harness_TtCC5UIKit20_UITabBarPlatterViewP33_18BadgeContainerView : UIView @end
+@implementation Harness_TtCC5UIKit20_UITabBarPlatterViewP33_18BadgeContainerView @end
+
 @interface _TtC19NowPlaying_ViewImpl24NowPlayingViewController : UIViewController
 @end
 @implementation _TtC19NowPlaying_ViewImpl24NowPlayingViewController
@@ -1719,7 +1748,6 @@ static void runSystemTabs(UIWindow *window) {
             SGSetInt(SGRKeyRadioPlacement, SGRRadioDisabled);
             SGRRefreshTabBar();
             HARNESS_CHECK(controller.selectedTab == home && ![controller.tabs containsObject:radio]);
-            extern BOOL sgHarnessAppleBar;
             extern UIColor *sgHarnessAccent;
             sgHarnessAppleBar = YES;
             UITabBar *bar = controller.tabBar;
@@ -1739,6 +1767,34 @@ static void runSystemTabs(UIWindow *window) {
                         HARNESS_CHECK([item.selected.titleTextAttributes[NSForegroundColorAttributeName] isEqual:accent]);
                     }
                 }
+            }
+            if (@available(iOS 26.0, *)) {
+                HarnessAccessoryController *fixture = [HarnessAccessoryController new];
+                UIView *place = installAccessory(window, fixture);
+                bar.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+                [controller viewDidLayoutSubviews];
+                HARNESS_CHECK(SGFirstView(bar, ^BOOL(UIView *view) {
+                    return [NSStringFromClass(view.class) hasSuffix:@"PlatterView"] && !view.hidden &&
+                           view.overrideUserInterfaceStyle == UIUserInterfaceStyleDark;
+                }));
+                UIView *plate = [HarnessTabBarPlatterView new];
+                UIView *content = [Harness_TtCC5UIKit20_UITabBarPlatterViewP33_11ContentView new];
+                UIView *badge = [Harness_TtCC5UIKit20_UITabBarPlatterViewP33_18BadgeContainerView new];
+                [plate addSubview:content];
+                [plate addSubview:badge];
+                UIView *hidden = [HarnessTabBarPlatterView new];
+                hidden.hidden = YES;
+                UIView *child = [HarnessTabBarPlatterView new];
+                [hidden addSubview:child];
+                [bar addSubview:plate];
+                [bar addSubview:hidden];
+                place.traitOverrides.tabAccessoryEnvironment = UITabAccessoryEnvironmentInline;
+                [place updateTraitsIfNeeded];
+                HARNESS_CHECK(SGRUIKitTabBarMinimized());
+                [controller viewDidLayoutSubviews];
+                HARNESS_CHECK(plate.overrideUserInterfaceStyle == UIUserInterfaceStyleDark);
+                for (UIView *untouched in @[content, badge, hidden, child])
+                    HARNESS_CHECK(untouched.overrideUserInterfaceStyle == UIUserInterfaceStyleUnspecified);
             }
             puts("[harness] PASS system tabs");
             exit(0);
@@ -1917,12 +1973,51 @@ static void checkCompactSwitch(SGHarnessChrome *chrome) {
     }
 }
 
+API_AVAILABLE(ios(26.0))
+static void checkAccessoryRows(SGHarnessChrome *chrome) {
+    UIWindow *window = chrome.view.window;
+    CGFloat width = window.bounds.size.width;
+    sgHarnessAppleBar = YES;
+    HarnessAccessoryController *fixture = [HarnessAccessoryController new];
+    UIView *place = installAccessory(window, fixture);
+    for (NSNumber *inlineMode in @[@NO, @YES]) {
+        BOOL minimized = inlineMode.boolValue;
+        CGRect slot = minimized ? CGRectMake(84, 764, width - 105, 56) : CGRectMake(21, 697, width - 42, 56);
+        place.frame = slot;
+        place.traitOverrides.tabAccessoryEnvironment = minimized ? UITabAccessoryEnvironmentInline : UITabAccessoryEnvironmentRegular;
+        [place setNeedsLayout];
+        [place layoutIfNeeded];
+        HARNESS_CHECK(CGRectEqualToRect(SGRUIKitAccessoryFrame(window), slot));
+        CGRect row = CGRectMake(21, slot.origin.y, width - 42, 56);
+        HARNESS_CHECK(minimized ? CGRectEqualToRect(SGRUIKitMinimizedRow(window), row) : CGRectIsNull(SGRUIKitMinimizedRow(window)));
+        UIView *glass = nil;
+        SGRNowPlayingCardSource(&glass);
+        CGRect visible = [glass convertRect:glass.bounds toView:window];
+        HARNESS_CHECK(!CGRectIsEmpty(visible) && CGRectEqualToRect(SGRNowPlayingBarFrameIn(window), visible));
+        CGRect expected = CGRectMake(21, visible.origin.y, width - 42, visible.size.height);
+        HARNESS_CHECK(CGRectEqualToRect(SGPageAccessoryRow(window), expected));
+        CGFloat floating;
+        SGBarBottomInsetForView(chrome.view, &floating);
+        HARNESS_CHECK(fabs(CGRectGetMaxY(chrome.view.frame) - chrome.view.safeAreaInsets.bottom - floating - visible.origin.y) < .5);
+    }
+    UIWindow *otherWindow = [UIWindow new];
+    otherWindow.traitOverrides.displayScale = 3;
+    for (UIView *other in @[[UIView new], otherWindow]) {
+        HARNESS_CHECK(CGRectIsNull(SGRUIKitAccessoryFrame(other)) && CGRectIsNull(SGRUIKitMinimizedRow(other)));
+        HARNESS_CHECK(CGRectIsNull(SGRNowPlayingBarFrameIn(other)) && CGRectIsNull(SGPageAccessoryRow(other)));
+    }
+    [place.superview removeFromSuperview];
+    SGPageAccessoryRow = nil;
+    sgHarnessAppleBar = NO;
+}
+
 static void runEdges(SGHarnessChrome *chrome) {
     expectEdges(chrome, @"at rest");
     if (sgJam) {
         CGRect card = SGRNowPlayingCardFrameIn(chrome.view, NULL);
         CGRect bar = SGRNowPlayingBarFrameIn(chrome.view);
         HARNESS_CHECK(fabs(CGRectGetMinY(bar) - (CGRectGetMinY(card) - 40)) < .5);
+        HARNESS_CHECK(CGRectEqualToRect(SGRNowPlayingBarFrameIn(chrome.view.window), [chrome.view convertRect:bar toView:chrome.view.window]));
     }
     NSArray *args = SGHarnessTabArguments();
     if (![args containsObject:@"regular"] && !sgJam) {
@@ -1937,8 +2032,9 @@ static void runEdges(SGHarnessChrome *chrome) {
         HARNESS_CHECK(sgMockProgress.clipsToBounds && sgMockProgress.layer.cornerRadius == .5);
     }
     if ([args containsObject:@"three"]) checkHomeScroll(chrome);
-    if ([args containsObject:@"none"] && ![args containsObject:@"regular"] && ![args containsObject:@"rtl"] &&
-        ![args containsObject:@"one"] && ![args containsObject:@"three"]) checkPlayerRestore(chrome);
+    BOOL standard = [args containsObject:@"none"] && ![args containsObject:@"regular"] && ![args containsObject:@"rtl"] &&
+                    ![args containsObject:@"one"] && ![args containsObject:@"three"];
+    if (standard) checkPlayerRestore(chrome);
     NSUInteger tabs = systemBarIn(chrome.tabs.bar).items.count;
     SGRSetTabBarMinimized(YES, NO);
     [chrome.view layoutIfNeeded];
@@ -1966,6 +2062,7 @@ static void runEdges(SGHarnessChrome *chrome) {
                     SGRSetTabBarMinimized(NO, YES);
                     settled(chrome, ^{
                         expectEdges(chrome, @"expanded on the spring");
+                        if (@available(iOS 26.0, *)) if (standard) checkAccessoryRows(chrome);
                         puts("PASS all edges");
                         exit(0);
                     });

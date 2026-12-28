@@ -1614,8 +1614,10 @@ void SGRBarTrackListeningBanner(UIView *tooltip, BOOL listening) {
 }
 
 CGRect SGRNowPlayingBarFrameIn(UIView *host) {
+    UIWindow *window = sg_cardGlass.window;
+    if (!window || (host != window && host.window != window)) return CGRectNull;
     CGRect frame = SGRNowPlayingCardFrameIn(host, NULL);
-    if (CGRectIsEmpty(frame) || host.window != sg_cardGlass.window) return CGRectNull;
+    if (CGRectIsEmpty(frame)) return CGRectNull;
     UIView *pane = objc_getAssociatedObject(sg_cardGlass.superview, &kStripGlassKey);
     if (paneShown(pane) && !pane.hidden) frame = CGRectUnion(frame, SGFrameIn(pane, host));
     return frame;

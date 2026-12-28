@@ -240,10 +240,4 @@ SGShownTrack *SGShownTrackUpcoming(SPTPlayerTrack *track) { return nil; }
 void SGShownTrackArtwork(SGShownTrack *track, void (^done)(UIImage *)) { done(nil); }
 BOOL sgHarnessAppleBar;
 BOOL SGRSystemTabBarAvailable(void) { return NO; }
-CGRect SGRUIKitAccessoryFrame(UIView *host) { return CGRectNull; }
-CGRect SGRUIKitMinimizedRow(UIView *host) { return CGRectNull; }
-BOOL SGRUIKitTabBarMinimized(void) { return NO; }
 BOOL SGRUIKitTabBarOn(void) { return sgHarnessAppleBar; }
-void SGRUIKitTabBarLaidOut(void) {}
-void SGRUIKitTabBarLoaded(UITabBarController *container) {}
-void SGRUIKitTabBarMinimizeChanged(void) {}

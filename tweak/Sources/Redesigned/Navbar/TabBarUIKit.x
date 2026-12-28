@@ -117,13 +117,16 @@ BOOL SGRUIKitTabBarMinimized(void) {
 
 CGRect SGRUIKitAccessoryFrame(UIView *host) {
     UIView *place = sg_place;
-    return host && place.window && place.window == host.window && place.bounds.size.width > 0 ? [host convertRect:place.bounds fromView:place] : CGRectNull;
+    UIWindow *window = place.window;
+    if (!window || (host != window && host.window != window) || place.bounds.size.width <= 0) return CGRectNull;
+    return [host convertRect:place.bounds fromView:place];
 }
 
 CGRect SGRUIKitMinimizedRow(UIView *host) {
     CGRect place = SGRUIKitTabBarMinimized() ? SGRUIKitAccessoryFrame(host) : CGRectNull;
     if (CGRectIsNull(place)) return place;
-    CGRect window = [host convertRect:host.window.bounds fromView:nil];
+    UIWindow *source = sg_place.window;
+    CGRect window = [host convertRect:source.bounds fromView:source];
     CGFloat edge = MIN(CGRectGetMinX(place) - CGRectGetMinX(window), CGRectGetMaxX(window) - CGRectGetMaxX(place));
     return CGRectMake(CGRectGetMinX(window) + edge, CGRectGetMinY(place), CGRectGetWidth(window) - 2 * edge, CGRectGetHeight(place));
 }
