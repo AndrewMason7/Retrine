@@ -692,6 +692,7 @@ static void checkBarcode(void) {
     expectedTrack = @"spotify:track:0000000000000000000002";
     CHECK([coverWithURI(name, song, @"spotify:album:1ipVQZ4voJtfJxCNlR8lg4").path isEqual:@"/1665303755/clip.mp4"]);
 
+    [isrcs() removeAllObjects];
     expectedTrack = @"spotify:track:0000000000000000000001"; // page uses the album's first GID, not the player
     __block BOOL firstTrack = NO;
     SGMotionPageIdentifierCover(@"spotify:album:0000000000000000000004", @"Pink Floyd", name, 720, ^(NSURL *file, SGMotionIdentifierOutcome outcome) {
@@ -744,6 +745,7 @@ static void checkBarcode(void) {
     songsReply = replyWithAlbums(@[a, b, candidate(@"66", moana, @"", @66, @"P561704611")]);
     BOOL moanaClip = [coverWithURI(moana, @"How Far I'll Go", moanaURI).path isEqual:@"/P561704611/clip.mp4"];
     songsReply = replyWithAlbums(@[a, b, candidate(@"66", moana, @"", @66, @"different")]);
+    [isrcs() removeAllObjects];
     expectedTrack = @"spotify:track:0000000000000000000001";
     CHECK(!coverForTrack(moana, @"Another track", moanaURI, expectedTrack));
     fprintf(stderr, "issue 67: November Rain %s; How Far I'll Go %s\n", rainClip ? "PASS" : "FAIL", moanaClip ? "PASS" : "FAIL");
