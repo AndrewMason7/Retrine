@@ -3065,6 +3065,7 @@
 "settings.mod.backup.import_confirm.alert.message" = "Ваші налаштування замінюються на ті, що у файлі, експортованому з версії %@. Усе, чого в ньому немає, повертається до типового, крім аудіопресетів: пресети з файлу додаються, замінюючи однойменні, а ваші залишаються. Spotify перезапускається.";
 "settings.mod.backup.import_confirm.alert.title" = "Імпортувати налаштування?";
 "settings.mod.backup.invalid_file.alert.message" = "Виберіть файл, створений «Експортом налаштувань».";
+"settings.mod.backup.too_large" = "Розмір резервної копії перевищує обмеження для імпорту в 5 МіБ.";
 "settings.mod.backup.invalid_file.alert.title" = "Це не файл налаштувань";
 "settings.mod.capture.copy" = "Копіювати зведення";
 "settings.mod.capture.issue" = "Відкрити звернення на GitHub";

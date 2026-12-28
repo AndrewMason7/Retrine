@@ -1105,6 +1105,31 @@ static void checkAppearanceBackups(NSUserDefaults *store, NSString *suite) {
     HARNESS_CHECK(![store persistentDomainForName:suite].count);
 }
 
+static void checkBackupSize(NSString *path) {
+    NSURL *url = [NSURL fileURLWithPath:path];
+    const NSUInteger limit = 5 * 1024 * 1024;
+    NSDictionary *(^snapshot)(NSUInteger) = ^NSDictionary *(NSUInteger length) {
+        NSString *title = [@"" stringByPaddingToLength:length withString:@"x" startingAtIndex:0];
+        return exportSettings(@{SGKeyArtworkDesigns: @{@"albumLogo/spotify:album:0000000000000000000001":
+            @{@"title":title, @"artist":@"North", @"x":@0.25, @"y":@0.75, @"scale":@1.25, @"effect":@2}}});
+    };
+    shareSettings(snapshot(0));
+    NSData *empty = [NSData dataWithContentsOfURL:url];
+    HARNESS_CHECK(empty.length && empty.length < limit);
+    NSDictionary *valid = snapshot(limit - empty.length);
+    HARNESS_CHECK(valid[SGKeyArtworkDesigns]);
+    shareSettings(valid);
+    HARNESS_CHECK([owner.last isKindOfClass:UIActivityViewController.class]);
+    NSData *bytes = [NSData dataWithContentsOfURL:url];
+    HARNESS_CHECK(bytes.length == limit);
+    HARNESS_CHECK([readSettingsFile(url)[@"settings"] isEqual:valid]);
+    HARNESS_CHECK(![[[NSString alloc] initWithData:bytes encoding:NSUTF8StringEncoding] containsString:@"\n"]);
+    shareSettings(snapshot(limit - empty.length + 1));
+    HARNESS_CHECK([owner.last isKindOfClass:UIAlertController.class] && [(UIAlertController *)owner.last message].length);
+    HARNESS_CHECK([[NSData dataWithContentsOfURL:url] isEqual:bytes]);
+    owner.last = nil;
+}
+
 static void runChecks(UIWindowScene *scene) {
     @autoreleasepool {
         NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
@@ -1515,6 +1540,7 @@ static void runChecks(UIWindowScene *scene) {
         NSString *settings = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil];
         HARNESS_CHECK([settings containsString:@"\"settings\""] && ![settings containsString:passwordCanary]);
         owner.last = nil;
+        checkBackupSize(path);
         HARNESS_CHECK([@"stale" writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:nil]);
         HARNESS_CHECK(chmod(exportDirectory.fileSystemRepresentation, 0500) == 0);
         SGExportSettings();

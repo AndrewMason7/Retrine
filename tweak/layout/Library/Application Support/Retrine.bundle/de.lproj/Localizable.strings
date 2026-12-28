@@ -3618,6 +3618,7 @@
 "settings.mod.backup.import_confirm.alert.message" = "Deine Einstellungen werden durch die aus Version %@ exportierte Datei ersetzt. Alles, was fehlt, wird auf Standard zurückgesetzt – außer Audio-Presets: Die aus der Datei werden hinzugefügt, gleichnamige ersetzt und deine bleiben erhalten. Spotify startet neu.";
 "settings.mod.backup.import_confirm.alert.title" = "Einstellungen importieren?";
 "settings.mod.backup.invalid_file.alert.message" = "Wähle eine Datei, die mit „Einstellungen exportieren“ erstellt wurde.";
+"settings.mod.backup.too_large" = "Die Sicherung überschreitet das Importlimit von 5 MiB.";
 "settings.mod.backup.invalid_file.alert.title" = "Keine Einstellungsdatei";
 "settings.mod.capture.copy" = "Zusammenfassung kopieren";
 "settings.mod.capture.issue" = "GitHub-Issue öffnen";

@@ -3621,6 +3621,7 @@
 "settings.mod.backup.import_confirm.alert.title" = "Import Settings?";
 "settings.mod.backup.invalid_file.alert.message" = "Pick a file made by Export settings.";
 "settings.mod.backup.invalid_file.alert.title" = "Not a Settings File";
+"settings.mod.backup.too_large" = "The backup exceeds the 5 MiB import limit.";
 "settings.mod.capture.copy" = "Copy summary";
 "settings.mod.capture.issue" = "Open GitHub issue";
 "settings.mod.capture.preview" = "Bug report preview";

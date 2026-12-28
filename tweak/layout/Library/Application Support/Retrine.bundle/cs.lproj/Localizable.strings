@@ -3103,6 +3103,7 @@
 "settings.mod.backup.import_confirm.alert.message" = "Tvoje nastavení nahradí to ze souboru, exportované z verze %@. Co v něm není, se vrátí na výchozí hodnotu. Výjimkou jsou zvukové předvolby: ty ze souboru se přidají a nahradí stejně pojmenované, tvoje zůstanou. Spotify se restartuje.";
 "settings.mod.backup.import_confirm.alert.title" = "Importovat nastavení?";
 "settings.mod.backup.invalid_file.alert.message" = "Vyber soubor vytvořený přes Exportovat nastavení.";
+"settings.mod.backup.too_large" = "Záloha překračuje limit pro import 5 MiB.";
 "settings.mod.backup.invalid_file.alert.title" = "Toto není soubor s nastavením";
 "settings.mod.capture.copy" = "Kopírovat souhrn";
 "settings.mod.capture.issue" = "Založit issue na GitHubu";

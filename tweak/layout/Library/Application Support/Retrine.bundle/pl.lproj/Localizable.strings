@@ -2986,6 +2986,7 @@
 "settings.mod.backup.import_confirm.alert.message" = "Twoje ustawienia zostaną zastąpione tymi z pliku wyeksportowanego z wersji %@. Wszystko, czego w nim nie ma, wraca do wartości domyślnych, z wyjątkiem presetów audio: te z pliku są dodawane, zastępując te o tej samej nazwie, a Twoje zostają. Spotify uruchomi się ponownie.";
 "settings.mod.backup.import_confirm.alert.title" = "Zaimportować ustawienia?";
 "settings.mod.backup.invalid_file.alert.message" = "Wybierz plik utworzony przez „Eksportuj ustawienia”.";
+"settings.mod.backup.too_large" = "Kopia zapasowa przekracza limit importu wynoszący 5 MiB.";
 "settings.mod.backup.invalid_file.alert.title" = "To nie jest plik ustawień";
 "settings.mod.capture.copy" = "Kopiuj podsumowanie";
 "settings.mod.capture.issue" = "Otwórz zgłoszenie na GitHubie";
