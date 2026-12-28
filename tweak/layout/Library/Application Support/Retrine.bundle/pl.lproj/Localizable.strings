@@ -1318,6 +1318,17 @@
 "settings.audioeffects.stereowidening.subtitle" = "Szersza lub węższa scena stereo";
 "settings.audioeffects.stereowidening.title" = "Poszerzenie stereo";
 "settings.audioeffects.title" = "Efekty dźwiękowe";
+"settings.audioeffects.tracks.add" = "Dodaj regułę gatunku…";
+"settings.audioeffects.tracks.auto" = "Przełączaj automatycznie";
+"settings.audioeffects.tracks.choose" = "Wybierz preset";
+"settings.audioeffects.tracks.custom" = "Użyj własnego tagu";
+"settings.audioeffects.tracks.failed" = "Nie udało się zapisać tej reguły. Sprawdź nazwę presetu lub usuń starą regułę.";
+"settings.audioeffects.tracks.footer" = "Preset utworu ma pierwszeństwo przed regułą gatunku, następnie przed presetem wyjściowym, a potem przed bieżącymi ustawieniami. Gatunki są dopasowywane, gdy są dostępne. Po zakończeniu presetu przywracane są poprzednie ustawienia, chyba że zostały zmienione.";
+"settings.audioeffects.tracks.genres" = "Reguły gatunków";
+"settings.audioeffects.tracks.invalid" = "Wpisz jeden tag gatunku, maksymalnie 80 znaków.";
+"settings.audioeffects.tracks.saved" = "Presety utworów";
+"settings.audioeffects.tracks.tag" = "Własny tag gatunku";
+"settings.audioeffects.tracks.title" = "Presety dla utworów";
 "settings.audioeffects.unit.db" = " dB";
 "settings.audioeffects.unit.ms" = " ms";
 "settings.audioeffects.unit.s" = " s";

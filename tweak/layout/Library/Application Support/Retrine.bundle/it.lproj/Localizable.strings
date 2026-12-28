@@ -1516,6 +1516,17 @@
 "settings.audioeffects.stereowidening.subtitle" = "Un'immagine stereo più ampia o più stretta";
 "settings.audioeffects.stereowidening.title" = "Ampiezza stereo";
 "settings.audioeffects.title" = "Effetti audio";
+"settings.audioeffects.tracks.add" = "Aggiungi regola genere…";
+"settings.audioeffects.tracks.auto" = "Cambia automaticamente";
+"settings.audioeffects.tracks.choose" = "Scegli un preset";
+"settings.audioeffects.tracks.custom" = "Usa tag personalizzato";
+"settings.audioeffects.tracks.failed" = "Impossibile salvare questa regola. Controlla il nome del preset o rimuovi una vecchia regola.";
+"settings.audioeffects.tracks.footer" = "Un preset per brano ha la priorità su una regola di genere, poi sul preset di uscita e infine sulle impostazioni attuali. I generi vengono confrontati quando disponibili. Al termine di un preset, vengono ripristinate le impostazioni precedenti, a meno che non siano state modificate.";
+"settings.audioeffects.tracks.genres" = "Regole di genere";
+"settings.audioeffects.tracks.invalid" = "Inserisci un tag di genere, fino a 80 caratteri.";
+"settings.audioeffects.tracks.saved" = "Preset dei brani";
+"settings.audioeffects.tracks.tag" = "Tag di genere personalizzato";
+"settings.audioeffects.tracks.title" = "Preset per brano";
 "settings.audioeffects.unit.db" = " dB";
 "settings.audioeffects.unit.ms" = " ms";
 "settings.audioeffects.unit.s" = " s";

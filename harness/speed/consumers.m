@@ -28,6 +28,7 @@ NSArray<NSNumber *> *SGDSPGains(NSString *key) { return @[]; }
 const double SGDSPEqualizerFrequencies[15] = {25,40,63,100,160,250,400,630,1000,1600,2500,4000,6300,10000,16000};
 const double SGDSPCompanderFrequencies[7] = {95,200,400,800,1600,3200,6400};
 void SGAutoEqOutputChanged(NSString *uid, NSString *name) {}
+BOOL SGDSPFollowingPreset(void) { return NO; }
 NSString *SGDSPLibraryPath(NSString *effect, NSString *name) { return nil; }
 NSArray<NSString *> *SGDSPEffectSwitches(void) { return @[]; }
 NSArray<NSString *> *SGDSPReverbPresetNames(void) { return @[@"Small"]; }

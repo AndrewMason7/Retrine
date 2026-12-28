@@ -1571,6 +1571,17 @@
 "settings.audioeffects.stereowidening.subtitle" = "Более широкая или узкая стереобаза";
 "settings.audioeffects.stereowidening.title" = "Расширение стерео";
 "settings.audioeffects.title" = "Аудиоэффекты";
+"settings.audioeffects.tracks.add" = "Добавить правило жанра…";
+"settings.audioeffects.tracks.auto" = "Переключать автоматически";
+"settings.audioeffects.tracks.choose" = "Выберите пресет";
+"settings.audioeffects.tracks.custom" = "Использовать свой тег";
+"settings.audioeffects.tracks.failed" = "Не удалось сохранить это правило. Проверьте название пресета или удалите старое правило.";
+"settings.audioeffects.tracks.footer" = "Пресет трека имеет приоритет над правилом жанра, затем над пресетом вывода и текущими настройками. Жанры сопоставляются, когда доступны. По окончании действия пресета возвращаются предыдущие настройки, если вы их не меняли.";
+"settings.audioeffects.tracks.genres" = "Правила жанров";
+"settings.audioeffects.tracks.invalid" = "Введите один тег жанра длиной до 80 символов.";
+"settings.audioeffects.tracks.saved" = "Пресеты треков";
+"settings.audioeffects.tracks.tag" = "Свой тег жанра";
+"settings.audioeffects.tracks.title" = "Пресеты для треков";
 "settings.audioeffects.unit.db" = " дБ";
 "settings.audioeffects.unit.ms" = " мс";
 "settings.audioeffects.unit.s" = " с";

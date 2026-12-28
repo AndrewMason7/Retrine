@@ -1571,6 +1571,17 @@
 "settings.audioeffects.stereowidening.subtitle" = "Una imagen estéreo más amplia o más estrecha";
 "settings.audioeffects.stereowidening.title" = "Ampliación estéreo";
 "settings.audioeffects.title" = "Efectos de audio";
+"settings.audioeffects.tracks.add" = "Añadir regla de género…";
+"settings.audioeffects.tracks.auto" = "Cambiar automáticamente";
+"settings.audioeffects.tracks.choose" = "Elegir un preajuste";
+"settings.audioeffects.tracks.custom" = "Usar etiqueta personalizada";
+"settings.audioeffects.tracks.failed" = "No se pudo guardar esta regla. Comprueba el nombre del preajuste o elimina una regla antigua.";
+"settings.audioeffects.tracks.footer" = "Un preajuste de pista tiene prioridad sobre una regla de género, luego sobre tu preajuste de salida y después sobre tu configuración actual. Los géneros se comparan cuando están disponibles. Cuando termina un preajuste, vuelve tu configuración anterior salvo que la hayas cambiado.";
+"settings.audioeffects.tracks.genres" = "Reglas de género";
+"settings.audioeffects.tracks.invalid" = "Introduce una etiqueta de género de hasta 80 caracteres.";
+"settings.audioeffects.tracks.saved" = "Preajustes de pista";
+"settings.audioeffects.tracks.tag" = "Etiqueta de género personalizada";
+"settings.audioeffects.tracks.title" = "Preajustes por pista";
 "settings.audioeffects.unit.db" = " dB";
 "settings.audioeffects.unit.ms" = " ms";
 "settings.audioeffects.unit.s" = " s";

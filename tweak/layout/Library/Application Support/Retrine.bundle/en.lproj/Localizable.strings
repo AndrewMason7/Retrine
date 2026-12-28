@@ -1495,6 +1495,17 @@
 "settings.audioeffects.stereowidening.subtitle" = "A wider or narrower stereo image";
 "settings.audioeffects.stereowidening.title" = "Stereo widening";
 "settings.audioeffects.title" = "Audio effects";
+"settings.audioeffects.tracks.add" = "Add genre rule…";
+"settings.audioeffects.tracks.auto" = "Switch automatically";
+"settings.audioeffects.tracks.choose" = "Choose a preset";
+"settings.audioeffects.tracks.custom" = "Use custom tag";
+"settings.audioeffects.tracks.failed" = "Could not save this rule. Check the preset name or remove an old rule.";
+"settings.audioeffects.tracks.footer" = "A track preset takes priority over a genre rule, then your output preset, then your current settings. Genres are matched when available. When a preset ends, your previous settings return unless you changed them.";
+"settings.audioeffects.tracks.genres" = "Genre rules";
+"settings.audioeffects.tracks.invalid" = "Enter one genre tag, up to 80 characters.";
+"settings.audioeffects.tracks.saved" = "Track presets";
+"settings.audioeffects.tracks.tag" = "Custom genre tag";
+"settings.audioeffects.tracks.title" = "Per-track presets";
 "settings.audioeffects.unit.db" = " dB";
 "settings.audioeffects.unit.ms" = " ms";
 "settings.audioeffects.unit.s" = " s";

@@ -1493,6 +1493,17 @@
 "settings.audioeffects.stereowidening.subtitle" = "Mở rộng hoặc thu hẹp âm trường stereo";
 "settings.audioeffects.stereowidening.title" = "Mở rộng âm thanh nổi";
 "settings.audioeffects.title" = "Hiệu ứng âm thanh";
+"settings.audioeffects.tracks.add" = "Thêm quy tắc thể loại…";
+"settings.audioeffects.tracks.auto" = "Tự động chuyển";
+"settings.audioeffects.tracks.choose" = "Chọn cấu hình sẵn";
+"settings.audioeffects.tracks.custom" = "Dùng thẻ tùy chỉnh";
+"settings.audioeffects.tracks.failed" = "Không thể lưu quy tắc này. Hãy kiểm tra tên cấu hình sẵn hoặc xóa một quy tắc cũ.";
+"settings.audioeffects.tracks.footer" = "Cấu hình sẵn theo bài hát được ưu tiên hơn quy tắc thể loại, rồi đến cấu hình sẵn đầu ra và cài đặt hiện tại. Thể loại được đối chiếu khi có sẵn. Khi cấu hình sẵn kết thúc, cài đặt trước đó sẽ được khôi phục trừ khi bạn đã thay đổi.";
+"settings.audioeffects.tracks.genres" = "Quy tắc thể loại";
+"settings.audioeffects.tracks.invalid" = "Nhập một thẻ thể loại, tối đa 80 ký tự.";
+"settings.audioeffects.tracks.saved" = "Cấu hình sẵn bài hát";
+"settings.audioeffects.tracks.tag" = "Thẻ thể loại tùy chỉnh";
+"settings.audioeffects.tracks.title" = "Cấu hình sẵn theo bài hát";
 "settings.audioeffects.unit.db" = " dB";
 "settings.audioeffects.unit.ms" = " ms";
 "settings.audioeffects.unit.s" = " giây";

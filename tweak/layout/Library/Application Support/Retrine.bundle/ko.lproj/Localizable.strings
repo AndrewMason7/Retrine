@@ -1548,6 +1548,17 @@
 "settings.audioeffects.stereowidening.subtitle" = "더 넓거나 좁은 스테레오 이미지";
 "settings.audioeffects.stereowidening.title" = "스테레오 확장";
 "settings.audioeffects.title" = "오디오 효과";
+"settings.audioeffects.tracks.add" = "장르 규칙 추가…";
+"settings.audioeffects.tracks.auto" = "자동 전환";
+"settings.audioeffects.tracks.choose" = "프리셋 선택";
+"settings.audioeffects.tracks.custom" = "사용자 지정 태그 사용";
+"settings.audioeffects.tracks.failed" = "이 규칙을 저장할 수 없습니다. 프리셋 이름을 확인하거나 이전 규칙을 삭제하세요.";
+"settings.audioeffects.tracks.footer" = "트랙 프리셋은 장르 규칙, 출력 프리셋, 현재 설정 순으로 우선 적용됩니다. 장르는 사용 가능한 경우에만 일치시킵니다. 프리셋이 끝나면 사용자가 변경하지 않는 한 이전 설정으로 돌아갑니다.";
+"settings.audioeffects.tracks.genres" = "장르 규칙";
+"settings.audioeffects.tracks.invalid" = "최대 80자까지의 장르 태그 하나를 입력하세요.";
+"settings.audioeffects.tracks.saved" = "트랙 프리셋";
+"settings.audioeffects.tracks.tag" = "사용자 지정 장르 태그";
+"settings.audioeffects.tracks.title" = "트랙별 프리셋";
 "settings.audioeffects.unit.db" = " dB";
 "settings.audioeffects.unit.ms" = " ms";
 "settings.audioeffects.unit.s" = " s";

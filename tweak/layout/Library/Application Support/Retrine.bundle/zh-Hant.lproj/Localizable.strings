@@ -1403,6 +1403,17 @@
 "settings.audioeffects.stereowidening.subtitle" = "更寬或更窄的立體聲聲場";
 "settings.audioeffects.stereowidening.title" = "立體聲展寬";
 "settings.audioeffects.title" = "音訊效果";
+"settings.audioeffects.tracks.add" = "新增類型規則…";
+"settings.audioeffects.tracks.auto" = "自動切換";
+"settings.audioeffects.tracks.choose" = "選擇預設";
+"settings.audioeffects.tracks.custom" = "使用自訂標籤";
+"settings.audioeffects.tracks.failed" = "無法儲存此規則。請檢查預設名稱或移除舊規則。";
+"settings.audioeffects.tracks.footer" = "曲目預設優先於類型規則，其次是輸出預設，最後是目前設定。類型會在可用時進行比對。預設結束後，除非你變更了設定，否則會恢復先前的設定。";
+"settings.audioeffects.tracks.genres" = "類型規則";
+"settings.audioeffects.tracks.invalid" = "請輸入一個類型標籤，最多 80 個字元。";
+"settings.audioeffects.tracks.saved" = "曲目預設";
+"settings.audioeffects.tracks.tag" = "自訂類型標籤";
+"settings.audioeffects.tracks.title" = "依曲目預設";
 "settings.audioeffects.unit.db" = " dB";
 "settings.audioeffects.unit.ms" = " 毫秒";
 "settings.audioeffects.unit.s" = " 秒";

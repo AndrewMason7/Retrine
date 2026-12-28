@@ -20,6 +20,8 @@
 #import "../harness-wait.h"
 #import "../album/motion-player-double.h"
 #import "App/About/Backup.m"
+void SGDSPLeaveTrackPreset(void) {}
+void SGDSPReloadTrackPresets(void) {}
 #import "../backup/theme-check.inc"
 #import "Shared/LikedSongs/LikedMarks.h"
 #import "Settings/SGLikedColor.h"

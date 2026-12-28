@@ -55,6 +55,9 @@ static void recordRestartAfter(void (^last)(void)) {
 #define OSLogStore BackupLogStore
 #define SecItemCopyMatching(q, out) (exit(1), errSecInteractionNotAllowed)
 #import "App/About/Backup.m"
+void SGDSPLeaveTrackPreset(void) {}
+void SGDSPReloadTrackPresets(void) {}
+void SGDSPApply(NSString *effect) {}
 #import "Shared/AudioEffects/AudioEffects.h"
 #undef OSLogStore
 #import "App/About/AboutSettings.m"
@@ -408,9 +411,10 @@ static void checkPresetBackups(NSUserDefaults *store, NSString *suite) {
     NSDictionary *input = @{@"Car": @{file: @"Hall.wav", gain: @"loud", @"spotifyglass.dsp": @YES},
                             @" Desk ": @{gain: @8, file: @"../outside.wav", @"spotifyglass.unknown": @2},
                             @"Desk": @{gain: @7}, @"Empty": @{}, @"Night": NSNull.null, longName: @{gain: @1},
+                            @"Unknown": @{@"spotifyglass.dsp.unknown": @1}, @"Corrupt": @{gain: @"loud"},
                             oversized: @{gain: @2}, @"": @{gain: @1}, @" ": @{gain: @6}};
     NSDictionary *clean = @{@"Car": @{file: @"Hall.wav"}, @" Desk ": @{gain: @8}, @"Desk": @{gain: @7},
-                            longName: @{gain: @1}, @" ": @{gain: @6}};
+                            @"Empty": @{}, longName: @{gain: @1}, @" ": @{gain: @6}};
     HARNESS_CHECK([exportSettings(@{key: input})[key] isEqual:clean]);
     importSettings(@{key: input}, store, local);
     NSMutableDictionary *expected = [clean mutableCopy];
@@ -456,6 +460,68 @@ static void checkPresetBackups(NSUserDefaults *store, NSString *suite) {
                         @{SGKeyDSPOutputs: bindings, key: @{@"Bass boost": @{gain: @4}, @"Other": @{gain: @3}}}]));
     }
     puts("G4: replacement import merges colliding user name and preserves only device-local routes");
+    NSString *uri = @"spotify:track:abcdefghijklmnopqrstuv";
+    NSDictionary *song = @{@"title": @"Song", @"artist": @"Artist", @"preset": @"Bass boost"};
+    NSDictionary *rules = @{SGKeyDSPTrackPresets: @{uri: song}, SGKeyDSPGenrePresets: @{@"jazz": @{@"factory": @"bass_boost"}},
+                            SGKeyDSPAutoSwitch: @NO, key: catalog};
+    NSMutableDictionary *active = [rules mutableCopy];
+    active[SGKeyDSPTrackBaseline] = @{@"values": @{gain: @2}, @"pending": @YES};
+    active[gain] = @8;
+    NSDictionary *portable = exportSettings(active);
+    HARNESS_CHECK(!portable[SGKeyDSPTrackBaseline] && [portable[gain] isEqual:@2]);
+    NSData *data = [NSJSONSerialization dataWithJSONObject:portable options:0 error:nil];
+    NSMutableDictionary *incoming = [[NSJSONSerialization JSONObjectWithData:data options:0 error:nil] mutableCopy];
+    incoming[SGKeyDSPTrackBaseline] = @"foreign";
+    [store setPersistentDomain:active forName:suite];
+    importSettings(incoming, store, active);
+    active[gain] = @2;
+    HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:active]);
+    for (NSDictionary *bad in @[@{SGKeyDSPTrackPresets: @{@"spotify:episode:x": song}},
+                                @{SGKeyDSPTrackPresets: @{uri: @{@"title": @"Song", @"artist": @1, @"preset": @"A"}}},
+                                @{SGKeyDSPTrackPresets: @{uri: @{@"title": @"Song", @"artist": @"", @"preset": oversized}}},
+                                @{SGKeyDSPGenrePresets: @{@"Jazz ": @"A"}}, @{SGKeyDSPGenrePresets: tooMany},
+                                @{SGKeyDSPGenrePresets: @{@"rock": @{@"factory": @"missing"}}},
+                                @{SGKeyDSPGenrePresets: @{@"rock": @{@"factory": @"bass_boost", @"extra": @1}}},
+                                @{SGKeyDSPGenrePresets: @{@"rock": @[]}}, @{SGKeyDSPAutoSwitch: @2}]) {
+        HARNESS_CHECK(!exportSettings(bad).count);
+        [incoming setDictionary:portable];
+        [incoming addEntriesFromDictionary:bad];
+        importSettings(incoming, store, active);
+        HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:active]);
+    }
+    puts("track presets: portable mappings, no runtime override, malformed replacements rejected");
+    NSDictionary *newTrack = @{uri: @{@"title": @"Song", @"artist": @"Artist", @"preset": @"Fresh"}};
+    NSDictionary *newGenres = @{@"jazz": @"Fresh", @"rock": @"Bass boost", @"pop": @{@"factory": @"bass_boost"}};
+    importSettings(@{key: @{@"Fresh": @{gain: @6}}, SGKeyDSPTrackPresets: newTrack, SGKeyDSPGenrePresets: newGenres}, store, active);
+    HARNESS_CHECK([[store dictionaryForKey:SGKeyDSPTrackPresets] isEqual:newTrack] &&
+                  [[store dictionaryForKey:SGKeyDSPGenrePresets] isEqual:newGenres]);
+    NSDictionary *missing = @{uri: @{@"title": @"Song", @"artist": @"Artist", @"preset": @"Missing"}};
+    importSettings(@{SGKeyDSPTrackPresets: missing, SGKeyDSPGenrePresets: @{@"pop": @"Missing"}},
+                   store, [store persistentDomainForName:suite]);
+    HARNESS_CHECK([[store dictionaryForKey:SGKeyDSPTrackPresets] isEqual:newTrack] &&
+                  [[store dictionaryForKey:SGKeyDSPGenrePresets] isEqual:newGenres]);
+    puts("track presets: merged catalog accepted; dangling track and genre references rejected");
+    [store removePersistentDomainForName:suite];
+
+    NSUserDefaults *source = NSUserDefaults.standardUserDefaults;
+    NSString *domain = NSBundle.mainBundle.bundleIdentifier;
+    NSDictionary *saved = [source persistentDomainForName:domain];
+    [source setPersistentDomain:@{gain: @6} forName:domain];
+    SGDSPResetAll();
+    SGDSPSaveUserPreset(@"Flat");
+    NSDictionary *flat = [source dictionaryForKey:SGKeyDSPUserPresets];
+    if (saved) [source setPersistentDomain:saved forName:domain];
+    else [source removePersistentDomainForName:domain];
+    HARNESS_CHECK(([flat isEqual:@{@"Flat": @{}}]));
+    NSDictionary *factory = @{@"factory": @"bass_boost"};
+    NSDictionary *tracks = @{uri: @{@"title": @"Song", @"artist": @"Artist", @"preset": @"Flat"},
+                             @"spotify:track:1234567890123456789012": @{@"title": @"Other", @"artist": @"Duo", @"preset": factory}};
+    NSDictionary *genres = @{@"jazz": @"Flat", @"rock": factory};
+    NSDictionary *snapshot = @{SGKeyDSPUserPresets: flat, SGKeyDSPTrackPresets: tracks, SGKeyDSPGenrePresets: genres};
+    NSData *json = [NSJSONSerialization dataWithJSONObject:exportSettings(snapshot) options:0 error:nil];
+    HARNESS_CHECK(!importSettings([NSJSONSerialization JSONObjectWithData:json options:0 error:nil], store, @{}));
+    HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:snapshot]);
+    puts("track presets: reset Flat and factory track and genre assignments survive fresh import");
     [store removePersistentDomainForName:suite];
 }
 

@@ -1571,6 +1571,17 @@
 "settings.audioeffects.stereowidening.subtitle" = "更宽或更窄的立体声像";
 "settings.audioeffects.stereowidening.title" = "立体声展宽";
 "settings.audioeffects.title" = "音效";
+"settings.audioeffects.tracks.add" = "添加流派规则…";
+"settings.audioeffects.tracks.auto" = "自动切换";
+"settings.audioeffects.tracks.choose" = "选择预设";
+"settings.audioeffects.tracks.custom" = "使用自定义标签";
+"settings.audioeffects.tracks.failed" = "无法保存此规则。请检查预设名称或删除旧规则。";
+"settings.audioeffects.tracks.footer" = "曲目预设优先于流派规则，其次是输出预设，最后是当前设置。流派会在可用时进行匹配。预设结束后，除非你进行了更改，否则会恢复之前的设置。";
+"settings.audioeffects.tracks.genres" = "流派规则";
+"settings.audioeffects.tracks.invalid" = "请输入一个流派标签，最多 80 个字符。";
+"settings.audioeffects.tracks.saved" = "曲目预设";
+"settings.audioeffects.tracks.tag" = "自定义流派标签";
+"settings.audioeffects.tracks.title" = "按曲目预设";
 "settings.audioeffects.unit.db" = " dB";
 "settings.audioeffects.unit.ms" = " 毫秒";
 "settings.audioeffects.unit.s" = " 秒";

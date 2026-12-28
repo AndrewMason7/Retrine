@@ -1403,6 +1403,17 @@
 "settings.audioeffects.stereowidening.subtitle" = "Širší nebo užší stereo";
 "settings.audioeffects.stereowidening.title" = "Rozšíření sterea";
 "settings.audioeffects.title" = "Zvukové efekty";
+"settings.audioeffects.tracks.add" = "Přidat pravidlo žánru…";
+"settings.audioeffects.tracks.auto" = "Přepínat automaticky";
+"settings.audioeffects.tracks.choose" = "Vybrat předvolbu";
+"settings.audioeffects.tracks.custom" = "Použít vlastní značku";
+"settings.audioeffects.tracks.failed" = "Toto pravidlo se nepodařilo uložit. Zkontrolujte název předvolby nebo odstraňte staré pravidlo.";
+"settings.audioeffects.tracks.footer" = "Předvolba skladby má přednost před pravidlem žánru, poté před výstupní předvolbou a poté před aktuálním nastavením. Žánry se porovnávají, pokud jsou k dispozici. Po skončení předvolby se vrátí předchozí nastavení, pokud jste ho nezměnili.";
+"settings.audioeffects.tracks.genres" = "Pravidla žánrů";
+"settings.audioeffects.tracks.invalid" = "Zadejte jednu značku žánru, nejvýše 80 znaků.";
+"settings.audioeffects.tracks.saved" = "Předvolby skladeb";
+"settings.audioeffects.tracks.tag" = "Vlastní značka žánru";
+"settings.audioeffects.tracks.title" = "Předvolby podle skladby";
 "settings.audioeffects.unit.db" = " dB";
 "settings.audioeffects.unit.ms" = " ms";
 "settings.audioeffects.unit.s" = " s";
