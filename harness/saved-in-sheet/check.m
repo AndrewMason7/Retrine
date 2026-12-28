@@ -1,22 +1,25 @@
 // The Saved in sheet as a Mac Catalyst app; no simulator: SaveFolderGlass.x and SGRPlainCheck.x (through Logos) run
-// over stand-ins matching the live 13pro FLEX tree (sheet-view -> dark wash wrapper -> ATPContainerViewController /
-// ATPContainerView with top bar Cancel/Done/NewPlaylistButton -> ATPMainView with SPTEncoreLabel header,
-// ManageDefaultsButton, ATPTableView + SPTEncoreTableViewCell + Encore.ImageView wrapping UIImageView +
-// AddToButton(24x24 -> StateMicroInteractionView 56x56 -> LottieAnimationView) + CurationButton + 0.67pt section
-// divider + NewPlaylist tile + ATPDoneButtonView), while Redesigned/Pages/SavedInSheet.m restyles the sheet.
+// over stand-ins matching the live 13pro FLEX tree (modal dimming sibling + UIDropShadowView + sheet-view -> dark wash
+// wrapper -> ATPContainerViewController / ATPContainerView with top bar Cancel/Done/NewPlaylistButton -> ATPMainView
+// with SPTEncoreLabel header, ManageDefaultsButton, search bar, ATPTableView + SPTEncoreTableViewCell + Encore.ImageView
+// wrapping UIImageView + AddToButton + CurationButton + 0.67pt section divider + NewPlaylist tile + ATPDoneButtonView),
+// while Redesigned/Pages/SavedInSheet.m restyles the sheet.
 //
 // Checked across modern (iOS 26+) and legacy (< iOS 26) on default Saved mark (SGRSavedMarkSpotify), plus explicit
-// PlainCheck, Dot and Heart Saved marks: sheet wash clearing, < iOS 26 sheet surface, Reduce Transparency & Optimized Mode, top bar
-// & header & ManageDefaultsButton & bottom Done pill styling, SPTEncoreLabel attributedText persistence across
-// overwrites, rounded Encore.ImageView + inner UIImageView, NewPlaylist tile glass inside ATPTableView, inset
-// hairlines (LTR & RTL), 0.67pt #FFFFFF@0.10 section divider, Apple Music selection indicators without double-drawing
-// or fighting SGRPlainCheck.x, in-place state toggling, untouched MixedIcon/chevron, cell reuse, Reduce Motion,
-// custom theme palette / contrast updates, and non-interference outside the Saved in sheet.
+// PlainCheck, Dot and Heart Saved marks: iOS 26+ Liquid Glass sheet backing, dark/light system style & custom themes,
+// Reduce Transparency & Optimized Mode fallbacks, wash clearing without disturbing modal dimming, Apple Music top bar
+// (44x44 circular glass Close & Done buttons, neutral vs accent Done state, live centered title without duplication,
+// RTL mirroring), hidden bottom ATPDoneButtonView wired to top-right Done, cleaned table bottom insets, translucent
+// glass search bar, + New playlist glass tile & accent ink, accent Manage button, 8pt continuous rounded artwork,
+// title-inset hairlines, section divider, Apple Music selection indicators, in-place toggles, cell reuse, contrast
+// updates, and non-interference outside the Saved in sheet.
 #import <objc/runtime.h>
 #import <UIKit/UIKit.h>
+#import "Core/SGGlass.h"
 #import "Core/SGUIMode.h"
 #import "Core/SGPowerMode.h"
 #import "Redesigned/Kit/SGRAccent.h"
+#import "Redesigned/Kit/SGRGlass.h"
 #import "Redesigned/Kit/SGRMotionPolicy.h"
 #import "Redesigned/Kit/SGRRefinements.h"
 #import "Redesigned/Kit/SGRSurface.h"
@@ -28,16 +31,21 @@ static NSUInteger sg_checks;
 static NSString *sg_mode, *sg_mark;
 static BOOL sg_contrast, sg_reduceMotion, sg_reduceTransparency, sg_lowPower;
 static NSProcessInfoThermalState sg_thermalState = NSProcessInfoThermalStateNominal;
-static NSUInteger sg_flatBoxes, sg_addBoxes, sg_identifiedControls, sg_sheetPaneSurfaces, sg_surfacesIn;
+static NSUInteger sg_flatBoxes, sg_addBoxes, sg_identifiedControls, sg_sheetPaneSurfaces, sg_surfacesIn, sg_glassEffects, sg_glassInsides;
 
 #define CHECK(condition, ...) do { sg_checks++; if (!(condition)) HARNESS_FAIL(__VA_ARGS__); } while (0)
 
 #pragma mark - test doubles for the Kit around the code under test
 
+@class SGHarnessPalette;
+static SGHarnessPalette *sg_palette, *sg_pagePalette;
+static SGRThemePalette *paletteForView(UIView *view) { return (SGRThemePalette *)sg_palette; }
+
 atomic_bool SGRThemeActive;
-SGRThemePalette *SGRThemeForPage(NSString *page) { return nil; }
+SGRThemePalette *SGRThemeForPage(NSString *page) { return (SGRThemePalette *)sg_pagePalette; }
 SGRThemePalette *(*SGRThemeForView)(UIView *);
 void (*SGRThemeStyle)(UIView *, UIColor *, UIColor *);
+NSString *SGL(NSString *key, NSString *english) { return english; }
 
 static NSString *harnessArg(NSString *key) {
     return [NSUserDefaults.standardUserDefaults stringForKey:key];
@@ -72,12 +80,15 @@ void SGRAnimate(SGRMotion motion, void (^animations)(void), void (^completion)(B
 }
 const NSTimeInterval SGRCrossfade = 0.35;
 const CGFloat SGRRadiusArtwork = 12;
+const CGFloat SGRRadiusCover = 8;
 const CGFloat SGRSideMargin = 16;
 const CGFloat SGRRadiusThumb = 6;
+const CGFloat SGRGlassCircleSize = 44;
 UIColor *SGRPrimary(void) { return UIColor.whiteColor; }
 UIColor *SGRSecondary(void) { return [UIColor colorWithWhite:1 alpha:sg_contrast ? 0.80 : 0.65]; }
 UIColor *SGRTertiary(void) { return [UIColor colorWithWhite:1 alpha:sg_contrast ? 0.60 : 0.40]; }
 UIColor *SGRAccent(void) { return [UIColor colorWithRed:1 green:0.2 blue:0.3 alpha:1]; }
+UIColor *SGRSolidGlassFill(void) { return [UIColor colorWithWhite:1 alpha:0.16]; }
 UIColor *SGRHairline(void) { return [UIColor colorWithWhite:1 alpha:sg_contrast ? 0.20 : 0.12]; }
 UIFont *SGMonospacedDigitsFont(UIFont *font) { return [UIFont monospacedDigitSystemFontOfSize:font.pointSize weight:UIFontWeightRegular]; }
 BOOL SGRRollingDigitsWatched(UILabel *label) { return NO; }
@@ -85,14 +96,56 @@ void SGRRollingDigitsTextChanged(UILabel *label, NSAttributedString *before) {}
 void SGRRollingDigitsMovedToWindow(UILabel *label) {}
 // The system's type ramp at the default text size.
 UIFont *SGCategoryCappedFont(UIFontTextStyle style, UIFontWeight weight, UIContentSizeCategory largest) {
-    NSDictionary<UIFontTextStyle, NSNumber *> *sizes = @{UIFontTextStyleTitle3: @20, UIFontTextStyleBody: @17,
-        UIFontTextStyleSubheadline: @15, UIFontTextStyleFootnote: @13, UIFontTextStyleCaption1: @12};
+    NSDictionary<UIFontTextStyle, NSNumber *> *sizes = @{
+        UIFontTextStyleTitle3: @20, UIFontTextStyleHeadline: @17, UIFontTextStyleBody: @17,
+        UIFontTextStyleSubheadline: @15, UIFontTextStyleFootnote: @13, UIFontTextStyleCaption1: @12,
+    };
     if (!sizes[style] || ![largest isEqualToString:UIContentSizeCategoryLarge]) HARNESS_FAIL(@"unexpected font request %@ capped at %@", style, largest);
     return [UIFont systemFontOfSize:sizes[style].doubleValue weight:weight];
 }
+UIVisualEffect *SGRGlassEffect(void) {
+    sg_glassEffects++;
+    if (@available(iOS 26.0, *)) {
+        if (!SGBelowiOS26()) return [UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular];
+    }
+    return [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemChromeMaterialDark];
+}
+void SGShapeGlass(UIView *glass, CGFloat radius, BOOL capsule) {
+    if (!glass) return;
+    glass.layer.cornerRadius = capsule ? glass.bounds.size.height / 2 : radius;
+    glass.layer.cornerCurve = kCACornerCurveContinuous;
+    glass.clipsToBounds = YES;
+}
+UIView *SGRGlassInside(UIView *control, const void *key, CGFloat side) {
+    if (!control || !key) return nil;
+    sg_glassInsides++;
+    static char kStubModeKey;
+    BOOL solid = SGRReduceTransparency();
+    UIView *shape = objc_getAssociatedObject(control, key);
+    if (shape && [objc_getAssociatedObject(shape, &kStubModeKey) boolValue] != solid) {
+        [shape removeFromSuperview];
+        shape = nil;
+    }
+    if (!shape) {
+        shape = solid ? [UIView new] : [[UIVisualEffectView alloc] initWithEffect:SGRGlassEffect()];
+        shape.userInteractionEnabled = NO;
+        shape.accessibilityElementsHidden = YES;
+        // Mirrors real SGRGlass.m default dark style so tests prove SavedInSheet overrides it in light mode.
+        shape.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+        objc_setAssociatedObject(shape, &kStubModeKey, @(solid), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(control, key, shape, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    // Mirrors production SGRGlass.m keepFilm(): every call under Reduce Transparency rewrites solid fill.
+    if (solid) shape.backgroundColor = SGRSolidGlassFill();
+    if (shape.superview != control || control.subviews.firstObject != shape) [control insertSubview:shape atIndex:0];
+    shape.bounds = CGRectMake(0, 0, side, side);
+    shape.center = CGPointMake(CGRectGetMidX(control.bounds), CGRectGetMidY(control.bounds));
+    SGShapeGlass(shape, side / 2, YES);
+    return shape;
+}
 void SGRGlassFlatBox(UIView *view, BOOL prominent) { sg_flatBoxes++; }
 void SGRGlassAddBox(UIView *box, const void *key, CGFloat radius) {
-    if (radius != 6) HARNESS_FAIL(@"New playlist's tile glass at r=%.1f, want 6", radius);
+    if (radius != 8) HARNESS_FAIL(@"New playlist's tile glass at r=%.1f, want 8", radius);
     sg_addBoxes++;
 }
 void SGRGlassIdentifiedControls(UIView *root, NSArray<NSString *> *identifiers) { sg_identifiedControls++; }
@@ -101,17 +154,43 @@ UIView *SGRSheetAround(UIView *content) {
         if ([v.accessibilityIdentifier isEqualToString:@"sheet-view"]) return v;
     return nil;
 }
-void SGRSheetPaneSurface(UIView *sheet) { if (sheet) sg_sheetPaneSurfaces++; }
-void SGRSurfaceIn(UIView *card, CGFloat radius) { if (card) sg_surfacesIn++; }
+static char kLegacyPlateKey;
+static void installStubLegacyPlate(UIView *card) {
+    if (!card) return;
+    // Mirrors production SGRSurface.m:36-70,94-95 backing polarity.
+    SGRThemePalette *plateTheme = SGRThemeForView ? SGRThemeForView(card) : nil;
+    UIUserInterfaceStyle plateStyle = plateTheme ? plateTheme.style : UIUserInterfaceStyleDark;
+    UIView *plate = objc_getAssociatedObject(card, &kLegacyPlateKey);
+    if (!plate) {
+        plate = [UIView new];
+        plate.accessibilityIdentifier = @"SGR.Harness.LegacyPlate";
+        plate.userInteractionEnabled = NO;
+        plate.accessibilityElementsHidden = YES;
+        plate.layer.zPosition = -1;
+        objc_setAssociatedObject(card, &kLegacyPlateKey, plate, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (plate.superview != card || card.subviews.firstObject != plate) [card insertSubview:plate atIndex:0];
+    plate.frame = card.bounds;
+    plate.overrideUserInterfaceStyle = plateStyle;
+    plate.backgroundColor = plateTheme ? (plateTheme.glass ?: [UIColor colorWithWhite:0.16 alpha:1]) : [UIColor colorWithWhite:0.16 alpha:1];
+    card.overrideUserInterfaceStyle = plateStyle;
+}
+void SGRSheetPaneSurface(UIView *sheet) {
+    if (!sheet) return;
+    sg_sheetPaneSurfaces++;
+    installStubLegacyPlate(sheet);
+}
+void SGRSurfaceIn(UIView *card, CGFloat radius) {
+    if (!card) return;
+    sg_surfacesIn++;
+    installStubLegacyPlate(card);
+}
 
 @interface SGHarnessPalette : NSObject
 @property (nonatomic, strong) UIColor *primary, *secondary, *tertiary, *accent, *hairline, *glass, *card;
 @property (nonatomic) UIUserInterfaceStyle style;
 @end
 @implementation SGHarnessPalette @end
-
-static SGHarnessPalette *sg_palette;
-static SGRThemePalette *paletteForView(UIView *view) { return (SGRThemePalette *)sg_palette; }
 
 #pragma mark - stand-ins of Spotify's classes
 
@@ -280,10 +359,15 @@ static UIButton *makeAddToButton(UIView **animationOut) {
     return button;
 }
 
+// Live 13pro wraps row content inside Encore.ListRow (a UIControl subclass) under `<Kind>.Row.AddToPlaylist`.
+@interface SGHarnessEncoreListRow : UIControl @end
+@implementation SGHarnessEncoreListRow @end
+
 // Persistent row subtree reused in-place across Playlist (AddToButton), YourLibrary (CurationButton), Folder (chevron),
 // NewPlaylist, and placeholder items without destroying/recreating `row`.
 @interface SGHarnessCell : SPTEncoreTableViewCell
 @property (nonatomic, strong) UIView *row, *skeleton, *iconArt, *addAnimation, *photoWrapper;
+@property (nonatomic, strong) SGHarnessEncoreListRow *listRow;
 @property (nonatomic, strong) UIImageView *photoArt;
 @property (nonatomic, strong) SPTEncoreLabel *eyebrowWrap, *titleWrap, *subtitleWrap;
 @property (nonatomic, readonly) UILabel *eyebrow, *title, *subtitle;
@@ -302,37 +386,40 @@ static UIButton *makeAddToButton(UIView **animationOut) {
     self.row = [UIView new];
     [self.contentView addSubview:self.row];
 
+    self.listRow = [SGHarnessEncoreListRow new];
+    [self.row addSubview:self.listRow];
+
     self.skeleton = [UIView new];
     self.skeleton.backgroundColor = [UIColor colorWithWhite:0.3 alpha:1];
-    [self.row addSubview:self.skeleton];
+    [self.listRow addSubview:self.skeleton];
 
     self.photoWrapper = [UIView new];
     self.photoWrapper.accessibilityIdentifier = @"Encore.ImageView";
     self.photoArt = [UIImageView new];
     [self.photoWrapper addSubview:self.photoArt];
-    [self.row addSubview:self.photoWrapper];
+    [self.listRow addSubview:self.photoWrapper];
 
     self.iconArt = [UIView new];
     self.iconArt.backgroundColor = [UIColor colorWithRed:0x2A / 255.0 green:0x2A / 255.0 blue:0x2A / 255.0 alpha:1];
     self.iconArt.layer.cornerRadius = 4;
     [self.iconArt addSubview:[SPTEncoreIconView new]];
-    [self.row addSubview:self.iconArt];
+    [self.listRow addSubview:self.iconArt];
 
     self.eyebrowWrap = [SPTEncoreLabel new];
     self.titleWrap = [SPTEncoreLabel new];
     self.subtitleWrap = [SPTEncoreLabel new];
-    [self.row addSubview:self.eyebrowWrap];
-    [self.row addSubview:self.titleWrap];
-    [self.row addSubview:self.subtitleWrap];
+    [self.listRow addSubview:self.eyebrowWrap];
+    [self.listRow addSubview:self.titleWrap];
+    [self.listRow addSubview:self.subtitleWrap];
 
     self.mixedIcon = [[SPTEncoreIconView alloc] initWithFrame:CGRectMake(0, 0, 14, 14)];
     self.mixedIcon.accessibilityIdentifier = @"PlaylistCuration.PlaylistRowAddToPlaylist.MixedIcon";
-    [self.row addSubview:self.mixedIcon];
+    [self.listRow addSubview:self.mixedIcon];
 
     UIView *anim = nil;
     self.addButton = makeAddToButton(&anim);
     self.addAnimation = anim;
-    [self.row addSubview:self.addButton];
+    [self.listRow addSubview:self.addButton];
 
     self.curationButton = [UIControl new];
     self.curationButton.accessibilityIdentifier = @"Components.UI.CurationButton";
@@ -340,11 +427,11 @@ static UIButton *makeAddToButton(UIView **animationOut) {
     self.curationButton.accessibilityTraits = UIAccessibilityTraitButton;
     self.curationIcon = [[SPTEncoreIconView alloc] initWithFrame:CGRectMake(10, 10, 24, 24)];
     [self.curationButton addSubview:self.curationIcon];
-    [self.row addSubview:self.curationButton];
+    [self.listRow addSubview:self.curationButton];
 
     self.chevronIcon = [[SPTEncoreIconView alloc] initWithFrame:CGRectMake(0, 0, 16, 16)];
     self.chevronIcon.accessibilityIdentifier = @"Components.UI.ChevronIcon";
-    [self.row addSubview:self.chevronIcon];
+    [self.listRow addSubview:self.chevronIcon];
     return self;
 }
 
@@ -414,7 +501,8 @@ static UIButton *makeAddToButton(UIView **animationOut) {
     CGFloat width = self.contentView.bounds.size.width;
     BOOL rtl = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
     self.row.frame = self.contentView.bounds;
-    self.skeleton.frame = CGRectInset(self.row.bounds, 16, 16);
+    self.listRow.frame = self.row.bounds;
+    self.skeleton.frame = CGRectInset(self.listRow.bounds, 16, 16);
     CGRect artFrame = leading(CGRectMake(16, 8, kArtSide, kArtSide), width, rtl);
     self.photoWrapper.frame = artFrame;
     self.photoArt.frame = self.photoWrapper.bounds;
@@ -437,16 +525,29 @@ static UIButton *makeAddToButton(UIView **animationOut) {
 }
 @end
 
+@interface SGHarnessTransitionView : UIView @end
+@implementation SGHarnessTransitionView @end
+
+@interface SGHarnessDropShadowView : UIView @end
+@implementation SGHarnessDropShadowView @end
+
+@interface SGHarnessDropShadowClippingView : UIView @end
+@implementation SGHarnessDropShadowClippingView @end
+
 @interface SGHarnessList : NSObject <UITableViewDataSource, UITableViewDelegate>
 @property (nonatomic, copy) NSArray<NSArray<NSDictionary *> *> *sections;
 @property (nonatomic, strong) UIView *divider, *dividerLine, *searchHeader, *searchLine;
+@property (nonatomic, strong) UITextField *searchField;
 @end
 @implementation SGHarnessList
 - (instancetype)init {
     if (!(self = [super init])) return nil;
     self.searchHeader = [UIView new];
-    UITextField *field = [[UITextField alloc] initWithFrame:CGRectMake(16, 8, kWidth - 32, 36)];
-    [self.searchHeader addSubview:field];
+    self.searchHeader.backgroundColor = [UIColor colorWithRed:0x1F / 255.0 green:0x1F / 255.0 blue:0x1F / 255.0 alpha:1];
+    self.searchField = [[UITextField alloc] initWithFrame:CGRectMake(16, 8, kWidth - 32, 36)];
+    self.searchField.placeholder = @"Find in playlists";
+    self.searchField.backgroundColor = [UIColor colorWithRed:0x2A / 255.0 green:0x2A / 255.0 blue:0x2A / 255.0 alpha:1];
+    [self.searchHeader addSubview:self.searchField];
     self.searchLine = [[UIView alloc] initWithFrame:CGRectMake(0, 51, kWidth, 1)];
     self.searchLine.backgroundColor = UIColor.grayColor;
     [self.searchHeader addSubview:self.searchLine];
@@ -472,6 +573,8 @@ static UIButton *makeAddToButton(UIView **animationOut) {
 @end
 
 #pragma mark - checks
+
+static BOOL sg_lightSystem;
 
 static BOOL sameFont(UIFont *font, CGFloat size, UIFontWeight weight) {
     return [font isEqual:[UIFont systemFontOfSize:size weight:weight]];
@@ -502,11 +605,66 @@ static NSArray<UIImageView *> *glyphsIn(UIView *host) {
     return views;
 }
 
-static UIColor *expectedAccent(void) { return sg_palette.accent ?: SGRAccent(); }
-static UIColor *expectedPrimary(void) { return sg_palette.primary ?: SGRPrimary(); }
-static UIColor *expectedSecondary(void) { return sg_palette.secondary ?: SGRSecondary(); }
-static UIColor *expectedTertiary(void) { return sg_palette.tertiary ?: SGRTertiary(); }
-static UIColor *expectedHairline(void) { return sg_palette.hairline ?: SGRHairline(); }
+static UIView *findById(UIView *root, NSString *identifier) {
+    if ([root.accessibilityIdentifier isEqualToString:identifier]) return root;
+    for (UIView *sub in root.subviews) {
+        UIView *hit = findById(sub, identifier);
+        if (hit) return hit;
+    }
+    return nil;
+}
+
+static SGHarnessPalette *expectedPalette(void) {
+    if ([sg_mode isEqualToString:@"legacy"]) return sg_palette;
+    if (sg_pagePalette && sg_pagePalette.style == UIUserInterfaceStyleLight) return sg_pagePalette;
+    return sg_palette ?: sg_pagePalette;
+}
+static UIUserInterfaceStyle expectedStyle(void) {
+    SGHarnessPalette *p = expectedPalette();
+    if (p) return p.style;
+    if ([sg_mode isEqualToString:@"legacy"]) return UIUserInterfaceStyleDark;
+    return sg_lightSystem ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark;
+}
+static UIColor *expectedAccent(void) { return expectedPalette().accent ?: SGRAccent(); }
+static UIColor *expectedPrimary(void) {
+    SGHarnessPalette *p = expectedPalette();
+    if (p.primary) return p.primary;
+    return expectedStyle() == UIUserInterfaceStyleLight ? UIColor.blackColor : SGRPrimary();
+}
+static UIColor *expectedSecondary(void) {
+    SGHarnessPalette *p = expectedPalette();
+    if (p.secondary) return p.secondary;
+    return expectedStyle() == UIUserInterfaceStyleLight ? [UIColor colorWithWhite:0 alpha:CGColorGetAlpha(SGRSecondary().CGColor)] : SGRSecondary();
+}
+static UIColor *expectedTertiary(void) {
+    SGHarnessPalette *p = expectedPalette();
+    if (p.tertiary) return p.tertiary;
+    return expectedStyle() == UIUserInterfaceStyleLight ? [UIColor colorWithWhite:0 alpha:CGColorGetAlpha(SGRTertiary().CGColor)] : SGRTertiary();
+}
+static UIColor *expectedHairline(void) {
+    SGHarnessPalette *p = expectedPalette();
+    if (p.hairline) return p.hairline;
+    return expectedStyle() == UIUserInterfaceStyleLight ? [UIColor colorWithWhite:0 alpha:CGColorGetAlpha(SGRHairline().CGColor)] : SGRHairline();
+}
+static CGFloat colorLuminance(UIColor *color) {
+    CGFloat r = 0, g = 0, b = 0, a = 1;
+    if (![color getRed:&r green:&g blue:&b alpha:&a]) {
+        CGFloat w = 0;
+        if ([color getWhite:&w alpha:&a]) r = g = b = w;
+    }
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+static UIColor *expectedContrastInk(UIColor *fill) {
+    return colorLuminance(fill) > 0.5 ? UIColor.blackColor : UIColor.whiteColor;
+}
+static void checkReadableAgainstBacking(UIColor *ink, UIUserInterfaceStyle backingStyle, NSString *what) {
+    CGFloat lum = colorLuminance(ink);
+    if (backingStyle == UIUserInterfaceStyleLight) {
+        CHECK(lum <= 0.35, @"%@: light-on-light ink (lum=%.2f) over light backing", what, lum);
+    } else {
+        CHECK(lum >= 0.50, @"%@: dark-on-dark ink (lum=%.2f) over dark backing", what, lum);
+    }
+}
 
 static void expectedIndicator(BOOL saved, CGFloat plainSize, NSString **symbolOut, CGFloat *sizeOut, UIImageSymbolWeight *weightOut, UIColor **tintOut) {
     if ([sg_mark isEqualToString:@"plain"]) {
@@ -613,25 +771,33 @@ static void checkRows(UITableView *list, SGHarnessList *data, BOOL rtl, NSString
             continue;
         }
         UIView *art = [cell activeArt];
-        CHECK(art.layer.cornerRadius == 6 && [art.layer.cornerCurve isEqualToString:kCACornerCurveContinuous] && art.clipsToBounds,
-              @"%@: artwork r=%.1f %@ clips=%d, want 6 continuous clipped", what, art.layer.cornerRadius, art.layer.cornerCurve, art.clipsToBounds);
+        CHECK(art.layer.cornerRadius == 8 && [art.layer.cornerCurve isEqualToString:kCACornerCurveContinuous] && art.clipsToBounds,
+              @"%@: artwork r=%.1f %@ clips=%d, want 8 continuous clipped", what, art.layer.cornerRadius, art.layer.cornerCurve, art.clipsToBounds);
         if ([item[@"kind"] isEqualToString:@"Playlist"]) {
-            CHECK(cell.photoArt.layer.cornerRadius == 6 &&
+            CHECK(cell.photoArt.layer.cornerRadius == 8 &&
                   [cell.photoArt.layer.cornerCurve isEqualToString:kCACornerCurveContinuous] &&
                   cell.photoArt.clipsToBounds,
-                  @"%@: inner UIImageView under Encore.ImageView not clipped to r=6 continuous", what);
+                  @"%@: inner UIImageView under Encore.ImageView not clipped to r=8 continuous", what);
         }
-        if ([item[@"kind"] isEqualToString:@"NewPlaylist"]) {
+        BOOL isNewPlaylist = [item[@"kind"] isEqualToString:@"NewPlaylist"];
+        if (isNewPlaylist) {
             CHECK(!cell.iconArt.backgroundColor || CGColorGetAlpha(cell.iconArt.backgroundColor.CGColor) == 0,
                   @"%@: NewPlaylist + tile kept stock opaque background %@", what, cell.iconArt.backgroundColor);
+            SPTEncoreIconView *plusIcon = nil;
+            for (UIView *sub in cell.iconArt.subviews) {
+                if ([sub isKindOfClass:SPTEncoreIconView.class]) plusIcon = (SPTEncoreIconView *)sub;
+            }
+            CHECK(plusIcon && [plusIcon.foregroundColor isEqual:expectedAccent()],
+                  @"%@: NewPlaylist + icon not tinted accent %@", what, plusIcon.foregroundColor);
         }
-        CHECK(sameFont(cell.title.font, 17, UIFontWeightRegular) && [cell.title.textColor isEqual:expectedPrimary()],
-              @"%@: title %@ %@", what, cell.title.font, cell.title.textColor);
+        UIColor *wantTitleColor = isNewPlaylist ? expectedAccent() : expectedPrimary();
+        CHECK(sameFont(cell.title.font, 17, UIFontWeightRegular) && [cell.title.textColor isEqual:wantTitleColor],
+              @"%@: title %@ %@, want %@", what, cell.title.font, cell.title.textColor, wantTitleColor);
         if (cell.title.attributedText.length) {
             UIFont *attrFont = [cell.title.attributedText attribute:NSFontAttributeName atIndex:0 effectiveRange:NULL];
             UIColor *attrColor = [cell.title.attributedText attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL];
-            CHECK(sameFont(attrFont, 17, UIFontWeightRegular) && [attrColor isEqual:expectedPrimary()],
-                  @"%@: title attributedText %@ %@", what, attrFont, attrColor);
+            CHECK(sameFont(attrFont, 17, UIFontWeightRegular) && [attrColor isEqual:wantTitleColor],
+                  @"%@: title attributedText %@ %@, want %@", what, attrFont, attrColor, wantTitleColor);
         }
         if (item[@"subtitle"])
             CHECK(sameFont(cell.subtitle.font, 13, UIFontWeightRegular) && [cell.subtitle.textColor isEqual:expectedSecondary()],
@@ -666,17 +832,23 @@ static void checkDivider(SGHarnessList *data, NSString *pass) {
 
 typedef struct {
     UIViewController *controller;
-    UIView *sheetView, *washWrapper, *container, *sheet;
+    UIView *transitionView, *dimmingView, *dropShadowView, *dropShadowClippingView, *sheetView, *washWrapper, *container, *sheet;
     SPTEncoreLabel *titleWrap;
     UILabel *title, *action, *manageLabel, *cancelLabel, *doneTopLabel, *topNewPlaylistLabel;
     SPTEncoreIconView *manageIcon;
     _TtC34PlaylistCuration_AddToPlaylistImpl17ATPDoneButtonView *doneView;
     UITableView *list;
     SGHarnessList *data;
+    NSUInteger *cancelTaps;
+    NSUInteger *doneTaps;
 } SGHarnessSheet;
 
-static SGHarnessSheet makeSheet(UIWindow *window) {
+static NSUInteger sg_cancelTapCount, sg_doneTapCount;
+
+static SGHarnessSheet makeSheetWithSections(UIWindow *window, NSArray<NSArray<NSDictionary *> *> *sections) {
     SGHarnessSheet sheet = {0};
+    sg_cancelTapCount = 0;
+    sg_doneTapCount = 0;
     UIView *root = window.rootViewController.view;
     for (UIView *old in root.subviews) [old removeFromSuperview];
     for (UIViewController *child in [window.rootViewController.childViewControllers copy]) {
@@ -685,8 +857,23 @@ static SGHarnessSheet makeSheet(UIWindow *window) {
         [child removeFromParentViewController];
     }
 
-    UIView *sheetView = [[UIView alloc] initWithFrame:CGRectMake(0, 47, kWidth, 797)];
+    UIView *transitionView = [[SGHarnessTransitionView alloc] initWithFrame:root.bounds];
+    [root addSubview:transitionView];
+
+    UIView *dimmingView = [[UIView alloc] initWithFrame:transitionView.bounds];
+    dimmingView.backgroundColor = [UIColor colorWithWhite:0 alpha:0.45];
+    [transitionView addSubview:dimmingView];
+
+    // Live 13pro FLEX tree: UITransitionView -> UIDropShadowView (#1C1C1E@1.00) -> _UIDropShadowClippingView -> sheet-view.
+    UIView *dropShadow = [[SGHarnessDropShadowView alloc] initWithFrame:CGRectMake(0, 47, kWidth, 797)];
+    dropShadow.backgroundColor = [UIColor colorWithRed:0x1C / 255.0 green:0x1C / 255.0 blue:0x1E / 255.0 alpha:1];
+
+    UIView *dropShadowClipping = [[SGHarnessDropShadowClippingView alloc] initWithFrame:dropShadow.bounds];
+    dropShadowClipping.backgroundColor = [UIColor colorWithRed:0x1C / 255.0 green:0x1C / 255.0 blue:0x1E / 255.0 alpha:0.4];
+
+    UIView *sheetView = [[UIView alloc] initWithFrame:dropShadowClipping.bounds];
     sheetView.accessibilityIdentifier = @"sheet-view";
+    sheetView.backgroundColor = [UIColor colorWithRed:0x18 / 255.0 green:0x18 / 255.0 blue:0x18 / 255.0 alpha:1];
     sheetView.clipsToBounds = YES;
 
     UIView *washWrapper = [[UIView alloc] initWithFrame:sheetView.bounds];
@@ -700,6 +887,9 @@ static SGHarnessSheet makeSheet(UIWindow *window) {
 
     container.cancelButton = [UIControl new];
     container.cancelButton.accessibilityIdentifier = @"Encore.Button.Tertiary";
+    container.cancelButton.accessibilityLabel = @"Cancel";
+    [container.cancelButton addAction:[UIAction actionWithHandler:^(UIAction *action) { sg_cancelTapCount++; }]
+                     forControlEvents:UIControlEventTouchUpInside];
     sheet.cancelLabel = label(@"Cancel", 12, UIFontWeightBold, UIColor.whiteColor);
     sheet.cancelLabel.frame = CGRectMake(0, 0, 48, 32);
     [container.cancelButton addSubview:sheet.cancelLabel];
@@ -721,8 +911,10 @@ static SGHarnessSheet makeSheet(UIWindow *window) {
     [container addSubview:container.topNewPlaylistButton];
 
     _TtC34PlaylistCuration_AddToPlaylistImpl11ATPMainView *main = [_TtC34PlaylistCuration_AddToPlaylistImpl11ATPMainView new];
+    main.backgroundColor = [UIColor colorWithRed:0x12 / 255.0 green:0x12 / 255.0 blue:0x12 / 255.0 alpha:1];
     main.header = [UIView new];
     main.header.accessibilityIdentifier = @"Components.UI.SavedInHeaderAddToPlaylist";
+    main.header.backgroundColor = [UIColor colorWithRed:0x1F / 255.0 green:0x1F / 255.0 blue:0x1F / 255.0 alpha:1];
     sheet.titleWrap = [[SPTEncoreLabel alloc] initWithFrame:CGRectMake(16, 0, 200, 32)];
     [sheet.titleWrap setSpotifyText:@"Saved in" size:17 weight:UIFontWeightBold color:UIColor.whiteColor];
     sheet.title = sheet.titleWrap.internalLabel;
@@ -746,22 +938,18 @@ static SGHarnessSheet makeSheet(UIWindow *window) {
     [main addSubview:main.header];
 
     sheet.data = [SGHarnessList new];
-    sheet.data.sections = @[
-        @[@{@"kind": @"Playlist", @"eyebrow": @"Default", @"title": @"Liked Songs", @"indicator": @"add", @"saved": @YES},
-          @{@"kind": @"Playlist", @"title": @"all that is", @"subtitle": @"3.990 songs", @"indicator": @"add", @"saved": @YES, @"mixed": @YES},
-          @{@"kind": @"YourLibrary", @"title": @"Your Library", @"subtitle": @"Saved", @"indicator": @"curation", @"saved": @YES}],
-        @[@{@"kind": @"Playlist", @"title": @"zomra ta9ta7em", @"subtitle": @"32 songs", @"indicator": @"add", @"saved": @NO},
-          @{@"kind": @"YourLibrary", @"title": @"Episodes", @"subtitle": @"Unsaved", @"indicator": @"curation", @"saved": @NO},
-          @{@"kind": @"Folder", @"title": @"Demos lasmer", @"subtitle": @"3 playlists", @"indicator": @"chevron"},
-          @{@"kind": @"NewPlaylist", @"title": @"New playlist"}],
-    ];
+    sheet.data.sections = sections;
     UITableView *list = [[_TtC34PlaylistCuration_AddToPlaylistImpl12ATPTableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
     list.accessibilityIdentifier = @"AddToPlaylistTableView";
+    list.backgroundColor = [UIColor colorWithRed:0x12 / 255.0 green:0x12 / 255.0 blue:0x12 / 255.0 alpha:1];
     list.rowHeight = kRowHeight;
     list.estimatedRowHeight = 0;
     list.estimatedSectionHeaderHeight = 0;
     list.sectionHeaderTopPadding = 0;
     list.separatorStyle = UITableViewCellSeparatorStyleNone;
+    // Simulate Spotify reserving 98pt bottom space for ATPDoneButtonView.
+    list.contentInset = UIEdgeInsetsMake(0, 0, 98, 0);
+    list.verticalScrollIndicatorInsets = UIEdgeInsetsMake(0, 0, 98, 0);
     [list registerClass:SGHarnessCell.class forCellReuseIdentifier:@"row"];
     list.dataSource = sheet.data;
     list.delegate = sheet.data;
@@ -769,6 +957,8 @@ static SGHarnessSheet makeSheet(UIWindow *window) {
     [main addSubview:list];
 
     main.doneView = [_TtC34PlaylistCuration_AddToPlaylistImpl17ATPDoneButtonView new];
+    [main.doneView.doneButton addAction:[UIAction actionWithHandler:^(UIAction *action) { sg_doneTapCount++; }]
+                       forControlEvents:UIControlEventTouchUpInside];
     [main addSubview:main.doneView];
 
     container.mainView = main;
@@ -777,17 +967,37 @@ static SGHarnessSheet makeSheet(UIWindow *window) {
     [window.rootViewController addChildViewController:vc];
     [washWrapper addSubview:container];
     [sheetView addSubview:washWrapper];
-    [root addSubview:sheetView];
+    [dropShadowClipping addSubview:sheetView];
+    [dropShadow addSubview:dropShadowClipping];
+    [transitionView addSubview:dropShadow];
     [vc didMoveToParentViewController:window.rootViewController];
 
     sheet.controller = vc;
+    sheet.transitionView = transitionView;
+    sheet.dimmingView = dimmingView;
+    sheet.dropShadowView = dropShadow;
+    sheet.dropShadowClippingView = dropShadowClipping;
     sheet.sheetView = sheetView;
     sheet.washWrapper = washWrapper;
     sheet.container = container;
     sheet.sheet = main;
     sheet.doneView = main.doneView;
     sheet.list = list;
+    sheet.cancelTaps = &sg_cancelTapCount;
+    sheet.doneTaps = &sg_doneTapCount;
     return sheet;
+}
+
+static SGHarnessSheet makeSheet(UIWindow *window) {
+    return makeSheetWithSections(window, @[
+        @[@{@"kind": @"Playlist", @"eyebrow": @"Default", @"title": @"Liked Songs", @"indicator": @"add", @"saved": @YES},
+          @{@"kind": @"Playlist", @"title": @"all that is", @"subtitle": @"3.990 songs", @"indicator": @"add", @"saved": @YES, @"mixed": @YES},
+          @{@"kind": @"YourLibrary", @"title": @"Your Library", @"subtitle": @"Saved", @"indicator": @"curation", @"saved": @YES}],
+        @[@{@"kind": @"Playlist", @"title": @"zomra ta9ta7em", @"subtitle": @"32 songs", @"indicator": @"add", @"saved": @NO},
+          @{@"kind": @"YourLibrary", @"title": @"Episodes", @"subtitle": @"Unsaved", @"indicator": @"curation", @"saved": @NO},
+          @{@"kind": @"Folder", @"title": @"Demos lasmer", @"subtitle": @"3 playlists", @"indicator": @"chevron"},
+          @{@"kind": @"NewPlaylist", @"title": @"New playlist"}],
+    ]);
 }
 
 static void layOut(SGHarnessSheet sheet) {
@@ -889,48 +1099,219 @@ static void checkOutsideSheetUnchanged(UIWindow *window) {
     [outside removeFromSuperview];
 }
 
+static BOOL colorMatchesRGB(UIColor *a, UIColor *b) {
+    if (!a || !b) return NO;
+    CGFloat ar = 0, ag = 0, ab = 0, aa = 0, br = 0, bg = 0, bb = 0, ba = 0;
+    if (![a getRed:&ar green:&ag blue:&ab alpha:&aa] || ![b getRed:&br green:&bg blue:&bb alpha:&ba]) return NO;
+    return aa > 0.5 && fabs(ar - br) < 0.02 && fabs(ag - bg) < 0.02 && fabs(ab - bb) < 0.02;
+}
+
+static BOOL circleGlassHasAccentTint(UIView *shape, UIColor *accent) {
+    if (colorMatchesRGB(shape.backgroundColor, accent)) return YES;
+    if ([shape isKindOfClass:UIVisualEffectView.class]) {
+        UIVisualEffectView *ev = (UIVisualEffectView *)shape;
+        if (colorMatchesRGB(ev.contentView.backgroundColor, accent)) return YES;
+        if (@available(iOS 26.0, *)) {
+            if ([ev.effect isKindOfClass:UIGlassEffect.class]) {
+                return colorMatchesRGB(((UIGlassEffect *)ev.effect).tintColor, accent);
+            }
+        }
+    }
+    return NO;
+}
+
+static void checkTopBarAndSearch(SGHarnessSheet sheet, BOOL rtl, BOOL expectDoneActive, NSString *pass) {
+    UIButton *topClose = (UIButton *)findById(sheet.container, @"SGR.SavedIn.CloseButton");
+    UIButton *topDone = (UIButton *)findById(sheet.container, @"SGR.SavedIn.DoneButton");
+    UILabel *topTitle = (UILabel *)findById(sheet.container, @"SGR.SavedIn.TopTitle");
+    CHECK(topClose && topDone && topTitle, @"%@: missing Apple Music top bar controls", pass);
+
+    // 44x44 circular glass buttons, RTL mirrored.
+    CGFloat wantCloseX = rtl ? (kWidth - 16 - 44) : 16;
+    CGFloat wantDoneX = rtl ? 16 : (kWidth - 16 - 44);
+    CHECK(CGSizeEqualToSize(topClose.bounds.size, CGSizeMake(44, 44)) && fabs(CGRectGetMinX(topClose.frame) - wantCloseX) < 0.5,
+          @"%@: close button frame %@, want x=%.0f 44x44", pass, NSStringFromCGRect(topClose.frame), wantCloseX);
+    CHECK(CGSizeEqualToSize(topDone.bounds.size, CGSizeMake(44, 44)) && fabs(CGRectGetMinX(topDone.frame) - wantDoneX) < 0.5,
+          @"%@: done button frame %@, want x=%.0f 44x44", pass, NSStringFromCGRect(topDone.frame), wantDoneX);
+    CHECK(CGRectGetMinX(topTitle.frame) >= 16 + 44 && CGRectGetMaxX(topTitle.frame) <= kWidth - 16 - 44 &&
+          topTitle.textAlignment == NSTextAlignmentCenter,
+          @"%@: top title not centered between circular buttons (%@)", pass, NSStringFromCGRect(topTitle.frame));
+
+    // SF Symbols & circular glass shape behind each button.
+    UIImage *closeImage = [topClose imageForState:UIControlStateNormal];
+    UIImage *doneImage = [topDone imageForState:UIControlStateNormal];
+    CHECK(closeImage && [closeImage.description containsString:@"xmark"], @"%@: close button missing xmark glyph (%@)", pass, closeImage);
+    CHECK(doneImage && [doneImage.description containsString:@"checkmark"], @"%@: done button missing checkmark glyph (%@)", pass, doneImage);
+    UIView *closeGlass = topClose.subviews.firstObject;
+    UIView *doneGlass = topDone.subviews.firstObject;
+    CHECK(closeGlass && !closeGlass.userInteractionEnabled && closeGlass.accessibilityElementsHidden &&
+          CGSizeEqualToSize(closeGlass.bounds.size, CGSizeMake(44, 44)) &&
+          closeGlass.overrideUserInterfaceStyle == expectedStyle(),
+          @"%@: close glass circle missing or wrong style (%ld vs %ld)", pass, (long)closeGlass.overrideUserInterfaceStyle, (long)expectedStyle());
+    CHECK(doneGlass && !doneGlass.userInteractionEnabled && doneGlass.accessibilityElementsHidden &&
+          CGSizeEqualToSize(doneGlass.bounds.size, CGSizeMake(44, 44)) &&
+          doneGlass.overrideUserInterfaceStyle == expectedStyle(),
+          @"%@: done glass circle missing or wrong style (%ld vs %ld)", pass, (long)doneGlass.overrideUserInterfaceStyle, (long)expectedStyle());
+    CHECK([topClose.tintColor isEqual:expectedPrimary()],
+          @"%@: close glyph tint %@, want %@", pass, topClose.tintColor, expectedPrimary());
+
+    UIColor *wantDoneInk = expectDoneActive ? expectedContrastInk(expectedAccent()) : expectedPrimary();
+    CHECK([topDone.tintColor isEqual:wantDoneInk],
+          @"%@: done glyph tint %@, want %@ (active=%d)", pass, topDone.tintColor, wantDoneInk, expectDoneActive);
+    CHECK(circleGlassHasAccentTint(doneGlass, expectedAccent()) == expectDoneActive,
+          @"%@: done glass circle accent-tinted=%d, want %d", pass, circleGlassHasAccentTint(doneGlass, expectedAccent()), expectDoneActive);
+    CHECK(!circleGlassHasAccentTint(closeGlass, expectedAccent()),
+          @"%@: close glass circle unexpectedly took accent tint", pass);
+
+    // Accessibility labels & traits preserved from Spotify's localized controls.
+    CHECK([topClose.accessibilityLabel isEqualToString:@"Cancel"] && (topClose.accessibilityTraits & UIAccessibilityTraitButton),
+          @"%@: close button accessibility mutated (%@)", pass, topClose.accessibilityLabel);
+    CHECK([topDone.accessibilityLabel isEqualToString:@"Done"] && (topDone.accessibilityTraits & UIAccessibilityTraitButton),
+          @"%@: done button accessibility mutated (%@)", pass, topDone.accessibilityLabel);
+    CHECK((topTitle.accessibilityTraits & UIAccessibilityTraitHeader) && [topTitle.textColor isEqual:expectedPrimary()] &&
+          sameFont(topTitle.font, 17, UIFontWeightBold),
+          @"%@: top title font/color/traits invalid (%@ %@)", pass, topTitle.font, topTitle.textColor);
+
+    // Original header title & top bar Cancel/Done/NewPlaylist vanished to avoid duplication or overlap.
+    CHECK(sheet.title.alpha == 0 && sheet.titleWrap.alpha == 0 && sheet.titleWrap.accessibilityElementsHidden,
+          @"%@: duplicate header title was not hidden", pass);
+    _TtC34PlaylistCuration_AddToPlaylistImplP33_9751DD8B2AF413590376B80A8605FDF316ATPContainerView *container = (id)sheet.container;
+    CHECK(container.cancelButton.alpha == 0 && !container.cancelButton.userInteractionEnabled &&
+          container.doneTopButton.alpha == 0 && container.topNewPlaylistButton.alpha == 0,
+          @"%@: Spotify stock top bar controls still visible", pass);
+
+    // Translucent glass search bar pill.
+    UIVisualEffectView *searchGlass = (UIVisualEffectView *)findById(sheet.data.searchField, @"SGR.SavedIn.SearchGlass");
+    BOOL solid = SGRReduceTransparency() || SGOptimizedModeActive();
+    CHECK([searchGlass isKindOfClass:UIVisualEffectView.class] && searchGlass.superview == sheet.data.searchField &&
+          searchGlass.overrideUserInterfaceStyle == expectedStyle() &&
+          (solid ? (searchGlass.effect == nil && CGColorGetAlpha(searchGlass.backgroundColor.CGColor) > 0.5)
+                 : (searchGlass.effect != nil && CGColorGetAlpha(searchGlass.backgroundColor.CGColor) == 0)),
+          @"%@: search bar glass state wrong (solid=%d effect=%@ bg=%@ style=%ld)", pass, solid, searchGlass.effect,
+          searchGlass.backgroundColor, (long)searchGlass.overrideUserInterfaceStyle);
+    CHECK([sheet.data.searchField.textColor isEqual:expectedPrimary()] &&
+          [sheet.data.searchField.tintColor isEqual:expectedAccent()],
+          @"%@: search bar text/tint ink wrong", pass);
+}
+
+static void checkSheetSurface(SGHarnessSheet sheet, NSString *pass) {
+    BOOL legacy = [sg_mode isEqualToString:@"legacy"];
+    BOOL solid = SGRReduceTransparency() || SGOptimizedModeActive();
+    UIVisualEffectView *surface = (UIVisualEffectView *)findById(sheet.sheetView, @"SGR.SavedIn.GlassSurface");
+    UIUserInterfaceStyle actualBackingStyle = UIUserInterfaceStyleDark;
+    if (legacy) {
+        CHECK(surface == nil, @"%@: legacy mode unexpectedly installed iOS 26 glass surface", pass);
+        UIView *plate = findById(sheet.sheetView, @"SGR.Harness.LegacyPlate");
+        CHECK(plate != nil && plate.superview == sheet.sheetView && sheet.sheetView.subviews.firstObject == plate,
+              @"%@: legacy sheet surface plate missing", pass);
+        actualBackingStyle = plate.overrideUserInterfaceStyle;
+        CHECK(actualBackingStyle == expectedStyle(),
+              @"%@: legacy plate polarity (%ld) diverged from expected (%ld)", pass, (long)actualBackingStyle, (long)expectedStyle());
+    } else {
+        CHECK([surface isKindOfClass:UIVisualEffectView.class] && surface.superview == sheet.sheetView &&
+              sheet.sheetView.subviews.firstObject == surface &&
+              !surface.userInteractionEnabled && surface.accessibilityElementsHidden &&
+              surface.overrideUserInterfaceStyle == expectedStyle(),
+              @"%@: modern Liquid Glass sheet surface missing or wrong style (%ld vs %ld)",
+              pass, (long)surface.overrideUserInterfaceStyle, (long)expectedStyle());
+        actualBackingStyle = surface.overrideUserInterfaceStyle;
+        if (solid) {
+            CHECK(surface.effect == nil && CGColorGetAlpha(surface.backgroundColor.CGColor) == 1.0,
+                  @"%@: solid fallback did not clear effect and apply solid fill (effect=%@ bg=%@)",
+                  pass, surface.effect, surface.backgroundColor);
+        } else {
+            CHECK(surface.effect != nil && CGColorGetAlpha(surface.backgroundColor.CGColor) == 0.0,
+                  @"%@: translucent Liquid Glass surface missing effect or opaque bg (effect=%@ bg=%@)",
+                  pass, surface.effect, surface.backgroundColor);
+        }
+    }
+    // Verify title, close icon, and visible row titles have readable contrast against the actual rendered backing polarity.
+    UILabel *topTitle = (UILabel *)findById(sheet.container, @"SGR.SavedIn.TopTitle");
+    UIButton *topClose = (UIButton *)findById(sheet.container, @"SGR.SavedIn.CloseButton");
+    if (topTitle) checkReadableAgainstBacking(topTitle.textColor, actualBackingStyle, [pass stringByAppendingString:@" topTitle"]);
+    if (topClose) checkReadableAgainstBacking(topClose.tintColor, actualBackingStyle, [pass stringByAppendingString:@" topClose"]);
+    for (SGHarnessCell *cell in sheet.list.visibleCells) {
+        if (![cell.kind isEqualToString:@"placeholder"] && ![cell.kind isEqualToString:@"NewPlaylist"]) {
+            checkReadableAgainstBacking(cell.title.textColor, actualBackingStyle, [pass stringByAppendingString:@" rowTitle"]);
+        }
+    }
+    // Opaque gray washes cleared inside sheet, DropShadowClippingView, AND DropShadowView (2 levels up, D1);
+    // modal dimming outside sheet untouched.
+    CHECK(CGColorGetAlpha(sheet.dropShadowView.backgroundColor.CGColor) == 0 && !sheet.dropShadowView.opaque &&
+          CGColorGetAlpha(sheet.dropShadowClippingView.backgroundColor.CGColor) == 0 && !sheet.dropShadowClippingView.opaque &&
+          CGColorGetAlpha(sheet.sheetView.backgroundColor.CGColor) == 0 &&
+          CGColorGetAlpha(sheet.washWrapper.backgroundColor.CGColor) == 0 &&
+          CGColorGetAlpha(sheet.container.backgroundColor.CGColor) == 0 &&
+          CGColorGetAlpha(sheet.sheet.backgroundColor.CGColor) == 0 &&
+          CGColorGetAlpha(sheet.list.backgroundColor.CGColor) == 0,
+          @"%@: opaque/dark sheet washes not cleared (dropShadow=%@ clipping=%@)", pass,
+          sheet.dropShadowView.backgroundColor, sheet.dropShadowClippingView.backgroundColor);
+    CHECK(fabs(CGColorGetAlpha(sheet.dimmingView.backgroundColor.CGColor) - 0.45) < 0.01,
+          @"%@: modal dimming view outside sheet was altered", pass);
+}
+
 static void checkSheet(UIWindow *window, BOOL rtl) {
+    sg_lightSystem = NO;
+    window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     window.traitOverrides.layoutDirection = rtl ? UITraitEnvironmentLayoutDirectionRightToLeft : UITraitEnvironmentLayoutDirectionLeftToRight;
     SGHarnessSheet sheet = makeSheet(window);
     layOut(sheet);
     HARNESS_AWAIT(sheet.list.visibleCells.count == 7);
     NSString *pass = [NSString stringWithFormat:@"%@/%@", sg_mark, rtl ? @"rtl" : @"ltr"];
-    // Sheet dark washes cleared with optimized mode off; legacy installs SGRSheetPaneSurface.
     CHECK(!SGOptimizedModeActive(), @"%@: optimized mode should start inactive", pass);
-    CHECK(CGColorGetAlpha(sheet.washWrapper.backgroundColor.CGColor) == 0 &&
-          CGColorGetAlpha(sheet.container.backgroundColor.CGColor) == 0,
-          @"%@: stacked #1F1F1F@0.35 sheet washes not cleared", pass);
-    // Top bar siblings outside ATPMainView (Cancel, Done, TopBar.NewPlaylistButton).
-    CHECK(sameFont(sheet.cancelLabel.font, 17, UIFontWeightRegular) && [sheet.cancelLabel.textColor isEqual:expectedPrimary()],
-          @"%@: top Cancel %@ %@", pass, sheet.cancelLabel.font, sheet.cancelLabel.textColor);
-    CHECK(sameFont(sheet.doneTopLabel.font, 17, UIFontWeightSemibold) && [sheet.doneTopLabel.textColor isEqual:expectedAccent()],
-          @"%@: top Done %@ %@", pass, sheet.doneTopLabel.font, sheet.doneTopLabel.textColor);
-    CHECK(sameFont(sheet.topNewPlaylistLabel.font, 15, UIFontWeightSemibold) && [sheet.topNewPlaylistLabel.textColor isEqual:expectedAccent()],
-          @"%@: top New playlist %@ %@", pass, sheet.topNewPlaylistLabel.font, sheet.topNewPlaylistLabel.textColor);
-    // Header title (SPTEncoreLabel attributedText + overwrite persistence), NewPlaylistButton, ManageDefaultsButton.
-    CHECK(sameFont(sheet.title.font, 20, UIFontWeightBold) && [sheet.title.textColor isEqual:expectedPrimary()],
-          @"%@: header title %@ %@", pass, sheet.title.font, sheet.title.textColor);
-    CHECK(sameFont([sheet.title.attributedText attribute:NSFontAttributeName atIndex:0 effectiveRange:NULL], 20, UIFontWeightBold) &&
-          [[sheet.title.attributedText attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] isEqual:expectedPrimary()],
-          @"%@: header title attributedText was not updated", pass);
+    checkSheetSurface(sheet, pass);
+    checkTopBarAndSearch(sheet, rtl, YES, pass);
+
+    // Live localized title syncs when Spotify updates SPTEncoreLabel, without re-showing duplicate label.
+    UILabel *topTitle = (UILabel *)findById(sheet.container, @"SGR.SavedIn.TopTitle");
+    CHECK([topTitle.text isEqualToString:@"Saved in"], @"%@: top title text %@, want Saved in", pass, topTitle.text);
+    [sheet.titleWrap setSpotifyText:@"저장된 위치" size:17 weight:UIFontWeightBold color:UIColor.whiteColor];
+    CHECK([topTitle.text isEqualToString:@"저장된 위치"] && sheet.title.alpha == 0 && sheet.titleWrap.alpha == 0,
+          @"%@: live title update failed or re-exposed duplicate title (%@)", pass, topTitle.text);
     [sheet.titleWrap setSpotifyText:@"Saved in" size:17 weight:UIFontWeightBold color:UIColor.whiteColor];
-    CHECK(sameFont(sheet.title.font, 20, UIFontWeightBold) &&
-          sameFont([sheet.title.attributedText attribute:NSFontAttributeName atIndex:0 effectiveRange:NULL], 20, UIFontWeightBold),
-          @"%@: SPTEncoreLabel overwrite reset header title font", pass);
+
+    // Header NewPlaylistButton & ManageDefaultsButton both styled in accent.
     CHECK(sameFont(sheet.action.font, 15, UIFontWeightSemibold) && [sheet.action.textColor isEqual:expectedAccent()],
           @"%@: New playlist %@ %@", pass, sheet.action.font, sheet.action.textColor);
-    CHECK(sameFont(sheet.manageLabel.font, 15, UIFontWeightMedium) && [sheet.manageLabel.textColor isEqual:expectedSecondary()] &&
-          [sheet.manageIcon.foregroundColor isEqual:expectedSecondary()] && [sheet.manageIcon.activeForegroundColor isEqual:expectedSecondary()],
-          @"%@: ManageDefaultsButton label/icon not harmonized", pass);
-    // Bottom ATPDoneButtonView: gradient hidden, done-button pill styled in accent with contrast label.
-    CHECK(sheet.doneView.gradient.hidden && CGColorGetAlpha(sheet.doneView.backgroundColor.CGColor) == 0,
-          @"%@: ATPDoneButtonView gradient/background not cleared", pass);
-    CHECK(sheet.doneView.doneButton.layer.cornerRadius == 24 &&
-          [sheet.doneView.doneButton.layer.cornerCurve isEqualToString:kCACornerCurveContinuous] &&
-          sheet.doneView.doneButton.clipsToBounds &&
-          [sheet.doneView.doneButton.backgroundColor isEqual:expectedAccent()] &&
-          sameFont(sheet.doneView.doneLabel.font, 17, UIFontWeightSemibold),
-          @"%@: ATPDoneButtonView done-button not styled as accent pill", pass);
+    CHECK(sameFont(sheet.manageLabel.font, 15, UIFontWeightSemibold) && [sheet.manageLabel.textColor isEqual:expectedAccent()] &&
+          [sheet.manageIcon.foregroundColor isEqual:expectedAccent()] && [sheet.manageIcon.activeForegroundColor isEqual:expectedAccent()],
+          @"%@: ManageDefaultsButton label/icon not accent-tinted", pass);
+
+    // Bottom ATPDoneButtonView hidden completely and table bottom insets cleaned up.
+    CHECK(sheet.doneView.hidden && sheet.doneView.alpha == 0 && !sheet.doneView.userInteractionEnabled &&
+          sheet.doneView.accessibilityElementsHidden && sheet.doneView.gradient.hidden,
+          @"%@: bottom ATPDoneButtonView was not hidden", pass);
+    CHECK(fabs(sheet.list.contentInset.bottom - SGRSideMargin) < 0.01 &&
+          fabs(sheet.list.verticalScrollIndicatorInsets.bottom) < 0.01,
+          @"%@: ATPTableView bottom insets not cleaned (content=%.1f scroll=%.1f)",
+          pass, sheet.list.contentInset.bottom, sheet.list.verticalScrollIndicatorInsets.bottom);
+
+    // Tapping top-right Done invokes done-button's real target-action; tapping Close invokes Cancel.
+    UIButton *topClose = (UIButton *)findById(sheet.container, @"SGR.SavedIn.CloseButton");
+    UIButton *topDone = (UIButton *)findById(sheet.container, @"SGR.SavedIn.DoneButton");
+    [topDone sendActionsForControlEvents:UIControlEventTouchUpInside];
+    CHECK(*sheet.doneTaps == 1, @"%@: tapping top-right Done did not invoke done-button action (%lu)", pass, (unsigned long)*sheet.doneTaps);
+    [topClose sendActionsForControlEvents:UIControlEventTouchUpInside];
+    CHECK(*sheet.cancelTaps == 1, @"%@: tapping top-left Close did not invoke Cancel action (%lu)", pass, (unsigned long)*sheet.cancelTaps);
+
+    // D2: Simulate Spotify restoring ATPDoneButtonView alpha=1 and hidden=NO after a row toggle WITHOUT laying out
+    // ATPMainView; ATPDoneButtonView must stay invisible/non-interactive while top-right Done still invokes done-button.
+    sheet.doneView.hidden = NO;
+    sheet.doneView.alpha = 1.0;
+    CHECK(sheet.doneView.hidden && sheet.doneView.alpha == 0 && !sheet.doneView.userInteractionEnabled &&
+          sheet.doneView.accessibilityElementsHidden && sheet.doneView.layer.hidden && sheet.doneView.layer.mask != nil,
+          @"%@: ATPDoneButtonView reappeared after Spotify set hidden=NO/alpha=1", pass);
+    [topDone sendActionsForControlEvents:UIControlEventTouchUpInside];
+    CHECK(*sheet.doneTaps == 2, @"%@: top-right Done failed to invoke done-button after suppression (%lu)", pass, (unsigned long)*sheet.doneTaps);
+
+    // D3: NewPlaylist row under Encore.ListRow (UIControl) -> SPTEncoreLabel stays accent even after attributedText overwrite.
+    SGHarnessCell *newPlaylistCell = (SGHarnessCell *)[sheet.list cellForRowAtIndexPath:[NSIndexPath indexPathForRow:3 inSection:1]];
+    CHECK(newPlaylistCell && [newPlaylistCell.kind isEqualToString:@"NewPlaylist"], @"%@: missing NewPlaylist row", pass);
+    [newPlaylistCell.titleWrap setSpotifyText:@"새 플레이리스트" size:16 weight:UIFontWeightRegular color:UIColor.whiteColor];
+    CHECK(sameFont(newPlaylistCell.title.font, 17, UIFontWeightRegular) && [newPlaylistCell.title.textColor isEqual:expectedAccent()] &&
+          [[newPlaylistCell.title.attributedText attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] isEqual:expectedAccent()],
+          @"%@: NewPlaylist label inside Encore.ListRow lost accent after attributedText overwrite (%@)", pass, newPlaylistCell.title.textColor);
+    [newPlaylistCell.titleWrap setSpotifyText:@"New playlist" size:16 weight:UIFontWeightBold color:UIColor.whiteColor];
 
     checkRows(sheet.list, sheet.data, rtl, @"first");
     checkDivider(sheet.data, pass);
@@ -976,44 +1357,74 @@ static void checkSheet(UIWindow *window, BOOL rtl) {
     checkDivider(sheet.data, [pass stringByAppendingString:@" contrast"]);
     sg_contrast = NO;
 
-    // Reduce Transparency and Optimized Mode on modern each apply solid sheet backing without leaking into normal passes.
+    // Reduce Transparency and Optimized Mode: verify stationary live notification refresh (B4) AND repeated layout
+    // passes under Reduce Transparency / Optimized Mode preserving Done's accent fill (B2).
     if ([sg_mode isEqualToString:@"modern"]) {
-        CHECK(!SGOptimizedModeActive() && CGColorGetAlpha(sheet.container.backgroundColor.CGColor) == 0.0,
-              @"%@: normal modern pass expected transparent container with optimized mode off", pass);
+        checkSheetSurface(sheet, [pass stringByAppendingString:@" normal"]);
 
+        // Stationary Reduce Transparency transition via notification only (no manual layOut).
         sg_reduceTransparency = YES;
+        [NSNotificationCenter.defaultCenter postNotificationName:UIAccessibilityReduceTransparencyStatusDidChangeNotification object:nil];
+        checkSheetSurface(sheet, [pass stringByAppendingString:@" RT-stationary"]);
+        checkTopBarAndSearch(sheet, rtl, YES, [pass stringByAppendingString:@" RT-stationary"]);
+        // Repeated layout passes under Reduce Transparency must preserve Done's accent fill (B2).
         layOut(sheet);
-        CHECK(CGColorGetAlpha(sheet.container.backgroundColor.CGColor) == 1.0,
-              @"%@: Reduce Transparency did not apply solid container fill on modern", pass);
+        layOut(sheet);
+        checkTopBarAndSearch(sheet, rtl, YES, [pass stringByAppendingString:@" RT-repeated"]);
         sg_reduceTransparency = NO;
-        layOut(sheet);
-        CHECK(CGColorGetAlpha(sheet.container.backgroundColor.CGColor) == 0.0,
-              @"%@: clearing Reduce Transparency left stale container fill", pass);
+        [NSNotificationCenter.defaultCenter postNotificationName:UIAccessibilityReduceTransparencyStatusDidChangeNotification object:nil];
+        checkSheetSurface(sheet, [pass stringByAppendingString:@" RT-off-stationary"]);
+        checkTopBarAndSearch(sheet, rtl, YES, [pass stringByAppendingString:@" RT-off-stationary"]);
 
+        // Stationary Low Power Optimized Mode transition via SGOptimizedModeDidChange only (no manual layOut).
         sg_lowPower = YES;
         CHECK(SGOptimizedModeActive(), @"%@: Low Power Mode did not activate optimized mode", pass);
+        [NSNotificationCenter.defaultCenter postNotificationName:SGOptimizedModeDidChange object:nil];
+        checkSheetSurface(sheet, [pass stringByAppendingString:@" LPM-stationary"]);
+        checkTopBarAndSearch(sheet, rtl, YES, [pass stringByAppendingString:@" LPM-stationary"]);
         layOut(sheet);
-        CHECK(CGColorGetAlpha(sheet.container.backgroundColor.CGColor) == 1.0,
-              @"%@: Low Power optimized mode did not apply solid container fill on modern", pass);
+        checkTopBarAndSearch(sheet, rtl, YES, [pass stringByAppendingString:@" LPM-repeated"]);
         sg_lowPower = NO;
         CHECK(!SGOptimizedModeActive(), @"%@: clearing Low Power Mode left optimized mode active", pass);
-        layOut(sheet);
-        CHECK(CGColorGetAlpha(sheet.container.backgroundColor.CGColor) == 0.0,
-              @"%@: clearing Low Power optimized mode left stale container fill", pass);
+        [NSNotificationCenter.defaultCenter postNotificationName:SGOptimizedModeDidChange object:nil];
+        checkSheetSurface(sheet, [pass stringByAppendingString:@" LPM-off-stationary"]);
+        checkTopBarAndSearch(sheet, rtl, YES, [pass stringByAppendingString:@" LPM-off-stationary"]);
 
+        // Stationary Thermal Optimized Mode transition via SGOptimizedModeDidChange.
         sg_thermalState = NSProcessInfoThermalStateFair;
         CHECK(SGOptimizedModeActive(), @"%@: elevated thermal state did not activate optimized mode", pass);
-        layOut(sheet);
-        CHECK(CGColorGetAlpha(sheet.container.backgroundColor.CGColor) == 1.0,
-              @"%@: thermal optimized mode did not apply solid container fill on modern", pass);
+        [NSNotificationCenter.defaultCenter postNotificationName:SGOptimizedModeDidChange object:nil];
+        checkSheetSurface(sheet, [pass stringByAppendingString:@" thermal-stationary"]);
         sg_thermalState = NSProcessInfoThermalStateNominal;
         CHECK(!SGOptimizedModeActive(), @"%@: clearing thermal state left optimized mode active", pass);
+        [NSNotificationCenter.defaultCenter postNotificationName:SGOptimizedModeDidChange object:nil];
+        checkSheetSurface(sheet, [pass stringByAppendingString:@" thermal-off-stationary"]);
+    } else {
+        // Legacy Reduce Transparency repeated layout passes also preserve Done's accent fill (B2).
+        sg_reduceTransparency = YES;
+        [NSNotificationCenter.defaultCenter postNotificationName:UIAccessibilityReduceTransparencyStatusDidChangeNotification object:nil];
         layOut(sheet);
-        CHECK(CGColorGetAlpha(sheet.container.backgroundColor.CGColor) == 0.0,
-              @"%@: clearing thermal optimized mode left stale container fill", pass);
+        layOut(sheet);
+        checkTopBarAndSearch(sheet, rtl, YES, [pass stringByAppendingString:@" legacy-RT-repeated"]);
+        sg_reduceTransparency = NO;
+        [NSNotificationCenter.defaultCenter postNotificationName:UIAccessibilityReduceTransparencyStatusDidChangeNotification object:nil];
+        checkTopBarAndSearch(sheet, rtl, YES, [pass stringByAppendingString:@" legacy-RT-off"]);
     }
 
-    // Theme palette update (SGRThemeForView) reaches container, top bar, header, Done pill, rows, hairlines, AND indicators.
+    // Light system interface style (no custom theme): modern uses Light Liquid Glass + dark ink;
+    // legacy keeps dark backing + light readable ink (B3).
+    sg_lightSystem = YES;
+    window.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
+    layOut(sheet);
+    checkSheetSurface(sheet, [pass stringByAppendingString:@" light-system"]);
+    checkTopBarAndSearch(sheet, rtl, YES, [pass stringByAppendingString:@" light-system"]);
+    checkRows(sheet.list, sheet.data, rtl, @"light-system");
+    checkDivider(sheet.data, [pass stringByAppendingString:@" light-system"]);
+    sg_lightSystem = NO;
+    window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    layOut(sheet);
+
+    // Custom Dark theme palette applied via stationary SGPageThemeDidChange notification (B4).
     sg_palette = [SGHarnessPalette new];
     sg_palette.primary = [UIColor colorWithRed:0.95 green:0.92 blue:0.88 alpha:1];
     sg_palette.secondary = [UIColor colorWithRed:0.75 green:0.70 blue:0.65 alpha:1];
@@ -1024,21 +1435,121 @@ static void checkSheet(UIWindow *window, BOOL rtl) {
     sg_palette.card = [UIColor colorWithRed:0.18 green:0.16 blue:0.14 alpha:1];
     sg_palette.style = UIUserInterfaceStyleDark;
     SGRThemeForView = paletteForView;
-    layOut(sheet);
-    CHECK([sheet.title.textColor isEqual:sg_palette.primary] && [sheet.action.textColor isEqual:sg_palette.accent] &&
-          [sheet.topNewPlaylistLabel.textColor isEqual:sg_palette.accent] && [sheet.cancelLabel.textColor isEqual:sg_palette.primary] &&
-          [sheet.doneView.doneButton.backgroundColor isEqual:sg_palette.accent],
-          @"%@: theme palette did not repaint header/top bar/Done pill", pass);
-    checkRows(sheet.list, sheet.data, rtl, @"themed");
-    checkDivider(sheet.data, [pass stringByAppendingString:@" themed"]);
+    [NSNotificationCenter.defaultCenter postNotificationName:SGPageThemeDidChange object:sg_palette];
+    checkSheetSurface(sheet, [pass stringByAppendingString:@" themed-dark-stationary"]);
+    checkTopBarAndSearch(sheet, rtl, YES, [pass stringByAppendingString:@" themed-dark-stationary"]);
+    CHECK([sheet.action.textColor isEqual:sg_palette.accent] && [sheet.manageLabel.textColor isEqual:sg_palette.accent],
+          @"%@: dark theme palette did not repaint header actions", pass);
+    checkRows(sheet.list, sheet.data, rtl, @"themed-dark");
+    checkDivider(sheet.data, [pass stringByAppendingString:@" themed-dark"]);
+
+    // Custom Light theme palette (mockup panel 3): light backing + dark readable text on both modern and legacy.
+    SGHarnessPalette *lightTheme = [SGHarnessPalette new];
+    lightTheme.primary = [UIColor colorWithRed:0.08 green:0.09 blue:0.11 alpha:1];
+    lightTheme.secondary = [UIColor colorWithRed:0.32 green:0.35 blue:0.40 alpha:1];
+    lightTheme.tertiary = [UIColor colorWithRed:0.50 green:0.53 blue:0.58 alpha:1];
+    lightTheme.accent = [UIColor colorWithRed:0.96 green:0.22 blue:0.30 alpha:1];
+    lightTheme.hairline = [UIColor colorWithRed:0.08 green:0.09 blue:0.11 alpha:0.14];
+    lightTheme.glass = [UIColor colorWithRed:0.91 green:0.93 blue:0.96 alpha:1];
+    lightTheme.card = [UIColor colorWithRed:0.97 green:0.98 blue:1.00 alpha:1];
+    lightTheme.style = UIUserInterfaceStyleLight;
+    sg_palette = lightTheme;
+    [NSNotificationCenter.defaultCenter postNotificationName:SGPageThemeDidChange object:sg_palette];
+    checkSheetSurface(sheet, [pass stringByAppendingString:@" themed-light"]);
+    checkTopBarAndSearch(sheet, rtl, YES, [pass stringByAppendingString:@" themed-light"]);
+    checkRows(sheet.list, sheet.data, rtl, @"themed-light");
+    checkDivider(sheet.data, [pass stringByAppendingString:@" themed-light"]);
+
+    // Retrine Light App Theme (SGRThemeForPage == lightTheme) while SGRTheme.x gives sheet-view darkPanel (B3):
+    // modern renders Light Liquid Glass + dark ink; legacy matches darkPanel backing with light readable ink.
+    SGHarnessPalette *darkPanel = [SGHarnessPalette new];
+    darkPanel.primary = UIColor.whiteColor;
+    darkPanel.secondary = [UIColor colorWithWhite:1 alpha:0.65];
+    darkPanel.tertiary = [UIColor colorWithWhite:1 alpha:0.40];
+    darkPanel.accent = lightTheme.accent;
+    darkPanel.hairline = [UIColor colorWithWhite:1 alpha:0.14];
+    darkPanel.glass = [UIColor colorWithWhite:0.18 alpha:1];
+    darkPanel.card = [UIColor colorWithWhite:0.22 alpha:1];
+    darkPanel.style = UIUserInterfaceStyleDark;
+    sg_pagePalette = lightTheme;
+    sg_palette = darkPanel;
+    [NSNotificationCenter.defaultCenter postNotificationName:SGPageThemeDidChange object:lightTheme];
+    checkSheetSurface(sheet, [pass stringByAppendingString:@" light-page-dark-panel"]);
+    checkTopBarAndSearch(sheet, rtl, YES, [pass stringByAppendingString:@" light-page-dark-panel"]);
+    checkRows(sheet.list, sheet.data, rtl, @"light-page-dark-panel");
+    checkDivider(sheet.data, [pass stringByAppendingString:@" light-page-dark-panel"]);
+
     SGRThemeForView = NULL;
     sg_palette = nil;
-    layOut(sheet);
+    sg_pagePalette = nil;
+    [NSNotificationCenter.defaultCenter postNotificationName:SGPageThemeDidChange object:nil];
+    checkSheetSurface(sheet, [pass stringByAppendingString:@" unthemed-stationary"]);
     checkRows(sheet.list, sheet.data, rtl, @"unthemed");
+
+    // B1 (scrollable list): saved row scrolled offscreen must keep Done accented; toggling ON then reverting OFF
+    // on an initially empty sheet must return Done to neutral.
+    NSMutableArray<NSDictionary *> *savedTopRows = [NSMutableArray array];
+    [savedTopRows addObject:@{@"kind": @"Playlist", @"eyebrow": @"Default", @"title": @"Liked Songs", @"indicator": @"add", @"saved": @YES}];
+    for (NSInteger i = 1; i < 18; i++) {
+        [savedTopRows addObject:@{@"kind": @"Playlist", @"title": [NSString stringWithFormat:@"Playlist %ld", (long)i],
+                                  @"subtitle": @"12 songs", @"indicator": @"add", @"saved": @NO}];
+    }
+    SGHarnessSheet scrollSaved = makeSheetWithSections(window, @[savedTopRows]);
+    layOut(scrollSaved);
+    HARNESS_AWAIT(scrollSaved.list.visibleCells.count > 0);
+    checkTopBarAndSearch(scrollSaved, rtl, YES, [pass stringByAppendingString:@" scroll-top-saved"]);
+    scrollSaved.list.contentOffset = CGPointMake(0, 600);
+    [scrollSaved.list layoutIfNeeded];
+    CHECK([scrollSaved.list cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]] == nil,
+          @"%@: saved row 0 did not scroll offscreen", pass);
+    checkTopBarAndSearch(scrollSaved, rtl, YES, [pass stringByAppendingString:@" scroll-offscreen-saved"]);
+
+    NSMutableArray<NSDictionary *> *emptyRows = [NSMutableArray array];
+    for (NSInteger i = 0; i < 18; i++) {
+        [emptyRows addObject:@{@"kind": @"Playlist", @"title": [NSString stringWithFormat:@"Empty %ld", (long)i],
+                               @"subtitle": @"8 songs", @"indicator": @"add", @"saved": @NO}];
+    }
+    SGHarnessSheet unselected = makeSheetWithSections(window, @[emptyRows]);
+    layOut(unselected);
+    HARNESS_AWAIT(unselected.list.visibleCells.count > 0);
+    checkTopBarAndSearch(unselected, rtl, NO, [pass stringByAppendingString:@" unselected"]);
+
+    // Toggle row 0 ON -> Done becomes accented; scroll row 0 offscreen -> stays accented; scroll back & revert OFF -> neutral.
+    SGHarnessCell *firstCell = (SGHarnessCell *)[unselected.list cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]];
+    CHECK(firstCell != nil, @"%@: missing row 0 in unselected sheet", pass);
+    firstCell.addButton.selected = YES;
+    [firstCell.addButton sendActionsForControlEvents:UIControlEventTouchUpInside];
+    checkTopBarAndSearch(unselected, rtl, YES, [pass stringByAppendingString:@" toggled-on"]);
+
+    unselected.list.contentOffset = CGPointMake(0, 600);
+    [unselected.list layoutIfNeeded];
+    CHECK([unselected.list cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]] == nil,
+          @"%@: toggled row 0 did not scroll offscreen", pass);
+    checkTopBarAndSearch(unselected, rtl, YES, [pass stringByAppendingString:@" toggled-on-offscreen"]);
+
+    unselected.list.contentOffset = CGPointZero;
+    [unselected.list layoutIfNeeded];
+    SGHarnessCell *revertedCell = (SGHarnessCell *)[unselected.list cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]];
+    CHECK(revertedCell != nil, @"%@: row 0 did not scroll back onscreen", pass);
+    revertedCell.addButton.selected = NO;
+    [revertedCell.addButton sendActionsForControlEvents:UIControlEventTouchUpInside];
+    checkTopBarAndSearch(unselected, rtl, NO, [pass stringByAppendingString:@" toggled-reverted"]);
+
+    // Re-select then disable done-button -> top-right Done disables & turns neutral.
+    revertedCell.addButton.selected = YES;
+    [revertedCell.addButton sendActionsForControlEvents:UIControlEventTouchUpInside];
+    checkTopBarAndSearch(unselected, rtl, YES, [pass stringByAppendingString:@" selected"]);
+
+    unselected.doneView.doneButton.enabled = NO;
+    layOut(unselected);
+    UIButton *disabledDone = (UIButton *)findById(unselected.container, @"SGR.SavedIn.DoneButton");
+    CHECK(!disabledDone.enabled, @"%@: disabling done-button did not disable top-right Done", pass);
+    checkTopBarAndSearch(unselected, rtl, NO, [pass stringByAppendingString:@" done-disabled"]);
 }
 
 static void run(UIWindow *window) {
     window.traitOverrides.displayScale = 2;
+    window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     SGRSavedMark wantMark = [sg_mark isEqualToString:@"plain"] ? SGRSavedMarkPlainCheck
                           : [sg_mark isEqualToString:@"dot"] ? SGRSavedMarkDot
                           : [sg_mark isEqualToString:@"heart"] ? SGRSavedMarkHeart
@@ -1054,6 +1565,8 @@ static void run(UIWindow *window) {
           @"%@: header controls glassed %lu times", sg_mode, (unsigned long)sg_identifiedControls);
     CHECK(legacy ? sg_flatBoxes > 0 && !sg_addBoxes : sg_addBoxes > 0 && !sg_flatBoxes,
           @"%@: New playlist's tile took %lu flat and %lu rounded glass", sg_mode, (unsigned long)sg_flatBoxes, (unsigned long)sg_addBoxes);
+    CHECK(sg_glassInsides > 0, @"%@: SGRGlassInside was never called for top bar circular buttons", sg_mode);
+    if (!legacy) CHECK(sg_glassEffects > 0, @"%@: SGRGlassEffect was never called on modern", sg_mode);
     NSString *label = [sg_mark isEqualToString:@"default"] ? sg_mode : sg_mark;
     printf("[harness] saved-in-sheet %s: %lu checks passed\n", label.UTF8String, (unsigned long)sg_checks);
     fflush(stdout);

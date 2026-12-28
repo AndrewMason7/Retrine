@@ -168,13 +168,33 @@ static void noteTouches(UIControl *button) {
     }] forControlEvents:UIControlEventTouchDown];
 }
 
+static BOOL savedInLightStyle(UIView *view) {
+    for (UIView *v = view; v; v = v.superview) {
+        if (v.overrideUserInterfaceStyle != UIUserInterfaceStyleUnspecified) {
+            return v.overrideUserInterfaceStyle == UIUserInterfaceStyleLight;
+        }
+    }
+    return view.traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight;
+}
+
+static SGRThemePalette *savedInPaletteFor(UIView *view) {
+    const void *key = sel_registerName("sgr_savedInPalette");
+    for (UIView *v = view; v; v = v.superview) {
+        SGRThemePalette *sheetPalette = objc_getAssociatedObject(v, key);
+        if (sheetPalette) return sheetPalette;
+    }
+    return SGRThemeForView ? SGRThemeForView(view) : nil;
+}
+
 // The Saved in sheet always wears Apple Music selection indicators, even on Spotify's default Saved mark, while
 // honoring explicit Saved mark choices and pairing each with a matching unsaved glyph in the sheet's palette.
 static UIImageView *showSavedInMark(UIControl *button, UIView *host, BOOL saved, CGFloat plainSize, BOOL enabled) {
-    SGRThemePalette *palette = SGRThemeForView ? SGRThemeForView(button) : nil;
+    SGRThemePalette *palette = savedInPaletteFor(button);
+    BOOL light = savedInLightStyle(button);
+    if (palette && palette.style != (light ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark)) palette = nil;
     UIColor *accent = palette.accent ?: SGRAccent();
-    UIColor *secondary = palette.secondary ?: SGRSecondary();
-    UIColor *tertiary = palette.tertiary ?: SGRTertiary();
+    UIColor *secondary = palette.secondary ?: (light ? [UIColor colorWithWhite:0 alpha:CGColorGetAlpha(SGRSecondary().CGColor)] : SGRSecondary());
+    UIColor *tertiary = palette.tertiary ?: (light ? [UIColor colorWithWhite:0 alpha:CGColorGetAlpha(SGRTertiary().CGColor)] : SGRTertiary());
     SGRSavedMark mark = SGRSavedMarkChosen();
     NSString *symbol;
     CGFloat size;
