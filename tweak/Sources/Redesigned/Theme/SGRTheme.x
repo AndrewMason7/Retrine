@@ -1096,7 +1096,7 @@ static void badgeIdentifierWillChange(UIView *view, NSString *identifier) {
 }
 - (void)didMoveToWindow {
     %orig;
-    if ([self isKindOfClass:UILabel.class] && SGRLookNow()) return;
+    if ([self isKindOfClass:UILabel.class]) return;
     SGRThemeViewMoved(self);
 }
 - (void)setBackgroundColor:(UIColor *)color {
@@ -1234,6 +1234,11 @@ static void badgeIdentifierWillChange(UIView *view, NSString *identifier) {
 }
 %end
 %hook UILabel
+// PlayerProgress or PlanLabel can capture UIView's inherited move before the first theme switch.
+- (void)didMoveToWindow {
+    %orig;
+    if (!SGRLookNow()) SGRThemeViewMoved(self);
+}
 // PlanLabel can capture the inherited setter before the UIView theme hook is installed.
 - (void)setAccessibilityIdentifier:(NSString *)identifier {
     badgeIdentifierWillChange(self, identifier);

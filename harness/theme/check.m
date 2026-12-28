@@ -729,6 +729,26 @@ static void checkDirectDrawerBadge(UIWindow *window) {
     [row addSubview:pill];
     HARNESS_CHECK(SGRThemeSelect(@"light"));
     HARNESS_CHECK(label.window && rgb(label.textColor) == 0x15171A && rgb(pill.backgroundColor) == 0xF2F4F8);
+    SideDrawerListCollectionView *list = [[SideDrawerListCollectionView alloc] initWithFrame:row.bounds
+        collectionViewLayout:[UICollectionViewFlowLayout new]];
+    NSMutableArray<UILabel *> *titles = [NSMutableArray array];
+    for (NSString *name in @[@"Listening stats", @"Recents", @"What's new", @"Settings and privacy"]) {
+        UICollectionViewCell *cell = [[UICollectionViewCell alloc] initWithFrame:CGRectMake(0, titles.count * 48, 350, 48)];
+        UILabel *title = [[UILabel alloc] initWithFrame:cell.contentView.bounds];
+        title.textColor = UIColor.whiteColor;
+        title.attributedText = colored(name, UIColor.whiteColor);
+        [cell.contentView addSubview:title];
+        [list addSubview:cell];
+        [titles addObject:title];
+    }
+    [row addSubview:list];
+    void (^checkTitles)(NSInteger) = ^(NSInteger expected) {
+        for (UILabel *title in titles) {
+            HARNESS_CHECK(title.window == window && rgb(title.textColor) == expected && CGColorGetAlpha(title.textColor.CGColor) == 1);
+            HARNESS_CHECK(runColor(title.attributedText, 0) == expected);
+        }
+    };
+    checkTitles(0x15171A);
     label.accessibilityIdentifier = @"Components.UI.SideDrawer.BadgeLabel";
     HARNESS_CHECK([label.text isEqual:@"Plus"] && rgb(pill.backgroundColor) == 0x1A1A2E);
     HARNESS_CHECK(rgb(label.textColor) == 0xFFFFFF);
@@ -746,6 +766,9 @@ static void checkDirectDrawerBadge(UIWindow *window) {
         HARNESS_CHECK(label.window == window && pill.superview == drawer.view);
         HARNESS_CHECK(rgb(label.textColor) == 0x15171A && rgb(pill.backgroundColor) == 0xF2F4F8);
         HARNESS_CHECK(SGRThemeSelect(@"dark"));
+        checkTitles(0xFFFFFF);
+        HARNESS_CHECK(SGRThemeSelect(@"light"));
+        checkTitles(0x15171A);
         puts("theme: PlanLabel-first direct badge and in-place rebind passed");
         exit(0);
     });
