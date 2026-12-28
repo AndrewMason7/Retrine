@@ -12,12 +12,13 @@
 #import "Shared/AppBackground/SGAppBackgroundStore.h"
 #import "Shared/AppBackground/SGBackgroundContrast.h"
 
-static char wellKey, washKey;
+static char wellKey, washKey, pageKey;
 static CGFloat wellSide(void) { return SGRGlassCircleSize - SGRGrid; }
 
 static NSInteger drawerRGB(UIColor *color) {
     CGFloat r, g, b;
-    [color getRed:&r green:&g blue:&b alpha:NULL];
+    if (![color getRed:&r green:&g blue:&b alpha:NULL] ||
+        r < 0 || g < 0 || b < 0 || r > 1 || g > 1 || b > 1) return -1;
     return (lround(r * 255) << 16) | (lround(g * 255) << 8) | lround(b * 255);
 }
 
@@ -99,23 +100,41 @@ static CGFloat washOpacity(SGRThemePalette *theme) {
 }
 @end
 
+static BOOL bandFill(CGColorRef fill, SGRThemePalette *theme) {
+    if (!fill || CGColorGetAlpha(fill) != 1) return NO;
+    NSInteger rgb = drawerRGB([UIColor colorWithCGColor:fill]);
+    if (rgb < 0) return NO;
+    if (theme && (rgb == drawerRGB(theme.canvas) || rgb == drawerRGB(theme.card))) return YES;
+    NSInteger red = rgb >> 16;
+    return red <= 32 && red == ((rgb >> 8) & 255) && red == (rgb & 255);
+}
+
+static BOOL clearBand(UIView *view, CGFloat width, SGRThemePalette *theme) {
+    if ([view isKindOfClass:SGRDrawerWash.class] || SGKeepsColor(view) || view.layer.cornerRadius > 0 || SGRIsGlassShape(view) ||
+        [view isKindOfClass:UIScrollView.class] || SGClassNamed(view.class, @"SGAppBackgroundView")) return NO;
+    if (width > 0 && view.bounds.size.width >= width - 2 * SGRSideMargin && bandFill(view.layer.backgroundColor, theme)) {
+        view.backgroundColor = UIColor.clearColor;
+        view.opaque = NO;
+    }
+    return YES;
+}
+
 // Leave the canvas to the page (or its wallpaper), including between recycled cells.
 static void clearBands(UIView *view, CGFloat width, SGRThemePalette *theme) {
-    if ([view isKindOfClass:SGRDrawerWash.class] || SGKeepsColor(view) || view.layer.cornerRadius > 0 || SGRIsGlassShape(view) ||
-        [view isKindOfClass:UIScrollView.class] || SGClassNamed(view.class, @"SGAppBackgroundView")) return;
-    if (width > 0 && view.bounds.size.width >= width - 2 * SGRSideMargin) {
-        CGColorRef fill = view.layer.backgroundColor;
-        CGFloat white, alpha;
-        if (fill && ((theme && (CGColorEqualToColor(fill, theme.canvas.CGColor) || CGColorEqualToColor(fill, theme.card.CGColor))) ||
-                     ([[UIColor colorWithCGColor:fill] getWhite:&white alpha:&alpha] && alpha == 1 && white <= 32.0 / 255))) {
-            view.backgroundColor = UIColor.clearColor;
-            view.opaque = NO;
-        }
-    }
+    if (!clearBand(view, width, theme)) return;
     for (UIView *child in view.subviews) clearBands(child, width, theme);
 }
 
+// The list lays out after its controller. The page owns the canvas even when a look replaces the wash.
+static UIView *clearListContainers(UIView *view, SGRThemePalette *theme) {
+    if (!view) return nil;
+    if (objc_getAssociatedObject(view, &pageKey)) return view;
+    UIView *root = clearListContainers(view.superview, theme);
+    return root && clearBand(view, root.bounds.size.width, theme) ? root : nil;
+}
+
 void SGRDrawerPage(UIView *root) {
+    objc_setAssociatedObject(root, &pageKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     SGRThemePalette *theme = SGRThemeForPage(@"drawer");
     UIColor *canvas = theme.canvas ?: UIColor.blackColor;
     if (![root.backgroundColor isEqual:canvas]) root.backgroundColor = canvas;
@@ -152,7 +171,13 @@ void SGRDrawerEntry(UIControl *entry, UIImageView *icon, UILabel *title, BOOL re
 
 void SGRDrawerList(UICollectionView *list, BOOL refreshAccent) {
     SGRThemePalette *theme = SGRThemeForPage(@"drawer");
-    if (!theme && SGIsVisibleColor(list.layer.backgroundColor)) list.backgroundColor = UIColor.clearColor;
+    UIView *root = clearListContainers(list.superview, theme);
+    CGColorRef fill = list.layer.backgroundColor;
+    if (!theme && (SGIsVisibleColor(fill) || bandFill(fill, nil))) list.backgroundColor = UIColor.clearColor;
+    if (theme && SGRThemeStyle && root && fill && CGColorGetAlpha(fill) > 0) {
+        SGRDrawerWash *wash = objc_getAssociatedObject(root, &washKey);
+        if (!wash || !wash.hidden) SGRThemeStyle(list, nil, UIColor.clearColor);
+    }
     for (UIView *child in list.subviews) clearBands(child, list.bounds.size.width, theme);
     for (UICollectionViewCell *cell in list.visibleCells) {
         UIView *host = cell.contentView;

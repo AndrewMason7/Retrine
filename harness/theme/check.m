@@ -670,6 +670,10 @@ static void checkSearchTransition(UIView *page, UIView *field) {
 
 @interface SideDrawer_ListPageFixture : UIViewController @end
 @implementation SideDrawer_ListPageFixture @end
+@interface ElementView : UIView @end
+@implementation ElementView @end
+@interface SideDrawerListRootView : UIView @end
+@implementation SideDrawerListRootView @end
 @interface SideDrawerListCollectionView : UICollectionView
 @property (nonatomic, strong) UICollectionViewCell *row;
 @end
@@ -798,6 +802,13 @@ static void checkDrawer(UIWindow *window) {
     UIView *content = row.contentView;
     content.accessibilityIdentifier = @"Components.UI.YourPlanRowSideDrawer";
     UIColor *grey = [UIColor colorWithWhite:31.0/255 alpha:1];
+    ElementView *element = [[ElementView alloc] initWithFrame:root.bounds];
+    SideDrawerListRootView *container = [[SideDrawerListRootView alloc] initWithFrame:element.bounds];
+    container.accessibilityIdentifier = @"SideDrawerView";
+    UIColor *stock = [UIColor colorWithRed:31.0/255 green:31.0/255 blue:31.0/255 alpha:1];
+    container.backgroundColor = stock;
+    UIView *colored = [[UIView alloc] initWithFrame:CGRectMake(0, 50, 350, 16)];
+    colored.backgroundColor = SGColorRGB(0x101820);
     root.backgroundColor = header.backgroundColor = list.backgroundColor = row.backgroundColor = content.backgroundColor = grey;
     SPTEncoreIconView *icon = [[SPTEncoreIconView alloc] initWithFrame:CGRectMake(16, 12, 24, 24)];
     UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(52, 0, 150, 48)];
@@ -815,10 +826,15 @@ static void checkDrawer(UIWindow *window) {
     [content addSubview:title];
     [content addSubview:pill];
     [list addSubview:row];
-    [root addSubview:header];
-    [root addSubview:list];
+    [container addSubview:header];
+    [container addSubview:list];
+    [container addSubview:colored];
+    [element addSubview:container];
+    [root addSubview:element];
     [window addSubview:root];
     SGRDrawerPage(root);
+    HARNESS_CHECK(!container.opaque && CGColorGetAlpha(container.layer.backgroundColor) == 0);
+    HARNESS_CHECK(rgb(colored.backgroundColor) == 0x101820);
     SGRDrawerList(list, NO);
     HARNESS_CHECK(root.backgroundColor && rgb(root.backgroundColor) == 0);
     for (UIView *v in @[header, list, row, content]) HARNESS_CHECK(!SGIsVisibleColor(v.layer.backgroundColor));
@@ -850,7 +866,10 @@ static void checkDrawer(UIWindow *window) {
     UIView *flow = wash.subviews.firstObject;
     HARNESS_CHECK(flow && !flow.layer.compositingFilter && !flow.userInteractionEnabled && flow.accessibilityElementsHidden);
     SGRDrawerPage(root);
+    element.backgroundColor = [UIColor colorWithDisplayP3Red:31.0/255 green:31.0/255 blue:31.0/255 alpha:1];
+    container.backgroundColor = stock;
     SGRDrawerList(list, NO);
+    HARNESS_CHECK(CGColorGetAlpha(element.layer.backgroundColor) == 0 && CGColorGetAlpha(container.layer.backgroundColor) == 0);
     HARNESS_CHECK(root.subviews.firstObject == wash && wash.subviews.count == 1 && flow.superview == wash);
     HARNESS_CHECK(content.subviews.firstObject == well && !pill.hidden && [pill.backgroundColor isEqual:grey]);
     SGBackgroundSelect(SGBackgroundSolid);
@@ -859,6 +878,9 @@ static void checkDrawer(UIWindow *window) {
     HARNESS_CHECK(!wash.hidden && gradient.colors.count && wash.subviews.count == 1);
     NSString *custom = SGRThemeDuplicate(@"dark", @"Drawer");
     HARNESS_CHECK(custom && SGRThemeSetColor(custom, nil, @"canvas", @0x121A24));
+    container.backgroundColor = stock;
+    SGRDrawerList(list, NO);
+    HARNESS_CHECK(CGColorGetAlpha(container.layer.backgroundColor) == 0);
     HARNESS_CHECK(rgb(root.backgroundColor) == 0x121A24 && !SGIsVisibleColor(list.layer.backgroundColor));
     HARNESS_CHECK(!wash.hidden && wash.alpha > 0 && wash.alpha < 1 && rgb(title.textColor) == 0xFFFFFF);
     checkDrawerContrast(root, title, UIColor.whiteColor);
@@ -870,7 +892,9 @@ static void checkDrawer(UIWindow *window) {
     solid = NO;
     pill.hidden = YES;
     HARNESS_CHECK(SGRThemeSelect(@"light"));
+    container.backgroundColor = stock;
     SGRDrawerPage(root);
+    HARNESS_CHECK(CGColorGetAlpha(container.layer.backgroundColor) == 0);
     SGRDrawerList(list, NO);
     HARNESS_CHECK(!SGIsVisibleColor(list.layer.backgroundColor) && wash.alpha > 0 && wash.alpha < 0.2);
     HARNESS_CHECK(gradient.colors.count == 2 && wash.subviews.count == 1 && !wash.subviews.firstObject.layer.compositingFilter);
@@ -3270,10 +3294,23 @@ static void checkAutomaticTheme(UIWindowScene *scene, dispatch_block_t done) {
         if ([NSProcessInfo.processInfo.arguments containsObject:@"drawer-mode"]) {
             HARNESS_CHECK(SGCurrentVisualMode() == SGModeAeroDay);
             drawerTint = UIColor.blueColor;
-            UIView *root = [UIView new];
+            UIView *root = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 351, 844)];
+            ElementView *element = [[ElementView alloc] initWithFrame:root.bounds];
+            SideDrawerListRootView *container = [SideDrawerListRootView new];
+            SideDrawerListCollectionView *list = [[SideDrawerListCollectionView alloc] initWithFrame:root.bounds
+                collectionViewLayout:[UICollectionViewFlowLayout new]];
+            [container addSubview:list];
+            [element addSubview:container];
+            [root addSubview:element];
             [self.window addSubview:root];
             SGRDrawerPage(root);
-            HARNESS_CHECK(!root.subviews.count);
+            container.frame = element.bounds;
+            element.backgroundColor = container.backgroundColor = list.backgroundColor = SGColorRGB(0x1F1F1F);
+            SGRDrawerList(list, NO);
+            HARNESS_CHECK(root.subviews.count == 1 && root.subviews.firstObject == element);
+            HARNESS_CHECK(CGColorGetAlpha(root.layer.backgroundColor) == 1);
+            for (UIView *view in @[element, container, list])
+                HARNESS_CHECK(!view.layer.backgroundColor || CGColorGetAlpha(view.layer.backgroundColor) == 0);
             puts("theme: drawer keeps visual mode");
             exit(0);
         }

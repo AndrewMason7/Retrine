@@ -1181,10 +1181,17 @@ static void addBars(UIWindow *window) {
         SGSetEnabled(SGRKeyPageAmbient, YES);
         UIColor *grey = [UIColor colorWithWhite:31.0/255 alpha:1];
         side.view.backgroundColor = drawer.backgroundColor = grey;
-        [side.view addSubview:drawer];
+        UIView *container = [UIView new];
+        container.accessibilityIdentifier = @"SideDrawerView";
+        [container addSubview:drawer];
+        [side.view addSubview:container];
         [self.window addSubview:side.view];
         [side viewDidLayoutSubviews];
+        container.frame = side.view.bounds;
+        container.backgroundColor = [UIColor colorWithRed:31.0/255 green:31.0/255 blue:31.0/255 alpha:1];
+        [drawer setNeedsLayout];
         [drawer layoutIfNeeded];
+        HARNESS_CHECK(SGIsVisibleColor(container.layer.backgroundColor) == !redesigned);
         HARNESS_CHECK(count(drawer) == 1 && drawer.contentInset.top == 56);
         UIControl *entry = (id)SGFirstView(drawer, ^BOOL(UIView *v) { return SGClassIs(v.class, @"SGModSettingsRow"); });
         HARNESS_CHECK(entry && CGRectGetMinY(entry.frame) == -56);
