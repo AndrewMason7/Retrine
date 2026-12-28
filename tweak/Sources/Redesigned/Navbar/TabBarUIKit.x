@@ -22,6 +22,7 @@
 #import "Navbar.h"
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
 #import "Redesigned/Theme/AppLook.h"
+#import "Settings/SGPageStyle.h"
 
 #define kIsNativeDuo "$s16MusicApp_InfoKit22CurrentDeviceProvidingPAAE11isNativeDuoSbvg"
 
@@ -68,7 +69,6 @@ static __weak UIView *sg_place;
 static __weak UITabBarController *sg_uikitContainer;
 static CGRect sg_placed;       // the place in its window as the card last followed it
 static BOOL sg_wasMinimized;
-static CGFloat sg_placeEdge;   // how far the place stands from the window's side above the bar
 
 @implementation SGRAccessoryPlace
 
@@ -98,7 +98,6 @@ static CGFloat sg_placeEdge;   // how far the place stands from the window's sid
 static void follow(void) {
     UIView *place = sg_place;
     sg_placed = [place convertRect:place.bounds toView:nil];
-    if (!SGRUIKitTabBarMinimized()) sg_placeEdge = CGRectGetMinX(sg_placed);
     SGRNowPlayingBarFollowTabBar();
     if (SGRUIKitTabBarMinimized() == sg_wasMinimized) return;
     sg_wasMinimized = !sg_wasMinimized;
@@ -125,7 +124,8 @@ CGRect SGRUIKitMinimizedRow(UIView *host) {
     CGRect place = SGRUIKitTabBarMinimized() ? SGRUIKitAccessoryFrame(host) : CGRectNull;
     if (CGRectIsNull(place)) return place;
     CGRect window = [host convertRect:host.window.bounds fromView:nil];
-    return CGRectMake(CGRectGetMinX(window) + sg_placeEdge, CGRectGetMinY(place), CGRectGetWidth(window) - 2 * sg_placeEdge, CGRectGetHeight(place));
+    CGFloat edge = MIN(CGRectGetMinX(place) - CGRectGetMinX(window), CGRectGetMaxX(window) - CGRectGetMaxX(place));
+    return CGRectMake(CGRectGetMinX(window) + edge, CGRectGetMinY(place), CGRectGetWidth(window) - 2 * edge, CGRectGetHeight(place));
 }
 
 void SGRUIKitTabBarMinimizeChanged(void) {
@@ -141,6 +141,13 @@ void SGRUIKitTabBarLoaded(UITabBarController *container) {
             follow();
         }];
         sg_uikitContainer = container;
+        SGPageAccessoryRow = ^CGRect(UIView *host) {
+            CGRect row = SGRUIKitTabBarMinimized() ? SGRUIKitMinimizedRow(host) : SGRUIKitAccessoryFrame(host);
+            if (CGRectIsNull(row)) return CGRectNull;
+            CGRect bar = SGRNowPlayingBarFrameIn(host);
+            if (CGRectIsEmpty(bar)) return CGRectNull;
+            return CGRectMake(row.origin.x, bar.origin.y, row.size.width, bar.size.height);
+        };
         SGRUIKitTabBarMinimizeChanged();
         container.bottomAccessory = [[UITabAccessory alloc] initWithContentView:place];
     }

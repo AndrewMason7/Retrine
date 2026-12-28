@@ -602,7 +602,10 @@ static BOOL paneShown(UIView *pane) {
 static void placeStripGlass(UIView *host, UIView *strip, CGRect card, BOOL above) {
     UIView *pane = objc_getAssociatedObject(host, &kStripGlassKey);
     if (!strip) {
-        if (paneShown(pane)) SGRAnimate(SGRMotionExit, ^{ SGRShowGlass(pane, NO); }, nil);
+        if (paneShown(pane)) {
+            SGRAnimate(SGRMotionExit, ^{ SGRShowGlass(pane, NO); }, nil);
+            if (SGRUIKitTabBarOn()) SGPlayerBarMoved();
+        }
         return;
     }
     BOOL made = pane != nil;
@@ -613,9 +616,13 @@ static void placeStripGlass(UIView *host, UIView *strip, CGRect card, BOOL above
     }
     CGFloat height = strip.bounds.size.height;
     CGRect frame = CGRectMake(card.origin.x, above ? CGRectGetMinY(card) - height : CGRectGetMaxY(card), card.size.width, height);
-    pane.frame = CGRectInset(frame, 0, kStripInset);
+    frame = CGRectInset(frame, 0, kStripInset);
+    BOOL shown = paneShown(pane);
+    BOOL changed = !shown || !CGRectEqualToRect(pane.frame, frame);
+    pane.frame = frame;
     SGShapeGlass(pane, MIN(kCardRadius, pane.bounds.size.height / 2), NO);
-    if (!paneShown(pane)) SGRAnimate(SGRMotionRespond, ^{ SGRShowGlass(pane, YES); }, nil);
+    if (!shown) SGRAnimate(SGRMotionRespond, ^{ SGRShowGlass(pane, YES); }, nil);
+    if (changed && SGRUIKitTabBarOn()) SGPlayerBarMoved();
 }
 
 // The bar's left and right edges in its superview, set through the constants of the constraints that hold
@@ -1604,6 +1611,14 @@ void SGRBarTrackListeningBanner(UIView *tooltip, BOOL listening) {
     if (sg_listeningBanner != tooltip || !listening) releaseBannerHost();
     sg_listeningBanner = listening ? tooltip : nil;
     if (listening) placeListeningBanner();
+}
+
+CGRect SGRNowPlayingBarFrameIn(UIView *host) {
+    CGRect frame = SGRNowPlayingCardFrameIn(host, NULL);
+    if (CGRectIsEmpty(frame) || host.window != sg_cardGlass.window) return CGRectNull;
+    UIView *pane = objc_getAssociatedObject(sg_cardGlass.superview, &kStripGlassKey);
+    if (paneShown(pane) && !pane.hidden) frame = CGRectUnion(frame, SGFrameIn(pane, host));
+    return frame;
 }
 
 static void reconcileNowPlayingBarForScene(id scene) {

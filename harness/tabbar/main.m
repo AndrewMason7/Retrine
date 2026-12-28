@@ -1719,6 +1719,27 @@ static void runSystemTabs(UIWindow *window) {
             SGSetInt(SGRKeyRadioPlacement, SGRRadioDisabled);
             SGRRefreshTabBar();
             HARNESS_CHECK(controller.selectedTab == home && ![controller.tabs containsObject:radio]);
+            extern BOOL sgHarnessAppleBar;
+            extern UIColor *sgHarnessAccent;
+            sgHarnessAppleBar = YES;
+            UITabBar *bar = controller.tabBar;
+            bar.scrollEdgeAppearance = [UITabBarAppearance new];
+            controller.view.tintAdjustmentMode = UIViewTintAdjustmentModeDimmed;
+            for (UIColor *accent in @[UIColor.cyanColor, UIColor.magentaColor]) {
+                sgHarnessAccent = accent;
+                SGRRefreshTabBar();
+                [controller.view layoutIfNeeded];
+                HARNESS_CHECK(bar.tintAdjustmentMode == UIViewTintAdjustmentModeNormal && [bar.tintColor isEqual:accent]);
+                HARNESS_CHECK(home.image.renderingMode == UIImageRenderingModeAlwaysTemplate);
+                if (@available(iOS 26.1, *)) HARNESS_CHECK(home.selectedImage.renderingMode == UIImageRenderingModeAlwaysTemplate);
+                for (UITabBarAppearance *appearance in @[bar.standardAppearance, bar.scrollEdgeAppearance]) {
+                    for (UITabBarItemAppearance *item in @[appearance.stackedLayoutAppearance, appearance.inlineLayoutAppearance,
+                                                           appearance.compactInlineLayoutAppearance]) {
+                        HARNESS_CHECK([item.selected.iconColor isEqual:accent]);
+                        HARNESS_CHECK([item.selected.titleTextAttributes[NSForegroundColorAttributeName] isEqual:accent]);
+                    }
+                }
+            }
             puts("[harness] PASS system tabs");
             exit(0);
         });
@@ -1898,6 +1919,11 @@ static void checkCompactSwitch(SGHarnessChrome *chrome) {
 
 static void runEdges(SGHarnessChrome *chrome) {
     expectEdges(chrome, @"at rest");
+    if (sgJam) {
+        CGRect card = SGRNowPlayingCardFrameIn(chrome.view, NULL);
+        CGRect bar = SGRNowPlayingBarFrameIn(chrome.view);
+        HARNESS_CHECK(fabs(CGRectGetMinY(bar) - (CGRectGetMinY(card) - 40)) < .5);
+    }
     NSArray *args = SGHarnessTabArguments();
     if (![args containsObject:@"regular"] && !sgJam) {
         UIView *glass = nil;
@@ -1950,6 +1976,7 @@ static void runEdges(SGHarnessChrome *chrome) {
                 [sgJamStrip removeFromSuperview];
                 chrome.npbHeight.constant = 64;
                 [chrome.view layoutIfNeeded];
+                HARNESS_CHECK(CGRectEqualToRect(SGRNowPlayingBarFrameIn(chrome.view), SGRNowPlayingCardFrameIn(chrome.view, NULL)));
                 minimized();
             });
         });

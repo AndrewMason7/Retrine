@@ -102,6 +102,16 @@ static UITab *tabForButton(UIView *button) {
     return nil;
 }
 
+static void styleSelection(UITabBarAppearance *appearance, UIColor *color) {
+    for (UITabBarItemAppearance *items in @[appearance.stackedLayoutAppearance, appearance.inlineLayoutAppearance,
+                                           appearance.compactInlineLayoutAppearance]) {
+        items.selected.iconColor = color;
+        NSMutableDictionary *title = items.selected.titleTextAttributes.mutableCopy ?: [NSMutableDictionary dictionary];
+        title[NSForegroundColorAttributeName] = color;
+        items.selected.titleTextAttributes = title;
+    }
+}
+
 @implementation SGRSystemTabs
 
 - (void)remember:(NSArray<UITab *> *)tabs {
@@ -142,6 +152,12 @@ static UITab *tabForButton(UIView *button) {
     NSString *name = SGRNavbarEntryTitle(entry);
     tab.title = SGHidden(SGRKeyNavbarHideLabels) ? @"" : name;
     tab.accessibilityLabel = name;
+    if (SGRUIKitTabBarOn()) {
+        tab.image = [SGRNavbarGlyph(entry, NO) imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+        if (@available(iOS 26.1, *))
+            tab.selectedImage = [SGRNavbarGlyph(entry, YES) imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+        return;
+    }
     // The sidebar ignores bar tint; color the actual images as well.
     UIColor *ink = SGRTabTintInk();
     tab.image = [SGRNavbarGlyph(entry, NO) imageWithTintColor:ink ?: SGRBarTextInk(NO) renderingMode:UIImageRenderingModeAlwaysOriginal];
@@ -198,7 +214,19 @@ static UITab *tabForButton(UIView *button) {
         if (prominent != container.prominentTabIdentifier && ![prominent isEqual:container.prominentTabIdentifier])
             container.prominentTabIdentifier = prominent;
     }
-    SGRStyleTabBar(container.tabBar);
+    UITabBar *bar = container.tabBar;
+    SGRStyleTabBar(bar);
+    if (SGRUIKitTabBarOn()) {
+        bar.tintAdjustmentMode = UIViewTintAdjustmentModeNormal;
+        UITabBarAppearance *standard = bar.standardAppearance.copy;
+        styleSelection(standard, bar.tintColor);
+        bar.standardAppearance = standard;
+        UITabBarAppearance *edge = bar.scrollEdgeAppearance.copy;
+        if (edge) {
+            styleSelection(edge, bar.tintColor);
+            bar.scrollEdgeAppearance = edge;
+        }
+    }
     [container.view setNeedsLayout];
     self.applying = NO;
 }

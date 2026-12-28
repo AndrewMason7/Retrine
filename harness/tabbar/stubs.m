@@ -17,7 +17,8 @@
 
 SGAppFont SGAppFontDrawn(void) { return SGAppFontSystem; }
 
-UIColor *SGRAccentColor(void) { return nil; }
+UIColor *sgHarnessAccent;
+UIColor *SGRAccentColor(void) { return sgHarnessAccent; }
 NSNotificationName const SGRNowPlayingArtworkDidChangeNotification = @"harness.artwork";
 UIImage *SGRNowPlayingArtwork(NSString **uri, NSString **identity) { return nil; }
 BOOL SGAlbumCoverShowsSelection(UIImageView *host, NSString *owner, NSString *album) { return NO; }
@@ -237,12 +238,12 @@ void SGPlayFeedback(SGFeedback feedback) {
 void SGPrepareFeedback(SGFeedback feedback) {}
 SGShownTrack *SGShownTrackUpcoming(SPTPlayerTrack *track) { return nil; }
 void SGShownTrackArtwork(SGShownTrack *track, void (^done)(UIImage *)) { done(nil); }
-// TabBarUIKit.x, Apple's tab bar as an option: off here.
+BOOL sgHarnessAppleBar;
 BOOL SGRSystemTabBarAvailable(void) { return NO; }
 CGRect SGRUIKitAccessoryFrame(UIView *host) { return CGRectNull; }
 CGRect SGRUIKitMinimizedRow(UIView *host) { return CGRectNull; }
 BOOL SGRUIKitTabBarMinimized(void) { return NO; }
-BOOL SGRUIKitTabBarOn(void) { return NO; }
+BOOL SGRUIKitTabBarOn(void) { return sgHarnessAppleBar; }
 void SGRUIKitTabBarLaidOut(void) {}
 void SGRUIKitTabBarLoaded(UITabBarController *container) {}
 void SGRUIKitTabBarMinimizeChanged(void) {}

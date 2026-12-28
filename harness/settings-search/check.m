@@ -704,6 +704,27 @@ static void checkPlayerMotion(SGModPage *page) {
             HARNESS_CHECK(fabs(CGRectGetMaxY(field.frame) - (below - 8)) <= 0.5);
             HARNESS_CHECK(table.contentInset.bottom == content && table.verticalScrollIndicatorInsets.bottom == indicator);
         }
+        nav.view.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
+        nav.view.traitOverrides.verticalSizeClass = UIUserInterfaceSizeClassRegular;
+        [nav.view layoutIfNeeded];
+        for (NSValue *value in @[[NSValue valueWithCGRect:CGRectMake(21, top - 32, 360, 88)],
+                                 [NSValue valueWithCGRect:CGRectMake(21, top + 8, 360, 48)],
+                                 [NSValue valueWithCGRect:CGRectMake(28, top + 72, 346, 48)]]) {
+            CGRect row = value.CGRectValue;
+            SGPageAccessoryRow = ^CGRect(UIView *host) { return [nav.view convertRect:row toView:host]; };
+            SGPlayerBarMoved();
+            HARNESS_CHECK(fabs(field.frame.origin.x - row.origin.x) <= 0.5 && fabs(field.frame.size.width - row.size.width) <= 0.5);
+            if (restart) {
+                HARNESS_CHECK(fabs(restart.frame.origin.x - row.origin.x) <= 0.5 && fabs(restart.frame.size.width - row.size.width) <= 0.5);
+                HARNESS_CHECK(fabs(CGRectGetMaxY(restart.frame) - (row.origin.y - 8)) <= 0.5);
+            }
+            CGFloat below = restart ? CGRectGetMinY(restart.frame) : row.origin.y;
+            HARNESS_CHECK(fabs(CGRectGetMaxY(field.frame) - (below - 8)) <= 0.5);
+        }
+        SGPageAccessoryRow = nil;
+        [nav.view.traitOverrides removeTrait:UITraitHorizontalSizeClass.class];
+        [nav.view.traitOverrides removeTrait:UITraitVerticalSizeClass.class];
+        [nav.view layoutIfNeeded];
     }
     SGPlayerBarDrop = nil;
     SGSetFlagOverride(SGRBarAddFlag, nil);
