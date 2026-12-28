@@ -1,5 +1,6 @@
 #import "Core/SGCore.h"
 #import "Core/SGGlassThumb.h"
+#import "Core/SGLegacyGlass.h"
 #import "Redesigned/Kit/SGRGlass.h"
 #import "Redesigned/Kit/SGRRestyle.h"
 #import "Redesigned/Kit/SGRAlertScreen.h"
@@ -322,9 +323,20 @@ static void testDetentFilm(UIView *host) {
     [dim removeFromSuperview];
 }
 
+@interface InkFixtureLayer : CALayer
+@property NSUInteger samples;
+@end
+@implementation InkFixtureLayer
+- (void)renderInContext:(CGContextRef)ctx {
+    self.samples++;
+    [super renderInContext:ctx];
+}
+@end
+
 @interface InkFixtureLeaf : UIView
 @end
 @implementation InkFixtureLeaf
++ (Class)layerClass { return InkFixtureLayer.class; }
 @end
 
 // Only framework ownership is doubled; foreground discovery, observation and rendering run unchanged.
@@ -346,15 +358,23 @@ static void testRedrawnInk(UIView *host) {
             [host.window layoutIfNeeded];
             releasedLeaf = leaf;
             releasedLayer = layer = leaf.layer;
-            UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:leaf.bounds.size];
+            UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+            format.scale = 2;
+            UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:leaf.bounds.size format:format];
             UIImage *(^glyph)(UIColor *) = ^UIImage *(UIColor *color) {
                 return [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
                     [color setFill];
                     UIRectFill(CGRectMake(4, 4, 16, 4));
                 }];
             };
-            layer.contents = (__bridge id)glyph(UIColor.blackColor).CGImage;
             SGRSurfaceForeground(leaf);
+            SGRSurfaceForeground(leaf);
+            check(((InkFixtureLayer *)layer).samples == 1, @"empty popup leaf was rasterized on unchanged layout");
+            leaf.bounds = CGRectMake(0, 0, 36, 16);
+            SGRSurfaceForeground(leaf);
+            check(((InkFixtureLayer *)layer).samples == 2, @"empty popup leaf did not resample on resize");
+            layer.contents = (__bridge id)glyph(UIColor.blackColor).CGImage;
+            CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0, true);
             check([[layer.filters.firstObject valueForKey:@"type"] isEqual:@"colorInvert"], @"initial dark ink was not lightened");
             layer.contents = (__bridge id)glyph(UIColor.whiteColor).CGImage;
             CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0, true);
@@ -431,6 +451,17 @@ static void testHostedReturn(UIWindow *window, UIButton *anchor) {
 void runLegacyCheck(UIWindow *window) {
     UIView *host = window.rootViewController.view;
     host.traitOverrides.displayScale = 2;
+    if (SGGlassPaneKind() != SGPaneSystem) {
+        static char key;
+        UIView *box = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 40)];
+        SGRGlassAddBox(box, &key, 8);
+        SGLegacyGlassView *pane = (id)box.subviews.firstObject;
+        check(pane.cornerRadius == 8 && !pane.capsule, @"initial fixed radius");
+        SGRGlassAddBox(box, &key, 20);
+        check(pane.cornerRadius == 20 && !pane.capsule, @"fixed radius change at unchanged bounds");
+        SGRGlassCapsuleInside(box, &key, box.bounds.size, NO);
+        check(pane.capsule, @"fixed radius did not switch to capsule");
+    }
     testBridgedSwitch(window.rootViewController);
     watchDisplayLinks();
     testRedrawnInk(host);
