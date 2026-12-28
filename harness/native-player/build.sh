@@ -16,10 +16,13 @@ for f in Native/Player/PlayerScrub.x Native/Player/PlayerDeclutter.x Native/Play
 done
 
 SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
+xcrun swiftc -target "$(uname -m)-apple-ios17.0-simulator" -sdk "$SDK" -parse-as-library -emit-object \
+    "$SRC/Shared/Navigation/StockTabItems.swift" -o "$OUT/gen/items.o"
 xcrun -sdk iphonesimulator clang -target $(uname -m)-apple-ios17.0-simulator -fobjc-arc -g -O0 \
     -I"$SRC" -I"$SRC/Native/Player" -I"$SRC/Shared/Player" -I"$SRC/Shared/Gestures" -I"$SRC/Native/Declutter" -I"$SRC/Native/Appearance" \
     -I"$SRC/Native/Navbar" -I"$SRC/Native/Home" -I"$SRC/Native/Artist" -I"$SRC/Native/Album" -isysroot "$SDK" -Wno-deprecated-declarations \
     "$(dirname "$0")/main.m" "$(dirname "$0")/player-stubs.m" "$(dirname "$0")/native-ui.m" "$(dirname "$0")/../scene.m" "$OUT"/gen/*.m \
+    "$OUT/gen/items.o" -L"$(dirname "$(xcrun --find swiftc)")/../lib/swift/iphonesimulator" -L"$SDK/usr/lib/swift" \
     "$(dirname "$0")/../sponsorblock/markers-check.m" "$SRC"/Shared/SponsorBlock/SponsorBlockMarkers.m \
     "$SRC"/Shared/SponsorBlock/SponsorBlockModel.m "$SRC"/Shared/SponsorBlock/SponsorBlockPrefs.m \
     "$SRC"/Core/SGLog.m "$SRC"/Core/SGPrefs.m "$SRC"/Core/SGViewTree.m "$SRC"/Core/SG*Glass*.m \

@@ -19,6 +19,7 @@
 #import "Redesigned/Radio/RadioBrowser.h"
 #import "Redesigned/Radio/RadioPlayer.h"
 #import "Shared/Navigation/TabIcons.h"
+#import "Shared/Navigation/BarTabs.h"
 #import "Shared/ShaderPort/SGPortInput.h"
 #import "Shared/Navigation/StartPage.h"
 
@@ -69,6 +70,26 @@ static void checkStockDiscovery(UIView *item) {
 @end
 @implementation _TtC23NavigationUI_TabBarImpl10TabBarView
 @end
+
+#ifdef HARNESS_COMPOSED
+@interface HarnessStockBar : UIView @end
+@interface SPTNavigationItem : NSObject @end
+@implementation SPTNavigationItem
+- (NSString *)title { return @"검색하기"; }
+- (NSURL *)viewURI { return [NSURL URLWithString:@"spotify:find"]; }
+@end
+@interface ScalarDestination : NSObject @end
+@implementation ScalarDestination
+- (NSString *)title { return @"Unknown"; }
+- (NSInteger)viewURI { HARNESS_FAIL(@"Invalid destination getter called"); }
+@end
+@interface _TtC28NavigationUI_TabBarItemsImpl29TabBarItemsNavigationListImpl : NSObject
+- (NSArray *)items;
+@end
+@implementation _TtC28NavigationUI_TabBarItemsImpl29TabBarItemsNavigationListImpl
+- (NSArray *)items { return @[[SPTNavigationItem new], [ScalarDestination new]]; }
+@end
+#endif
 
 @interface _TtC23NavigationUI_TabBarImpl17TabBarCompactView : UIView
 @end

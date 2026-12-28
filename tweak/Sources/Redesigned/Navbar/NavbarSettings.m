@@ -55,7 +55,7 @@ NSArray<NSDictionary *> *SGRNavbarShownTabs(void) {
     NSMutableArray<NSDictionary *> *tabs = [NSMutableArray array];
     for (NSArray<NSDictionary *> *group in visible) for (NSDictionary *entry in group) {
         NSString *ident = entry[SGRNavbarID], *uri = entry[SGRNavbarURI];
-        NSMutableDictionary *tab = [@{SGBarTabKeyID: uri ? ident : SGBarStockTabID(ident, SGRNavbarStockPage(ident)),
+        NSMutableDictionary *tab = [@{SGBarTabKeyID: uri ? ident : SGBarStockTabID(ident, SGStockNavbarPage(ident)),
                                       SGBarTabKeyTitle: SGRNavbarEntryTitle(entry) ?: ident} mutableCopy];
         tab[SGBarTabKeyURI] = uri;
         [tabs addObject:tab];
@@ -73,7 +73,7 @@ static NSString *collapsedEntryID(NSDictionary *entry) {
     NSString *ident = entry[SGRNavbarID], *uri = entry[SGRNavbarURI];
     if (!ident) return nil;
     if (uri || [ident isEqualToString:SGRRadioTabID]) return ident;
-    return SGBarStockTabID(ident, SGRNavbarStockPage(ident));
+    return SGBarStockTabID(ident, SGStockNavbarPage(ident));
 }
 
 static NSDictionary *previewTrailingEntry(NSArray<NSDictionary *> *main, NSArray<NSDictionary *> *apart) {
@@ -89,7 +89,7 @@ static NSDictionary *previewTrailingEntry(NSArray<NSDictionary *> *main, NSArray
     if (apart.count) return apart.lastObject;
     NSDictionary *customSearch = nil;
     for (NSDictionary *entry in all) {
-        NSString *uri = entry[SGRNavbarURI] ?: SGRNavbarStockPage(entry[SGRNavbarID]);
+        NSString *uri = entry[SGRNavbarURI] ?: SGStockNavbarPage(entry[SGRNavbarID]);
         if (![uri isEqualToString:@"spotify:search"] && ![uri isEqualToString:@"spotify:find"]) continue;
         if (!entry[SGRNavbarURI]) return entry;
         if (!customSearch) customSearch = entry;
@@ -108,7 +108,7 @@ static NSString *const kUnknownTabSymbol = @"music.note";
 static UIImage *glyphFor(NSDictionary *entry, BOOL active) {
     UIImage *image = SGRNavbarGlyph(entry, active);
     if (image) return image;
-    NSString *uri = entry[SGRNavbarURI] ?: SGRNavbarStockPage(entry[SGRNavbarID]);
+        NSString *uri = entry[SGRNavbarURI] ?: SGStockNavbarPage(entry[SGRNavbarID]);
     NSString *title = SGRNavbarEntryTitle(entry);
     NSDictionary *match = nil;
     for (NSDictionary *preset in tabPresets()) {

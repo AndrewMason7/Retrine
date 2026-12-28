@@ -888,8 +888,8 @@ static CGFloat sg_scrubMiddle;
 typedef NS_ENUM(NSUInteger, SGRModelUpdate) { SGRNativeValue, SGRApplyingModel, SGRRestingModel };
 
 // NowPlaying_ECMKit.ProgressBar.Slider.model is an inline Swift Model?, not an Objective-C object.
-// 9.2.0's field descriptor and loads at 0x10838f0dc agree on this layout; nil has no segments storage. 9.2.6's
-// descriptors for Model and Slider (0x10c513160, 0x10c51322c) list the same fields in the same order.
+// 9.2.0's field descriptor and loads at 0x10838f0dc agree on this layout; nil has no segments storage.
+// Model and Slider descriptors match in 9.2.6 (0x10c513160, 0x10c51322c) and 9.2.10 (0x10c8f46b4, 0x10c8f4780).
 typedef struct {
     uint8_t disallowSeeking;
     double position, duration;
@@ -1074,7 +1074,8 @@ static void bindSliderModel(UISlider *slider, SGRBarRail *rail) {
     NSString *version = [app objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
     NSString *build = [app objectForInfoDictionaryKey:@"CFBundleVersion"];
     NSDictionary *verified = @{@"9.1.90": @"919002269", @"9.2.0": @"920002054",
-                               @"9.2.2": @"920202587", @"9.2.4": @"920402656", @"9.2.6": @"920602785"};
+                               @"9.2.2": @"920202587", @"9.2.4": @"920402656", @"9.2.6": @"920602785",
+                               @"9.2.10": @"921003040"};
     if (!version || ![verified[version] isEqual:build]) return;
     Class cls = SGClassOnce(NSClassFromString(@"_TtCO17NowPlaying_ECMKit11ProgressBar6Slider"));
     if (![slider isKindOfClass:cls]) return;

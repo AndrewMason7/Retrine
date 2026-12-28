@@ -830,6 +830,11 @@ static void checkDrawnCovers(UIView *host) {
 __attribute__((objc_runtime_name("Toolbar_ChipKit.ToolbarChipControl")))
 @interface ToolbarChip : UIView @end
 @implementation ToolbarChip @end
+@interface _TtC28CollectionSongs_PlaylistImpl24HorizontalEdgeFadingView : UIView @end
+@implementation _TtC28CollectionSongs_PlaylistImpl24HorizontalEdgeFadingView @end
+__attribute__((objc_runtime_name("_TtC28CollectionSongs_PlaylistImplP33_894BD2856A50CDA1F47031F23BF98EB226ReadableChipsContainerView")))
+@interface ReadableChips : UIView @end
+@implementation ReadableChips @end
 @interface _TtCE15Encore_ChipsKitO16EncoreFoundation6Encore15NestedChipsView : UIView @end
 @implementation _TtCE15Encore_ChipsKitO16EncoreFoundation6Encore15NestedChipsView @end
 @interface _TtCE15Encore_ChipsKitO16EncoreFoundation6Encore14NestedChipView : UIView @end
@@ -848,7 +853,10 @@ static void checkGlass(UIView *host) {
     UIView *toolbar = [[ToolbarChip alloc] initWithFrame:CGRectMake(0, 80, 80, 32)];
     [page.view addSubview:toolbar];
     UIView *row = [[_TtCE15Encore_ChipsKitO16EncoreFoundation6Encore15NestedChipsView alloc] initWithFrame:CGRectMake(0, 120, 300, 32)];
-    [page.view addSubview:row];
+    UIView *container = [[ReadableChips alloc] initWithFrame:row.frame];
+    [page.view addSubview:container];
+    row.frame = container.bounds;
+    [container addSubview:row];
     UIScrollView *scroll = [[UIScrollView alloc] initWithFrame:row.bounds];
     [row addSubview:scroll];
     UIView *item = [[_TtCE15Encore_ChipsKitO16EncoreFoundation6Encore14NestedChipView alloc] initWithFrame:toolbar.bounds];
@@ -861,6 +869,16 @@ static void checkGlass(UIView *host) {
     [row setNeedsLayout];
     [row layoutIfNeeded];
     BOOL enabled = [NSUserDefaults.standardUserDefaults boolForKey:SGRKeyPlaylistGlassChips];
+    UIView *legacy = [_TtC28CollectionSongs_PlaylistImpl24HorizontalEdgeFadingView new];
+    [page.view addSubview:legacy];
+    CALayer *cutouts = [CALayer layer];
+    row.layer.mask = cutouts;
+    for (UIView *wrapper in @[legacy, container]) {
+        wrapper.layer.mask = [CAGradientLayer layer];
+        [wrapper layoutSubviews];
+        HARNESS_CHECK((wrapper.layer.mask == nil) == enabled);
+    }
+    HARNESS_CHECK(row.layer.mask == cutouts);
     HARNESS_CHECK(SGRIsGlassShape(toolbar.subviews.firstObject) == (enabled && !SGEnabled(SGRKeyPlaylistHideCuration)));
     HARNESS_CHECK(SGRIsGlassShape(chip.subviews.firstObject) == enabled);
     pill.backgroundColor = UIColor.greenColor;
