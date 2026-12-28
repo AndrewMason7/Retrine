@@ -495,6 +495,104 @@
 
 "menu.track_discover_hint" = "Open ⋯ next to a track in an album or playlist to list its options here.";
 
+"party.ad" = "Ad playing";
+
+"party.cancel" = "Cancel";
+
+"party.capacity" = "Member limit";
+
+"party.close" = "Close";
+
+"party.closed" = "Your session has ended.";
+
+"party.code" = "Room code";
+
+"party.code_error" = "Enter the eight letters or digits of your room code.";
+
+"party.connected" = "Connected";
+
+"party.connecting" = "Connecting…";
+
+"party.copied" = "Copied";
+
+"party.copy" = "Copy Code";
+
+"party.create" = "Create Room";
+
+"party.drift" = "Drift: %.0f ms";
+
+"party.end" = "End Party";
+
+"party.ended" = "The host ended the party.";
+
+"party.endpoint_error" = "Invalid relay address.";
+
+"party.expired" = "The room closed due to inactivity.";
+
+"party.failed" = "The relay couldn’t process this request.";
+
+"party.full" = "This room is full.";
+
+"party.guest" = "Guest";
+
+"party.host" = "Host";
+
+"party.intro" = "Listen together using your own Spotify playback. Guests follow the host’s track, position and play controls.";
+
+"party.join" = "Join by Code";
+
+"party.join_action" = "Join Room";
+
+"party.keywords" = "listen together sync host guest room code";
+
+"party.latency" = "Median RTT: %.0f ms";
+
+"party.leave" = "Leave Party";
+
+"party.limit_error" = "Too many requests. Try again later.";
+
+"party.live" = "Live Sync Status";
+
+"party.local" = "Local file excluded";
+
+"party.measuring" = "Measuring latency…";
+
+"party.member_host" = "%@ · Host";
+
+"party.members" = "Members: %lu of %lu";
+
+"party.name_error" = "Enter a short nickname (up to 24 characters and 64 bytes).";
+
+"party.name_hint" = "Used the next time you create or join a room.";
+
+"party.nickname" = "Nickname";
+
+"party.not_found" = "Room not found. Check the code and try again.";
+
+"party.not_set" = "Not set";
+
+"party.off" = "Not in a room";
+
+"party.offline" = "Couldn’t connect. Check your network and try again.";
+
+"party.privacy" = "Your nickname is visible to everyone in the room. The host shares track details and playback timing, not audio or local files.";
+
+"party.reconnecting" = "Reconnecting…";
+
+"party.reset_speed" = "Set to 1.0×";
+
+"party.save" = "Save";
+
+"party.speed" = "Set playback speed to 1.0× for better sync.";
+
+"party.status" = "Status";
+
+"party.title" = "Listening Party";
+
+"party.unavailable" = "Track unavailable";
+
+"party.waiting" = "Waiting for a track";
+
 "playback.resume.album" = "Go back to album";
 "playback.resume.continue_album" = "Continue this album";
 "playback.resume.episode" = "Go back to episode";
@@ -743,22 +841,39 @@
 "radio.world" = "World";
 
 "recognition.again" = "Listen Again";
+
 "recognition.clear" = "Clear History";
+
 "recognition.consent" = "Saving a key allows AudD to receive a short audio clip when you choose AudD or when ShazamKit is unavailable in Automatic mode. Remove the key to stop sharing.";
+
 "recognition.denied" = "Allow microphone access in Settings to identify songs.";
+
 "recognition.engine" = "Recognition engine";
+
 "recognition.error" = "Couldn’t identify the song. Please try again.";
+
 "recognition.forget" = "The AudD API key will also be deleted.";
+
 "recognition.history" = "Recent Recognitions";
+
 "recognition.key" = "AudD API key";
+
 "recognition.lyrics" = "Show live lyrics automatically";
+
 "recognition.matching" = "Identifying the song…";
+
 "recognition.miss" = "No match. Move closer to the music and try again.";
+
 "recognition.now" = "Identify Song Now";
+
 "recognition.offline" = "You’re offline. Connect to the internet and try again.";
+
 "recognition.open" = "Open in Spotify";
+
 "recognition.pause" = "Pause Spotify while listening";
+
 "recognition.search" = "Search in Spotify";
+
 "recognition.unavailable" = "Service unavailable. Add or check your AudD key in Music Recognition settings, or search in Spotify.";
 
 "search.top_card.add" = "Add";
@@ -6450,19 +6565,35 @@
 "updater.widgets" = "Widgets will not be preserved";
 
 "webremote.clear" = "Web remote will turn off and its passcode will be deleted.";
+
 "webremote.copied" = "Copied to clipboard";
+
 "webremote.failed" = "Cannot listen (error %d)";
+
 "webremote.footer" = "Open the address on the same trusted LAN. HTTP is not encrypted. Without a passcode anyone on the network can control playback. Pauses in the background and resumes on return.";
+
 "webremote.key_error" = "Keychain unavailable";
+
 "webremote.keywords" = "browser LAN Wi-Fi playback queue synced lyrics passcode";
+
 "webremote.length" = "4–128 characters";
+
 "webremote.network" = "Network";
+
 "webremote.no_wifi" = "Connect to Wi-Fi or Ethernet";
+
 "webremote.regenerate" = "Generate new passcode";
+
 "webremote.require" = "Require passcode";
+
 "webremote.security" = "Security";
+
 "webremote.set" = "Set passcode";
+
 "webremote.show" = "Show or copy passcode";
+
 "webremote.starting" = "Starting…";
+
 "webremote.title" = "Web remote";
+
 "webremote.url" = "LAN address";

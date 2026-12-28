@@ -34,6 +34,7 @@
 #import "Shared/Player/EpisodeStep.h"
 #import "Shared/WebRemote/WebRemote.h"
 #import "Shared/MusicRecognition/MusicRecognition.h"
+#import "Shared/ListeningParty/ListeningParty.h"
 #import "Shared/VitrineDJ/VitrineDJ.h"
 #import "Redesigned/Lyrics/LyricsLook.h"
 #import "Redesigned/Library/Library.h"
@@ -446,7 +447,10 @@ static UIViewController *modSettingsPage(void) {
     SGModRow *recognition = foundBy(pageRow(SGL(@"settings.tabbar.preset.music_recognition", @"Music Recognition"),
         @"waveform.circle.fill", UIColor.systemMintColor, ^UIViewController *{ return SGMusicRecognitionPage(); }),
         namedFor(@"musicRecognition"), @"ShazamKit AudD");
-    [outside addObjectsFromArray:@[pip, airpods, remote, recognition]];
+    SGModRow *party = foundBy(pageRow(SGL(@"party.title", @"Listening Party"), @"person.2.wave.2.fill", UIColor.systemTealColor,
+        ^UIViewController *{ return SGListeningPartyPage(); }), namedFor(@"listeningParty"),
+        SGL(@"party.keywords", @"listen together sync host guest room code"));
+    [outside addObjectsFromArray:@[pip, airpods, remote, recognition, party]];
     for (SGModRow *row in outside) row.tint = SGColorRGB(0xDB5F00);
     [sections addObject:SGSection(SGL(@"settings.main.outside.header", @"Outside Spotify & devices"), outside)];
     NSMutableArray *privacy = [NSMutableArray arrayWithObject:

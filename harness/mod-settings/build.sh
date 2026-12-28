@@ -8,6 +8,7 @@ rm -rf "$OUT"; mkdir -p "$OUT/gen" "$OUT/ModSettingsHarness.app"
 "${THEOS:-$HOME/theos}/bin/logos.pl" -c generator=internal "$SRC/App/ModSettings.x" > "$OUT/gen/ModSettings.m"
 
 SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)
+MAIN="$(dirname "$0")/main.m"
 set --
 if [ "${WEB_REMOTE_HARNESS:-0}" = 1 ]; then
     HERE=$(cd "$(dirname "$0")" && pwd)
@@ -34,10 +35,19 @@ if [ "${MUSIC_RECOGNITION_HARNESS:-0}" = 1 ]; then
         "$SRC/Shared/MusicRecognition/MusicSettings.m" "$SRC/Shared/MusicRecognition/AudD.m" \
         "$SRC/Shared/MusicRecognition/MusicResults.m" "$SRC/Shared/SpotifyMetadata/SGSongCovers.m"
 fi
+HERE=$(cd "$(dirname "$0")" && pwd)
+if [ "${LISTENING_PARTY_HARNESS:-0}" = 1 ]; then
+    MAIN="$HERE/../listening-party-ui/main.m"
+    set -- "$HERE/../listening-party-ui/check.m" "$SRC/Shared/ListeningParty/ListeningParty.m" \
+        "$SRC/Shared/ListeningParty/PartyClient.m" "$SRC/Shared/ListeningParty/PartySync.m" \
+        "$SRC/Shared/ListeningParty/PartyProtocol.m"
+else
+    set -- "$@" "$HERE/../listening-party-ui/stub.m"
+fi
 xcrun -sdk iphonesimulator clang -target $(uname -m)-apple-ios17.0-simulator -fobjc-arc -g -O0 \
     "$@" \
     -I"$SRC" -I"$SRC/App" -I"$SRC/Redesigned/Playlist" -I"$SRC/Redesigned/Search" -isysroot "$SDK" -Wall -Werror -Wno-deprecated-declarations -DSG_VERSION=\"1.0.0-harness\" \
-    "$(dirname "$0")/main.m" "$(dirname "$0")/background-check.m" "$(dirname "$0")/information-check.m" "$(dirname "$0")/prompt-check.m" "$(dirname "$0")/search-pull-check.m" "$(dirname "$0")/../tabbar/touch.m" "$(dirname "$0")/../scene.m" "$(dirname "$0")/stubs.m" \
+    "$MAIN" "$(dirname "$0")/background-check.m" "$(dirname "$0")/information-check.m" "$(dirname "$0")/prompt-check.m" "$(dirname "$0")/search-pull-check.m" "$(dirname "$0")/../tabbar/touch.m" "$(dirname "$0")/../scene.m" "$(dirname "$0")/stubs.m" \
     "$OUT"/gen/ModSettings.m "$SRC"/App/RootHeader.m "$SRC"/App/ModePicker.m "$SRC"/App/Onboarding/LayoutChoice.m \
     "$SRC/Redesigned/Pages/SGRDrawer.m" "$SRC/Redesigned/Kit/SGRGlass.m" \
     "$SRC/Redesigned/Home/SGRPageAmbient.m" "$SRC/Redesigned/Kit/SGRFlow.m" \
