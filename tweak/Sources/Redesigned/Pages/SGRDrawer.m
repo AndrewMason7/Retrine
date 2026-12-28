@@ -12,7 +12,7 @@
 #import "Shared/AppBackground/SGAppBackgroundStore.h"
 #import "Shared/AppBackground/SGBackgroundContrast.h"
 
-static char wellKey, washKey, pageKey;
+static char wellKey, washKey, pageKey, leadingKey;
 static CGFloat wellSide(void) { return SGRGlassCircleSize - SGRGrid; }
 
 static NSInteger drawerRGB(UIColor *color) {
@@ -109,14 +109,31 @@ static BOOL bandFill(CGColorRef fill, SGRThemePalette *theme) {
     return red <= 32 && red == ((rgb >> 8) & 255) && red == (rgb & 255);
 }
 
+BOOL SGRDrawerActivityList(UIView *view) {
+    if (![view isKindOfClass:UICollectionView.class]) return NO;
+    BOOL activity = NO;
+    for (UIView *parent = view.superview; parent; parent = parent.superview) {
+        if ([parent isKindOfClass:UIScrollView.class])
+            return activity && SGClassNamed(parent.class, @"SideDrawerListCollectionView");
+        if (SGClassNamed(parent.class, @"ListeningActivity")) activity = YES;
+    }
+    return NO;
+}
+
 static BOOL clearBand(UIView *view, CGFloat width, SGRThemePalette *theme) {
     if ([view isKindOfClass:SGRDrawerWash.class] || SGKeepsColor(view) || view.layer.cornerRadius > 0 || SGRIsGlassShape(view) ||
-        [view isKindOfClass:UIScrollView.class] || SGClassNamed(view.class, @"SGAppBackgroundView")) return NO;
+        SGClassNamed(view.class, @"SGAppBackgroundView")) return NO;
+    BOOL scroll = [view isKindOfClass:UIScrollView.class];
+    if (scroll && !SGRDrawerActivityList(view)) return NO;
     if (width > 0 && view.bounds.size.width >= width - 2 * SGRSideMargin && bandFill(view.layer.backgroundColor, theme)) {
         view.backgroundColor = UIColor.clearColor;
         view.opaque = NO;
     }
-    return YES;
+    if (scroll) {
+        UIView *back = ((UICollectionView *)view).backgroundView;
+        if (back) clearBand(back, width, theme);
+    }
+    return !scroll;
 }
 
 // Leave the canvas to the page (or its wallpaper), including between recycled cells.
@@ -169,6 +186,14 @@ void SGRDrawerEntry(UIControl *entry, UIImageView *icon, UILabel *title, BOOL re
     iconWell(entry, icon.center, refreshAccent);
 }
 
+BOOL SGRDrawerLeadingIcon(UIView *icon) {
+    for (UIView *view = icon.superview; view; view = view.superview) {
+        if ([view isKindOfClass:UICollectionViewCell.class]) return NO;
+        if (objc_getAssociatedObject(view, &leadingKey) == icon) return YES;
+    }
+    return NO;
+}
+
 void SGRDrawerList(UICollectionView *list, BOOL refreshAccent) {
     SGRThemePalette *theme = SGRThemeForPage(@"drawer");
     UIView *root = clearListContainers(list.superview, theme);
@@ -196,6 +221,13 @@ void SGRDrawerList(UICollectionView *list, BOOL refreshAccent) {
             !SGClassNamed(cell.class, @"AddAccountCell") && !SGClassNamed(cell.class, @"ListeningActivity");
         for (UIView *v = icon; leading && v != host; v = v.superview)
             if (v.layer.cornerRadius > 0 || SGClassNamed(v.class, @"Facepile")) leading = NO;
+        UIView *previous = objc_getAssociatedObject(host, &leadingKey);
+        UIView *current = leading && theme ? icon : nil;
+        if (previous != current) {
+            objc_setAssociatedObject(host, &leadingKey, current, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            if (previous && SGRThemeStyle && [previous isDescendantOfView:host]) SGRThemeStyle(previous, nil, nil);
+        }
+        if (current && SGRThemeStyle) SGRThemeStyle(current, theme.primary, nil);
         if (leading) iconWell(host, center, refreshAccent);
         else {
             UIView *well = objc_getAssociatedObject(host, &wellKey);

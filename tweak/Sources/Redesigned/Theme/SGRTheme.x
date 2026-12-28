@@ -22,6 +22,7 @@
 #import "Redesigned/Kit/SGRTokens.h"
 #import "Redesigned/Library/Library.h"
 #import "Redesigned/Home/Home.h"
+#import "Redesigned/Pages/SGRDrawer.h"
 #import "Redesigned/Search/Search.h"
 #import "Redesigned/Player/PlayerTheme.h"
 #import <objc/runtime.h>
@@ -194,6 +195,7 @@ static NSString *rootPage(UIView *view) {
 @property (nonatomic, strong) UIColor *background, *backgroundInk, *text, *tint;
 @property (nonatomic, strong) UIColor *foreground, *fill;
 @property (nonatomic, strong) UIColor *encore, *activeEncore;
+@property (nonatomic) BOOL drawerIcon;
 @property (nonatomic, strong) id layerFill;
 @property (nonatomic, copy) NSAttributedString *attributed, *shown, *placeholder;
 @property (nonatomic, copy) NSDictionary<NSAttributedStringKey, id> *typing;
@@ -306,6 +308,7 @@ static UIColor *ink(UIColor *color, SGRThemePaint *paint) {
 
 static UIColor *iconInk(UIColor *original, SGRThemePaint *paint, BOOL encore) {
     if (paint.query) return paint.palette.accent;
+    if (encore && paint.drawerIcon) return paint.foreground;
     // A semantic color already accounts for its surface, including the canvas glyph on a solid disc.
     if (source(original) != original) return original;
     if (!encore) return ink(original, paint);
@@ -716,6 +719,7 @@ static void bindView(UIView *view, SGRThemePalette *theme, BOOL root, UIColor *f
         view.layer.backgroundColor = fill.CGColor;
     if ([view isKindOfClass:encoreIconClass()]) {
         SPTEncoreIconView *icon = (id)view;
+        paint.drawerIcon = foreground && SGRDrawerLeadingIcon(icon);
         if (first) {
             paint.encore = icon.foregroundColor;
             paint.activeEncore = icon.activeForegroundColor;
@@ -777,13 +781,28 @@ static UIView *listBackground(UIView *view) {
     return nil;
 }
 
+static void attach(UIView *view);
+
 static void styleView(UIView *view, UIColor *foreground, UIColor *fill) {
     if (!view) return;
     BOOL outer = painting;
     painting = YES;
     SGRThemePaint *paint = [bindings objectForKey:view];
+    // Swift Encore setters can repaint layer.contents without entering the ObjC setter hooks.
+    if (foreground && paint.drawerIcon) {
+        SPTEncoreIconView *icon = (id)view;
+        if (![icon.foregroundColor isEqual:foreground]) {
+            paint.encore = icon.foregroundColor;
+            icon.foregroundColor = foreground;
+        }
+        if (![icon.activeForegroundColor isEqual:foreground]) {
+            paint.activeEncore = icon.activeForegroundColor;
+            icon.activeForegroundColor = foreground;
+        }
+    }
     if (!foreground && !fill) {
         if (paint) restore(view, paint, NO);
+        if (paint.drawerIcon) attach(view);
     } else if (paint.query && [view isKindOfClass:UITextView.class]) {
         UITextView *editor = (id)view;
         if (![editor.textColor isEqual:foreground]) editor.textColor = foreground;
@@ -855,6 +874,7 @@ static UIColor *transportInk(NSString *identifier) {
 
 static UIColor *componentInk(UIView *view, SGRThemePalette *palette) {
     if (queryInput(view)) return palette.primary;
+    if ([view isKindOfClass:encoreIconClass()] && SGRDrawerLeadingIcon(view)) return palette.primary;
     BOOL label = [view isKindOfClass:UILabel.class];
     BOOL icon = [view isKindOfClass:UIImageView.class] || [view isKindOfClass:UIButton.class] ||
                 [view isKindOfClass:encoreIconClass()];
@@ -945,7 +965,9 @@ static void attach(UIView *view) {
         if ([bindings objectForKey:view]) return;
     }
     BOOL list = [view isKindOfClass:UICollectionView.class] || [view isKindOfClass:UITableView.class];
-    bindView(view, theme, page != nil, componentInk(view, theme), list || listBackground(view.superview) == view ? theme.canvas : nil);
+    BOOL back = !list && listBackground(view.superview) == view;
+    if ((list || back) && SGRDrawerActivityList(list ? view : view.superview)) return;
+    bindView(view, theme, page != nil, componentInk(view, theme), list || back ? theme.canvas : nil);
     if (list) styleView(listBackground(view), nil, theme.canvas);
 }
 
