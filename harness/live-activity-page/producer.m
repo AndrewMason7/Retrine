@@ -76,6 +76,7 @@ static NSString *sentTitle;
 @property(nonatomic) Report *track;
 @property(nonatomic) NSString *trackTitle, *URI;
 @property(nonatomic) BOOL isPaused, isPlaying, isLoading;
+@property(nonatomic) double position, positionAsOfTimestamp;
 @end
 @implementation Report
 - (double)playbackSpeed { return 1; }
@@ -90,6 +91,8 @@ NSArray *SGPlayerUpcomingTracks(SPTPlayerState *s, NSUInteger limit) { return @[
 id SGPlayerAdvanceRepeat(id<SPTPlayer> player, SPTPlayerOptions *options) { return nil; }
 id SGKaraokePlayer(void) { return nil; }
 id SGPlayer(void) { return nil; }
+SGShownTrack *SGShownTrackNow(void) { return nil; }
+void SGShownTrackArtwork(SGShownTrack *track, void (^done)(UIImage *)) { done(nil); }
 NSString *SGKaraokePlayingTrack(void) { return nil; }
 NSInteger SGKaraokePositionMs(void) { return -1; }
 NSInteger SGKaraokeDelayMs(void) { return 0; }
@@ -100,6 +103,7 @@ NSArray *SGKaraokeLinesForTrack(NSString *track) { return nil; }
 SGKaraokeTiming SGKaraokePublishedTiming(NSArray *lines) { return SGKaraokeTimingNone; }
 NSInteger SGKaraokePublishedLead(NSArray *lines, NSInteger position, NSInteger *ms) { *ms = -1; return -1; }
 NSString *SGKaraokeLineText(SGKaraokeLine *line) { return @""; }
+NSInteger SGKaraokeSungEnd(SGKaraokeLine *line) { return line.end; }
 NSString *SGLyricsShownTranslation(SGKaraokeLine *line) { return nil; }
 SGKaraokeLine *SGLyricsShownLine(NSString *track, NSArray *lines, NSInteger index, SGKaraokeLine **under) { return nil; }
 NSString *SGLyricsShownLineTag(void) { return @""; }
