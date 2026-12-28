@@ -995,7 +995,8 @@ static void configureMixBitmap(UICollectionViewCell *cell, NSInteger index) {
 // The progress bar's slider (01.txt:224), tracking without a touch so the harness can scrub it in code.
 @interface _TtCO17NowPlaying_ECMKit11ProgressBar6Slider : UISlider {
 @public
-    struct { float speed; uint8_t absent; } animationSpeed;
+    // 921003040: Float? at +48, model at +112, seekHandler at +176 (before Swift ivar sliding).
+    struct { float speed; uint8_t absent; uint8_t interveningFields[59]; } animationSpeed;
     uint8_t model[64];
     void *seekHandler;
 }

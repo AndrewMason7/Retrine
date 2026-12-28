@@ -66,7 +66,8 @@ static BOOL controlsActive(void) {
 }
 static NSHashTable<UIView *> *sg_deferredLayouts;
 static BOOL deferLayout(UIView *view) {
-    if (controlsActive()) return NO;
+    // The first foreground layout can precede didBecomeActive. Only defer after resignation or in background.
+    if (!sg_controlsInactive && UIApplication.sharedApplication.applicationState != UIApplicationStateBackground) return NO;
     if (!sg_deferredLayouts) sg_deferredLayouts = [NSHashTable weakObjectsHashTable];
     [sg_deferredLayouts addObject:view];
     return YES;
@@ -1091,6 +1092,7 @@ static void bindSliderModel(UISlider *slider, SGRBarRail *rail) {
     SGAddPlayerStateObserver(rail);
     rail.inputGeneration = atomic_load(&sg_seekGeneration);
     rail.appBackground = !controlsActive();
+    rail.enteringForeground = rail.appBackground;
     for (NSString *event in @[UIApplicationWillResignActiveNotification, UIApplicationDidEnterBackgroundNotification, UIApplicationDidBecomeActiveNotification,
                               UIApplicationWillEnterForegroundNotification,
                               UISceneDidEnterBackgroundNotification, UISceneWillEnterForegroundNotification, SGRPlayerVisibilityDidChangeNotification, SGRSeekGenerationChanged])
@@ -1901,10 +1903,10 @@ static BOOL sliderBranchVisibleInHost(UIView *view, UIView *host) {
     return [view isDescendantOfView:host];
 }
 
-static void durationLaidOut(UIViewController *unit) {
-    UIView *host = unit.viewIfLoaded;
-    if (!host || deferLayout(host)) return;
+static void durationLaidOut(UIView *host) {
+    if (!host) return;
     if (!objc_getAssociatedObject(host, &kDurationHostKey)) objc_setAssociatedObject(host, &kDurationHostKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (deferLayout(host)) return;
     // The bar's element, its times at its edges, inset to the player's margin.
     UIView *bar = ownedSliderIn(host, kSliderID, &kSliderKey);
     BOOL barBranchVisible = sliderBranchVisibleInHost(bar, host);
@@ -1967,7 +1969,7 @@ static void durationLaidOut(UIViewController *unit) {
 %hook _TtC20NowPlaying_ModesImpl19DurationElementUnit
 - (void)viewDidLayoutSubviews {
     %orig;
-    durationLaidOut((UIViewController *)self);
+    durationLaidOut(((UIViewController *)self).viewIfLoaded);
 }
 %end
 
@@ -2068,7 +2070,7 @@ static Class sg_episodeSlider, sg_episodeAudio;
 %hook SGRDJControlsDurationUnit
 - (void)viewDidLayoutSubviews {
     %orig;
-    durationLaidOut((UIViewController *)self);
+    durationLaidOut(((UIViewController *)self).viewIfLoaded);
 }
 %end
 %end
@@ -2097,8 +2099,12 @@ static Class sg_episodeSlider, sg_episodeAudio;
         [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
             sg_controlsInactive = ![note.name isEqual:UIApplicationDidBecomeActiveNotification];
             if (sg_controlsInactive) return;
-            for (UIView *view in sg_deferredLayouts) [view setNeedsLayout];
+            NSArray<UIView *> *deferred = sg_deferredLayouts.allObjects;
             sg_deferredLayouts = nil;
+            for (UIView *view in deferred) {
+                if (objc_getAssociatedObject(view, &kDurationHostKey)) durationLaidOut(view);
+                [view setNeedsLayout];
+            }
             SPTPlayerState *state = SGPlayerState();
             [sg_controlsWatcher playerStateDidReport:state];
             [sg_controlsWatcher playerStateDidChange:state];
