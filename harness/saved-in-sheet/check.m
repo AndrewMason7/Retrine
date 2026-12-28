@@ -297,6 +297,7 @@ void **mockCheckAltFillAddressor(void) { return &mockCheckAltFill; }
 @property (nonatomic, strong) _TtC34PlaylistCuration_AddToPlaylistImpl17ATPDoneButtonView *doneView;
 @property (nonatomic) CGFloat headerTop, headerHeight;
 @property (nonatomic) BOOL headerInsideList, listStartsAtZero;
+@property (nonatomic) NSUInteger layoutPasses;
 @end
 @implementation _TtC34PlaylistCuration_AddToPlaylistImpl11ATPMainView
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -307,6 +308,7 @@ void **mockCheckAltFillAddressor(void) { return &mockCheckAltFill; }
 }
 - (void)layoutSubviews {
     [super layoutSubviews];
+    self.layoutPasses++;
     CGFloat headerTop = self.headerTop, headerHeight = self.headerHeight, doneHeight = 98;
     CGFloat y = headerTop;
     if (self.header && !self.headerInsideList) {
@@ -319,7 +321,8 @@ void **mockCheckAltFillAddressor(void) { return &mockCheckAltFill; }
         y += searchHeight;
     }
     CGFloat listY = self.listStartsAtZero ? 0 : y;
-    self.list.frame = CGRectMake(0, listY, self.bounds.size.width, self.bounds.size.height - listY);
+    if (self.list.translatesAutoresizingMaskIntoConstraints)
+        self.list.frame = CGRectMake(0, listY, self.bounds.size.width, self.bounds.size.height - listY);
     self.doneView.frame = CGRectMake(0, self.bounds.size.height - doneHeight, self.bounds.size.width, doneHeight);
 }
 @end
@@ -328,6 +331,7 @@ void **mockCheckAltFillAddressor(void) { return &mockCheckAltFill; }
 @property (nonatomic, strong) UIControl *cancelButton, *doneTopButton, *topNewPlaylistButton;
 @property (nonatomic, strong) _TtC34PlaylistCuration_AddToPlaylistImpl11ATPMainView *mainView;
 @property (nonatomic) CGFloat mainTop;
+@property (nonatomic) NSUInteger layoutPasses;
 @end
 @implementation _TtC34PlaylistCuration_AddToPlaylistImplP33_9751DD8B2AF413590376B80A8605FDF316ATPContainerView
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -337,12 +341,15 @@ void **mockCheckAltFillAddressor(void) { return &mockCheckAltFill; }
 }
 - (void)layoutSubviews {
     [super layoutSubviews];
+    self.layoutPasses++;
     CGFloat width = self.bounds.size.width;
     BOOL rtl = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
     self.cancelButton.frame = rtl ? CGRectMake(width - 16 - 48, 24, 48, 32) : CGRectMake(16, 24, 48, 32);
     self.doneTopButton.frame = rtl ? CGRectMake(16, 24, 48, 32) : CGRectMake(width - 16 - 48, 24, 48, 32);
-    self.topNewPlaylistButton.frame = rtl ? CGRectMake(16, 24, 96, 32) : CGRectMake(width - 16 - 96, 24, 96, 32);
-    self.mainView.frame = CGRectMake(0, self.mainTop, width, self.bounds.size.height - self.mainTop);
+    if (self.topNewPlaylistButton.translatesAutoresizingMaskIntoConstraints)
+        self.topNewPlaylistButton.frame = rtl ? CGRectMake(16, 24, 96, 32) : CGRectMake(width - 16 - 96, 24, 96, 32);
+    if (self.mainView.superview == self)
+        self.mainView.frame = CGRectMake(0, self.mainTop, width, self.bounds.size.height - self.mainTop);
 }
 @end
 
@@ -353,13 +360,14 @@ void **mockCheckAltFillAddressor(void) { return &mockCheckAltFill; }
 
 @interface _TtC34PlaylistCuration_AddToPlaylistImpl12ATPTableView : UITableView
 @property (nonatomic) NSUInteger visibleReads;
+@property (nonatomic) NSUInteger layoutPasses;
 @end
 @implementation _TtC34PlaylistCuration_AddToPlaylistImpl12ATPTableView
 - (NSArray<UITableViewCell *> *)visibleCells {
     self.visibleReads++;
     return super.visibleCells;
 }
-- (void)layoutSubviews { [super layoutSubviews]; }
+- (void)layoutSubviews { [super layoutSubviews]; self.layoutPasses++; }
 @end
 
 @interface SPTEncoreTableViewCell : UITableViewCell @end
@@ -1878,6 +1886,21 @@ static void checkNonOverlappingAndTappable(UIView *container, UIView *newBtn, UI
     }
 }
 
+static void tapInSheet(SGHarnessSheet sheet, UIControl *control, NSString *what) {
+    UIView *root = sheet.transitionView;
+    CGPoint center = [control convertPoint:CGPointMake(CGRectGetMidX(control.bounds), CGRectGetMidY(control.bounds)) toView:root];
+    UIView *hit = [root hitTest:center withEvent:nil];
+    UIView *target = hit;
+    while (target && ![target isKindOfClass:UIControl.class]) target = target.superview;
+    CHECK(control && control.enabled && target == control, @"%@: %@ hit %@ instead of %@", what, NSStringFromCGPoint(center), hit, control);
+    __block NSUInteger taps = 0;
+    UIAction *action = [UIAction actionWithHandler:^(UIAction *sender) { taps++; }];
+    [control addAction:action forControlEvents:UIControlEventTouchUpInside];
+    [(UIControl *)target sendActionsForControlEvents:UIControlEventTouchUpInside];
+    [control removeAction:action forControlEvents:UIControlEventTouchUpInside];
+    CHECK(taps == 1, @"%@: no action delivered to %@", what, control);
+}
+
 static void checkNewPlaylistNonOverlap(UIWindow *window, BOOL rtl) {
     window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     window.traitOverrides.layoutDirection = rtl ? UITraitEnvironmentLayoutDirectionRightToLeft : UITraitEnvironmentLayoutDirectionLeftToRight;
@@ -1981,6 +2004,52 @@ static void checkNewPlaylistNonOverlap(UIWindow *window, BOOL rtl) {
           @"overlap/%@/wrapped: expected owned proxy button when source is clipped to 56pt bar", dir);
     checkNonOverlappingAndTappable(wContainer, proxy, nil, wrapped.list, &wrappedTaps,
                                    [NSString stringWithFormat:@"overlap/%@/wrapped", dir]);
+
+    wrapped.data.hideSearchHeader = YES;
+    [wrapped.list reloadData];
+    UIControl *manage = (id)findById(wMain.header, @"SavedInHeaderAddToPlaylist.ManageDefaultsButton");
+    UIView *search = [[UIView alloc] initWithFrame:CGRectMake(0, 32, kWidth, 44)];
+    UITextField *field = [[UITextField alloc] initWithFrame:CGRectInset(search.bounds, 16, 4)];
+    [search addSubview:field];
+    wMain.siblingSearchContainer = search;
+    [wMain insertSubview:search belowSubview:wrapped.list];
+    for (NSNumber *height in @[@300, @432, @797]) {
+        BOOL compact = height.integerValue == 300;
+        NSString *tag = [NSString stringWithFormat:@"phone/%@/%@", dir, height];
+        search.hidden = manage.hidden = compact;
+        wrapped.dropShadowView.frame = CGRectMake(0, CGRectGetHeight(wrapped.transitionView.bounds) - height.doubleValue,
+                                                  kWidth, height.doubleValue);
+        for (UIView *part in @[wrapped.dropShadowClippingView, wrapped.sheetView, wrapped.washWrapper, wContainer]) {
+            part.frame = part.superview.bounds;
+        }
+        shortBar.frame = compact ? CGRectMake(0, 0, kWidth, 56) : wContainer.bounds;
+        layOut(wrapped);
+        HARNESS_AWAIT(wrapped.list.visibleCells.count == 2);
+        CGRect viewport = wrapped.list.frame;
+        CGRect actionFrame = proxy.frame;
+        layOut(wrapped);
+        [wrapped.list setNeedsLayout];
+        [wrapped.list layoutIfNeeded];
+        checkFrame(wrapped.list.frame, viewport, tag);
+        checkFrame(proxy.frame, actionFrame, tag);
+        SGHarnessCell *cell = (id)[wrapped.list cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]];
+        CGRect row = [cell convertRect:cell.bounds toView:wContainer];
+        CGRect above = compact ? actionFrame : [search convertRect:search.bounds toView:wContainer];
+        CHECK(fabs(CGRectGetMinY(row) - CGRectGetMaxY(above)) <= 0.5,
+              @"%@: unexpected gap/overlap between %@ and first row %@", tag, NSStringFromCGRect(above), NSStringFromCGRect(row));
+        NSUInteger newBefore = wrappedTaps, closeBefore = *wrapped.cancelTaps, doneBefore = *wrapped.doneTaps;
+        tapInSheet(wrapped, (id)findById(wContainer, @"SGR.SavedIn.CloseButton"), tag);
+        tapInSheet(wrapped, (id)findById(wContainer, @"SGR.SavedIn.DoneButton"), tag);
+        tapInSheet(wrapped, (id)proxy, tag);
+        CHECK(*wrapped.cancelTaps == closeBefore + 1 && *wrapped.doneTaps == doneBefore + 1 && wrappedTaps == newBefore + 1,
+              @"%@: top controls did not forward to Spotify", tag);
+        if (!compact) {
+            tapInSheet(wrapped, manage, tag);
+            tapInSheet(wrapped, field, tag);
+        }
+        tapInSheet(wrapped, cell.listRow, tag);
+        tapInSheet(wrapped, cell.addButton, tag);
+    }
 
     // Variant 4 (B1): Sibling Search bar outside UITableView (below header, above list) stays unobstructed and hittable
     // when headerNew/manage or top-bar NewPlaylistButton shifts below the circular top bar, across repeated passes.
@@ -2184,6 +2253,117 @@ static void checkFirstRowUnclippedBelowTopBar(UIView *container, UITableView *li
           @"%@: first row occluded at %@ by %@", what, NSStringFromCGPoint(rowCenter), hitRow);
 }
 
+static void checkEmbeddedNavigation(UIWindow *window, CGFloat width) {
+    CGRect savedFrame = window.frame;
+    window.frame = CGRectMake(0, 0, width, 844);
+    window.rootViewController.view.frame = window.bounds;
+    window.traitOverrides.layoutDirection = UITraitEnvironmentLayoutDirectionLeftToRight;
+    SGHarnessSheet sheet = makeSheetWithSections(window, @[@[
+        @{@"kind": @"Playlist", @"title": @"Liked Songs", @"indicator": @"add", @"saved": @YES},
+        @{@"kind": @"Playlist", @"title": @"Pop", @"indicator": @"add", @"saved": @NO}
+    ]]);
+    _TtC34PlaylistCuration_AddToPlaylistImplP33_9751DD8B2AF413590376B80A8605FDF316ATPContainerView *container = (id)sheet.container;
+    _TtC34PlaylistCuration_AddToPlaylistImpl11ATPMainView *main = container.mainView;
+    _TtC34PlaylistCuration_AddToPlaylistImpl12ATPTableView *list = (id)sheet.list;
+    sheet.data.hideSearchHeader = YES;
+    [list reloadData];
+    main.headerTop = 0;
+    findById(main.header, @"SavedInHeaderAddToPlaylist.NewPlaylistButton").hidden = YES;
+    UIControl *manage = (id)findById(main.header, @"SavedInHeaderAddToPlaylist.ManageDefaultsButton");
+    UIView *search = [[UIView alloc] initWithFrame:CGRectMake(0, 42, width, 52)];
+    [search addSubview:[[UITextField alloc] initWithFrame:CGRectInset(search.bounds, 16, 8)]];
+    search.hidden = YES;
+    [main addSubview:search];
+    UIControl *source = container.topNewPlaylistButton;
+    source.translatesAutoresizingMaskIntoConstraints = NO;
+    list.translatesAutoresizingMaskIntoConstraints = NO;
+    [NSLayoutConstraint activateConstraints:@[
+        [source.topAnchor constraintEqualToAnchor:container.topAnchor constant:24],
+        [source.rightAnchor constraintEqualToAnchor:container.rightAnchor constant:-16],
+        [source.widthAnchor constraintEqualToConstant:96],
+        [source.heightAnchor constraintEqualToConstant:32],
+        [list.topAnchor constraintEqualToAnchor:main.topAnchor constant:94],
+        [list.leftAnchor constraintEqualToAnchor:main.leftAnchor],
+        [list.rightAnchor constraintEqualToAnchor:main.rightAnchor],
+        [list.bottomAnchor constraintEqualToAnchor:main.bottomAnchor],
+    ]];
+    [main removeFromSuperview];
+    UIViewController *root = [UIViewController new];
+    root.view = main;
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:root];
+    nav.navigationBarHidden = YES;
+    [sheet.controller addChildViewController:nav];
+    nav.view.frame = container.bounds;
+    nav.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    [container addSubview:nav.view];
+    [nav didMoveToParentViewController:sheet.controller];
+    NSString *tag = [NSString stringWithFormat:@"navigation/%.0f", width];
+    __block NSUInteger creates = 0;
+    [source addAction:[UIAction actionWithHandler:^(UIAction *action) { creates++; }] forControlEvents:UIControlEventTouchUpInside];
+    for (NSNumber *height in @[@300, @432, @797, @300]) {
+        sheet.dropShadowView.frame = CGRectMake(0, 844 - height.doubleValue, width, height.doubleValue);
+        for (UIView *part in @[sheet.dropShadowClippingView, sheet.sheetView, sheet.washWrapper, container]) {
+            part.frame = part.superview.bounds;
+        }
+        layOut(sheet);
+        HARNESS_AWAIT(list.visibleCells.count == 2);
+        [container layoutIfNeeded];
+        NSUInteger passes = main.layoutPasses + container.layoutPasses + list.layoutPasses;
+        [container layoutIfNeeded];
+        CHECK(passes == main.layoutPasses + container.layoutPasses + list.layoutPasses,
+              @"%@: layout did not settle at height %@", tag, height);
+        checkFrame(source.frame, CGRectMake(width - 112, 24, 96, 32), tag);
+        UIControl *proxy = (id)findById(container, @"SGR.SavedIn.NewPlaylistButton");
+        CHECK(proxy && source.alpha == 0 && !source.userInteractionEnabled, @"%@: constrained action not replaced", tag);
+        NSUInteger before = creates;
+        tapInSheet(sheet, proxy, tag);
+        CHECK(creates == before + 1, @"%@: constrained action lost target", tag);
+        SGHarnessCell *first = (id)[list cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]];
+        CGRect row = [first convertRect:first.bounds toView:container];
+        CHECK(fabs(CGRectGetMinY(row) - CGRectGetMaxY(proxy.frame)) <= 0.5,
+              @"%@: hidden search reserved space above %@", tag, NSStringFromCGRect(row));
+        tapInSheet(sheet, first.addButton, tag);
+    }
+    UIViewController *defaults = [UIViewController new];
+    UIButton *back = [UIButton buttonWithType:UIButtonTypeSystem];
+    back.accessibilityIdentifier = @"Encore.Button.Tertiary";
+    [back setTitle:@"<" forState:UIControlStateNormal];
+    back.frame = CGRectMake(16, 18, 44, 44);
+    [defaults.view addSubview:back];
+    UILabel *title = label(@"저장 위치", 17, UIFontWeightBold, UIColor.whiteColor);
+    title.frame = CGRectMake(64, 18, width - 128, 44);
+    [defaults.view addSubview:title];
+    __weak UINavigationController *weakNav = nav;
+    [manage addAction:[UIAction actionWithHandler:^(UIAction *action) {
+        [weakNav pushViewController:defaults animated:NO];
+    }] forControlEvents:UIControlEventTouchUpInside];
+    [back addAction:[UIAction actionWithHandler:^(UIAction *action) {
+        [weakNav popViewControllerAnimated:NO];
+    }] forControlEvents:UIControlEventTouchUpInside];
+    NSArray<UIView *> *owned = @[findById(container, @"SGR.SavedIn.CloseButton"),
+                                 findById(container, @"SGR.SavedIn.TopTitle"),
+                                 findById(container, @"SGR.SavedIn.DoneButton"),
+                                 findById(container, @"SGR.SavedIn.NewPlaylistButton")];
+    tapInSheet(sheet, manage, tag);
+    [nav.view layoutIfNeeded];
+    HARNESS_AWAIT(nav.topViewController == defaults && back.window != nil);
+    for (UIView *view in owned) CHECK(view.hidden, @"%@: %@ overlaps pushed defaults", tag, view);
+    [container setNeedsLayout];
+    [container layoutIfNeeded];
+    CHECK(back.alpha == 1 && back.enabled && !back.hidden && source.alpha == 0 && !title.hidden,
+          @"%@: pushed controls restyled as Saved in", tag);
+    tapInSheet(sheet, back, tag);
+    [nav.view layoutIfNeeded];
+    [container layoutIfNeeded];
+    HARNESS_AWAIT(nav.topViewController == root && main.window != nil);
+    for (UIView *view in owned) {
+        CHECK(!view.hidden && view.window, @"%@: %@ not restored after pop", tag, view);
+        if ([view isKindOfClass:UIControl.class]) tapInSheet(sheet, (UIControl *)view, tag);
+    }
+    window.frame = savedFrame;
+    window.rootViewController.view.frame = window.bounds;
+}
+
 static void checkIPadSecondOpenShift(UIWindow *window, BOOL rtl) {
     CGRect savedWindowFrame = window.frame;
     CGFloat iPadSheetWidth = 540, iPadSheetHeight = 300;
@@ -2336,6 +2516,8 @@ static void run(UIWindow *window) {
     checkSheet(window, YES);
     checkNewPlaylistNonOverlap(window, NO);
     checkNewPlaylistNonOverlap(window, YES);
+    checkEmbeddedNavigation(window, kWidth);
+    checkEmbeddedNavigation(window, 540);
     checkIPadSecondOpenShift(window, NO);
     checkIPadSecondOpenShift(window, YES);
     BOOL legacy = [sg_mode isEqualToString:@"legacy"];
