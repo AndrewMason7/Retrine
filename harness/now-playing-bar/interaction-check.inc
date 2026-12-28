@@ -338,6 +338,45 @@ static void awaitShift(UIView *view, CGFloat target) {
             view.layer.presentationLayer.transform.m41, view.layer.presentationLayer.opacity, blurOf(view), view.layer.animationKeys);
 }
 
+static void checkOutgoingShape(UIScrollView *pager, UIImage *picture) {
+    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 348, 56)];
+    card.traitOverrides.displayScale = 2;
+    [pager.superview addSubview:card];
+    UIImageView *art = [[UIImageView alloc] initWithFrame:CGRectMake(4, 8, 40, 40)];
+    art.image = picture;
+    [card addSubview:art];
+    SPTPlayerTrack *start = sg_state.track;
+    for (NSNumber *shape in @[@(SGRBarArtworkShapeCircle), @(SGRBarArtworkShapeRoundedSquare)]) {
+        BOOL circle = shape.integerValue == SGRBarArtworkShapeCircle;
+        CGFloat radius = circle ? 20 : 8;
+        CALayerCornerCurve curve = circle ? kCACornerCurveCircular : kCACornerCurveContinuous;
+        SGSetInt(SGRKeyBarArtworkShape, shape.integerValue);
+        restyleCardContent(card, 56);
+        [sg_swipe followPager:pager artwork:sg_cardArtwork];
+        art.layer.cornerRadius = 0;
+        art.layer.cornerCurve = circle ? kCACornerCurveContinuous : kCACornerCurveCircular;
+        art.clipsToBounds = NO;
+        sg_state.track = sg_state.future.firstObject;
+        [sg_optionsWatcher playerStateDidChange:sg_state];
+        UIView *old = sg_swipe.preview;
+        HARNESS_CHECK(old && old.superview == card);
+        void (^checkShape)(void) = ^{
+            for (UIView *face in @[art, old])
+                HARNESS_CHECK(face.clipsToBounds && face.layer.cornerRadius == radius && face.layer.cornerCurve == curve);
+        };
+        checkShape();
+        restyleCardContent(card, 56);
+        [sg_swipe followPager:pager artwork:sg_cardArtwork];
+        HARNESS_CHECK(sg_swipe.preview == old);
+        checkShape();
+        [sg_swipe followPager:nil artwork:nil];
+        sg_state.track = start;
+    }
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyBarArtworkShape];
+    SGPrefsChanged();
+    [card removeFromSuperview];
+}
+
 static void checkDepth(UIScrollView *pager, UIView *art, UIImageView *native, HarnessPagePan *pan) {
     UIView *host = pager.superview;
     NSArray *rest = host.subviews;
@@ -848,11 +887,14 @@ static void checkDepth(UIScrollView *pager, UIView *art, UIImageView *native, Ha
 static void checkLateBarArtwork(void) {
     UIViewController *bar = [_TtC18NowPlaying_BarImpl27NowPlayingBarViewController new];
     bar.view.accessibilityIdentifier = @"SPTNowPlayingBar";
+    bar.view.frame = CGRectMake(0, 0, 360, 56);
     UIView *holder = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 40, 40)];
     holder.traitOverrides.displayScale = 2;
     holder.accessibilityIdentifier = @"Encore.ImageView";
     [bar.view addSubview:holder];
     [bar viewDidLayoutSubviews];
+    SGSetInt(SGRKeyBarArtworkShape, SGRBarArtworkShapeCircle);
+    restyleCardContent(bar.view, 56);
     sg_state = [SPTPlayerState new];
     sg_state.track = makeTrack(@"First", @"Artist");
     sg_state.track.URI = @"spotify:track:first";
@@ -862,6 +904,7 @@ static void checkLateBarArtwork(void) {
     SGOfferPlayingArtwork(first, nil, SGArtworkQualityExact);
     UIImageView *still = (id)holder.subviews.lastObject;
     HARNESS_CHECK(still.image == first && !still.hidden && still.alpha == 1 && CGRectEqualToRect(still.frame, holder.bounds));
+    HARNESS_CHECK(holder.clipsToBounds && holder.layer.cornerRadius == 20);
     UIImageView *native = [[UIImageView alloc] initWithFrame:holder.bounds];
     [holder addSubview:native];
     native.image = first;
@@ -869,14 +912,25 @@ static void checkLateBarArtwork(void) {
     sg_state.track = makeTrack(@"Next", @"Artist");
     sg_state.track.URI = @"spotify:track:next";
     sg_state.track.metadata = @{@"image_url": @"B"};
+    holder.layer.cornerRadius = 0;
+    holder.clipsToBounds = NO;
+    CABasicAnimation *rounding = [CABasicAnimation animationWithKeyPath:@"cornerRadius"];
+    rounding.fromValue = @0;
+    rounding.toValue = @4;
+    rounding.duration = 1;
+    [holder.layer addAnimation:rounding forKey:@"cornerRadius"];
+    [UIView animateWithDuration:1 animations:^{ restyleCardContent(bar.view, 56); }];
     SGRefreshPlayingArtwork();
     native.alpha = 0;
     native.image = picture(UIColor.greenColor, @"B");
     still = (id)holder.subviews.lastObject;
     HARNESS_CHECK(still.image == native.image && !still.hidden && still.alpha == 1);
+    HARNESS_CHECK(holder.clipsToBounds && holder.layer.cornerRadius == 20 && ![holder.layer animationForKey:@"cornerRadius"]);
     native.alpha = 1;
     SGRefreshPlayingArtwork();
     HARNESS_CHECK(holder.subviews.count == 1 && holder.subviews.firstObject == native);
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyBarArtworkShape];
+    SGPrefsChanged();
     sg_state = nil;
     playingCover = nil;
     coverOwner = nil;
@@ -935,6 +989,7 @@ static void checkSwipes(void) {
     feedback = [NSMutableArray array];
     pendingArtwork = [NSMutableDictionary dictionary];
     harnessMotion = allowMotion;
+    checkOutgoingShape(pager, original);
     [sg_swipe followPager:pager artwork:art];
     HARNESS_CHECK(pan.receiver);
     checkDepth(pager, art, native, pan);

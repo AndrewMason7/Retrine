@@ -437,6 +437,34 @@ static void unmaskVideoCover(UIView *video) {
     if (mask && video.layer.mask == mask) video.layer.mask = nil;
 }
 
+// Return the outermost view reshaped, or nil if the cover already had its shape.
+static UIView *shapeArtwork(UIView *view, UIView *card, CGFloat visibleHeight) {
+    CGSize size = view.bounds.size;
+    CGFloat radius = artworkRadius(size.width, visibleHeight);
+    CALayerCornerCurve curve = radius >= size.width / 2 ? kCACornerCurveCircular : kCACornerCurveContinuous;
+    BOOL ours = objc_getAssociatedObject(view, &kRoundedKey) != nil;
+    if (ours && view.layer.cornerRadius == radius && view.clipsToBounds && view.layer.cornerCurve == curve) {
+        // A reused cover's model radius can already be correct while its presentation is still square.
+        [view.layer removeAnimationForKey:@"cornerRadius"];
+        return nil;
+    }
+    // Leave Spotify's own round cover as it is.
+    if (!ours && radius < size.width / 2 && view.layer.cornerRadius >= size.width / 2) return nil;
+    UIView *outer = view;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    for (UIView *u = view; u && u != card && CGSizeEqualToSize(u.bounds.size, size); u = u.superview) {
+        [u.layer removeAnimationForKey:@"cornerRadius"];
+        if (u.layer.cornerRadius != radius) u.layer.cornerRadius = radius;
+        if (u.layer.cornerCurve != curve) u.layer.cornerCurve = curve;
+        if (!u.clipsToBounds) u.clipsToBounds = YES;
+        if (!objc_getAssociatedObject(u, &kRoundedKey)) objc_setAssociatedObject(u, &kRoundedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        outer = u;
+    }
+    [CATransaction commit];
+    return outer;
+}
+
 static void restyleCardContent(UIView *card, CGFloat visibleHeight) {
     BOOL hideCover = SGHidden(SGRHideBarCover);
     if (!hideCover && sg_hiddenCover) {
@@ -451,10 +479,10 @@ static void restyleCardContent(UIView *card, CGFloat visibleHeight) {
         // 40 pt on the phone's card, 60 pt on the iPad's capsule (the iPad's bar, 9.1.90).
         BOOL square = size.width >= 36 && size.width <= (sg_capsule ? kCapsuleArtworkMax : kCardArtworkMax) && fabs(size.width - size.height) < 1;
         if (!square || isTextOrControl(v)) return NO;
-        // Some album images arrive with no corner styling. Only admit an
-        // unrounded image at the artwork end, never a transport glyph.
+        // The bridge can put a still in the empty Encore holder before the native bitmap arrives.
         if (v.layer.cornerRadius <= 0) {
-            if (!SGCurrentVisualMode() || ![v isKindOfClass:UIImageView.class]) return NO;
+            if (![v.accessibilityIdentifier isEqual:@"Encore.ImageView"] && ![v isKindOfClass:UIImageView.class] &&
+                !objc_getAssociatedObject(v, &kRoundedKey)) return NO;
             CGRect box = [v convertRect:v.bounds toView:card];
             BOOL rtl = card.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
             CGFloat leading = rtl ? CGRectGetMaxX(card.bounds) - CGRectGetMaxX(box) : CGRectGetMinX(box) - CGRectGetMinX(card.bounds);
@@ -463,27 +491,8 @@ static void restyleCardContent(UIView *card, CGFloat visibleHeight) {
         // A hidden cover is still shaped for when it shows again, but only a shown one is the cover the bar shows.
         BOOL shown = SGShownUnder(v, card);
         if (shown) squareCover = YES;
-        // The shape asked for is there already: nothing to change, as on every layout after the first.
-        CGFloat radius = artworkRadius(size.width, visibleHeight);
-        CALayerCornerCurve curve = radius >= size.width / 2 ? kCACornerCurveCircular : kCACornerCurveContinuous;
-        if (v.layer.cornerRadius == radius && v.clipsToBounds && v.layer.cornerCurve == curve && objc_getAssociatedObject(v, &kRoundedKey)) {
-            if (!shownArtwork && shown) shownArtwork = v;
-            return NO;
-        }
-        // Round already, and not by this file: Spotify's own round cover is left as it is.
-        if (radius < size.width / 2 && !objc_getAssociatedObject(v, &kRoundedKey) && v.layer.cornerRadius >= size.width / 2) {
-            if (!shownArtwork && shown) shownArtwork = v;
-            return NO;
-        }
-        UIView *outer = v;
-        for (UIView *u = v; u && u != card && CGSizeEqualToSize(u.bounds.size, size); u = u.superview) {
-            if (u.layer.cornerRadius != radius) u.layer.cornerRadius = radius;
-            if (u.layer.cornerCurve != curve) u.layer.cornerCurve = curve;
-            if (!u.clipsToBounds) u.clipsToBounds = YES;
-            if (!objc_getAssociatedObject(u, &kRoundedKey)) objc_setAssociatedObject(u, &kRoundedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            outer = u;
-        }
-        if (shown) shownArtwork = outer;
+        UIView *outer = shapeArtwork(v, card, visibleHeight);
+        if (shown) shownArtwork = outer ?: shownArtwork ?: v;
         return NO;
     });
     if (SGCurrentVisualMode() == SGModeBubbles && shownArtwork && objc_getAssociatedObject(shownArtwork, &kRoundedKey) && !shownArtwork.layer.borderWidth) {
@@ -1159,10 +1168,14 @@ static void showPlayerOptions(void) {
     UIWindow *window = sg_cardArtwork.window;
     BOOL visible = window && barIsActiveForView(sg_cardArtwork) && !SGRPlayerLandscapeCovers(window) &&
         !CGRectContainsRect(SGRSettledPlayerRect(window), [sg_cardArtwork convertRect:sg_cardArtwork.bounds toView:window]);
+    // The outgoing copy reads the live holder's corners before the next bar layout.
+    if (visible && sg_cardArtwork != sg_videoCover && objc_getAssociatedObject(sg_cardArtwork, &kRoundedKey))
+        shapeArtwork(sg_cardArtwork, sg_card, sg_cardGlass.bounds.size.height);
     [sg_swipe trackChanged:state.track visible:visible];
     NSString *uri = SGURIString(state.track.URI);
     BOOL newTrack = uri && ![uri isEqualToString:_uri];
     if (uri) _uri = uri;
+    if (newTrack) [sgr_nowPlayingRoot setNeedsLayout];
     updateBarTextsForTrack(newTrack);
 }
 // Repeat is not among what a change is reported for: every report is looked at.
