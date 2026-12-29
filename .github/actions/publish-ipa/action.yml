@@ -10,11 +10,6 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Verify packaged launch screen
-      shell: bash
-      run: |
-        for ipa in out/*.ipa; do python3 -B scripts/validate-ipa.py "$ipa" --launch-screen; done
-
     - name: Verify app extensions removed
       if: inputs.remove_plugins == 'true'
       shell: bash

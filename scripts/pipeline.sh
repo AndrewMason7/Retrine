@@ -311,6 +311,7 @@ if [[ -n "$OUT" && "$OUT" != *.app ]]; then
   PACKAGE=(--package-only --output "$OUT")
   [ "$WIREGUARD" = 1 ] && PACKAGE+=(--check-packaged-host)
   python3 -B "$ROOT/NativeDownloads/tools/build_retrine_9190.py" "$APP" "${PACKAGE[@]}"
+  python3 -B "$ROOT/scripts/validate-ipa.py" "$OUT" --launch-screen
 else
   if [ "$WIREGUARD" = 1 ]; then
     python3 -B "$ROOT/scripts/spotify-transport-scan.py" "$APP" --check-packaged-host
