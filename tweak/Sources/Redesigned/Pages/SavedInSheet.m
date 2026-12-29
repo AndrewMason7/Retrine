@@ -1363,7 +1363,7 @@ static CGRect headerRestingRectInContainer(UIView *header, UITableView *list, UI
 }
 
 static void layoutActionPair(UIView *activeNew, UIView *activeManage, CGFloat rowY, CGFloat rowH,
-                             CGFloat width, UIView *container, BOOL rtl) {
+                             CGFloat width, UIView *container, BOOL rtl, CGFloat navigationOffset) {
     if (!activeNew && !activeManage) return;
     CGFloat availWidth = MAX(0, width - 2 * SGRSideMargin);
     CGFloat newW = 0, manageW = 0;
@@ -1393,6 +1393,7 @@ static void layoutActionPair(UIView *activeNew, UIView *activeManage, CGFloat ro
         placeActionControl(activeManage, CGRectMake(manageX, rowY, manageW, rowH), container, rtl);
     }
     if (activeNew) {
+        if (activeNew.superview == container) rowY -= navigationOffset;
         placeActionControl(activeNew, CGRectMake(newX, rowY, newW, rowH), container, rtl);
     }
 }
@@ -1465,6 +1466,13 @@ static void positionConstrainedHost(UIView *host, CGFloat deltaY) {
     if (!CGAffineTransformEqualToTransform(host.transform, offset)) host.transform = offset;
 }
 
+// UIKit temporarily centers the navigation view. Its content rests against the container's bottom.
+static CGFloat navigationOffsetY(SGRSavedInTopBar *bar, UIView *mainView) {
+    UIView *navigation = bar.navigation.viewIfLoaded;
+    if (!navigation || !mainView || bar.rootMain != mainView) return 0;
+    return CGRectGetMaxY(navigation.frame) - CGRectGetMaxY(bar.container.bounds);
+}
+
 static void layoutHeaderActions(UIView *container, UIView *mainView, UITableView *list,
                                 SGRSavedInTopBar *bar, SGRSavedInInk ink, BOOL rtl) {
     if (!container || !bar || sg_layingOutActions) return;
@@ -1474,7 +1482,8 @@ static void layoutHeaderActions(UIView *container, UIView *mainView, UITableView
 
     CGFloat topBarBottom = CGRectGetMaxY(bar.doneButton.frame);
     if (topBarBottom <= 0) topBarBottom = kTopBarDefaultY + SGRGlassCircleSize;
-    CGFloat contentMinY = topBarBottom + kActionBarGap;
+    CGFloat navigationOffset = navigationOffsetY(bar, mainView);
+    CGFloat contentMinY = topBarBottom + kActionBarGap + navigationOffset;
 
     UIView *header = mainView ? SGRFindByIdentifier(mainView, kHeaderIdentifier, &kHeaderKey) : nil;
     UIView *headerNew = mainView ? SGRFindByIdentifier(mainView, kHeaderNewPlaylistIdentifier, &kHeaderNewPlaylistKey) : nil;
@@ -1555,8 +1564,10 @@ static void layoutHeaderActions(UIView *container, UIView *mainView, UITableView
         UIView *rowNewBtn = headerNewVisible ? headerNew : topAction;
         UIView *rowManageBtn = manageVisible ? manage : nil;
         CGFloat rowY = CGRectGetMinY(headerRect);
+        // Manage can become visible before the inner stack has grown past its title-only height.
         CGFloat rowH = CGRectGetHeight(headerRect) > 0 ? CGRectGetHeight(headerRect) : kActionMinHeight;
-        layoutActionPair(rowNewBtn, rowManageBtn, rowY, rowH, width, container, rtl);
+        if (bar.navigation) rowH = MAX(kActionMinHeight, rowH);
+        layoutActionPair(rowNewBtn, rowManageBtn, rowY, rowH, width, container, rtl, navigationOffset);
         if (rowNewBtn == topAction) topNewPlaced = YES;
         contentMinY = MAX(contentMinY, MAX(CGRectGetMaxY(headerRect), rowY + rowH));
     }
@@ -1564,7 +1575,7 @@ static void layoutHeaderActions(UIView *container, UIView *mainView, UITableView
     // 2. Standalone top-bar NewPlaylistButton (when not sharing a stationary header row).
     if (topNewVisible && !topNewPlaced) {
         CGFloat rowH = MAX(kActionMinHeight, MIN(kActionMaxHeaderHeight, CGRectGetHeight(bar.topNewPlaylistSource.bounds) ?: kActionCompactHeight));
-        layoutActionPair(topAction, nil, contentMinY, rowH, width, container, rtl);
+        layoutActionPair(topAction, nil, contentMinY, rowH, width, container, rtl, navigationOffset);
         contentMinY += rowH;
     }
 
@@ -1606,7 +1617,10 @@ static void layoutHeaderActions(UIView *container, UIView *mainView, UITableView
         if (!headerInList && stackList && insets.top > SGRSideMargin) insets.top = SGRSideMargin;
         if (bar.doneBottomSource) {
             CGFloat overflow = MAX(0, CGRectGetMaxY(listHost.frame) - CGRectGetMaxY(listHost.superview.bounds));
-            insets.bottom = SGRSideMargin + overflow;
+            // Spotify clears the inset during drags; restoring a margin alone invalidates the table again.
+            if (!bar.navigation || insets.bottom != 0 || overflow > 0 || list.adjustedContentInset.bottom < SGRSideMargin) {
+                insets.bottom = SGRSideMargin + overflow;
+            }
         }
         if (!UIEdgeInsetsEqualToEdgeInsets(insets, list.contentInset)) list.contentInset = insets;
         // Lay out controls embedded inside a scrolling in-list header using the header's live scrolled frame
@@ -1616,7 +1630,7 @@ static void layoutHeaderActions(UIView *container, UIView *mainView, UITableView
             CGFloat rowY = CGRectGetMinY(liveHeaderRect);
             CGFloat rowH = CGRectGetHeight(liveHeaderRect) > 0 ? CGRectGetHeight(liveHeaderRect) : kActionMinHeight;
             layoutActionPair(headerNewVisible ? headerNew : nil, manageVisible ? manage : nil,
-                             rowY, rowH, width, container, rtl);
+                             rowY, rowH, width, container, rtl, navigationOffset);
         }
         alignInitialListOffset(list, SGRSheetAround(container) ?: container);
     }
@@ -1693,7 +1707,7 @@ static void observeNavigation(SGRSavedInTopBar *bar, UIView *mainView) {
     }
 }
 
-static void layoutTopBar(UIView *container, UIView *mainView, UITableView *list) {
+static void layoutTopBar(UIView *container, UIView *mainView) {
     CGFloat width = CGRectGetWidth(container.bounds);
     if (width <= 0) return;
     SGRSavedInTopBar *bar = topBarFor(container);
@@ -1731,6 +1745,12 @@ static void layoutTopBar(UIView *container, UIView *mainView, UITableView *list)
     }
     bar.closeButton.hidden = NO;
     bar.doneButton.hidden = NO;
+}
+
+static void layoutTopBarFrames(SGRSavedInTopBar *bar, UIView *mainView, UITableView *list) {
+    UIView *container = bar.container;
+    CGFloat width = CGRectGetWidth(container.bounds);
+    BOOL rtl = SGRRightToLeft(container);
 
     CGFloat topBarY = kTopBarDefaultY;
     UIView *ref = bar.cancelSource ?: bar.doneTopSource;
@@ -1740,7 +1760,8 @@ static void layoutTopBar(UIView *container, UIView *mainView, UITableView *list)
     }
     UIView *header = mainView ? SGRFindByIdentifier(mainView, kHeaderIdentifier, &kHeaderKey) : nil;
     if (header && !header.hidden && header.alpha >= kShownAlpha && !CGRectIsEmpty(header.frame)) {
-        CGFloat headerTopInContainer = CGRectGetMinY(headerRestingRectInContainer(header, list, container));
+        CGFloat headerTopInContainer = CGRectGetMinY(headerRestingRectInContainer(header, list, container)) -
+                                       navigationOffsetY(bar, mainView);
         if (headerTopInContainer >= SGRGlassCircleSize + 12 && topBarY + SGRGlassCircleSize > headerTopInContainer - kActionBarGap) {
             topBarY = MAX(8, headerTopInContainer - SGRGlassCircleSize - kActionBarGap);
         }
@@ -1897,15 +1918,27 @@ void SGRSavedInStyleContainer(UIView *container) {
         applyModernSheetSurface(surfaceRoot, style, palette);
     }
 
-    layoutTopBar(container, mainView, mainView ? listIn(mainView) : nil);
+    layoutTopBar(container, mainView);
     SGRSavedInTopBar *bar = objc_getAssociatedObject(container, &kTopBarKey);
     if (bar && bar.lastSurfaceRoot != surfaceRoot) bar.lastSurfaceRoot = surfaceRoot;
     if (bar.closeButton.hidden) {
         sg_stylingContainer = NO;
         return;
     }
-    if (mainView) SGRSavedInStyleSheet(mainView);
-    else if (bar) {
+    UIView *navigation = bar.navigation.viewIfLoaded;
+    if (navigation && mainView && bar.rootMain == mainView &&
+        fabs(CGRectGetHeight(navigation.bounds) - CGRectGetHeight(mainView.bounds)) >= hairlineThickness(mainView)) {
+        // Both container callbacks can precede the main view's resize. Its own layout uses its actual viewport.
+        if (!bar.closeButton.superview || CGRectIsEmpty(bar.closeButton.frame)) {
+            layoutTopBarFrames(bar, nil, nil);
+            bringOwnedTopBarToFront(container, bar, nil);
+            syncTopBarState(bar, mainView, ink, style, palette);
+        }
+        [mainView setNeedsLayout];
+    } else if (mainView) {
+        SGRSavedInStyleSheet(mainView);
+    } else if (bar) {
+        layoutTopBarFrames(bar, nil, nil);
         layoutHeaderActions(container, nil, nil, bar, ink, SGRRightToLeft(container));
         syncTopBarState(bar, nil, ink, style, palette);
     }
@@ -1945,6 +1978,7 @@ void SGRSavedInStyleSheet(UIView *sheet) {
     }
 
     UITableView *list = listIn(sheet);
+    if (hasTopBar && (sg_stylingContainer || bar.navigation)) layoutTopBarFrames(bar, sheet, list);
     clearSheetWashes(sheet, list, CGRectGetWidth(sheet.bounds));
     UIControl *doneBottom = hideDoneButtonView(sheet, list);
     if (hasTopBar) {
