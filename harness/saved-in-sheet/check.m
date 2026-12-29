@@ -1,4 +1,4 @@
-// The Saved in sheet as a Mac Catalyst app; no simulator: SaveFolderGlass.x and SGRPlainCheck.x (through Logos) run
+// The Saved in sheet as a Mac Catalyst app; no simulator: SaveFolderGlass.x, SGRPlainCheck.x and SGRAmoled.x run
 // over stand-ins matching the live 13pro FLEX tree (modal dimming sibling + UIDropShadowView + sheet-view -> dark wash
 // wrapper -> ATPContainerViewController / ATPContainerView with top bar Cancel/Done/NewPlaylistButton -> ATPMainView
 // with SPTEncoreLabel header, ManageDefaultsButton, search bar, ATPTableView + SPTEncoreTableViewCell + Encore.ImageView
@@ -2272,6 +2272,24 @@ static UIControl *readableHeaderAction(UIView *header, NSString *title) {
     return (UIControl *)action;
 }
 
+@interface _TtC21Settings_PlatformImpl26SettingsListViewController : UIViewController
+@property (nonatomic, strong) UICollectionView *list;
+@end
+
+@implementation _TtC21Settings_PlatformImpl26SettingsListViewController
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.list = [[UICollectionView alloc] initWithFrame:self.view.bounds collectionViewLayout:[UICollectionViewFlowLayout new]];
+    self.list.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    [self.view addSubview:self.list];
+}
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    self.list.backgroundColor = UIColor.blackColor;
+    self.list.opaque = YES;
+}
+@end
+
 static void checkEmbeddedNavigation(UIWindow *window, CGFloat width) {
     CGRect savedFrame = window.frame;
     window.frame = CGRectMake(0, 0, width, 844);
@@ -2294,6 +2312,8 @@ static void checkEmbeddedNavigation(UIWindow *window, CGFloat width) {
     search.hidden = YES;
     [main addSubview:search];
     UIControl *source = container.topNewPlaylistButton;
+    sheet.topNewPlaylistLabel.text = @"새 플레이리스트";
+    sheet.topNewPlaylistLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBold];
     source.translatesAutoresizingMaskIntoConstraints = NO;
     list.translatesAutoresizingMaskIntoConstraints = NO;
     [NSLayoutConstraint activateConstraints:@[
@@ -2343,7 +2363,25 @@ static void checkEmbeddedNavigation(UIWindow *window, CGFloat width) {
               @"%@: hidden search reserved space above %@", tag, NSStringFromCGRect(row));
         tapInSheet(sheet, first.addButton, tag);
     }
-    UIViewController *defaults = [UIViewController new];
+    if (width == kWidth) {
+        for (NSNumber *rtl in @[@YES, @NO]) {
+            window.traitOverrides.layoutDirection = rtl.boolValue ? UITraitEnvironmentLayoutDirectionRightToLeft : UITraitEnvironmentLayoutDirectionLeftToRight;
+            for (NSNumber *alone in @[@YES, @NO]) {
+                manage.hidden = alone.boolValue;
+                layOut(sheet);
+                [container layoutIfNeeded];
+                UIView *proxy = findById(container, @"SGR.SavedIn.NewPlaylistButton");
+                UIControl *action = readableHeaderAction(proxy, @"새 플레이리스트");
+                CHECK(action == proxy && sheet.topNewPlaylistLabel.font.pointSize < ((UIButton *)action).titleLabel.font.pointSize,
+                      @"%@: expected a larger rendered font than the constrained source", tag);
+                checkNonOverlappingAndTappable(container, action, manage, list, &creates, tag);
+            }
+        }
+    }
+    _TtC21Settings_PlatformImpl26SettingsListViewController *defaults = [_TtC21Settings_PlatformImpl26SettingsListViewController new];
+    [defaults loadViewIfNeeded];
+    [defaults viewDidLayoutSubviews];
+    CHECK([defaults.list.backgroundColor isEqual:UIColor.blackColor], @"%@: standalone Settings lost its black surface", tag);
     UIButton *back = [UIButton buttonWithType:UIButtonTypeSystem];
     back.accessibilityIdentifier = @"Encore.Button.Tertiary";
     [back setTitle:@"<" forState:UIControlStateNormal];
@@ -2366,11 +2404,15 @@ static void checkEmbeddedNavigation(UIWindow *window, CGFloat width) {
     tapInSheet(sheet, manage, tag);
     [nav.view layoutIfNeeded];
     HARNESS_AWAIT(nav.topViewController == defaults && back.window != nil);
+    [defaults viewDidLayoutSubviews];
+    CHECK([defaults.list.backgroundColor isEqual:UIColor.clearColor], @"%@: Manage list covers the sheet", tag);
     for (UIView *view in owned) CHECK(view.hidden, @"%@: %@ overlaps pushed defaults", tag, view);
     [container setNeedsLayout];
     [container layoutIfNeeded];
     CHECK(back.alpha == 1 && back.enabled && !back.hidden && source.alpha == 0 && !title.hidden,
           @"%@: pushed controls restyled as Saved in", tag);
+    [defaults viewDidLayoutSubviews];
+    CHECK(!defaults.list.opaque && [defaults.list.backgroundColor isEqual:UIColor.clearColor], @"%@: layout repainted the Manage list black", tag);
     tapInSheet(sheet, back, tag);
     [nav.view layoutIfNeeded];
     [container layoutIfNeeded];
@@ -2419,6 +2461,13 @@ static void checkEmbeddedNavigation(UIWindow *window, CGFloat width) {
         checkNonOverlappingAndTappable(container, createAction, manageAction, list, &headerTaps, tag);
         tapInSheet(sheet, manageAction, tag);
         HARNESS_AWAIT(nav.topViewController == defaults && back.window != nil);
+        sg_reduceTransparency = YES;
+        [NSNotificationCenter.defaultCenter postNotificationName:UIAccessibilityReduceTransparencyStatusDidChangeNotification object:nil];
+        [defaults viewDidLayoutSubviews];
+        CHECK([defaults.list.backgroundColor isEqual:UIColor.clearColor], @"%@: Manage re-entry obscured the solid backing", tag);
+        checkSheetSurface(sheet, tag);
+        sg_reduceTransparency = NO;
+        [NSNotificationCenter.defaultCenter postNotificationName:UIAccessibilityReduceTransparencyStatusDidChangeNotification object:nil];
         tapInSheet(sheet, back, tag);
         HARNESS_AWAIT(nav.topViewController == root && main.window != nil);
     }

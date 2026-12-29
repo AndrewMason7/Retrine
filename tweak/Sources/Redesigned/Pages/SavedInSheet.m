@@ -1245,12 +1245,9 @@ static void placeActionControl(UIView *control, CGRect rectInContainer, UIView *
     layoutControlInternals(control, rtl);
 }
 
-static void bringOwnedTopBarToFront(UIView *container, SGRSavedInTopBar *bar, BOOL topNewVisible) {
+static void bringOwnedTopBarToFront(UIView *container, SGRSavedInTopBar *bar, UIView *topAction) {
     NSArray *front = @[bar.titleLabel, bar.closeButton, bar.doneButton];
-    if (topNewVisible) {
-        UIView *action = bar.createPlaylistProxy && !bar.createPlaylistProxy.hidden ? bar.createPlaylistProxy : bar.topNewPlaylistSource;
-        if (action) front = [front arrayByAddingObject:action];
-    }
+    if (topAction) front = [front arrayByAddingObject:topAction];
     for (UIView *owned in front) {
         if (owned.superview != container) [container addSubview:owned];
     }
@@ -1359,8 +1356,7 @@ static CGRect headerRestingRectInContainer(UIView *header, UITableView *list, UI
 }
 
 static void layoutActionPair(UIView *activeNew, UIView *activeManage, CGFloat rowY, CGFloat rowH,
-                             CGFloat width, UIView *container,
-                             SGRSavedInTopBar *bar, SGRSavedInInk ink, BOOL rtl) {
+                             CGFloat width, UIView *container, BOOL rtl) {
     if (!activeNew && !activeManage) return;
     CGFloat availWidth = MAX(0, width - 2 * SGRSideMargin);
     CGFloat newW = 0, manageW = 0;
@@ -1390,26 +1386,7 @@ static void layoutActionPair(UIView *activeNew, UIView *activeManage, CGFloat ro
         placeActionControl(activeManage, CGRectMake(manageX, rowY, manageW, rowH), container, rtl);
     }
     if (activeNew) {
-        CGRect newRect = CGRectMake(newX, rowY, newW, rowH);
-        if (activeNew == bar.topNewPlaylistSource) {
-            // Raising a resized wrapper above ATPMainView would also intercept touches outside the button.
-            if (bar.topNewPlaylistSource.superview == container && bar.topNewPlaylistSource.translatesAutoresizingMaskIntoConstraints) {
-                if (bar.createPlaylistProxy) bar.createPlaylistProxy.hidden = YES;
-                SGRObserveVisibilityForKey(bar.topNewPlaylistSource, &kTopSourceVisibilityKey, nil);
-                bar.topNewPlaylistSource.alpha = 1;
-                bar.topNewPlaylistSource.userInteractionEnabled = YES;
-                bar.topNewPlaylistSource.accessibilityElementsHidden = NO;
-                placeActionControl(bar.topNewPlaylistSource, newRect, container, rtl);
-            } else {
-                hideTopSource(bar.topNewPlaylistSource);
-                bar.createPlaylistProxy = actionProxy(bar.createPlaylistProxy, activeNew, kTopNewPlaylistProxyIdentifier, ink, rtl);
-                UIButton *proxy = bar.createPlaylistProxy;
-                CGRect pf = CGRectMake(round(newRect.origin.x), round(newRect.origin.y), round(newRect.size.width), round(newRect.size.height));
-                if (!CGRectEqualToRect(proxy.frame, pf)) proxy.frame = pf;
-            }
-        } else {
-            placeActionControl(activeNew, newRect, container, rtl);
-        }
+        placeActionControl(activeNew, CGRectMake(newX, rowY, newW, rowH), container, rtl);
     }
 }
 
@@ -1512,16 +1489,23 @@ static void layoutHeaderActions(UIView *container, UIView *mainView, UITableView
     if (bar.headerNewProxy && !bar.headerNewProxy.hidden) headerNew = bar.headerNewProxy;
     if (bar.manageProxy && !bar.manageProxy.hidden) manage = bar.manageProxy;
 
-    if (bar.topNewPlaylistSource) {
-        if (!topNewVisible) {
-            hideTopSource(bar.topNewPlaylistSource);
-            if (bar.createPlaylistProxy) bar.createPlaylistProxy.hidden = YES;
-        } else if (bar.topNewPlaylistSource.superview == container && bar.topNewPlaylistSource.translatesAutoresizingMaskIntoConstraints) {
-            styleActionControl(bar.topNewPlaylistSource, ink);
-        }
-    } else if (bar.createPlaylistProxy) {
+    UIView *topAction = topNewVisible ? bar.topNewPlaylistSource : nil;
+    if (!topAction) {
+        hideTopSource(bar.topNewPlaylistSource);
         bar.createPlaylistProxy.hidden = YES;
+    } else if (topAction.superview == container && topAction.translatesAutoresizingMaskIntoConstraints) {
+        bar.createPlaylistProxy.hidden = YES;
+        SGRObserveVisibilityForKey(topAction, &kTopSourceVisibilityKey, nil);
+        topAction.alpha = 1;
+        topAction.userInteractionEnabled = YES;
+        topAction.accessibilityElementsHidden = NO;
+        styleActionControl(topAction, ink);
+    } else {
+        hideTopSource(topAction);
+        bar.createPlaylistProxy = actionProxy(bar.createPlaylistProxy, topAction, kTopNewPlaylistProxyIdentifier, ink, rtl);
+        topAction = bar.createPlaylistProxy;
     }
+    bringOwnedTopBarToFront(container, bar, topAction);
 
     BOOL headerInList = header && list && [header isDescendantOfView:list];
     UIView *headerHost = header;
@@ -1559,19 +1543,19 @@ static void layoutHeaderActions(UIView *container, UIView *mainView, UITableView
                 headerRect = [header convertRect:header.bounds toView:container];
             }
         }
-        UIView *rowNewBtn = headerNewVisible ? headerNew : (topNewVisible ? bar.topNewPlaylistSource : nil);
+        UIView *rowNewBtn = headerNewVisible ? headerNew : topAction;
         UIView *rowManageBtn = manageVisible ? manage : nil;
         CGFloat rowY = CGRectGetMinY(headerRect);
         CGFloat rowH = CGRectGetHeight(headerRect) > 0 ? CGRectGetHeight(headerRect) : kActionMinHeight;
-        layoutActionPair(rowNewBtn, rowManageBtn, rowY, rowH, width, container, bar, ink, rtl);
-        if (rowNewBtn == bar.topNewPlaylistSource) topNewPlaced = YES;
+        layoutActionPair(rowNewBtn, rowManageBtn, rowY, rowH, width, container, rtl);
+        if (rowNewBtn == topAction) topNewPlaced = YES;
         contentMinY = MAX(contentMinY, MAX(CGRectGetMaxY(headerRect), rowY + rowH));
     }
 
     // 2. Standalone top-bar NewPlaylistButton (when not sharing a stationary header row).
     if (topNewVisible && !topNewPlaced) {
         CGFloat rowH = MAX(kActionMinHeight, MIN(kActionMaxHeaderHeight, CGRectGetHeight(bar.topNewPlaylistSource.bounds) ?: kActionCompactHeight));
-        layoutActionPair(bar.topNewPlaylistSource, nil, contentMinY, rowH, width, container, bar, ink, rtl);
+        layoutActionPair(topAction, nil, contentMinY, rowH, width, container, rtl);
         contentMinY += rowH;
     }
 
@@ -1623,12 +1607,11 @@ static void layoutHeaderActions(UIView *container, UIView *mainView, UITableView
             CGFloat rowY = CGRectGetMinY(liveHeaderRect);
             CGFloat rowH = CGRectGetHeight(liveHeaderRect) > 0 ? CGRectGetHeight(liveHeaderRect) : kActionMinHeight;
             layoutActionPair(headerNewVisible ? headerNew : nil, manageVisible ? manage : nil,
-                             rowY, rowH, width, container, bar, ink, rtl);
+                             rowY, rowH, width, container, rtl);
         }
         alignInitialListOffset(list, SGRSheetAround(container) ?: container);
     }
 
-    bringOwnedTopBarToFront(container, bar, topNewVisible);
     sg_layingOutActions = NO;
 }
 
