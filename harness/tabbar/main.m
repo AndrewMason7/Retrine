@@ -2656,6 +2656,8 @@ static void moveThroughSheet(SGHarnessChrome *chrome, BOOL stays, dispatch_block
     dispatch_block_t back = ^{
         expectSheetBar(container, glass);
         [chrome.npb addSubview:container];
+        SGHarnessVisibilityChanged(sgr_nowPlayingRoot);
+        HARNESS_CHECK(glass.superview == container && !glass.hidden);
         [NSLayoutConstraint activateConstraints:place];
         [sheet removeFromSuperview];
         [container setNeedsLayout];
@@ -2679,6 +2681,8 @@ static void checkOtherSheetBar(SGHarnessChrome *chrome) {
     UIViewController *other = [_TtC18NowPlaying_BarImpl36NowPlayingBarContainerViewController new];
     [chrome addChildViewController:other];
     other.view.frame = sheet.bounds;
+    [other.view setNeedsLayout];
+    [other.view layoutIfNeeded];
     [sheet addSubview:other.view];
     [other didMoveToParentViewController:chrome];
     [sheet layoutIfNeeded];
@@ -2691,6 +2695,7 @@ static void checkOtherSheetBar(SGHarnessChrome *chrome) {
     [other willMoveToParentViewController:nil];
     [sheet removeFromSuperview];
     [other removeFromParentViewController];
+    HARNESS_CHECK(!CGRectIsEmpty(SGRNowPlayingBarFrameIn(chrome.view)));
 }
 
 // Spotify's sheets hold the same bar, which stands in them as Spotify drew it, wherever the glass was on the way there.

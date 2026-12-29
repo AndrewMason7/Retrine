@@ -1812,6 +1812,8 @@ static void updateBarPresence(void) {
     if (!SGRNowPlayingBarPresentIn(window)) window = nil;
     // These are siblings of Spotify's child, so hiding or removing it doesn't hide them.
     UIView *glass = objc_getAssociatedObject(host, &kGlassKey);
+    // Returning from the DJ sheet can reparent the same bar without another layout.
+    if (window && glass && !glass.superview && !SGBarInSheet(host)) glass = sg_cardGlass = cardPane(host);
     UIView *strip = objc_getAssociatedObject(host, &kStripGlassKey);
     UIView *dim = objc_getAssociatedObject(host, &kDimKey);
     glass.hidden = strip.hidden = dim.hidden = !window;
@@ -2805,6 +2807,8 @@ static void restoreSheetProgress(UIView *bar) {
 }
 
 static void styleNowPlayingBar(UIViewController *container) {
+    // A second bar can lay out before it has a sheet ancestor. Keep the current visibility observer until attachment.
+    if (sg_container && container != sg_container && !container.viewIfLoaded.window) return;
     if (container.isViewLoaded && SGBarInSheet(container.view)) {
         restoreSheetProgress(container.view);
         UIView *pane = objc_getAssociatedObject(container.view, &kGlassKey);
