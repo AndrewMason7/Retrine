@@ -191,17 +191,8 @@ void SGRLookDressTabBar(UITabBar *bar, UIView *platter, UITabBarItem *chosen) {
 void SGRLookDressCard(UIView *glass, UIView *bar, CGFloat radius) {
     SGRLook *look = SGRLookNow();
     if (!look || !SGRLookIsGlass(glass)) return;
-    UIView *content = SGRLookRoom(glass);
-    static char kPlateKey, kDiscKey, kPlayKey;
-    UIImageView *plate = objc_getAssociatedObject(glass, &kPlateKey);
-    if (!plate) {
-        plate = [UIImageView new];
-        plate.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-        objc_setAssociatedObject(glass, &kPlateKey, plate, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        [content insertSubview:plate atIndex:0];
-    }
-    plate.frame = content.bounds;
-    plate.image = SGRLookPlate(glass.bounds.size, radius);
+    static char kDiscKey, kPlayKey;
+    SGRLookPlateCard(glass, radius);
 
     static char kConnectKey, kPlusKey;
     if (look.light) {

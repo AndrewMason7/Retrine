@@ -15,6 +15,7 @@
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
 #import "Player.h"
 #import "Redesigned/Theme/PlayerSkin.h"
+#import "Redesigned/Theme/AppLook.h"
 #import "PlayerCoverCD.h"
 
 extern UIView *SGRPlayerOpeningStill(UIImage *image, CGRect bounds);
@@ -60,6 +61,33 @@ static CGFloat elasticOffset(CGFloat translation, CGFloat height, BOOL opening) 
 static NSString *const kArrivalRadius = @"filters.sgrMorphArrival.inputRadius";
 static const CGFloat kPlayerBlur = 8, kMiniBlur = 6;
 static const CGFloat kSleeveStartScale = .9, kMiniEndScale = .95;
+
+// A closing card on iOS 26, in progress up from the bar: the player's face recedes to its cover until kFaceGone, and
+// the bar's controls come in from kControlsFrom to kControlsSharp.
+static const CGFloat kFaceGone = .25, kControlsFrom = .6, kControlsSharp = .1;
+// The share of the receding mask that stays opaque, and how much of the face is left when that core starts to fade.
+static const CGFloat kFaceCore = .45, kFaceFade = .2;
+static const CGFloat kSettlePt = 6, kSettleWindow = .45;
+static const CFTimeInterval kRecoilSeconds = .16;
+
+// How far a card let go at `from` sits below its place at progress t. An ease-out animator's remaining time goes with
+// the root of its remaining travel, so shaping the dip on the root is what makes it last long enough to be seen.
+static CGFloat settleOffset(CGFloat t, CGFloat from) {
+    if (t <= 0 || from <= 0) return 0;
+    CGFloat remaining = sqrt(t / from) / kSettleWindow;
+    if (remaining >= 1) return 0;
+    CGFloat wave = sin(M_PI * remaining);
+    return kSettlePt * ramp(0, .5, from) * wave * wave;
+}
+
+static CAGradientLayer *faceMask(void) {
+    CAGradientLayer *mask = [CAGradientLayer layer];
+    mask.type = kCAGradientLayerRadial;
+    mask.colors = @[(id)UIColor.blackColor.CGColor, (id)[UIColor colorWithWhite:0 alpha:.74].CGColor,
+                    (id)[UIColor colorWithWhite:0 alpha:.26].CGColor, (id)UIColor.clearColor.CGColor];
+    mask.locations = @[@(kFaceCore), @(lerp(kFaceCore, 1, 1 / 3.0)), @(lerp(kFaceCore, 1, 2 / 3.0)), @1];
+    return mask;
+}
 
 static CGFloat screenRadius(void) {
     static CGFloat radius;
@@ -144,6 +172,12 @@ static CABasicAnimation *openingMatch(CAAnimation *source, NSString *keyPath, id
     CAFilter *_blur;
     __weak CALayer *_arrival;
     UIView *_miniGlass, *_fill, *_artClip;
+    // The closing card's glass is one live pane under the sheet, whose face is masked away over it.
+    BOOL _dissolves;
+    CAGradientLayer *_sheetFace, *_overlayFace;
+    CGFloat _settleY, _settleFrom, _leftoverY;
+    CFTimeInterval _leftoverAt;
+    BOOL _settling;
     CGFloat _inlineShift;
     CGFloat _releasedY;
     CFTimeInterval _releasedAt;
@@ -229,7 +263,7 @@ static CABasicAnimation *openingMatch(CAAnimation *source, NSString *keyPath, id
     _exterior.frame = _shadowField.bounds;
     _exterior.fillRule = kCAFillRuleEvenOdd;
     _shadowField.mask = _exterior;
-    UIView *face = _landing ?: (_route.closing && _miniGlass ? _miniGlass : _sheet);
+    UIView *face = _route.closing && _miniGlass ? _miniGlass : _landing ?: _sheet;
     [_container.layer insertSublayer:_shadowField below:face.layer];
 }
 
@@ -320,8 +354,16 @@ static CABasicAnimation *openingMatch(CAAnimation *source, NSString *keyPath, id
     _landing.layer.cornerCurve = kCACornerCurveContinuous;
     _landing.layer.cornerRadius = _cardRadius;
     UIView *pane = SGRCopyBarGlass(glass);
-    pane.frame = _landing.bounds;
-    [_landing addSubview:pane];
+    if (_route.closing) {
+        _miniGlass = pane;
+        SGRLookCarryPlate(glass, pane, _cardRadius);
+        _dissolves = YES;
+        _sheetFace = faceMask();
+        _overlayFace = faceMask();
+    } else {
+        pane.frame = _landing.bounds;
+        [_landing addSubview:pane];
+    }
     CGRect bounds = [card convertRect:_card fromView:_container];
     CGRect art = CGRectIsNull(_barArtwork) ? CGRectNull : [card convertRect:_barArtwork fromView:_container];
     UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithBounds:bounds];
@@ -347,11 +389,12 @@ static CABasicAnimation *openingMatch(CAAnimation *source, NSString *keyPath, id
         [_landing addSubview:_landingArt];
     }
     [_container insertSubview:_landing belowSubview:_sheet];
+    if (_dissolves) [_container insertSubview:_miniGlass belowSubview:_landing];
 }
 
 - (void)synchronizeStandIns:(id)transition bar:(UIView *)mini {
     if (mini != _barStandIn) [self placeBar:mini];
-    SGRSyncCompactStandIns(transition,YES,_miniGlass != nil);
+    SGRSyncCompactStandIns(transition,YES,_fill != nil);
 }
 
 - (instancetype)initWithContainer:(UIView *)container overlay:(UIView *)overlay bar:(UIView *)bar route:(SGRMorphRoute *)route {
@@ -570,6 +613,37 @@ static CABasicAnimation *openingMatch(CAAnimation *source, NSString *keyPath, id
     _artClip.layer.cornerRadius = radius;
 }
 
+// Whatever the mask takes off the face shows the one pane below, so neither a second pane nor the bare page can.
+// The mask is an ellipse through the corner farthest from the cover, so a tall card clears at its sides too.
+- (void)recedeFace:(CGRect)sheet radius:(CGFloat)radius progress:(CGFloat)t flying:(BOOL)flying {
+    CGFloat left = MAX(0, (t - kFaceGone) / (1 - kFaceGone));
+    _miniGlass.hidden = left == 1;
+    _miniGlass.frame = sheet;
+    SGRShapeBarGlass(_miniGlass, radius, sheet.size.height - 2 * radius < 1);
+    BOOL aimed = flying || !CGRectIsNull(_barArtwork);
+    CGFloat shown = aimed ? ramp(0, kFaceFade, left) : left;
+    _sheet.alpha = shown;
+    if (!_stage) _mask.opacity = shown;
+    BOOL masked = aimed && left < 1;
+    CALayer *sheetFace = masked ? _sheetFace : nil, *overlayFace = masked && !_stage ? _overlayFace : nil;
+    if (_sheet.layer.mask != sheetFace) _sheet.layer.mask = sheetFace;
+    if (_mask.mask != overlayFace) _mask.mask = overlayFace;
+    if (!masked) return;
+    CGPoint focus = flying ? _cover.center :
+        CGPointApplyAffineTransform(CGPointMake(CGRectGetMidX(_barArtwork), CGRectGetMidY(_barArtwork)), _landing.transform);
+    CGSize size = sheet.size;
+    CGFloat x = focus.x - sheet.origin.x, y = focus.y - sheet.origin.y;
+    CGFloat reach = M_SQRT2 * left / kFaceCore;
+    CGPoint center = CGPointMake(x / size.width, y / size.height);
+    CGPoint edge = CGPointMake(center.x + reach * MAX(center.x, 1 - center.x), center.y + reach * MAX(center.y, 1 - center.y));
+    _sheetFace.frame = (CGRect){CGPointZero, size};
+    _overlayFace.frame = _mask.bounds;
+    for (CAGradientLayer *face in @[_sheetFace, _overlayFace]) {
+        face.startPoint = center;
+        face.endPoint = edge;
+    }
+}
+
 - (CGRect)openingDestination:(CGRect)slot progress:(CGFloat)t {
     if (CGRectIsEmpty(slot)) {
         if (CGRectIsEmpty(_openingCover)) _openingCover = SGRPlayerOpeningCoverIn(_overlay);
@@ -600,10 +674,24 @@ static CABasicAnimation *openingMatch(CAAnimation *source, NSString *keyPath, id
             _releasedY = _elasticY;
             if (_route.opening && _releasedY < 0) return 1;
         }
-        const CFTimeInterval recoilSeconds = .16;
-        _elasticY = _releasedY * (1 - ramp(0, recoilSeconds, now - _releasedAt));
+        _elasticY = _releasedY * (1 - ramp(0, kRecoilSeconds, now - _releasedAt));
     }
     return t;
+}
+
+// The dip belongs to a released card alone. Whatever is left of it when a finger takes the card, or lets go of it again,
+// goes away from there, and with the travel toward either end too, so both are reached without it however soon that is.
+- (void)settleAt:(CGFloat)t released:(BOOL)released atTime:(CFTimeInterval)now {
+    if (!_dissolves) return;
+    if (released != _settling) {
+        _settling = released;
+        _settleFrom = t;
+        _leftoverY = _settleY;
+        _leftoverAt = now;
+    }
+    CGFloat travel = t > _settleFrom ? (1 - t) / (1 - _settleFrom) : t > 0 ? t / _settleFrom : 0;
+    CGFloat leftover = _leftoverY * travel * (1 - ramp(0, kRecoilSeconds, now - _leftoverAt));
+    _settleY = leftover + (released ? settleOffset(t, _settleFrom) : 0);
 }
 // Cancel the sheet translation and scale so the photo lines up
 // on both sides of its edge. The moving gradient does the reveal.
@@ -688,7 +776,8 @@ static CGPoint headerPosition(CGRect bounds, CGFloat t) {
     }
     CGRect sheet = lerpRect(_card, full, t);
     // Stretch from the bottom edge instead of uncovering it on an upward pull.
-    sheet.origin.y += _elasticY;
+    CGFloat drop = _elasticY + _settleY;
+    sheet.origin.y += drop;
     sheet.size.height -= MIN(0, _elasticY);
     if (_scene || _route.staged) {
         // Meet both screen edges before the projected image is fully visible.
@@ -726,13 +815,18 @@ static CGPoint headerPosition(CGRect bounds, CGFloat t) {
         self->_sheet.layer.cornerRadius = radius;
         if (!self->_openingAnimated) {
             [self shade:sheet radius:radius progress:t prime:nil];
-            CGFloat mini = self->_route.opening ? t : ramp(0, self->_fill ? .16 : .025, t);
+            CGFloat mini = self->_route.opening ? t : self->_dissolves ? ramp(kControlsSharp, kControlsFrom, t) :
+                ramp(0, self->_fill ? .16 : .025, t);
             CGFloat miniScale = lerp(1, kMiniEndScale, mini);
             self->_landingControls.transform = CGAffineTransformMakeScale(miniScale, miniScale);
             if (self->_route.opening) [self focus:overlay.layer radius:kPlayerBlur * (1 - t)];
             else [self focus:(self->_landingControls ?: self->_barStandIn).layer radius:kMiniBlur * mini];
+            if (self->_dissolves) self->_landing.alpha = 1 - mini;
         }
-        self->_landing.transform = CGAffineTransformMakeTranslation(0, MAX(0, self->_elasticY));
+        // On a close the controls ride the card's lower edge down to the bar.
+        self->_landing.transform = self->_dissolves ?
+            CGAffineTransformMakeTranslation(CGRectGetMidX(sheet) - CGRectGetMidX(self->_card), CGRectGetMaxY(sheet) - CGRectGetMaxY(self->_card)) :
+            CGAffineTransformMakeTranslation(0, MAX(0, self->_elasticY));
         if (self->_stageConstraints) {
             self->_stage.transform = CGAffineTransformMakeScale(scale, scaleY);
             self->_stage.center = CGPointMake(sheet.size.width / 2, size.height * scaleY / 2);
@@ -748,7 +842,7 @@ static CGPoint headerPosition(CGRect bounds, CGFloat t) {
             self->_placedContents = CATransform3DScale(CATransform3DMakeTranslation(shift.x, shift.y, 0), scale, scaleY, 1);
             overlay.layer.sublayerTransform = self->_placedContents;
             self->_placed = YES;
-            if (self->_route.opening) {
+            if (self->_route.opening || self->_dissolves) {
                 // The mask shares the player's sublayer transform, including the translation to the sheet.
                 // On a primed tap the render server interpolates in mask coordinates.
                 // Keep that path when a pause or reversal hands control to the follower.
@@ -763,13 +857,13 @@ static CGPoint headerPosition(CGRect bounds, CGFloat t) {
         }
         if (self->_route.closing) {
             self->_dim.alpha = self->_scene.superlayer ? 0 : .25 * t;
-            self->_sheet.alpha = ramp(0,.025,t);
+            if (!self->_dissolves) self->_sheet.alpha = ramp(0,.025,t);
             if (!self->_landing) self->_barMask.opacity = 1 - (self->_fill ? ramp(0,.16,t) : self->_sheet.alpha);
         } else {
             self->_sheet.alpha = opacity;
             self->_landing.alpha = 1 - opacity;
         }
-        if (self->_miniGlass) [self placeInlineGlass:sheet radius:radius progress:t];
+        if (self->_fill) [self placeInlineGlass:sheet radius:radius progress:t];
         if (self->_scene) {
             [self placeSceneIn:player sheet:sheet scale:scale progress:t];
             if (self->_lowerEdge) {
@@ -780,7 +874,7 @@ static CGPoint headerPosition(CGRect bounds, CGFloat t) {
 
         [self syncCoverHold];
         if (self->_cover.image) {
-            CGRect from = CGRectOffset(self->_barArtwork, 0, self->_elasticY);
+            CGRect from = CGRectOffset(self->_barArtwork, 0, drop);
             [self prepareDisc:CGRectIsNull(coverInPlayer) ? CGRectNull : disc phase:discPhase];
             if (self->_route.opening && !locked) {
                 self->_lockedOpeningTarget = NO;
@@ -790,12 +884,12 @@ static CGPoint headerPosition(CGRect bounds, CGFloat t) {
             }
             if (self->_disc) {
                 self->_openingDisc = disc;
-                [self placeDiscFromBar:from to:CGRectOffset(disc, 0, self->_elasticY) progress:t alpha:ramp(0.05, 0.35, t)];
+                [self placeDiscFromBar:from to:CGRectOffset(disc, 0, drop) progress:t alpha:ramp(0.05, 0.35, t)];
             }
             if (CGRectIsNull(coverInPlayer)) {
                 self->_cover.hidden = YES;
             } else {
-                CGRect to = CGRectOffset(coverInPlayer, 0, self->_elasticY);
+                CGRect to = CGRectOffset(coverInPlayer, 0, drop);
                 self->_cover.hidden = NO;
                 // Bounds × scale gives a quadratic flight on both the follower and the render server.
                 CGFloat sleeve = lerp(kSleeveStartScale, 1, t);
@@ -816,6 +910,7 @@ static CGPoint headerPosition(CGRect bounds, CGFloat t) {
         BOOL showing = flying && !self->_cover.hidden;
         self->_landingArt.hidden = showing;
         if (self->_route.opening) [self revealHeaderAt:t flying:showing];
+        if (self->_dissolves) [self recedeFace:sheet radius:radius progress:t flying:showing];
     }];
     [CATransaction commit];
 }
@@ -1014,7 +1109,7 @@ static CGPoint headerPosition(CGRect bounds, CGFloat t) {
     [_miniGlass removeFromSuperview];
     [_artClip removeFromSuperview];
     if (SGBelowiOS26()) SGRRetireBarStandIn(_barStandIn);
-    if (_miniGlass) SGRRestoreInlineGlass();
+    if (_fill) SGRRestoreInlineGlass();
     [_disc removeFromSuperview];
     _disc = nil;
     [_cover removeFromSuperview];
@@ -1115,6 +1210,7 @@ static void runAtSpeed(CALayer *layer, float speed) {
     BOOL interactive = self.context.isInteractive;
     if (self.closing) {
         t = [self.morph followFinger:interactive atTime:now progress:t];
+        [self.morph settleAt:t released:!interactive && !self.context.transitionWasCancelled atTime:now];
         [self.morph apply:t presentation:drawn];
         return;
     }

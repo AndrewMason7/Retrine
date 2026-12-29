@@ -10,6 +10,7 @@ UIColor *SGRLookSourceInk(UIColor *color);
 UIImage *SGRLookPlate(CGSize size, CGFloat radius);
 UIImage *SGRLookChosen(CGSize size);
 UIImage *SGRLookOverCover(CGSize size, CGFloat radius);
+void SGRLookPlateCard(UIView *glass, CGFloat radius);   // the now playing card's pane (LookPlate.m)
 // A tab's glyph in the look's ink; one object per glyph and state.
 UIImage *SGRLookGlyph(UIImage *image, BOOL chosen);
 // Where a view of ours goes in one of theirs: a glass view takes subviews only in its contentView, and the system's throws

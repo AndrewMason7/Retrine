@@ -80,6 +80,8 @@ BOOL SGRPageFullCover(NSString *key) { return NO; }
 __weak UIView *sgr_hiddenBarProgress;
 UIView *SGRInlineGlassSource(CGFloat *shift) { return nil; }
 void SGRRestoreInlineGlass(void) {}
+void SGRLookCarryPlate(UIView *glass, UIView *copy, CGFloat radius) {}
+void SGRLookShapePlate(UIView *copy, CGFloat radius) {}
 BOOL SGRAppTurns(void) { return NO; }
 void SGRAppPlaceUnderPlayer(void) {}
 

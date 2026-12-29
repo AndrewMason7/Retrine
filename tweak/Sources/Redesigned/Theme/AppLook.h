@@ -5,6 +5,7 @@
 //     AppLook.m            the looks
 //     LookPages.x          the backdrop behind Home and Library, their covers and their text
 //     LookBars.m           the tab bar and the now playing bar
+//     LookPlate.m          the now playing card's plate, at rest and while the player closes
 //     LookTextures.m       the drawings
 //     LookPictures.m       the settings row and the small drawing on each card
 //
@@ -81,6 +82,10 @@ SGModRow *SGRLookRow(void);   // the Appearance page's (Kit/SGRAppearanceSetting
 void SGRLookDressTabBar(UITabBar *bar, UIView *platter, UITabBarItem *chosen);
 // NowPlayingBar/NowPlayingBar.x: `glass` is the card's pane.
 void SGRLookDressCard(UIView *glass, UIView *bar, CGFloat radius);
+// Player/PlayerMorph.x and BarTransition.x: the plate on `glass`, whose radius is `radius`, carried by `copy`, and that
+// plate fitted to the copy's size and radius on each frame. Nothing with Standard.
+void SGRLookCarryPlate(UIView *glass, UIView *copy, CGFloat radius);
+void SGRLookShapePlate(UIView *copy, CGFloat radius);
 // Library/LibraryHeader.x, once its pill is made (LookPages.x).
 void SGRLookDressHeader(UIView *header);
 // `font` in the look's design, or itself; one already in it stays.

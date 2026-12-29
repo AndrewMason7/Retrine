@@ -75,6 +75,8 @@ static UIView *SGRNowPlayingCardSource(UIView **glass) {
 #define SGRRetireBarStandIn(view) ((void)0)
 #define SGRRestoreInlineGlass() ((void)0)
 #define SGShapeGlass(view, radius, dark)
+#define SGRShapeBarGlass(view, radius, capsule)
+#define SGRLookCarryPlate(glass, copy, radius)
 #define SGLog(...) ((void)0)
 static BOOL allowPull = YES;
 BOOL SGEnabled(NSString *key) { return allowPull; }

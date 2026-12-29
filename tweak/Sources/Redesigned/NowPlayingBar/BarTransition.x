@@ -17,6 +17,7 @@
 #import "NowPlayingBar.h"
 #import "Redesigned/Navbar/BarTint.h"
 #import "Redesigned/Player/Player.h"
+#import "Redesigned/Theme/AppLook.h"
 
 // The panes to copy: glass views and UIKit's tab bar platters, whose glass is not a UIVisualEffectView.
 // The source itself may be hidden: Spotify renders the closed bar and hides it again before handing
@@ -69,6 +70,14 @@ UIView *SGRCopyBarGlass(UIView *pane) {
     glass.clipsToBounds = pane.clipsToBounds;
     SGRCopyBarFilm(pane, glass);
     return glass;
+}
+
+// The plates and tint in the pane round themselves, so they have to follow the pane's outline as that grows.
+void SGRShapeBarGlass(UIView *copy, CGFloat radius, BOOL capsule) {
+    SGShapeGlass(copy, radius, capsule);
+    SGRLookShapePlate(copy, radius);
+    UIView *film = objc_getAssociatedObject(copy, SGRBarFilmKey());
+    if (film) SGRPlaceBarFilm(copy, SGCurrentVisualMode() ? nil : objc_getAssociatedObject(film, SGRBarFilmKey()), radius, NO);
 }
 
 static char kAnimatorAttachments;
