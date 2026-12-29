@@ -11,6 +11,7 @@ UIView *SGRRadioMiniPlayer(UIView *existing) { return nil; }
 BOOL SGRedesignAvailable(void) { return YES; }
 UIView *SGRCopyBarGlass(UIView *pane) { HARNESS_FAIL(@"unexpected mini-player glass in the 26+ morph"); }
 void SGRShapeBarGlass(UIView *copy, CGFloat radius, BOOL capsule) { HARNESS_FAIL(@"unexpected mini-player glass in the 26+ morph"); }
+void SGRLookDrawCard(UIView *card, UIGraphicsImageRendererContext *picture) { HARNESS_FAIL(@"unexpected mini-player picture in the 26+ morph"); }
 void SGRDropTabStandIn(UIView *snapshot) { snapshot.alpha = 0; }
 void SGRRetireBarStandIn(UIView *snapshot) { HARNESS_FAIL(@"unexpected Legacy stand-in"); }
 void SGRSyncCompactStandIns(id transition, BOOL morph, BOOL inlineGlass) { HARNESS_CHECK(!inlineGlass); }

@@ -293,6 +293,7 @@ static void afterFrames(void (^block)(void)) {
 @property (nonatomic) CGFloat lastTop;
 @property (nonatomic) BOOL descended, reversed;
 @end
+static UIColor *cardGlyphInk;
 @implementation CompactChecks
 - (NSUInteger)observeLinksDuring:(dispatch_block_t)operation {
     Method factory = class_getClassMethod(CADisplayLink.class, @selector(displayLinkWithTarget:selector:));
@@ -356,6 +357,14 @@ static void afterFrames(void (^block)(void)) {
         title.backgroundColor = UIColor.whiteColor;
         title.userInteractionEnabled = NO;
         [card addSubview:title];
+        if (cardGlyphInk) {
+            // Spotify's white glyph, inked by a filter on its layer in the settled bar (SGRLookInkGlyph).
+            UIView *glyph = [[UIView alloc] initWithFrame:CGRectMake(300,18,20,20)];
+            glyph.accessibilityIdentifier = SGRLookPlayGlyph;
+            glyph.backgroundColor = UIColor.whiteColor;
+            objc_setAssociatedObject(glyph, SGRLookInkKey(), cardGlyphInk, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            [card addSubview:glyph];
+        }
     } else {
         if (inlineCard) card.transform = CGAffineTransformMakeTranslation(0,64);
         static char key;
@@ -704,12 +713,22 @@ static void afterFrames(void (^block)(void)) {
     });
 }
 - (void)landingFocus {
+    cardGlyphInk = SGColorRGB(0x0068B7);
     [self fixtureInteractive:YES opening:NO];
+    cardGlyphInk = nil;
     [self drag:.6 velocity:1];
     HarnessWhen(@"landing content comes in over the glass", ^BOOL {
         return fabs(self.face.layer.bounds.size.height - 358.592) < .15;
     }, ^{
         UIView *controls = self.landingControls;
+        // The flattened controls, one pixel a point: the glyph in its ink, the title beside it still white.
+        UIGraphicsImageRendererFormat *flat = [UIGraphicsImageRendererFormat new];
+        flat.scale = 1;
+        flat.preferredRange = UIGraphicsImageRendererFormatRangeStandard;
+        UIImageView *picture = [[UIImageView alloc] initWithImage:[[[UIGraphicsImageRenderer alloc] initWithSize:controls.bounds.size format:flat]
+            imageWithActions:^(UIGraphicsImageRendererContext *ctx) { [((UIImageView *)controls).image drawInRect:controls.bounds]; }]];
+        checkCoverPixel(picture.layer, CGPointMake(310,28), 0,0x68,0xB7, @"inked play glyph in the landing");
+        checkCoverPixel(picture.layer, CGPointMake(120,26), 255,255,255, @"title in the landing");
         nearValue([[controls.layer valueForKeyPath:@"filters.sgrMorphArrival.inputRadius"] doubleValue], 3.6082, @"mini blur");
         HARNESS_CHECK(fabs(controls.transform.a - .969931) < .001);
         HARNESS_CHECK(fabs(controls.superview.alpha - .3986) < .002);

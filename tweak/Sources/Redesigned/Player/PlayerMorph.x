@@ -15,6 +15,7 @@
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
 #import "Player.h"
 #import "Redesigned/Theme/PlayerSkin.h"
+#import "Redesigned/Theme/AppLook.h"
 #import "PlayerCoverCD.h"
 
 extern UIView *SGRPlayerOpeningStill(UIImage *image, CGRect bounds);
@@ -369,7 +370,7 @@ static CABasicAnimation *openingMatch(CAAnimation *source, NSString *keyPath, id
     UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithBounds:bounds];
     __block UIImage *unmasked;
     UIImage *content = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
-        [card.layer renderInContext:ctx.CGContext];
+        SGRLookDrawCard(card, ctx);
         if (!CGRectIsEmpty(art)) {
             // Take both parts from one traversal of the live bar, including on a cold tap.
             unmasked = ctx.currentImage;

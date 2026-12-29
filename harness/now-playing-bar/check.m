@@ -228,6 +228,13 @@ static void expect(NSString *name, UIView *page, NSString *title, NSString *arti
 
 // The text size is the app's (stubs.m) and the window's traits, which is how UIKit tells a view the size changed.
 extern UIContentSizeCategory sg_harnessTextSize;
+extern SGRLook *sg_harnessLook;
+@interface HarnessLook : NSObject
+@property (nonatomic) BOOL square;
+@property (nonatomic) UIColor *barInk, *barDim;
+@end
+@implementation HarnessLook
+@end
 
 static void setTextSize(UIWindow *window, UIContentSizeCategory category) {
     sg_harnessTextSize = category;
@@ -1011,6 +1018,17 @@ static void checkNextButton(void) {
     if (!next || previousIn(row) || !add.hidden || row.arrangedSubviews.lastObject != next || next.hidden || ![stack.arrangedSubviews isEqualToArray:spotify]) {
         HARNESS_FAIL(@"controls default: wanted Next last and Add hidden, got next=%@ prev=%@ addHidden=%d", next, previousIn(row), add.hidden);
     }
+    sg_checks++;
+
+    // A look with a light plate takes its own dark ink for the title and the mod's buttons alike.
+    HarnessLook *look = [HarnessLook new];
+    look.barInk = SGColorRGB(0x0B2740);
+    sg_harnessLook = (id)look;
+    tuckExtras(bar, buttonRow(bar), SGRBarTuckNone, 360);
+    HARNESS_CHECK([next.tintColor isEqual:look.barInk] && [[SGRBarText new].title.textColor isEqual:look.barInk]);
+    sg_harnessLook = nil;
+    tuckExtras(bar, buttonRow(bar), SGRBarTuckNone, 360);
+    HARNESS_CHECK([next.tintColor isEqual:UIColor.whiteColor]);
     sg_checks++;
 
     // Legacy Next off -> Play only.

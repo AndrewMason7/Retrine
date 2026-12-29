@@ -822,8 +822,14 @@ static __weak UIView *sg_nextButton, *sg_previousButton, *sg_playButton;
 static const CGFloat kNextGlyphSize = 15;
 static NSString *const kPreviousId = @"retrine.nowplayingbar.previous";
 
+// An app look's plate covers a visual mode's on the card, so its ink goes first.
+static UIColor *cardInk(void) {
+    return SGRLookNow().barInk ?: SGRBarTextInk(NO);
+}
+
 static UIColor *skipButtonInk(void) {
-    return SGAeroMode() ? SGColorRGB(SGCurrentVisualMode() == SGModeAeroDay ? 0x0068B7 : 0x55CCFF) : SGRBarTextInk(NO);
+    SGVisualMode mode = SGCurrentVisualMode();
+    return mode && !SGRLookNow() ? SGRModeBarSkipInk(mode) : cardInk();
 }
 
 static CGFloat barButtonScale(void) {
@@ -1074,7 +1080,7 @@ static __weak SGRBarCapsuleButton *sg_shuffle, *sg_repeat;
 static SGRBarCapsuleButton *capsuleButton(NSString *symbol, NSString *title, NSString *identifier, void (^tap)(UIView *button)) {
     SGRBarCapsuleButton *button = [SGRBarCapsuleButton buttonWithType:UIButtonTypeSystem];
     button.symbol = symbol;
-    button.tintColor = SGRBarTextInk(NO);
+    button.tintColor = cardInk();
     button.accessibilityIdentifier = identifier;
     button.accessibilityLabel = title;
     button.showsLargeContentViewer = YES;
@@ -1400,11 +1406,14 @@ static void showPlayerOptions(void) {
     // Shuffle and repeat sit directly on the dark housing, outside the selection key.
     SGVisualMode mode = SGCurrentVisualMode();
     UIColor *lit = SGRThemeEnabled() ? SGRBarSelectedInk() : SGRAccentColor() ?: SGColorRGB(SGRAccentRGB());
-    if (mode && !SGModeCinema(mode) && SGRThemeEnabled())
-        lit = mode == SGModeLunaXP ? SGColorRGB(0xC1FF88) : SGRThemeForPage(nil).accent;
+    if (mode && SGRThemeEnabled()) {
+        SGRLook *look = SGRLookNow();
+        if (look) lit = look.progress ?: SGRThemeForPage(@"player").accent;
+        else if (!SGModeCinema(mode)) lit = mode == SGModeLunaXP ? SGColorRGB(0xC1FF88) : SGRThemeForPage(nil).accent;
+    }
     BOOL playable = state.track != nil;
     NSString *on = SGL(@"common.on", @"On"), *off = SGL(@"common.off", @"Off");
-    UIColor *shuffleTint = shuffling ? lit : SGRBarTextInk(NO), *repeatTint = track || context ? lit : SGRBarTextInk(NO);
+    UIColor *shuffleTint = shuffling ? lit : cardInk(), *repeatTint = track || context ? lit : cardInk();
     if (![shuffle.tintColor isEqual:shuffleTint]) shuffle.tintColor = shuffleTint;
     if (![repeat.tintColor isEqual:repeatTint]) repeat.tintColor = repeatTint;
     repeat.symbol = track ? kRepeatOneSymbol : kRepeatSymbol;
@@ -1497,8 +1506,8 @@ static void placeCapsuleButtons(UIView *bar, SGRBarButtons layout, BOOL capsule)
     BOOL placed = NO;
     for (SGRBarCapsuleButton *button in buttons) {
         applyBarButtonScale(button);
-        if (button != sg_shuffle && button != sg_repeat && ![button.tintColor isEqual:SGRBarTextInk(NO)])
-            button.tintColor = SGRBarTextInk(NO);
+        if (button != sg_shuffle && button != sg_repeat && ![button.tintColor isEqual:cardInk()])
+            button.tintColor = cardInk();
         if (at >= row.arrangedSubviews.count || row.arrangedSubviews[at] != button) {
             [UIView performWithoutAnimation:^{ [row insertArrangedSubview:button atIndex:at]; }];
             placed = YES;
@@ -1996,7 +2005,7 @@ static UIColor *artistsInk(void) {
     self.userInteractionEnabled = NO;
     self.accessibilityElementsHidden = YES;
     _title = [SGMarqueeLabel playerLabel];
-    _title.textColor = SGRLookNow().barInk ?: SGRBarTextInk(NO);
+    _title.textColor = cardInk();
     _wrappedTitle = [UILabel new];
     _wrappedTitle.textColor = _title.textColor;
     _wrappedTitle.numberOfLines = 2;
@@ -2749,9 +2758,8 @@ static void positionBar(UIViewController *container, UIView *bar) {
     applyBarButtonScale(layout.play);
     sg_playButton = [layout.play isKindOfClass:UIControl.class] && layout.play.transform.a < 1 ? layout.play : nil;
     if (SGCurrentVisualMode()) {
-        layout.buttons.tintColor = SGRBarTextInk(NO);
-        layout.play.tintColor = SGRModeMiniInk(SGCurrentVisualMode());
-        SGRModeControl(layout.play, SGRModeMiniPlay, 36);
+        // Spotify's play glyph is a white picture and takes no tint: SGRLookDressCard inks it.
+        layout.buttons.tintColor = cardInk();
     } else if (SGRThemeStyle && SGRBarStyle() == UIUserInterfaceStyleLight)
         SGRThemePlayerButton(layout.play, SGRBarTextInk(NO));
     else if (capsule) layout.play.tintColor = SGRBarTextInk(NO);
@@ -3056,7 +3064,7 @@ static SGRBarOptionsWatcher *sg_optionsWatcher;
     }];
     [NSNotificationCenter.defaultCenter addObserverForName:SGPageThemeDidChange object:nil queue:nil usingBlock:^(NSNotification *note) {
         for (SGRBarText *text in sg_barTexts.allObjects) {
-            text.title.textColor = SGRLookNow().barInk ?: SGRBarTextInk(NO);
+            text.title.textColor = cardInk();
             text.wrappedTitle.textColor = text.title.textColor;
             text.artists.textColor = artistsInk();
         }

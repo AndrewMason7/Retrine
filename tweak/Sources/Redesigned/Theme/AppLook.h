@@ -12,8 +12,8 @@
 // Spotify's and the redesign's own views stay where they are and keep their touches and VoiceOver; a look draws under
 // or over them. Backdrops stand still, so they cost one picture while a page is on screen.
 //
-// Read at launch. With Standard SGRLookNow() is nil, no hook of LookPages.x is installed and nothing here runs. Main
-// thread only.
+// Read at launch. With Standard SGRLookNow() is nil, no hook of LookPages.x is installed and nothing here runs but
+// SGRLookDressCard. Main thread only.
 #import <UIKit/UIKit.h>
 
 #define SGRKeyLook @"spotifyglass.redesign.look"
@@ -80,11 +80,14 @@ SGModRow *SGRLookRow(void);   // the Appearance page's (Kit/SGRAppearanceSetting
 
 // Navbar/TabBarLegacy.x supplies the buttons in item order.
 void SGRLookDressTabBar(UITabBar *bar, UIView *platter, NSArray<UIView *> *buttons);
-// NowPlayingBar/NowPlayingBar.x: `glass` is the card's pane.
+// NowPlayingBar/NowPlayingBar.x: `glass` is the card's pane. Without a look it only inks Spotify's white play, device
+// and add glyphs, which take no tint, on Aero Day's light card.
 void SGRLookDressCard(UIView *glass, UIView *bar, CGFloat radius);
 // BarTransition.x: an effectless stand-in for a plated card, nil for an ordinary pane.
 UIVisualEffectView *SGRLookCarryPlate(UIView *glass);
 void SGRLookShapePlate(UIView *copy, CGFloat radius);
+// Player/PlayerMorph.x: the card's content without its glass, its glyphs in the ink they have on screen.
+void SGRLookDrawCard(UIView *card, UIGraphicsImageRendererContext *picture);
 // Library/LibraryHeader.x, once its pill is made (LookPages.x).
 void SGRLookDressHeader(UIView *header);
 // `font` in the look's design, or itself; one already in it stays.

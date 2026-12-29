@@ -1,5 +1,6 @@
 // The look's plate in the now playing card's pane and its transition stand-ins.
 #import <objc/runtime.h>
+#import "Core/SGViewTree.h"
 #import "AppLook.h"
 #import "LookKit.h"
 
@@ -61,6 +62,28 @@ UIVisualEffectView *SGRLookCarryPlate(UIView *glass) {
     [copy.contentView insertSubview:plate atIndex:0];
     SGRLookShapePlate(copy, source.radius);
     return copy;
+}
+
+// renderInContext: leaves out the filter that inks a glyph, so the ink is multiplied into the picture here.
+void SGRLookDrawCard(UIView *card, UIGraphicsImageRendererContext *picture) {
+    CGContextRef context = picture.CGContext;
+    [card.layer renderInContext:context];
+    UIImage *plain = nil;
+    for (NSString *identifier in @[SGRLookDeviceGlyph, SGRLookAddGlyph, SGRLookPlayGlyph]) {
+        UIView *glyph = SGFirstView(card, ^BOOL(UIView *view) { return [view.accessibilityIdentifier isEqualToString:identifier]; });
+        UIColor *ink = glyph ? objc_getAssociatedObject(glyph, SGRLookInkKey()) : nil;
+        if (!ink || !SGShownUnder(glyph, card)) continue;
+        if (!plain) plain = picture.currentImage;
+        CGContextSaveGState(context);
+        // A soft clip would leave a faint frame of ink around the glyph.
+        CGContextSetShouldAntialias(context, false);
+        CGContextClipToRect(context, [glyph convertRect:glyph.bounds toView:card]);
+        [ink setFill];
+        UIRectFillUsingBlendMode(CGContextGetClipBoundingBox(context), kCGBlendModeMultiply);
+        // The fill covers what was clear too: take the transparency from the picture as it was.
+        [plain drawAtPoint:picture.format.bounds.origin blendMode:kCGBlendModeDestinationIn alpha:1];
+        CGContextRestoreGState(context);
+    }
 }
 
 void SGRLookShapePlate(UIView *copy, CGFloat radius) {

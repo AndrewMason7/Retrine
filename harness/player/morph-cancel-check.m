@@ -69,6 +69,7 @@ static UIView *SGRNowPlayingCardSource(UIView **glass) {
 #define SGRPlayerField() ((CoverOwner *)nil)
 #define SGRInlineGlassSource(shift) nil
 #define SGRCopyBarGlass(glass) [UIView new]
+#define SGRLookDrawCard(card, picture) [(card).layer renderInContext:(picture).CGContext]
 #define SGRExtraCovers() ((CoverOwner *)nil)
 #define SGRSyncCompactStandIns(transition, bar, glass)
 #define SGBelowiOS26() NO

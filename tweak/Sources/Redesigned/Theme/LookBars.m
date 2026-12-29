@@ -1,6 +1,7 @@
 #import <objc/runtime.h>
 #import "Core/SGCore.h"
 #import "Redesigned/Kit/SGRKit.h"
+#import "Redesigned/Kit/SGRModeFinish.h"
 #import "AppLook.h"
 #import "LookKit.h"
 
@@ -170,20 +171,25 @@ void SGRLookDressTabBar(UITabBar *bar, UIView *platter, NSArray<UIView *> *their
 
 void SGRLookDressCard(UIView *glass, UIView *bar, CGFloat radius) {
     SGRLook *look = SGRLookNow();
-    if (!look || !SGRLookIsGlass(glass)) return;
-    static char kDiscKey, kPlayKey;
-    SGRLookPlateCard(glass, radius);
-
-    static char kConnectKey, kPlusKey;
-    if (look.light) {
-        SGRLookInkGlyph(SGRFindByIdentifier(bar, @"Components.ConnectButtonOutputSwitcher", &kConnectKey), look.barInk);
-        SGRLookInkGlyph(SGRFindByIdentifier(bar, @"Components.UI.AddToButton", &kPlusKey), look.barInk);
+    if (!SGRLookIsGlass(glass)) return;
+    static char kConnectKey, kPlusKey, kPlayKey;
+    UIColor *ink = look.light ? look.barInk : nil;
+    if (!look && SGCurrentVisualMode() == SGModeAeroDay) ink = SGRModeBarInk(SGModeAeroDay, NO);
+    if (ink) {
+        SGRLookInkGlyph(SGRFindByIdentifier(bar, SGRLookDeviceGlyph, &kConnectKey), ink);
+        SGRLookInkGlyph(SGRFindByIdentifier(bar, SGRLookAddGlyph, &kPlusKey), ink);
     }
-
+    UIView *play = SGRFindByIdentifier(bar, SGRLookPlayGlyph, &kPlayKey);
+    if (!look) {
+        // On the whole button, so it holds for whichever picture Spotify puts in or fades between.
+        SGRLookInkGlyph(play, SGRModeBarPlayInk(SGCurrentVisualMode()));
+        return;
+    }
+    static char kDiscKey;
+    SGRLookPlateCard(glass, radius);
     static char kProgressKey;
     if (look.progress) SGRLookInkGlyph(SGRFindByIdentifier(bar, @"now-playing-bar-duration", &kProgressKey), look.progress);
 
-    UIView *play = SGRFindByIdentifier(bar, @"SPTNowPlayingPlayButton", &kPlayKey);
     if (look.pixels && play) SGRLookCoarsen(play, 1.5);
     if (!look.playDisc || !play) return;
     UIImageView *disc = objc_getAssociatedObject(play, &kDiscKey);

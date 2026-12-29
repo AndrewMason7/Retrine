@@ -82,6 +82,7 @@ UIView *SGRInlineGlassSource(CGFloat *shift) { return nil; }
 void SGRRestoreInlineGlass(void) {}
 UIVisualEffectView *SGRLookCarryPlate(UIView *glass) { return nil; }
 void SGRLookShapePlate(UIView *copy, CGFloat radius) {}
+void SGRLookDrawCard(UIView *card, UIGraphicsImageRendererContext *picture) { [card.layer renderInContext:picture.CGContext]; }
 BOOL SGRAppTurns(void) { return NO; }
 void SGRAppPlaceUnderPlayer(void) {}
 

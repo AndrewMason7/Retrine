@@ -3,6 +3,7 @@
 #import "Shared/AppBackground/SGAppBackgroundView.h"
 #import "Redesigned/Theme/SGRTheme.h"
 #import "Redesigned/Theme/AppLook.h"
+#import "Redesigned/Theme/LookKit.h"
 #import "Redesigned/Theme/PlayerSkin.h"
 #import "Redesigned/Player/Player.h"
 #import "Settings/SGPictureCell.h"
@@ -164,6 +165,8 @@ static UIImage *solidImage(UIColor *color, CGSize size);
 @end
 @interface _TtC21NowPlaying_ScrollImpl23NPVScrollViewController : UIViewController @end
 @implementation _TtC21NowPlaying_ScrollImpl23NPVScrollViewController @end
+@interface _TtC21NowPlaying_ScrollImpl27NPVBackgroundViewController : UIViewController @end
+@implementation _TtC21NowPlaying_ScrollImpl27NPVBackgroundViewController @end
 @interface _TtC19NowPlaying_ViewImpl37NowPlayingViewContainerViewController : UIViewController @end
 @implementation _TtC19NowPlaying_ViewImpl37NowPlayingViewContainerViewController
 - (UIStatusBarStyle)preferredStatusBarStyle { return UIStatusBarStyleLightContent; }
@@ -246,6 +249,7 @@ BOOL SGRPlayerLandscapeCovers(UIWindow *window) { return NO; }
 static BOOL themedLaunch(void) { return [NSProcessInfo.processInfo.arguments containsObject:@"themed-launch"]; }
 static BOOL planFirst(void) { return [NSProcessInfo.processInfo.arguments containsObject:@"plan-first"]; }
 static BOOL lookLaunch(void) { return [NSProcessInfo.processInfo.arguments containsObject:@"look"]; }
+static BOOL lookOverMode(void) { return [NSProcessInfo.processInfo.arguments containsObject:@"look-over-mode"]; }
 static SGRLookKind chipLook(void) {
     NSArray *args = NSProcessInfo.processInfo.arguments;
     if ([args containsObject:@"pixel"]) return SGRLookPixel;
@@ -259,6 +263,8 @@ static SGRLookKind chipLook(void) {
         [NSUserDefaults.standardUserDefaults setVolatileDomain:@{SGKeyVisualMode:@(SGModeAeroDay),
             SGRKeyHomePlayingColour:@YES, SGRKeyPageAmbient:@YES} forName:NSArgumentDomain];
     }
+    if (lookOverMode())
+        [NSUserDefaults.standardUserDefaults setVolatileDomain:@{SGKeyVisualMode:@(SGModeBubbles), SGRKeyLook:@(SGRLookGlossyDay)} forName:NSArgumentDomain];
     if (lookLaunch() || chipLook() != SGRLookStandard) {
         [NSUserDefaults.standardUserDefaults setVolatileDomain:@{SGRKeyLook:@(lookLaunch() ? SGRLookGlossyDay : chipLook())} forName:NSArgumentDomain];
         SGPrefsChanged();
@@ -386,21 +392,86 @@ static UIColor *filmOnBlack(UIView *host) {
     return [UIColor colorWithRed:pixel[0]/255.0 green:pixel[1]/255.0 blue:pixel[2]/255.0 alpha:1];
 }
 
+// The card's picture for the player's opening and closing, one pixel a point: its glyphs in the settled bar's ink.
+static void checkCardPicture(UIView *mini) {
+    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, 56)];
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat new];
+    format.scale = 1;
+    format.preferredRange = UIGraphicsImageRendererFormatRangeStandard;
+    // White, one half of play's square for play and the other for pause.
+    UIImage *(^half)(CGFloat) = ^UIImage *(CGFloat x) {
+        return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(20, 20) format:format] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+            [UIColor.whiteColor setFill];
+            UIRectFill(CGRectMake(x, 0, 10, 20));
+        }];
+    };
+    NSMutableArray<UIView *> *buttons = [NSMutableArray array];
+    for (NSString *identifier in @[SGRLookDeviceGlyph, SGRLookAddGlyph, SGRLookPlayGlyph, @"retrine.nowplayingbar.next"]) {
+        UIView *button = [[UIView alloc] initWithFrame:CGRectMake(100 + 50 * buttons.count, 8, 40, 40)];
+        button.accessibilityIdentifier = identifier;
+        UIImageView *glyph = [[UIImageView alloc] initWithImage:half(0)];
+        glyph.frame = CGRectMake(10, 10, 20, 20);
+        [button addSubview:glyph];
+        [card addSubview:button];
+        [buttons addObject:button];
+    }
+    SGRLookDressCard(mini, card, sg_glassRadius);
+    BOOL day = SGCurrentVisualMode() == SGModeAeroDay && !SGRLookNow();
+    int other = SGRLookNow().light ? 0x0B2740 : day ? 0x082947 : 0xFFFFFF, playing = day ? 0x0068B7 : 0xFFFFFF;
+    for (int pass = 0; pass < 3; pass++) {
+        BOOL paused = pass == 1;
+        ((UIImageView *)buttons[2].subviews.lastObject).image = half(paused ? 10 : 0);
+        if (pass == 2) {
+            // A button Spotify has put away keeps its place and its ink, which play's must not take as well.
+            buttons[0].hidden = YES;
+            buttons[0].frame = buttons[2].frame;
+        }
+        UIImage *picture = [[[UIGraphicsImageRenderer alloc] initWithSize:card.bounds.size format:format]
+            imageWithActions:^(UIGraphicsImageRendererContext *context) { SGRLookDrawCard(card, context); }];
+        NSMutableData *pixels = [NSMutableData dataWithLength:320 * 56 * 4];
+        CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+        CGContextRef context = CGBitmapContextCreate(pixels.mutableBytes, 320, 56, 8, 320 * 4, space, kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+        CGColorSpaceRelease(space);
+        CGContextDrawImage(context, CGRectMake(0, 0, 320, 56), picture.CGImage);
+        CGContextRelease(context);
+        void (^expect)(NSString *, int, int) = ^(NSString *what, int x, int color) {
+            const uint8_t *p = (const uint8_t *)pixels.bytes + (28 * 320 + x) * 4;
+            BOOL same = p[3] == 255;
+            for (int i = 0; i < 3; i++) same = same && abs(p[i] - (color >> (16 - 8 * i) & 255)) <= 1;
+            if (!same) HARNESS_FAIL(@"card picture %d, %@: %02X%02X%02X/%d, wanted %06X", pass, what, p[0], p[1], p[2], p[3], color);
+        };
+        if (pass < 2) expect(@"device", 115, other);
+        expect(@"add", 165, other);
+        expect(@"play", paused ? 225 : 215, playing);
+        expect(@"next", 265, 0xFFFFFF);
+        // Ink stays inside the glyph.
+        HARNESS_CHECK(((const uint8_t *)pixels.bytes)[(28 * 320 + 175) * 4 + 3] == 0);
+    }
+}
+
 static void checkSkinnedBars(void) {
     UIView *host = [[UIView alloc] initWithFrame:CGRectMake(0,0,320,56)];
     host.traitOverrides.displayScale = 2;
     UIVisualEffectView *mini = (id)cardPane(host);
     sg_cardGlass = mini;
+    UIButton *play = [UIButton buttonWithType:UIButtonTypeCustom];
+    play.accessibilityIdentifier = @"SPTNowPlayingPlayButton";
+    [host addSubview:play];
     for (NSNumber *width in @[@320, @180, @320]) {
         mini.frame = CGRectMake(0,0,width.doubleValue,56);
         sg_glassRadius = SGRLookNow().square ? 2 : 28;
         [mini layoutIfNeeded];
         refreshMiniTint();
         SGRLookDressCard(mini, host, sg_glassRadius);
+        // Aero Day's light card inks Spotify's white glyph, whichever one play shows; a look keeps it white on its own surface.
+        [play setImage:[UIImage systemImageNamed:play.currentImage ? @"pause.fill" : @"play.fill"] forState:UIControlStateNormal];
+        HARNESS_CHECK(play.layer.filters.count == (SGCurrentVisualMode() == SGModeAeroDay && !SGRLookNow() ? 1 : 0));
         UIImageView *plate = (id)mini.contentView.subviews.firstObject;
         HARNESS_CHECK(!mini.effect && [plate isKindOfClass:UIImageView.class] && CGRectEqualToRect(plate.frame, mini.bounds));
         HARNESS_CHECK(SGRLookNow() ? plate.image != nil : plate.layer.sublayers.count > 0);
         if (SGRLookNow()) {
+            // A visual mode's film over the plate would put the look's ink on the mode's color.
+            HARNESS_CHECK(mini.contentView.subviews.count == 1);
             UIVisualEffectView *landing = (id)SGRCopyBarGlass(mini);
             landing.frame = mini.bounds;
             [landing layoutIfNeeded];
@@ -416,6 +487,7 @@ static void checkSkinnedBars(void) {
             else HARNESS_CHECK(fabs(carried.layer.contentsScale * 39.5 - plate.image.scale * 28) < .01);
         }
     }
+    checkCardPicture(mini);
     sg_cardGlass = nil;
     if (!SGRLookNow()) return;
     UITabBar *bar = [[UITabBar alloc] initWithFrame:host.bounds];
@@ -2124,8 +2196,11 @@ static void checkPlayerControls(UIWindow *window) {
     HARNESS_CHECK(rgb(icon.activeForegroundColor) == 0x405060 && rgb(repeatGlyph.tintColor) == 0x405060);
     shuffle.selected = repeat.selected = NO;
     HARNESS_CHECK(rgb(icon.foregroundColor) == 0x203040 && rgb(repeatGlyph.tintColor) == 0x203040);
+    [transport[1] setSymbol:@"pause.fill" animated:YES];
+    UIImage *pause = transport[1].image;
     [transport.firstObject removeFromSuperview];
     HARNESS_CHECK(SGRThemeSelect(@"dark"));
+    HARNESS_CHECK([transport[1].image isEqual:pause]);
     [player.view addSubview:transport.firstObject];
     for (UIView *control in retained.subviews) HARNESS_CHECK(rgb(control.tintColor) == 0xFFFFFF);
     [retained removeFromSuperview];
@@ -3664,6 +3739,54 @@ static void checkAutomaticTheme(UIWindowScene *scene, dispatch_block_t done) {
     });
 }
 
+static void checkVisualPlayer(UIWindow *window) {
+    NSString *previous = playing;
+    playing = nil;
+    UIViewController *player = [_TtC21NowPlaying_ScrollImpl23NPVScrollViewController new];
+    player.view.frame = CGRectMake(0, 0, 320, 640);
+    player.view.traitOverrides.displayScale = 2;
+    UIViewController *plane = [_TtC21NowPlaying_ScrollImpl27NPVBackgroundViewController new];
+    plane.view.frame = player.view.bounds;
+    [player.view addSubview:plane.view];
+    Class fieldClass = objc_allocateClassPair(UIView.class, "SGRArtworkField", 0);
+    HARNESS_CHECK(fieldClass);
+    objc_registerClassPair(fieldClass);
+    UIView *field = [[fieldClass alloc] initWithFrame:plane.view.bounds];
+    field.backgroundColor = UIColor.blueColor;
+    UIView *art = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, 320)];
+    art.backgroundColor = UIColor.redColor;
+    [field addSubview:art];
+    [plane.view addSubview:field];
+    UICollectionView *pager = [[UICollectionView alloc] initWithFrame:player.view.bounds
+        collectionViewLayout:[UICollectionViewFlowLayout new]];
+    pager.accessibilityIdentifier = @"nowplaying-contentlayer-collectionview";
+    pager.backgroundColor = UIColor.clearColor;
+    [player.view addSubview:pager];
+    [window addSubview:player.view];
+    HARNESS_CHECK(viewPixel(player.view, 100, 100) == 0xFF0000);
+    HARNESS_CHECK(viewPixel(player.view, 100, 400) == 0x0000FF);
+
+    UIView *play = [[UIView alloc] initWithFrame:CGRectMake(128, 480, 64, 64)];
+    play.accessibilityIdentifier = SGRPlayerPlayID;
+    UIButton *button = [[UIButton alloc] initWithFrame:play.bounds];
+    [play addSubview:button];
+    [player.view addSubview:play];
+    SGRGlyphView *glyph = [[SGRGlyphView alloc] initWithSymbol:@"play.fill" pointSize:34 weight:UIImageSymbolWeightRegular];
+    placeGlyph(glyph, button, 0, YES);
+    playing = @"spotify:track:song";
+    [glyph setSymbol:@"pause.fill" animated:YES];
+    UIImage *pause = glyph.image;
+    [player.view removeFromSuperview];
+    [window addSubview:player.view];
+    placeGlyph(glyph, button, 0, YES);
+    [glyph setSymbol:@"pause.fill" animated:NO];
+    HARNESS_CHECK([glyph.image isEqual:pause]);
+    art.backgroundColor = UIColor.greenColor;
+    HARNESS_CHECK(viewPixel(player.view, 100, 100) == 0x00FF00);
+    [player.view removeFromSuperview];
+    playing = previous;
+}
+
 @interface ThemeScene : UIResponder <UIWindowSceneDelegate>
 @property (nonatomic, strong) UIWindow *window;
 @end
@@ -3678,6 +3801,7 @@ static void checkAutomaticTheme(UIWindowScene *scene, dispatch_block_t done) {
     dispatch_async(dispatch_get_main_queue(), ^{
         if ([NSProcessInfo.processInfo.arguments containsObject:@"drawer-mode"]) {
             HARNESS_CHECK(SGCurrentVisualMode() == SGModeAeroDay);
+            checkVisualPlayer(self.window);
             checkSkinnedBars();
             drawerTint = UIColor.blueColor;
             UIView *root = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 351, 844)];
@@ -3699,6 +3823,12 @@ static void checkAutomaticTheme(UIWindowScene *scene, dispatch_block_t done) {
             for (UIView *view in @[element, container, list, carousel])
                 HARNESS_CHECK(!view.layer.backgroundColor || CGColorGetAlpha(view.layer.backgroundColor) == 0);
             puts("theme: drawer keeps visual mode");
+            exit(0);
+        }
+        if (lookOverMode()) {
+            HARNESS_CHECK(SGCurrentVisualMode() == SGModeBubbles && SGRLookNow().kind == SGRLookGlossyDay);
+            checkSkinnedBars();
+            puts("theme: a look keeps its plate over a visual mode");
             exit(0);
         }
         if (planFirst()) {

@@ -116,6 +116,7 @@ xcrun clang -target $(uname -m)-apple-ios17.0-macabi -fobjc-arc -O0 -isysroot "$
     -o "$APP/Contents/MacOS/Theme"
 codesign -f -s - "$APP"
 sh "$HERE/../launch-catalyst.sh" "$APP" 'theme: drawer keeps visual mode' --args drawer-mode
+sh "$HERE/../launch-catalyst.sh" "$APP" 'theme: a look keeps its plate over a visual mode' --args look-over-mode
 sh "$HERE/../launch-catalyst.sh" "$APP" 'theme: PlanLabel-first direct badge and in-place rebind passed' --args plan-first
 sh "$HERE/../launch-catalyst.sh" "$APP" 'theme: Spotify pick plus Light launch uses the clamped accent' --args themed-launch
 sh "$HERE/../launch-catalyst.sh" "$APP" 'theme: retained pages and cell reuse passed' --args navigation
