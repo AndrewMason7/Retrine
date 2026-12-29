@@ -1804,15 +1804,15 @@ static BOOL hasHomeShortcuts(UICollectionView *list) {
         if ([entry isKindOfClass:NSArray.class] && [[entry firstObject] isEqual:@"shortcuts"]) return YES;
     }
     if (incomplete) {
-        // A tile can scroll away, but its evidence belongs to this snapshot until the next store.
+        // An unchanged feed can refresh without laying out its offscreen tiles.
         static char shortcutKey;
-        id receipt = SGRHomeFeedReceipt(list);
-        if (objc_getAssociatedObject(receipt, &shortcutKey)) return YES;
+        id content = SGRHomeFeedContentIdentity(list);
+        if (objc_getAssociatedObject(content, &shortcutKey)) return YES;
         for (UICollectionViewCell *cell in list.visibleCells) {
             UIView *shortcut = SGRFindByIdentifier(cell, @"Shortcut.Card.Home", NULL);
             if (!shortcut || !showsUpTo(shortcut, list)) continue;
-            if (receipt && !list.hasUncommittedUpdates)
-                objc_setAssociatedObject(receipt, &shortcutKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            if (content && !list.hasUncommittedUpdates)
+                objc_setAssociatedObject(content, &shortcutKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             return YES;
         }
     }

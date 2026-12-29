@@ -39,7 +39,7 @@ static const CGFloat kFooterInset = 12;
 static char kLargeKey, kNaturalKey, kWrappedKey, kGrowKey, kMinimumKey, kAskedKey, kListKey, kOffsetKey, kHeldKey, kShowAllKey, kHeadingKey, kServedKey;
 static __weak UICollectionView *sg_largeShelf;
 static __weak UICollectionView *sg_topList;
-static id sg_receipt;
+static id sg_contentIdentity;
 static BOOL sg_active;
 static _Thread_local BOOL sg_enlarging;
 // The list section the shortcuts grid is in, from its measuring; NSNotFound until one is.
@@ -151,6 +151,7 @@ static NSInteger sg_blocksGridSection, sg_blocksShelfSection;
 static BOOL blocks(UICollectionViewLayout *layout, CGRect *grid, CGRect *shelf, CGFloat *before) {
     if (!objc_getAssociatedObject(layout, &kListKey) || layout.collectionView != sg_topList) return NO;
     if (SGRHomeHasCustomSectionOrder()) return NO;
+    if (sg_contentIdentity != SGRHomeFeedContentIdentity(layout.collectionView)) return NO;
     if (sg_blocksKnown && sg_blocksLayout == layout) {
         *grid = sg_blocksGrid;
         *shelf = sg_blocksShelf;
@@ -299,7 +300,7 @@ static UICollectionViewLayoutAttributes *placed(UICollectionViewLayoutAttributes
 
 #pragma mark - the shelf Cards from names, from the feed
 
-// NSNull marks a non-shelf. Measured identities survive preference changes, not list or snapshot changes.
+// NSNull marks a non-shelf. Measured identities survive preference changes and identical stores.
 static NSArray *sg_feed;
 static NSInteger sg_feedSections = -1;
 static NSMutableDictionary<NSNumber *, id> *sg_measured;
@@ -457,8 +458,8 @@ UIMenu *SGRHomeOptionsMenu(UICollectionView *list) {
     return options.count ? [UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:options] : nil;
 }
 
-CGFloat SGRHomeTopPicksHeight(UICollectionViewLayout *layout, id receipt, NSInteger section) {
-    return sg_topLayout == layout && sg_receipt == receipt && sg_topIndex / 10000 == section ? sg_topHeight : 0;
+CGFloat SGRHomeTopPicksHeight(UICollectionViewLayout *layout, id contentIdentity, NSInteger section) {
+    return sg_topLayout == layout && sg_contentIdentity == contentIdentity && sg_topIndex / 10000 == section ? sg_topHeight : 0;
 }
 
 static CGFloat resolvedRowEnd(UICollectionViewLayout *layout, CGFloat cardHeight) {
@@ -490,11 +491,11 @@ static void restoreFirstCardTint(UICollectionView *shelf);
     UIView *list = ((UIView *)self).superview;
     while (list && ![list isKindOfClass:UICollectionView.class]) list = list.superview;
     if (!list) return %orig;
-    id receipt = SGRHomeFeedReceipt((UICollectionView *)list);
-    if (sg_topList != list || receipt != sg_receipt || (sg_feedSections >= 0 && sg_feedSections != ((UICollectionView *)list).numberOfSections)) {
+    id contentIdentity = SGRHomeFeedContentIdentity((UICollectionView *)list);
+    if (sg_topList != list || contentIdentity != sg_contentIdentity || (sg_feedSections >= 0 && sg_feedSections != ((UICollectionView *)list).numberOfSections)) {
         resetSelection();
         sg_topList = (UICollectionView *)list;
-        sg_receipt = receipt;
+        sg_contentIdentity = contentIdentity;
         sg_measured = [NSMutableDictionary dictionary];
         sg_gridSection = NSNotFound;
     }

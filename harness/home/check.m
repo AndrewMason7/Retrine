@@ -8,6 +8,7 @@ BOOL SGRSidewaysWidth(CGFloat width) { return NO; }
 #include "rows.inc"
 
 static NSArray *feed;
+static BOOL delayNextModel;
 
 void CheckPlayingColour(void (^expect)(UIColor *), void (^scroll)(void));
 void CheckRetainedHomeColour(void (^show)(BOOL second), void (^expect)(UIColor *));
@@ -22,6 +23,11 @@ void SGRedesignForceFlags(NSString *owner, NSDictionary *flags) {}
 @end
 @implementation SGRHomeFeed
 + (NSArray *)sectionsOf:(id)page items:(NSArray *)items generation:(id)generation awaitingGeneration:(BOOL *)pending {
+    if (delayNextModel) {
+        delayNextModel = NO;
+        *pending = YES;
+        return nil;
+    }
     return feed ?: @[@[@"musicPreview"]];
 }
 + (NSArray *)sectionsOf:(id)page { return feed; }

@@ -80,6 +80,7 @@ typedef NS_ENUM(NSInteger, SGRHomeModelRead) {
 @property (nonatomic, strong) NSMutableIndexSet *known, *dropped;
 @property (nonatomic, strong) NSMutableDictionary<NSNumber *, SGRHomeMeasurement *> *measurements;
 @property (nonatomic, copy) NSArray *items, *layoutEntries;
+@property (nonatomic, strong) id contentIdentity;
 @property CGFloat shelfEstimate;
 @property (nonatomic, strong) NSIndexSet *modelSections;
 @property (nonatomic, copy) NSArray *model;
@@ -113,6 +114,7 @@ typedef NS_ENUM(NSInteger, SGRHomeModelRead) {
 @end
 
 static SGRHomeKind kindForEntry(id entry, NSMutableArray<NSString *> *shelves);
+static NSString *sectionIdentityForModelEntry(id entry);
 static BOOL isFollowingList(UICollectionView *list);
 
 // UIKit's private diffable internals differ between iOS releases; a missing one leaves the model unavailable
@@ -199,10 +201,10 @@ static SGRHomeSectionsState *listState(UICollectionView *list, BOOL allowRefitOn
             state.dropped = [NSMutableIndexSet indexSet];
             state.measuredIdentities = [NSMutableDictionary dictionary];
         } else {
-            // Top Picks grows the shelf after our fit. Its final height is
-            // keyed to the outgoing receipt and unavailable once it changes.
+            // Top Picks grows the shelf after our fit. Preserve its final height
+            // when only the sections below it change.
             for (NSNumber *section in state.measurements) {
-                CGFloat top = SGRHomeTopPicksHeight(state.layout, state.receipt, section.integerValue);
+                CGFloat top = SGRHomeTopPicksHeight(state.layout, state.contentIdentity, section.integerValue);
                 if (top) state.measurements[section].topHeight = top;
             }
         }
@@ -223,6 +225,7 @@ static SGRHomeSectionsState *listState(UICollectionView *list, BOOL allowRefitOn
         state.sectionFrames = state.visualFrames = nil;
     }
     if ((changed && !state.items) || state.layout != list.collectionViewLayout) {
+        state.contentIdentity = [NSObject new];
         state.measurements = [NSMutableDictionary dictionary];
         state.shelfEstimate = 0;
     }
@@ -289,7 +292,10 @@ static void publishModel(SGRHomeSectionsState *state, SGRHomeModelRead phase) {
         if (from && old == NSNull.null && !carry) {
             // The first readable model supersedes a contradictory cell decision.
             SGRHomeKind kind = kindForEntry(entry, nil);
-            carry = kind == SGRHomeKindPending || (kind == SGRHomeKindDrop) == [state.dropped containsIndex:j];
+            NSString *measured = state.measuredIdentities[from];
+            NSString *reported = sectionIdentityForModelEntry(entry);
+            carry = (!measured || !reported || [measured isEqual:reported]) &&
+                (kind == SGRHomeKindPending || (kind == SGRHomeKindDrop) == [state.dropped containsIndex:j]);
         }
         samePrefix &= carry && i == j;
         if (!carry) continue;
@@ -308,6 +314,14 @@ static void publishModel(SGRHomeSectionsState *state, SGRHomeModelRead phase) {
     state.dropped = dropped;
     state.measuredIdentities = identities;
     state.measurements = measurements;
+    // Store receipts delimit transactions. Only a change in the ordered
+    // content invalidates the offscreen grid, featured shelf and its tint.
+    if (state.items && (!samePrefix || state.items.count != items.count)) {
+        state.contentIdentity = [NSObject new];
+        // The renderer can publish a new selection after UIKit has already
+        // fitted the visible cells. Refit those cells at the settled drain.
+        if (SGRHomeTopPicksActive() && !isFollowingList(list)) state.refitVisible = YES;
+    }
     state.items = items;
     state.layoutEntries = entries;
     state.model = model;
@@ -322,6 +336,12 @@ static void publishModel(SGRHomeSectionsState *state, SGRHomeModelRead phase) {
 
 id SGRHomeFeedReceipt(UICollectionView *list) {
     return stateForList(list).receipt;
+}
+
+id SGRHomeFeedContentIdentity(UICollectionView *list) {
+    SGRHomeSectionsState *state = stateForList(list);
+    publishModel(state, SGRHomeModelUnread);
+    return state.contentIdentity;
 }
 
 NSArray *SGRHomeFeedModel(UICollectionView *list) {
@@ -463,6 +483,7 @@ static BOOL updateSectionSpacing(UICollectionViewLayout *layout, BOOL collapsing
     if (!reload && _refitVisible) {
         for (UICollectionViewCell *cell in list.visibleCells) [_refit setObject:@YES forKey:cell];
     }
+    _refitVisible = NO;
     NSArray *cells = reload ? nil : _refit.keyEnumerator.allObjects;
     NSMutableArray *paths = [NSMutableArray array];
     for (UICollectionViewCell *cell in cells) {
@@ -490,7 +511,7 @@ static BOOL updateSectionSpacing(UICollectionViewLayout *layout, BOOL collapsing
         NSUInteger samples = 0;
         for (NSNumber *section in _measurements) {
             SGRHomeMeasurement *sample = _measurements[section];
-            if (!sample.shelf || SGRHomeTopPicksHeight(_layout, _receipt, section.integerValue)) continue;
+            if (!sample.shelf || SGRHomeTopPicksHeight(_layout, _contentIdentity, section.integerValue)) continue;
             total += sample.height;
             samples++;
         }
@@ -513,7 +534,7 @@ static BOOL updateSectionSpacing(UICollectionViewLayout *layout, BOOL collapsing
     }
     if (geometry && stateForList(list) == self) {
         if (epoch == _receipt && layout == list.collectionViewLayout && settled(self)) {
-            _dirty = _refitVisible = _restoreFollowing = NO;
+            _dirty = _restoreFollowing = NO;
             BOOL invalidated = updateSectionSpacing(layout, _dropped.count && !isFollowingList(list));
             if (reload) [list reloadData];
             else if (!invalidated) [layout invalidateLayout];
@@ -589,7 +610,7 @@ static UICollectionViewCompositionalLayoutSectionProvider withoutDroppedSections
                 [NSCollectionLayoutGroup verticalGroupWithLayoutSize:size subitems:@[[NSCollectionLayoutItem itemWithLayoutSize:size]]]];
         }
         SGRHomeMeasurement *record = state.measurements[@(section)];
-        CGFloat measured = state && !record.grid ? SGRHomeTopPicksHeight(owner, state.receipt, section) : 0;
+        CGFloat measured = state && !record.grid ? SGRHomeTopPicksHeight(owner, state.contentIdentity, section) : 0;
         if (!measured) measured = record.topHeight ?: record.height;
         CGFloat spacing = state && section > 0 ? [objc_getAssociatedObject(owner, &kSectionSpacing) doubleValue] : 0;
         if (!spacing && !measured && !state.shelfEstimate && !sg_sectionEstimate) return inner(section, environment);
@@ -1311,7 +1332,7 @@ static BOOL finishSectionFit(SGRHomeSectionsState *state, UICollectionView *list
             record.category = list.traitCollection.preferredContentSizeCategory;
             record.shelf = [root isKindOfClass:SGHomeShelfClass()];
             record.grid = !record.shelf && [root isKindOfClass:UICollectionView.class] && !root.accessibilityIdentifier.length;
-            if (record.shelf && !state.shelfEstimate && !state.dirty && !SGRHomeTopPicksHeight(state.layout, state.receipt, section)) {
+            if (record.shelf && !state.shelfEstimate && !state.dirty && !SGRHomeTopPicksHeight(state.layout, state.contentIdentity, section)) {
                 state.dirty = YES;
                 [state requestDrain];
             }

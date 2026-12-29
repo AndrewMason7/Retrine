@@ -19,9 +19,9 @@ UIColor *SGRAccentColor(void) { return UIColor.whiteColor; }
 UIFont *SGMonospacedDigitsFont(UIFont *font) { return font; }
 // The Friday ring's reading of a page (HomeHeader.x), which these sections do not need.
 void SGRHomeContentChanged(UIView *view) {}
-static id largeReceipt;
-CGFloat SGRHomeTopPicksHeight(UICollectionViewLayout *layout, id receipt, NSInteger section) {
-    return receipt && receipt == largeReceipt && section == 2 ? 310 : 0;
+static id largeFeed;
+CGFloat SGRHomeTopPicksHeight(UICollectionViewLayout *layout, id contentIdentity, NSInteger section) {
+    return contentIdentity && contentIdentity == largeFeed && section == 2 ? 310 : 0;
 }
 BOOL SGRHomeTopPicksActive(void) { return NO; }
 BOOL SGRHomeInTopPicks(UIView *view) { return NO; }
@@ -182,7 +182,7 @@ static void checkPrefetchedShelf(UICollectionView *list, dispatch_block_t refres
     HARNESS_CHECK([layout layoutAttributesForItemAtIndexPath:path].size.height == 222);
     HARNESS_CHECK(list.contentSize.height == 1366);
     list.contentOffset = CGPointMake(0, 566);
-    largeReceipt = SGRHomeFeedReceipt(list);
+    largeFeed = SGRHomeFeedContentIdentity(list);
     [layout invalidateLayout];
     [list layoutIfNeeded];
     HARNESS_CHECK(list.contentSize.height == 1454);
@@ -193,7 +193,7 @@ static void checkPrefetchedShelf(UICollectionView *list, dispatch_block_t refres
     [list layoutIfNeeded];
     HARNESS_CHECK([layout layoutAttributesForItemAtIndexPath:path].size.height == 310);
     HARNESS_CHECK(list.contentOffset.y == 654 && list.contentSize.height == 1454);
-    largeReceipt = nil;
+    largeFeed = nil;
     list.contentOffset = CGPointZero;
     [list layoutIfNeeded];
     HARNESS_CHECK(list.contentSize.height == 1344);
