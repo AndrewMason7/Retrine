@@ -39,6 +39,7 @@ static void SGRBackdropInkFollow(NSTimeInterval duration) {}
 static BOOL SGRPlayerMotionMoving(void) { return clipMoving; }
 static BOOL SGRPlayerVisualiserMoving(void) { return visualiserMoving; }
 static BOOL SGRPlayerLandscapeCovers(UIWindow *window) { return window && window == coveredWindow; }
+static BOOL SGRPlayerLandscapeOwns(UIWindow *window) { return SGRPlayerLandscapeCovers(window); }
 static void SGRPlayerLandscapeBackgroundChanged(void) {}
 static void resumeCoverAccent(void) {}
 BOOL SGRPlayerTrackHasNoClip(void);
@@ -100,10 +101,13 @@ static const CGFloat kSquareAspect = 1.05;
 static const NSTimeInterval SGRCrossfade = 0.35;
 
 @interface SGRPlayerMotionView : UIView
+@property (nonatomic) BOOL canStartFile;
+- (void)startFile:(NSURL *)file;
 @property (nonatomic) BOOL inCover, fullWidth;
 @property (nonatomic, copy) void (^gaveUp)(NSString *);
 @property (nonatomic, strong) UIImage *stillImage;
 - (void)playFile:(NSURL *)file poster:(UIImage *)poster;
+- (void)stagePoster:(UIImage *)poster;
 - (void)showStill:(UIImage *)cover;
 - (void)showFullWidth:(UIImage *)cover animated:(BOOL)animated;
 - (void)handover;
@@ -123,7 +127,9 @@ static BOOL holdIncoming, liveFades;
     [super removeFromSuperview];
     inScreen = visible;
 }
-- (void)playFile:(NSURL *)file poster:(UIImage *)poster {}
+- (void)playFile:(NSURL *)file poster:(UIImage *)poster { self.canStartFile = NO; }
+- (void)stagePoster:(UIImage *)poster { self.canStartFile = YES; }
+- (void)startFile:(NSURL *)file { self.canStartFile = NO; }
 - (void)showStill:(UIImage *)cover { self.stillImage = cover; self.fullWidth = NO; }
 - (void)showFullWidth:(UIImage *)cover animated:(BOOL)animated { self.stillImage = cover; self.fullWidth = YES; }
 - (void)handover {}

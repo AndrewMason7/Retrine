@@ -538,7 +538,7 @@ static BOOL SGRPlayerStillOn(void) { return NO; }
 static BOOL SGRPlayerIsVisible(void) { return YES; }
 static BOOL seen(UIView *field) { return field == lyricsField; }
 static BOOL sg_inactive;
-static BOOL SGRPlayerLandscapeCovers(UIWindow *window) { return NO; }
+static BOOL SGRPlayerLandscapeOwns(UIWindow *window) { return NO; }
 static BOOL SGRLandscapeCoverUsesClip(void) { return NO; }
 enum { SGRLyricsBackgroundAnimated = 1 };
 static NSInteger SGRActiveLyricsBackground(void) { return 0; }

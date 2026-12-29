@@ -1,6 +1,8 @@
 // The landscape player's own parts (PlayerLandscape.x). Threading: main thread only.
 #import <UIKit/UIKit.h>
 
+// Presentation owns artwork before the landscape window becomes opaque.
+BOOL SGRPlayerLandscapeOwns(UIWindow *window);
 BOOL SGRLandscapeCoverUsesClip(void);
 
 // The picture of the playing track along the screen's leading edge, from the top to the bottom, fading into

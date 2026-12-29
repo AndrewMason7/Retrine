@@ -84,6 +84,10 @@ static char kAddKey, kShuffleKey, kRepeatKey, kCloseKey, kQueueKey, kTitleKey, k
 static UIWindow *sg_window;
 static __weak UIWindow *sg_opaqueWindow;
 
+BOOL SGRPlayerLandscapeOwns(UIWindow *window) {
+    return sg_window && window && sg_window.windowScene == window.windowScene && window.windowLevel < sg_window.windowLevel;
+}
+
 BOOL SGRPlayerLandscapeCovers(UIWindow *window) {
     return sg_opaqueWindow && window && sg_opaqueWindow.windowScene == window.windowScene && window.windowLevel < sg_opaqueWindow.windowLevel;
 }
@@ -95,6 +99,14 @@ static void didReveal(UIWindow *window) {
 }
 // Shut from the screen: turning the phone again does not reopen it until it has stood upright.
 static BOOL sg_shut;
+
+static void finishReveal(UIWindow *window, BOOL finished) {
+    if (finished) didReveal(window);
+    else if (window && window == sg_window && window != sg_opaqueWindow) {
+        sg_shut = YES;
+        SGRPlayerShowLandscape(NO);
+    }
+}
 static BOOL sg_manual, sg_waitingForTilt, sg_generatingOrientation, sg_active;
 static void syncOrientationWatch(void);
 // Spotify's player (NowPlayingViewController) once laid out in a window, until it goes: the screen goes up in its
@@ -965,7 +977,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     [coordinator animateAlongsideTransition:^(id<UIViewControllerTransitionCoordinatorContext> context) {
         window.alpha = 1;
     } completion:^(id<UIViewControllerTransitionCoordinatorContext> context) {
-        if (!context.isCancelled) didReveal(window);
+        finishReveal(window, !context.isCancelled);
     }];
 }
 
@@ -1608,7 +1620,7 @@ static void answerForOrientations(void) {
 // A landscape window still clear when no turn is coming to fade it in.
 static void reveal(UIWindow *window) {
     if (window && window == sg_window && window.alpha < 1)
-        SGRAnimate(SGRMotionFade, ^{ window.alpha = 1; }, ^(BOOL finished) { if (finished) didReveal(window); });
+        SGRAnimate(SGRMotionFade, ^{ window.alpha = 1; }, ^(BOOL finished) { finishReveal(window, finished); });
 }
 
 // Over an app on its side the screen comes up in front of a picture of it: Spotify's window turns upright for its player at
@@ -1620,7 +1632,7 @@ static void riseOverApp(UIWindow *window, UIWindowScene *scene) {
     screen.alpha = 0;
     SGRAnimate(SGRMotionFade, ^{ screen.alpha = 1; }, ^(BOOL finished) {
         [picture removeFromSuperview];
-        didReveal(window);
+        finishReveal(window, finished);
     });
 }
 
@@ -1708,13 +1720,17 @@ void SGRPlayerShowLandscape(BOOL show) {
         if (!nativeTurn) answerForOrientations();
         SGRLandscapeWindow *overlay = [[SGRLandscapeWindow alloc] initWithWindowScene:scene];
         overlay.lyricsPiPWindow = player;
+        overlay.windowLevel = UIWindowLevelNormal + 1;
         sg_window = overlay;
-        sg_window.windowLevel = UIWindowLevelNormal + 1;
         // The window is the mod's own, so what it presents (Sing's alerts, a line's meanings) is dark too.
         sg_window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
         sg_window.alpha = 0;
         sg_window.rootViewController = [SGRLandscapeLyricsController new];
-        [sg_window makeKeyAndVisible];
+        [overlay.rootViewController loadViewIfNeeded];
+        [NSNotificationCenter.defaultCenter postNotificationName:SGRPlayerVisibilityDidChangeNotification object:nil];
+        if (overlay != sg_window) return;
+        [overlay makeKeyAndVisible];
+        if (overlay != sg_window) return;
         if (nativeTurn) {
             reveal(sg_window);
             return;

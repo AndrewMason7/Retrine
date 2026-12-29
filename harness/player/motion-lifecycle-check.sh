@@ -85,6 +85,7 @@ parts.append(one(r"^BOOL SGRPlayerWantsStill\(void\);.*?^BOOL SGRPlayerMotionOwn
                  motion, "cover visibility policy"))
 for pattern, what in (
         (r"^NSNotificationName const SGRPlayerMotionDidChangeNotification.*?^static void setClip\(.*?^\}\n", "motion file and poster"),
+        (r"^static BOOL landscapeNeedsClip\(void\) \{\n.*?^\}\n", "landscape clip demand"),
         (r"^NSURL \*SGRPlayerMotionClip\(UIImage \*\*poster\) \{\n.*?^\}\n", "landscape clip"),
         (r"^static BOOL stillFits\(SGRArtworkField \*field\) \{\n.*?^\}\n", "stillFits"),
         (r"^void SGRPlayerMotionFieldLaidOut\(void\) \{\n.*?^\}\n", "field layout"),
@@ -108,9 +109,11 @@ for pattern, what in (
         (r"^static BOOL showStill\(void\) \{\n.*?^\}\n", "showStill"),
         (r"^static void clipFailed\(NSString \*track\) \{\n.*?^\}\n", "clipFailed"),
         (r"^static void showInCover\(NSString \*track, NSURL \*file, UIImage \*poster\) \{\n.*?^\}\n", "showInCover"),
+        (r"^static void showFieldClip\(NSString \*track, NSURL \*file, UIImage \*poster\) \{\n.*?^\}\n", "showFieldClip"),
         (r"^static void show\(NSString \*track, NSURL \*file\) \{\n.*?^\}\n", "show"),
         (r"^void SGRPlayerStillChanged\(void\) \{\n.*?^\}\n", "still mode switch"),
         (r"^static void prepareMixAnswer\(void\) \{\n.*?^\}\n", "prepareMixAnswer"),
+        (r"^static void startSelectedClipIfNeeded\(void\) \{\n.*?^\}\n", "startSelectedClipIfNeeded"),
         (r"^static void lifecycleChanged\(NSNotificationName name\) \{\n.*?^\}\n", "lifecycleChanged"),
         (r"^BOOL SGRPlayerTrackHasNoClip\(void\) \{\n.*?^\}\n", "SGRPlayerTrackHasNoClip"),
         (r"^static BOOL beginTrack\(NSString \*track\) \{\n.*?^\}\n", "beginTrack")):
