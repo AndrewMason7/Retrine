@@ -477,6 +477,8 @@ static CGFloat resolvedRowEnd(UICollectionViewLayout *layout, CGFloat cardHeight
     return bottom;
 }
 
+static void restoreFirstCardTint(UICollectionView *shelf);
+
 %hook _TtC12Element_List18CollectionViewCell
 - (UICollectionViewLayoutAttributes *)preferredLayoutAttributesFittingAttributes:(UICollectionViewLayoutAttributes *)attributes {
     Class shelf = SGHomeShelfClass();
@@ -601,6 +603,8 @@ static CGFloat resolvedRowEnd(UICollectionViewLayout *layout, CGFloat cardHeight
     if (large) {
         sg_topLayout = listLayout;
         sg_topHeight = result.size.height;
+        // A new snapshot can reselect the same shelf without laying out its unchanged cards again.
+        if (!SGRHomeTintForList((UICollectionView *)list).color) restoreFirstCardTint((UICollectionView *)root);
     }
     return result;
 }
@@ -824,6 +828,15 @@ static void tintCard(UIView *card, UIImageView *cover) {
         setColor(now, color, YES);
         if (sample.page && sample.page == pageForFirstCard(strongCard)) sample.page.color = color;
     });
+}
+
+static void restoreFirstCardTint(UICollectionView *shelf) {
+    UICollectionViewCell *first = [shelf cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]];
+    UIView *card = SGFirstView(first.contentView, ^BOOL(UIView *view) {
+        return objc_getAssociatedObject(view, &kPartsKey) != nil;
+    });
+    SGRLargeCardParts *parts = objc_getAssociatedObject(card, &kPartsKey);
+    if (parts) tintCard(card, parts.source);
 }
 
 static CAGradientLayer *textShade(UIImageView *cover, BOOL upper) {

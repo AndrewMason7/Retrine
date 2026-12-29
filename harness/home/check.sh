@@ -65,3 +65,4 @@ following -harness.lookOff YES -spotifyglass.redesign.home.look NO
 following -spotifyglass.redesign.home.topPicks NO
 following -spotifyglass.redesign.home.hide.shortcuts YES -spotifyglass.redesign.home.topPicksHeading YES
 sh "$HERE/../launch-catalyst.sh" "$APP" 'PASS Focus shelf menu' --args -spotifyglass.redesign.home.layout 2
+sh "$HERE/../launch-catalyst.sh" "$APP" 'PASS Focus retained Top picks tint' --args -spotifyglass.redesign.home.layout 2 -harness.retainedTint YES

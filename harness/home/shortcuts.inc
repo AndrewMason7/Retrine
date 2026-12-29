@@ -53,6 +53,72 @@ static void perform(UIView *button, NSString *name) {
         ((UILabel *)[button viewWithTag:2]).text, [button.accessibilityCustomActions valueForKey:@"name"], SGRHomeHiddenShelves());
 }
 
+static void checkRetainedTopTint(UIViewController *home, UIControl *music, UICollectionView *list,
+                                 UICollectionViewDiffableDataSource *source) {
+    NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
+    id saved = [prefs objectForKey:SGRKeyHomeTopPicksColour];
+    _TtC12Element_List18CollectionViewCell *row = (id)[list cellForItemAtIndexPath:slot(1)];
+    UICollectionView *shelf = (id)row.contentView.subviews.firstObject.subviews.firstObject;
+    [shelf layoutIfNeeded];
+    UICollectionViewCell *first = [shelf cellForItemAtIndexPath:slot(0)];
+    HARNESS_CHECK(first && SGRHomeInTopPicks(first));
+    UIView *card = [[UIView alloc] initWithFrame:first.contentView.bounds];
+    card.accessibilityIdentifier = @"Components.UI.HomeCard";
+    [first.contentView addSubview:card];
+    UIView *holder = [UIView new];
+    holder.accessibilityIdentifier = @"Encore.ImageView";
+    [card addSubview:holder];
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat defaultFormat];
+    format.scale = 1;
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(1, 1) format:format];
+    UIImage *blue = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        [UIColor.blueColor setFill];
+        [context fillRect:CGRectMake(0, 0, 1, 1)];
+    }];
+    [holder addSubview:[[UIImageView alloc] initWithImage:blue]];
+    SGRHomePageTint *page = SGRHomeTintForList(list);
+    UICollectionViewLayoutAttributes *fit = [list.collectionViewLayout layoutAttributesForItemAtIndexPath:slot(1)].copy;
+    for (NSNumber *enabled in @[@NO, @YES]) {
+        SGSetEnabled(SGRKeyHomeTopPicksColour, enabled.boolValue);
+        HARNESS_CHECK(SGRHomeStyleLargeCard(card));
+        __block BOOL sampled = NO;
+        dispatch_async(dispatch_get_main_queue(), ^{ sampled = YES; });
+        waitFor(@"initial Top picks cover", ^BOOL { return sampled; });
+        BOOL (^correct)(void) = ^BOOL {
+            return enabled.boolValue ? [page.color isEqual:UIColor.blueColor] : page.color == nil;
+        };
+        HARNESS_CHECK(correct());
+
+        id receipt = SGRHomeFeedReceipt(list);
+        NSDiffableDataSourceSnapshot *snapshot = source.snapshot;
+        [snapshot reloadItemsWithIdentifiers:@[@2]];
+        __block BOOL applied = NO;
+        [source applySnapshot:snapshot animatingDifferences:NO completion:^{ applied = YES; }];
+        waitFor(@"new receipt with the first shelf retained", ^BOOL {
+            return applied && SGRHomeFeedReceipt(list) != receipt;
+        });
+        [row preferredLayoutAttributesFittingAttributes:fit];
+        HARNESS_CHECK([shelf cellForItemAtIndexPath:slot(0)] == first && card.window && correct());
+
+        CGFloat natural = row.naturalHeight;
+        row.naturalHeight = 1;
+        [row preferredLayoutAttributesFittingAttributes:fit];
+        HARNESS_CHECK(!page.color);
+        row.naturalHeight = natural;
+        [row preferredLayoutAttributesFittingAttributes:fit];
+        HARNESS_CHECK(correct());
+    }
+    selectChip(music, YES);
+    [home viewDidLayoutSubviews];
+    [row preferredLayoutAttributesFittingAttributes:fit];
+    HARNESS_CHECK(SGRHomeTintForList(list) != page && !SGRHomeTintForList(list).color);
+    selectChip(music, NO);
+    [home viewDidLayoutSubviews];
+    [card removeFromSuperview];
+    [prefs setObject:saved forKey:SGRKeyHomeTopPicksColour];
+    SGPrefsChanged();
+}
+
 static void checkShortcuts(_TtC19Home_FunkisPageImpl20FunkisViewController *home, UIControl *music, UIControl *following) {
     NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
     BOOL top = SGRHomeLook() && SGEnabled(SGRKeyHomeTopPicks);
@@ -189,6 +255,11 @@ static void checkShortcuts(_TtC19Home_FunkisPageImpl20FunkisViewController *home
     [home viewDidLayoutSubviews];
     expectTop(top ? 1 : 0);
     HARNESS_CHECK(([layout layoutAttributesForItemAtIndexPath:slot(0)].size.height == 0) == SGHidden(SGRKeyHomeHideShortcuts));
+    if (focus && [prefs boolForKey:@"harness.retainedTint"]) {
+        checkRetainedTopTint(home, music, list, source);
+        puts("PASS Focus retained Top picks tint");
+        exit(0);
+    }
     if (focus) {
         UIButton *(^options)(void) = ^UIButton *{
             UIView *button = headingButton(list, 1);
