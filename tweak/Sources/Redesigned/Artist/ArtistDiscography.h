@@ -37,8 +37,8 @@ NSNumber *SGRArtistReleaseFilter(UIView *chips);
                    onPage:(UIView *)page allowMoves:(BOOL)allowMoves anchor:(UIView *)anchor;
 - (instancetype)initWithArtist:(NSString *)artist rows:(NSArray<NSString *> *)rows finished:(dispatch_block_t)finished;
 + (void)layoutReleases:(UICollectionView *)list controller:(UIViewController *)controller;
-- (void)filterHidden:(NSDictionary *)hidden;
+- (void)filterHidden:(NSDictionary *)hidden latest:(NSString *)latest;
 - (NSDictionary *)editForAlbum:(NSString *)uri;
-- (BOOL)albumHidden:(NSString *)uri;
+- (BOOL)hidesNativeLatest;
 - (void)invalidate;
 @end

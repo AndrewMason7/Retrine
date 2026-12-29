@@ -1242,24 +1242,21 @@ static void updateLatest(UIView *card, UICollectionViewCell *cell, SGRArtistDisc
     static char key;
     NSMutableArray *parts = [NSMutableArray array];
     for (UILabel *label in labels) {
-        NSArray *saved = objc_getAssociatedObject(label, &key);
-        if (saved && ![label.attributedText isEqual:saved[1]]) saved = nil;
-        [parts addObject:saved ? [saved[0] string] : label.text];
+        NSDictionary *saved = objc_getAssociatedObject(label, &key);
+        BOOL owned = [uri isEqual:saved[@"uri"]] && [label.text isEqual:saved[@"applied"]];
+        if (saved && !owned) objc_setAssociatedObject(label, &key, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [parts addObject:owned ? saved[@"original"] : label.text];
     }
     NSArray *values = SGRReleaseMetadata(parts, edit);
     for (NSUInteger i = 0; i < labels.count; i++) {
         UILabel *label = labels[i];
-        NSArray *saved = objc_getAssociatedObject(label, &key);
-        NSAttributedString *original = [label.attributedText isEqual:saved[1]] ? saved[0] : label.attributedText;
-        if ([values[i] isEqual:parts[i]]) {
-            if (original != label.attributedText) label.attributedText = original;
-            objc_setAssociatedObject(label, &key, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        } else if (![values[i] isEqual:label.text]) {
-            NSMutableAttributedString *text = [original mutableCopy];
-            [text replaceCharactersInRange:NSMakeRange(0, text.length) withString:values[i]];
-            label.attributedText = text;
-            objc_setAssociatedObject(label, &key, @[original, text], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        }
+        if ([values[i] isEqual:label.text]) continue;
+        NSMutableAttributedString *text = [label.attributedText mutableCopy];
+        [text replaceCharactersInRange:NSMakeRange(0, text.length) withString:values[i]];
+        label.attributedText = text;
+        NSDictionary *saved = [values[i] isEqual:parts[i]] ? nil :
+            @{@"uri":uri, @"original":parts[i], @"applied":values[i]};
+        objc_setAssociatedObject(label, &key, saved, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 }
 
@@ -1332,9 +1329,13 @@ static void fitDiscography(UICollectionView *list, SGRReleaseSizes *sizes, NSDic
         [owned addObject:heading];
         [owned addObject:host];
         if (footer) [owned addObject:footer];
-        if (ready) [sizes.shelves filterHidden:hiddenAlbums ?: @{}];
+        if (ready) {
+            NSString *uri = latest && [required containsObject:rows[latest]] && ![droppedOf(list) containsObject:latest]
+                ? rows[latest] : nil;
+            [sizes.shelves filterHidden:hiddenAlbums ?: @{} latest:uri];
+        }
         if (latest && [required containsObject:rows[latest]] &&
-            (pending ? featured : sizes.shelves.showsLatest || [sizes.shelves albumHidden:rows[latest]])) {
+            (pending ? featured : sizes.shelves.hidesNativeLatest)) {
             sizes.nativeLatest = latest;
             [owned addObject:latest];
         }

@@ -352,7 +352,7 @@ static char releasesKey;
     UIView *_bar;
     UIStackView *_actions;
     UILabel *_empty, *_count;
-    UIButton *_link, *_mode, *_all, *_hide;
+    UIButton *_link, *_mode, *_all, *_hide, *_showAll;
     UIButton *_songActions;
     NSArray<NSString *> *_selectableSongs;
     BOOL _filteredSelection;
@@ -628,7 +628,7 @@ static UIView *releaseChips(UIViewController *controller) {
     return [_artist isEqual:originArtist(origin, name)];
 }
 - (void)hiddenChanged:(NSNotification *)note {
-    [self filterHidden:SGRArtistHiddenReleases()[_artist] ?: @{}];
+    [self filterHidden:SGRArtistHiddenReleases()[_artist] ?: @{} latest:_latestURI];
 }
 - (void)colorsChanged:(NSNotification *)note {
     for (UIView *part in _bar.subviews) {
@@ -638,6 +638,7 @@ static UIView *releaseChips(UIViewController *controller) {
         button.tintColor = SGRPrimary();
     }
     [_all setTitleColor:SGRPrimary() forState:UIControlStateNormal];
+    [_showAll setTitleColor:SGRPrimary() forState:UIControlStateNormal];
     _count.textColor = _empty.textColor = SGRSecondary();
     [_fullList reloadData];
 }
@@ -978,9 +979,13 @@ static UIView *releaseChips(UIViewController *controller) {
     _songs.delegate = self;
     [_songs registerClass:SGRDiscSongCell.class forCellReuseIdentifier:@"song"];
     [self addSubview:_songs];
+    _showAll = discButton(self, @selector(showAll), SGRPrimary());
+    [_showAll setTitle:SGL(@"settings.home.show_all", @"Show all") forState:UIControlStateNormal];
+    [self addSubview:_showAll];
 }
-- (void)filterHidden:(NSDictionary *)hidden {
-    if (!_records || (!_invalidated && [_hidden isEqual:hidden])) return;
+- (void)filterHidden:(NSDictionary *)hidden latest:(NSString *)latest {
+    if (!_records || (!_invalidated && [_hidden isEqual:hidden] && (_latestURI == latest || [_latestURI isEqual:latest]))) return;
+    _latestURI = latest;
     if (!_bar) [self buildShelves];
     _hidden = [hidden copy];
     if (_fullList) {
@@ -1108,11 +1113,12 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
 }
 - (void)refresh {
     CGFloat previous = self.height;
-    BOOL wasLatest = _showsLatest;
+    BOOL hidLatest = self.hidesNativeLatest;
     NSMutableDictionary *sections = [NSMutableDictionary dictionary];
     NSMutableArray *results = [NSMutableArray array];
     NSMutableDictionary *contexts = [NSMutableDictionary dictionary];
     BOOL available = NO, featured = NO;
+    SGRDiscRecord *nativeLatest = nil;
     NSMutableArray *latest = [NSMutableArray array];
     NSSet *hidden = [NSSet setWithArray:_hidden.allKeys];
     for (SGRDiscRecord *item in _display) {
@@ -1150,10 +1156,13 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
         // ArtistV4 establishes album membership; track credits only qualify individual songs.
         if (!match) match = containsTokens(item.searchText, _tokens);
         if (!match) continue;
-        if (!_filter && _latestURI && [item.editions containsObject:_latestURI]) sections[@(Latest)] = @[item];
         if (_includesFeatured && !_tokens.count) {
             [latest addObject:item];
             featured |= item.featured;
+        }
+        if (!_filter && _latestURI && [item.editions containsObject:_latestURI]) {
+            if (_fullList) sections[@(Latest)] = @[item];
+            else if (!_tokens.count && !SGHidden(SGRKeyArtistHideLatest)) nativeLatest = item;
         }
         NSNumber *key = @(shelf);
         if (!sections[key]) sections[key] = [NSMutableArray array];
@@ -1175,6 +1184,16 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
         }
         if (SGHidden(SGRKeyArtistHideCompilations)) [sections removeObjectForKey:@(Compilations)];
         if (SGHidden(SGRKeyArtistHideAppears)) [sections removeObjectForKey:@(Appearances)];
+        if (nativeLatest && !_showsLatest) {
+            NSNumber *key = @(nativeLatest.shelf);
+            if (_selection) {
+                if (!sections[key]) sections[key] = @[nativeLatest];
+            } else {
+                [sections[key] removeObjectIdenticalTo:nativeLatest];
+                if (![sections[key] count]) [sections removeObjectForKey:key];
+            }
+        }
+        _showAll.hidden = !nativeLatest || sections.count != 0;
     }
     if (!available) {
         _selection = nil;
@@ -1239,7 +1258,7 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
     }
     [self updateSelection];
     [_songs reloadData];
-    if ((previous != self.height || wasLatest != _showsLatest) && _heightChanged) _heightChanged();
+    if ((previous != self.height || hidLatest != self.hidesNativeLatest) && _heightChanged) _heightChanged();
 }
 - (UIMenu *)selectionMenu {
     __weak SGRArtistDiscography *weakSelf = self;
@@ -1334,6 +1353,15 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
         }
     [self setNeedsLayout];
 }
+- (void)selectionModeChanged {
+    if (_latestURI && !_fullList) {
+        [self refresh];
+        return;
+    }
+    [self updateSelection];
+    [_songs reloadData];
+    if (_heightChanged) _heightChanged();
+}
 - (void)beginSelection:(BOOL)songs {
     if (_selection || _songSelection || ![self currentArtist:NULL]) return;
     if (songs) {
@@ -1344,16 +1372,12 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
         _selection = [NSMutableSet set];
     }
     [_search resignFirstResponder];
-    [self updateSelection];
-    if (songs) [_songs reloadData];
-    if (_heightChanged) _heightChanged();
+    [self selectionModeChanged];
 }
 - (void)endSelection {
     _selection = nil;
     _songSelection = nil;
-    [self updateSelection];
-    [_songs reloadData];
-    if (_heightChanged) _heightChanged();
+    [self selectionModeChanged];
 }
 - (void)toggleMode {
     if (_selection || _songSelection) [self endSelection];
@@ -1407,7 +1431,7 @@ static void editType(NSString *artist, SGRDiscRecord *item, UIView *anchor) {
 }
 - (NSArray<SGRDiscRecord *> *)editableShelf:(NSInteger)tag {
     NSArray<SGRDiscRecord *> *items = _sections[@(tag)];
-    if (tag != Latest && _tokens.count) {
+    if (tag != Latest && (_tokens.count || (!_fullList && _latestURI))) {
         NSSet *hidden = [NSSet setWithArray:_hidden.allKeys];
         NSMutableArray *category = [NSMutableArray array];
         for (SGRDiscRecord *item in _display) {
@@ -1477,8 +1501,11 @@ static void editRelease(NSString *artist, SGRDiscRecord *item, NSArray *items, U
     SGRDiscRecord *record = [self recordForAlbum:uri];
     return SGRArtistReleaseOverrides(_artist)[@"releases"][record.editURI ?: uri];
 }
-- (BOOL)albumHidden:(NSString *)uri {
-    return _hidden.count && [[self recordForAlbum:uri] hiddenBy:[NSSet setWithArray:_hidden.allKeys]];
+- (BOOL)hidesNativeLatest {
+    if (!_latestURI || _fullList) return NO;
+    SGRDiscRecord *item = [self recordForAlbum:_latestURI];
+    return _showsLatest || (item && [_matches containsObject:item.uri]) ||
+        (_hidden.count && [item hiddenBy:[NSSet setWithArray:_hidden.allKeys]]);
 }
 + (void)editNativeRelease:(NSString *)uri title:(NSString *)title artist:(NSString *)artist
                    onPage:(UIView *)page allowMoves:(BOOL)allowMoves anchor:(UIView *)anchor {
@@ -1550,7 +1577,7 @@ static void editRelease(NSString *artist, SGRDiscRecord *item, NSArray *items, U
 }
 - (CGFloat)height {
     if (!_bar || _bar.hidden) return 0;
-    return [self barInset] + SGRReleaseHeadingHeight * (1 + !_actions.hidden) + _messageHeight + [self songHeight] +
+    return [self barInset] + SGRReleaseHeadingHeight * (1 + !_actions.hidden + (_showAll && !_showAll.hidden)) + _messageHeight + [self songHeight] +
         _sections.count * (SGRReleaseHeadingHeight + SGRReleaseCoverSide + SGRReleaseCaptionHeight);
 }
 - (void)layoutReleaseBar {
@@ -1594,6 +1621,7 @@ static void editRelease(NSString *artist, SGRDiscRecord *item, NSArray *items, U
     }
     _songs.frame = CGRectMake(0, y, self.bounds.size.width, [self songHeight]);
     y += [self songHeight];
+    if (!_showAll.hidden) _showAll.frame = CGRectMake(0, y, self.bounds.size.width, SGRReleaseHeadingHeight);
     for (UIView *part in self.subviews) {
         if (!part.tag || part.hidden) continue;
         part.semanticContentAttribute = self.semanticContentAttribute;

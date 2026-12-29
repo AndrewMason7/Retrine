@@ -842,6 +842,68 @@ static void detachDuringHydration(UICollectionView *list) {
 
 static void verifyNativeLatest(UICollectionView *music, SGRArtistDiscography *view, dispatch_block_t done);
 
+static void verifyOnlyLatest(UICollectionView *music, SGRArtistDiscography *view, dispatch_block_t done) {
+    UIViewController *root = view.window.rootViewController;
+    NSIndexPath *path = discPath(1);
+    UICollectionView *singles = (id)view.subviews[3];
+    NSMutableDictionary *others = [NSMutableDictionary dictionary];
+    for (NSString *uri in view.albums)
+        if (![uri isEqual:kAlbumWonder] && ![uri isEqual:kWonderEdition]) others[uri] = @"Other";
+    SGRArtistSetReleasesHidden(kHiddenArtist, others, @"Shawn Mendes", YES);
+    BOOL (^browsing)(void) = ^BOOL {
+        [music layoutIfNeeded];
+        UICollectionViewCell *card = [music cellForItemAtIndexPath:path];
+        return card && !card.contentView.hidden && card.bounds.size.height == 112 &&
+            singles.hidden && view.height == view.bounds.size.height;
+    };
+    BOOL (^selecting)(void) = ^BOOL {
+        [music layoutIfNeeded];
+        [singles layoutIfNeeded];
+        return [music layoutAttributesForItemAtIndexPath:path].size.height == 0 &&
+            !singles.hidden && [singles numberOfItemsInSection:0] == 1 &&
+            [[singles cellForItemAtIndexPath:discPath(0)].accessibilityLabel isEqual:@"Wonder"];
+    };
+    HarnessWhen(@"only Latest remains with Show all", browsing, ^{
+        UIButton *show = (id)SGFirstView(view, ^BOOL(UIView *part) {
+            return [part isKindOfClass:UIButton.class] && [((UIButton *)part).currentTitle isEqual:@"Show all"];
+        });
+        HARNESS_CHECK(show.window && !show.hidden && show.isAccessibilityElement && show.enabled &&
+            !CGRectIsEmpty(show.frame) && CGRectContainsRect(view.bounds, show.frame));
+        [show sendActionsForControlEvents:UIControlEventTouchUpInside];
+        discPress(view, @"Select");
+        HarnessWhen(@"Latest transfers to selectable shelf", selecting, ^{
+            [singles.delegate collectionView:singles didSelectItemAtIndexPath:discPath(0)];
+            HARNESS_CHECK(labelTitled(view, @"1 release selected"));
+            discPress(view, @"Cancel");
+            HarnessWhen(@"Cancel restores only native Latest", browsing, ^{
+                discPress(view, @"Select");
+                HarnessWhen(@"Latest available to Select All", selecting, ^{
+                    discPress(view, @"Select All");
+                    HARNESS_CHECK(labelTitled(view, @"1 release selected"));
+                    discPress(view, @"Hide selected");
+                    HarnessWhen(@"confirm hiding Latest", ^BOOL {
+                        UIViewController *alert = root.presentedViewController;
+                        return !alert.isBeingPresented && labelTitled(alert.view, @"Hide selected").window;
+                    }, ^{
+                        discTapAction((id)root.presentedViewController, @"Hide selected");
+                        HarnessWhen(@"neither edition remains visible", ^BOOL {
+                            return !root.presentedViewController && SGRArtistReleaseHidden(kHiddenArtist, kAlbumWonder) &&
+                                [music layoutAttributesForItemAtIndexPath:path].size.height == 0 && !view.height;
+                        }, ^{
+                            others[kAlbumWonder] = @"Wonder";
+                            SGRArtistSetReleasesHidden(kHiddenArtist, others, nil, NO);
+                            HarnessWhen(@"catalog restored after hiding Latest", ^BOOL {
+                                return [music layoutAttributesForItemAtIndexPath:path].size.height == 112 &&
+                                    !singles.hidden && view.height == view.bounds.size.height;
+                            }, done);
+                        });
+                    });
+                });
+            });
+        });
+    });
+}
+
 static void verifyProlific(UICollectionView *list, SGRListSource *source, UIView *header, UIView *more,
                            SGRArtistDiscography *(^shelves)(void)) {
     prolific = YES;
@@ -938,6 +1000,9 @@ static void verifyProlific(UICollectionView *list, SGRListSource *source, UIView
         publishArchive(YES);
         HARNESS_CHECK(visible && [albums cellForItemAtIndexPath:discPath(0)] == visible);
         verifyNativeLatest(list, view, ^{
+        verifyOnlyLatest(list, view, ^{
+        HARNESS_CHECK(nativeOpened);
+        nativeOpened = NO;
         verifyScrolledSelection(view, albums);
         albums.contentOffset = CGPointMake(100, 0);
         discQuery(discSearch(view), @"Shawn");
@@ -987,6 +1052,7 @@ static void verifyProlific(UICollectionView *list, SGRListSource *source, UIView
                     exit(0);
                 });
             });
+        });
         });
         });
     });
@@ -1059,12 +1125,16 @@ static void verifyNativeLatest(UICollectionView *music, SGRArtistDiscography *vi
     UICollectionViewCell *latest = [music cellForItemAtIndexPath:path];
     UIViewController *root = latest.window.rootViewController;
     SGRArtistSetRelease(kHiddenArtist, kWonderEdition, nil, @"mixtape");
-    HarnessWhen(@"edition override moves Latest to Mixtapes", ^BOOL {
+    HarnessWhen(@"Latest edition stays on its card after a type change", ^BOOL {
         UICollectionView *mix = (id)view.subviews[7];
-        [mix layoutIfNeeded];
-        return labelTitled(latest, @"Mixtape • 2020").window &&
-            [[mix cellForItemAtIndexPath:discPath(0)].accessibilityLabel isEqual:@"Wonder"];
+        return labelTitled(latest, @"Mixtape • 2020").window && mix.hidden;
     }, ^{
+        releasePreference(SGRKeyArtistHideLatest, YES, ^{
+            UICollectionView *mix = (id)view.subviews[7];
+            [view layoutIfNeeded];
+            [mix layoutIfNeeded];
+            HARNESS_CHECK(!mix.hidden && [[mix cellForItemAtIndexPath:discPath(0)].accessibilityLabel isEqual:@"Wonder"]);
+        });
         SGRArtistSetRelease(kHiddenArtist, kWonderEdition, nil, nil);
         editWonderDate(latest, YES, ^{
         HarnessWhen(@"Latest reflects the saved Wonder date", ^BOOL {
@@ -1084,14 +1154,29 @@ static void verifyNativeLatest(UICollectionView *music, SGRArtistDiscography *vi
                     releaseAction(latest, @"Move earlier", @"Move later", ^{
                         HARNESS_CHECK([[SGRArtistReleaseOverrides(kHiddenArtist)[@"order"] firstObject] isEqual:kAlbumWonder]);
                         UICollectionView *albums = (id)view.subviews[1];
-                        [albums layoutIfNeeded];
-                        UICollectionViewCell *first = [albums cellForItemAtIndexPath:discPath(0)];
-                        HARNESS_CHECK([first.accessibilityLabel isEqual:@"Wonder"] && [first.accessibilityValue isEqual:@"2004 · Album"]);
+                        discQuery(discSearch(view), @"wonder");
+                        HarnessWhen(@"matching search takes over Latest", ^BOOL {
+                            [albums layoutIfNeeded];
+                            UICollectionViewCell *first = [albums cellForItemAtIndexPath:discPath(0)];
+                            return [music layoutAttributesForItemAtIndexPath:path].size.height == 0 &&
+                                !albums.hidden && [first.accessibilityLabel isEqual:@"Wonder"] &&
+                                [first.accessibilityValue isEqual:@"2004 · Album"];
+                        }, ^{
+                        discQuery(discSearch(view), @"");
+                        BOOL (^restoredShelf)(NSString *) = ^BOOL(NSString *subtitle) {
+                            [music layoutIfNeeded];
+                            [albums layoutIfNeeded];
+                            UICollectionViewCell *card = [music cellForItemAtIndexPath:path];
+                            return card.bounds.size.height == 112 && !card.contentView.hidden &&
+                                labelTitled(card, subtitle).window &&
+                                [[albums cellForItemAtIndexPath:discPath(0)].accessibilityLabel isEqual:@"Shawn"];
+                        };
+                        HarnessWhen(@"clearing search returns Latest to native", ^BOOL {
+                            return restoredShelf(@"Album • 2004");
+                        }, ^{
                         SGRArtistResetReleases(kHiddenArtist);
                         HarnessWhen(@"album shelf restored after native edits", ^BOOL {
-                            [albums layoutIfNeeded];
-                            return labelTitled(latest, @"Single • 2020").window &&
-                                [[albums cellForItemAtIndexPath:discPath(0)].accessibilityLabel isEqual:@"Shawn"];
+                            return restoredShelf(@"Single • 2020");
                         }, ^{
                             SGRArtistSetReleaseHidden(kHiddenArtist, kAlbumWonder, @"Wonder", @"Shawn Mendes", YES);
                             HarnessWhen(@"hiding the projected edition also hides Latest", ^BOOL {
@@ -1102,6 +1187,8 @@ static void verifyNativeLatest(UICollectionView *music, SGRArtistDiscography *vi
                                     return [music layoutAttributesForItemAtIndexPath:path].size.height == 112;
                                 }, done);
                             });
+                        });
+                        });
                         });
                     });
                 });
@@ -2004,6 +2091,7 @@ static void verifyPopularToggle(UICollectionView *music, BOOL nativeLatest, disp
             HARNESS_CHECK(CGRectGetMinY([view convertRect:view.bounds toView:list]) == top + (nativeLatest ? 104 : 0));
             HARNESS_CHECK(host.bounds.size.height == height + inset);
             if (nativeLatest) {
+                HARNESS_CHECK(view.subviews[1].hidden && !view.subviews[3].hidden);
                 HARNESS_CHECK([list layoutAttributesForItemAtIndexPath:discPath(heading)].size.height == (waiting ? 88 : 0));
                 if (waiting) HARNESS_CHECK([list cellForItemAtIndexPath:discPath(heading)].contentView.hidden);
             }
@@ -2098,6 +2186,9 @@ static void verifyDiscography(UICollectionView *list, SGRListSource *source, UIV
             UICollectionView *rail = (id)view.subviews[1];
             HARNESS_CHECK([list layoutAttributesForItemAtIndexPath:discPath(3)].size.height == 0);
             HARNESS_CHECK([view.subviews.firstObject.accessibilityLabel isEqual:@"Latest releases"]);
+            UICollectionView *albums = (id)view.subviews[3];
+            [albums layoutIfNeeded];
+            HARNESS_CHECK(!albums.hidden && [[albums cellForItemAtIndexPath:discPath(0)].accessibilityLabel isEqual:@"Shawn"]);
             checkDiscFit(view, NO);
             HARNESS_CHECK([rail numberOfItemsInSection:0] == 3 && [first().accessibilityValue isEqual:@"2024-06-02 · Appears on"]);
             releasePreference(SGRKeyReleaseDetails, SGRReleaseType, ^{
