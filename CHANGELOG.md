@@ -18,6 +18,23 @@
 * 과열 시 노래방 모델 준비 중단과 일시정지 감시 정지 ([3ee74eb](https://github.com/oneulddu/Retrine/commit/3ee74eb337ddd8cc351b7852418a2b49c309da29))
 * 셰이더 가사 중복 패스와 갤러리 원문 재처리 제거 ([ff080eb](https://github.com/oneulddu/Retrine/commit/ff080eb5d3970dde1581a353da947c0f18c47a91))
 
+<!-- en -->
+**English**
+
+### Fixes
+
+* Prevent main thread infinite loop when DJ tracks are insufficient ([bbc22f8](https://github.com/oneulddu/Retrine/commit/bbc22f87da36a9bb38163cb94baab55c4e438a6c))
+* Removed Spotify logo screen before startup animation ([#469](https://github.com/oneulddu/Retrine/issues/469)) ([92a7b02](https://github.com/oneulddu/Retrine/commit/92a7b0245b3a0fc460df1673298a9dd7f82aa42f))
+* Fixed large lyrics line not displaying when hiding the cover in fullscreen clips ([#472](https://github.com/oneulddu/Retrine/issues/472)) ([76c05c3](https://github.com/oneulddu/Retrine/commit/76c05c3df516cc86129ca77d44e6316d9063aee6))
+* Fix inner outline artifacts on lowercase letters in bottom player lyrics ([#470](https://github.com/oneulddu/Retrine/issues/470)) ([99de68c](https://github.com/oneulddu/Retrine/commit/99de68cd700e448147b893712495785963f00e5a))
+
+### Performance
+
+* Skip unnecessary view traversal for queues not using DJ ([f3b21b8](https://github.com/oneulddu/Retrine/commit/f3b21b82daa3715dc95803fda7dec87d2bfff54e))
+* Eliminate lyric processing delays and recurring lock screen timers ([b9c3b76](https://github.com/oneulddu/Retrine/commit/b9c3b76633bd5f5984145e30275a30c9ea3c5430))
+* Stop karaoke model preparation and pause monitoring on overheating ([3ee74eb](https://github.com/oneulddu/Retrine/commit/3ee74eb337ddd8cc351b7852418a2b49c309da29))
+* Remove redundant shader lyric passes and gallery source text reprocessing ([ff080eb](https://github.com/oneulddu/Retrine/commit/ff080eb5d3970dde1581a353da947c0f18c47a91))
+
 ## [1.0.5-beta.8](https://github.com/oneulddu/Retrine/compare/v1.0.5-beta.7...v1.0.5-beta.8) (2026-12-29)
 
 
