@@ -3750,6 +3750,8 @@ static void checkVisualPlayer(UIWindow *window) {
     [player.view addSubview:plane.view];
     Class fieldClass = objc_allocateClassPair(UIView.class, "SGRArtworkField", 0);
     HARNESS_CHECK(fieldClass);
+    HARNESS_CHECK(class_addMethod(fieldClass, @selector(accentPage),
+        imp_implementationWithBlock(^UIView *(id field) { return nil; }), "@@:"));
     objc_registerClassPair(fieldClass);
     UIView *field = [[fieldClass alloc] initWithFrame:plane.view.bounds];
     field.backgroundColor = UIColor.blueColor;
