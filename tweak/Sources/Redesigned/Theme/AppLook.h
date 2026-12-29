@@ -78,13 +78,12 @@ SGModRow *SGRLookRow(void);   // the Appearance page's (Kit/SGRAppearanceSetting
 
 #pragma mark - called by the bars and Library's header at the end of their own passes
 
-// Navbar/TabBar.x: `platter` is the pane UIKit draws the tabs on.
-void SGRLookDressTabBar(UITabBar *bar, UIView *platter, UITabBarItem *chosen);
+// Navbar/TabBarLegacy.x supplies the buttons in item order.
+void SGRLookDressTabBar(UITabBar *bar, UIView *platter, NSArray<UIView *> *buttons);
 // NowPlayingBar/NowPlayingBar.x: `glass` is the card's pane.
 void SGRLookDressCard(UIView *glass, UIView *bar, CGFloat radius);
-// Player/PlayerMorph.x and BarTransition.x: the plate on `glass`, whose radius is `radius`, carried by `copy`, and that
-// plate fitted to the copy's size and radius on each frame. Nothing with Standard.
-void SGRLookCarryPlate(UIView *glass, UIView *copy, CGFloat radius);
+// BarTransition.x: an effectless stand-in for a plated card, nil for an ordinary pane.
+UIVisualEffectView *SGRLookCarryPlate(UIView *glass);
 void SGRLookShapePlate(UIView *copy, CGFloat radius);
 // Library/LibraryHeader.x, once its pill is made (LookPages.x).
 void SGRLookDressHeader(UIView *header);

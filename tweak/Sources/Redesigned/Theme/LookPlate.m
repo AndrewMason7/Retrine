@@ -1,4 +1,4 @@
-// The look's plate in the now playing card's pane, and in the pane that stands for the card while the player closes.
+// The look's plate in the now playing card's pane and its transition stand-ins.
 #import <objc/runtime.h>
 #import "AppLook.h"
 #import "LookKit.h"
@@ -7,6 +7,12 @@
 static const CGFloat kSquareEndPt = 8;
 
 static char kPlateKey, kCarriedKey;
+
+@interface SGRLookCardPlate : UIImageView
+@property (nonatomic) CGFloat radius;
+@end
+@implementation SGRLookCardPlate
+@end
 
 @interface SGRLookCarriedPlate : UIView
 @property (nonatomic) CGFloat imageScale, radius;
@@ -17,25 +23,30 @@ static char kPlateKey, kCarriedKey;
 
 void SGRLookPlateCard(UIView *glass, CGFloat radius) {
     UIView *content = SGRLookRoom(glass);
-    UIImageView *plate = objc_getAssociatedObject(glass, &kPlateKey);
+    SGRLookCardPlate *plate = objc_getAssociatedObject(glass, &kPlateKey);
     if (!plate) {
-        plate = [UIImageView new];
+        plate = [SGRLookCardPlate new];
         plate.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         objc_setAssociatedObject(glass, &kPlateKey, plate, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [content insertSubview:plate atIndex:0];
     }
     plate.frame = content.bounds;
+    plate.radius = radius;
     plate.image = SGRLookPlate(glass.bounds.size, radius);
 }
 
-void SGRLookCarryPlate(UIView *glass, UIView *copy, CGFloat radius) {
-    UIImage *image = ((UIImageView *)objc_getAssociatedObject(glass, &kPlateKey)).image;
-    if (!image) return;
+UIVisualEffectView *SGRLookCarryPlate(UIView *glass) {
+    SGRLookCardPlate *source = objc_getAssociatedObject(glass, &kPlateKey);
+    UIImage *image = source.image;
+    if (!image) return nil;
+    UIVisualEffectView *copy = [[UIVisualEffectView alloc] initWithFrame:glass.bounds];
+    copy.userInteractionEnabled = NO;
     CGSize size = image.size;
-    SGRLookCarriedPlate *plate = [SGRLookCarriedPlate new];
+    SGRLookCarriedPlate *plate = [[SGRLookCarriedPlate alloc] initWithFrame:copy.contentView.bounds];
     plate.square = SGRLookNow().square;
     plate.imageScale = image.scale;
-    plate.radius = MIN(radius, size.height / 2);
+    plate.radius = MIN(source.radius, size.height / 2);
+    plate.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     plate.userInteractionEnabled = NO;
     // The drawing's own ends are kept and its middle stretched, so the picture made for the bar serves every size.
     CGFloat across = MIN(plate.square ? kSquareEndPt : size.height, size.width / 2);
@@ -47,13 +58,14 @@ void SGRLookCarryPlate(UIView *glass, UIView *copy, CGFloat radius) {
     plate.layer.cornerCurve = kCACornerCurveContinuous;
     plate.clipsToBounds = plate.square;
     objc_setAssociatedObject(copy, &kCarriedKey, plate, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    [SGRLookRoom(copy) insertSubview:plate atIndex:0];
+    [copy.contentView insertSubview:plate atIndex:0];
+    SGRLookShapePlate(copy, source.radius);
+    return copy;
 }
 
 void SGRLookShapePlate(UIView *copy, CGFloat radius) {
     SGRLookCarriedPlate *plate = objc_getAssociatedObject(copy, &kCarriedKey);
     if (!plate) return;
-    plate.frame = copy.bounds;
     // The ends are drawn at the picture's pixels over this scale, which makes their round the pane's own.
     if (!plate.square) plate.layer.contentsScale = plate.imageScale * plate.radius / radius;
     else plate.layer.cornerRadius = radius;

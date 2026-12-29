@@ -2291,6 +2291,32 @@ static void settled(SGHarnessChrome *chrome, dispatch_block_t then) {
     }, then);
 }
 
+static void checkThemedSplit(SGHarnessChrome *chrome) {
+    UITabBar *main = barHolding(chrome, @"Home"), *apart = barHolding(chrome, @"Search");
+    HARNESS_CHECK(main && apart && apart != main && apart.items.count == 2);
+    HARNESS_CHECK([apart.items.firstObject.accessibilityLabel isEqual:@"Search"] &&
+                  [apart.items.lastObject.accessibilityLabel isEqual:@"Create"]);
+    UIView *row = viewsNamed(main, @"SGRLegacyPlatterView").firstObject;
+    UIWindow *window = chrome.view.window;
+    CGFloat expanded = shownFrame(row, window).size.width;
+    HARNESS_CHECK(expanded > row.bounds.size.height);
+    SGRSetTabBarMinimized(YES, YES);
+    HARNESS_AWAIT(SGRTabBarMinimized() && shownFrame(row, window).size.width < expanded * .9);
+    CGFloat turn = shownFrame(row, window).size.width;
+    HARNESS_CHECK(turn > row.bounds.size.width);
+    SGRSetTabBarMinimized(NO, YES);
+    HARNESS_AWAIT(!SGRTabBarMinimized() && shownFrame(row, window).size.width > turn);
+    HARNESS_CHECK(shownFrame(row, window).size.width < expanded);
+    HARNESS_AWAIT(!hasSpring(main.layer) && fabs(shownFrame(row, window).size.width - expanded) < .5);
+    HARNESS_CHECK(apart.items.count == 2);
+    selectItem(apart, 1);
+    HARNESS_AWAIT(stockLit(chrome, @"Create"));
+    selectItem(apart, 0);
+    HARNESS_AWAIT(stockLit(chrome, @"Search"));
+    puts("[harness] PASS themed split and reversal");
+    exit(0);
+}
+
 static void transitionEvent(NSUInteger generation, BOOL open, BOOL ended) {
     NSString *name = ended ? SGPlayerTransitionEndedNotification : SGPlayerTransitionNotification;
     [NSNotificationCenter.defaultCenter postNotificationName:name object:nil
@@ -3057,10 +3083,19 @@ static void watchLayoutPasses(void) {
         runFadeFixtures(self.window, cases, 0);
         return;
     }
+    BOOL themed = [args containsObject:@"themed"];
+    if (themed) {
+        extern void SGHarnessSetSquareLook(BOOL square);
+        SGHarnessSetSquareLook(YES);
+    }
     SGHarnessChrome *chrome = [SGHarnessChrome new];
     self.window.rootViewController = chrome;
     [self.window makeKeyAndVisible];
 
+    if (themed) {
+        barReady(chrome, ^{ settled(chrome, ^{ checkThemedSplit(chrome); }); });
+        return;
+    }
     if ([args containsObject:@"edges"]) {
         barReady(chrome, ^{
             UITableView *list = (id)chrome.tabs.childViewControllers.firstObject.view;

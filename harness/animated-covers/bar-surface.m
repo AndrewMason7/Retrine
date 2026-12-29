@@ -35,7 +35,6 @@ BOOL SGRPlayerLandscapeCovers(UIWindow *window) { return NO; }
 BOOL SGRPlayerSkinShowing(void) { return NO; }
 SGRLook *SGRLookNow(void) { return nil; }
 void SGRLookDressCard(UIView *glass, UIView *bar, CGFloat radius) {}
-void SGRLookCarryPlate(UIView *glass, UIView *copy, CGFloat radius) {}
 UIFont *SGRLookFont(UIFont *font) { return font; }
 CGRect SGRTabBarGlassRow(UIView *host) { return CGRectNull; }
 BOOL SGRUIKitTabBarOn(void) { return NO; }
@@ -47,6 +46,12 @@ void SGPlayerBarMoved(void) {}
 CGRect SGRTabBarInlineSlot(UIView *host, CGFloat height) { return CGRectNull; }
 // The bar styling these serve never runs here: SGRedesignedUI() is NO.
 NSHashTable<UIView *> *sgr_nowPlayingPainted;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wincomplete-implementation"
+@implementation SGRPalette
++ (UIColor *)playingColour { HARNESS_FAIL(@"unexpected mini-player artwork tint"); }
+@end
+#pragma clang diagnostic pop
 @implementation SGLegacyGlassView
 - (void)setSolidFill:(UIColor *)fill { HARNESS_FAIL(@"unexpected Legacy bar glass"); }
 @end

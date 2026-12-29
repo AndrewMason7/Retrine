@@ -15,7 +15,6 @@
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
 #import "Player.h"
 #import "Redesigned/Theme/PlayerSkin.h"
-#import "Redesigned/Theme/AppLook.h"
 #import "PlayerCoverCD.h"
 
 extern UIView *SGRPlayerOpeningStill(UIImage *image, CGRect bounds);
@@ -358,7 +357,6 @@ static CABasicAnimation *openingMatch(CAAnimation *source, NSString *keyPath, id
     UIView *pane = SGRCopyBarGlass(glass);
     if (_route.closing) {
         _miniGlass = pane;
-        SGRLookCarryPlate(glass, pane, _cardRadius);
         _dissolves = YES;
         _sheetFace = faceMask();
         _overlayFace = faceMask();
@@ -604,7 +602,7 @@ static CABasicAnimation *openingMatch(CAAnimation *source, NSString *keyPath, id
 
 - (void)placeInlineGlass:(CGRect)sheet radius:(CGFloat)radius progress:(CGFloat)t {
     _miniGlass.frame = _route.closing ? sheet : _sheet.bounds;
-    SGShapeGlass(_miniGlass,radius,NO);
+    SGRShapeBarGlass(_miniGlass, radius, NO);
     _miniGlass.alpha = 1-ramp(.20,.65,t);
     _fill.frame = _sheet.bounds;
     _fill.alpha = _route.closing ? ramp(0,.16,t) : ramp(.12,.55,t);

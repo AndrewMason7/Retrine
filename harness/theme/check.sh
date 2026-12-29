@@ -30,6 +30,7 @@ printf '\nid FixturePaint(UIView *view) { return [bindings objectForKey:view]; }
 sed -n '/^void SGRSkinDraw(/,/^}/p' "$SRC/Redesigned/Theme/SkinView.m" >> "$OUT/LookPages.m"
 sed -n '/^BOOL SGRPictureIsRound(/,/^}/p' "$SRC/Redesigned/Library/LibraryPinnedRow.x" >> "$OUT/LookPages.m"
 "${THEOS:-$HOME/theos}/bin/logos.pl" -c generator=internal "$SRC/Redesigned/Navbar/SearchField.x" > "$OUT/SearchField.m"
+"${THEOS:-$HOME/theos}/bin/logos.pl" -c generator=internal "$SRC/Redesigned/Navbar/TabBarLegacy.x" > "$OUT/TabBarLegacy.m"
 "${THEOS:-$HOME/theos}/bin/logos.pl" -c generator=internal "$SRC/Redesigned/Search/SearchPage.x" > "$OUT/SearchPage.m"
 "${THEOS:-$HOME/theos}/bin/logos.pl" -c generator=internal "$SRC/Redesigned/Search/SearchResultColor.x" > "$OUT/SearchResultColor.m"
 "${THEOS:-$HOME/theos}/bin/logos.pl" -c generator=internal "$SRC/Redesigned/Home/HomeHeadings.x" > "$OUT/HomeHeadings.m"
@@ -41,7 +42,10 @@ sed -n -e '/^static void placeGlyph(/,/^}/p' -e '/^void SGRPlayerPlaceGlyph(/,/^
     -e '/^static const CGFloat kBarFillAlpha =/,/^static char kBarKey,/{ /^static char kBarKey,/!p; }' \
     "$SRC/Redesigned/Player/PlayerControls.x" > "$OUT/bar-colors.inc"
 sed -n '/^static const CGFloat kMoreGlyphSize =/,/^}/p' "$SRC/Redesigned/Player/PlayerMenu.m" >> "$OUT/bar-colors.inc"
-sed -n '/^static __weak UIView \*sg_cardGlass;/,/^}/p' "$SRC/Redesigned/NowPlayingBar/NowPlayingBar.x" >> "$OUT/bar-colors.inc"
+sed -n -e '/^static char kGlassKey,/p' -e '/^static __weak UIView \*sg_cardGlass;/,/^}/p' \
+    -e '/^static void refreshMiniTint(/,/^}/p' "$SRC/Redesigned/NowPlayingBar/NowPlayingBar.x" >> "$OUT/bar-colors.inc"
+sed -n -e '/^UIView \*SGRCopyBarGlass(/,/^}/p' -e '/^void SGRShapeBarGlass(/,/^}/p' \
+    "$SRC/Redesigned/NowPlayingBar/BarTransition.x" >> "$OUT/bar-colors.inc"
 "${THEOS:-$HOME/theos}/bin/logos.pl" -c generator=internal "$SRC/Redesigned/Library/LibraryRows.x" > "$OUT/LibraryRows.gen.m"
 sed -n -e '/^static NSString \*const kSortID =/p' -e '/^static NSString \*const kViewID =/p' -e '/^static NSString \*const kChipsID =/p' \
     -e '/^static NSString \*const kClearChipMarker =/p' \
@@ -97,6 +101,7 @@ xcrun clang -target $(uname -m)-apple-ios17.0-macabi -fobjc-arc -O0 -isysroot "$
     "$SRC/Core/SGPrefs.m" "$SRC/Core/SGLog.m" "$SRC/Core/SGFlagForce.m" "$SRC/Core/SGTopController.m" "$SRC/Core/SGLocalize.m" \
     "$SRC/Redesigned/Home/HomeCinema.m" \
     "$SRC/Core/SGVisualMode.m" "$SRC/Redesigned/Kit/SGRModeCover.m" "$SRC/Redesigned/Kit/SGRModeThumb.m" \
+    -I"$SRC/Redesigned/Navbar" "$OUT/TabBarLegacy.m" "$SRC/Redesigned/Theme/LookBars.m" "$SRC/Redesigned/Theme/LookPlate.m" \
     "$SRC/Redesigned/Navbar/TabBarLens.m" "$SRC/Core/SGAccentWash.m" "$SRC/Core/SGPageWash.m" \
     "$SRC/Core/SGViewTree.m" "$SRC/Core/SGGlass.m" "$SRC/Core/SGGlassTouch.m" "$HERE/../glass-choices/legacy-renderer.m" \
     "$SRC/Shared/ContextMenu/MenuLayout.m" "$SRC/Shared/AudioEffects/AudioEffectsPresets.m" "$SRC/Shared/AudioEffects/AudioEffectsSettings.m" \

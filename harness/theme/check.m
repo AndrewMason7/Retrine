@@ -36,6 +36,7 @@ void SGDSPReloadTrackPresets(void) {}
 #import "Redesigned/Kit/SGRField.h"
 #import "Redesigned/Kit/SGRPlayingColour.h"
 #import "Redesigned/Navbar/BarTint.h"
+#import "Redesigned/Navbar/TabBarLegacy.h"
 #import "Redesigned/Player/PlayerTheme.h"
 #import <objc/message.h>
 #import "Core/SGAccentWash.h"
@@ -384,6 +385,71 @@ static UIColor *filmOnBlack(UIView *host) {
     return [UIColor colorWithRed:pixel[0]/255.0 green:pixel[1]/255.0 blue:pixel[2]/255.0 alpha:1];
 }
 
+static void checkSkinnedBars(void) {
+    UIView *host = [[UIView alloc] initWithFrame:CGRectMake(0,0,320,56)];
+    host.traitOverrides.displayScale = 2;
+    UIVisualEffectView *mini = (id)cardPane(host);
+    sg_cardGlass = mini;
+    for (NSNumber *width in @[@320, @180, @320]) {
+        mini.frame = CGRectMake(0,0,width.doubleValue,56);
+        sg_glassRadius = SGRLookNow().square ? 2 : 28;
+        [mini layoutIfNeeded];
+        refreshMiniTint();
+        SGRLookDressCard(mini, host, sg_glassRadius);
+        UIImageView *plate = (id)mini.contentView.subviews.firstObject;
+        HARNESS_CHECK(!mini.effect && [plate isKindOfClass:UIImageView.class] && CGRectEqualToRect(plate.frame, mini.bounds));
+        HARNESS_CHECK(SGRLookNow() ? plate.image != nil : plate.layer.sublayers.count > 0);
+        if (SGRLookNow()) {
+            UIVisualEffectView *landing = (id)SGRCopyBarGlass(mini);
+            landing.frame = mini.bounds;
+            [landing layoutIfNeeded];
+            HARNESS_CHECK([landing isKindOfClass:UIVisualEffectView.class] && !landing.effect && !landing.userInteractionEnabled);
+            UIView *carried = landing.contentView.subviews.firstObject;
+            HARNESS_CHECK(landing.contentView.subviews.count == 1 && CGRectEqualToRect(carried.frame, mini.bounds));
+            HARNESS_CHECK(carried.layer.contents == (__bridge id)plate.image.CGImage);
+            landing.frame = CGRectMake(0, 0, 382, 450);
+            SGRShapeBarGlass(landing, 39.5, NO);
+            [landing layoutIfNeeded];
+            HARNESS_CHECK(!landing.effect && landing.contentView.subviews.count == 1 && CGRectEqualToRect(carried.frame, landing.bounds));
+            if (SGRLookNow().square) HARNESS_CHECK(carried.layer.cornerRadius == 39.5);
+            else HARNESS_CHECK(fabs(carried.layer.contentsScale * 39.5 - plate.image.scale * 28) < .01);
+        }
+    }
+    sg_cardGlass = nil;
+    if (!SGRLookNow()) return;
+    UITabBar *bar = [[UITabBar alloc] initWithFrame:host.bounds];
+    bar.traitOverrides.displayScale = 2;
+    bar.items = @[[[UITabBarItem alloc] initWithTitle:@"Home" image:[UIImage systemImageNamed:@"house"] tag:0],
+                  [[UITabBarItem alloc] initWithTitle:@"Library" image:[UIImage systemImageNamed:@"books.vertical"] tag:1]];
+    bar.selectedItem = bar.items.firstObject;
+    HARNESS_CHECK(SGRUsesLegacyPlatter());
+    SGRLegacyPlatterView *platter = [SGRLegacyPlatterView new];
+    [bar addSubview:platter];
+    [platter layoutForBar:bar];
+    UIView *button = [platter hitTest:CGPointMake(platter.bounds.size.width * .75, CGRectGetMidY(platter.bounds)) withEvent:nil];
+    HARNESS_CHECK([button isKindOfClass:UIButton.class] && button.isAccessibilityElement);
+    [(UIButton *)button setHighlighted:YES];
+    HARNESS_CHECK([button accessibilityActivate] && bar.selectedItem == bar.items.lastObject);
+    HARNESS_CHECK(!SGFirstView(platter, ^BOOL(UIView *v) { return SGIsGlassSurface(v); }));
+    HARNESS_CHECK([platter.subviews.lastObject.subviews.firstObject isKindOfClass:UIImageView.class]);
+    if (!SGRLookNow().square) return;
+    UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0,0,96,44)];
+    header.traitOverrides.displayScale = 2;
+    UIControl *filter = [[UIControl alloc] initWithFrame:CGRectMake(0,0,44,44)];
+    [header addSubview:filter];
+    static char key;
+    UIVisualEffectView *glass = (id)SGRGlassGroupPillInside(header, @[filter], &key, header.bounds.size);
+    SGRGlassBacks(glass, filter);
+    SGRLookDressHeader(header);
+    UIImageView *plate = (id)glass.superview.subviews[[header.subviews indexOfObject:glass] + 1];
+    HARNESS_CHECK([plate isKindOfClass:UIImageView.class] && plate.image && plate.alpha == 1);
+    HARNESS_CHECK([glass.effect isKindOfClass:UIBlurEffect.class]);
+    SGRShowGlass(glass, NO);
+    HARNESS_CHECK(!glass.effect && plate.alpha == 0);
+    SGRShowGlass(glass, YES);
+    HARNESS_CHECK([glass.effect isKindOfClass:UIBlurEffect.class] && plate.alpha == 1);
+}
+
 static void checkAutomaticBars(UIView *page) {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     id saved = [defaults objectForKey:SGRKeyAccentAuto];
@@ -391,7 +457,9 @@ static void checkAutomaticBars(UIView *page) {
     SGRAccentPreferencesChanged();
     UITabBar *bar = [UITabBar new];
     UIView *platter = [[UIView alloc] initWithFrame:CGRectMake(0,0,240,60)];
-    UIVisualEffectView *mini = [[UIVisualEffectView alloc] initWithFrame:platter.bounds];
+    UIView *host = [[UIView alloc] initWithFrame:platter.bounds];
+    UIVisualEffectView *mini = (id)cardPane(host);
+    mini.frame = host.bounds;
     platter.traitOverrides.displayScale = mini.traitOverrides.displayScale = 2;
     sg_cardGlass = mini;
     for (NSNumber *hue in @[@0.93, @0.76]) {
@@ -401,6 +469,7 @@ static void checkAutomaticBars(UIView *page) {
         SGRTintTabPane(platter, YES);
         refreshMiniTint();
         HARNESS_CHECK(bar.overrideUserInterfaceStyle == UIUserInterfaceStyleLight && mini.overrideUserInterfaceStyle == UIUserInterfaceStyleLight);
+        HARNESS_CHECK(mini.effect);
         CGFloat h, s;
         HARNESS_CHECK([bar.tintColor getHue:&h saturation:&s brightness:NULL alpha:NULL]);
         HARNESS_CHECK(fabs(h-hue.doubleValue) < .02 && s > .8);
@@ -413,6 +482,7 @@ static void checkAutomaticBars(UIView *page) {
         SGRTintTabPane(platter, YES);
         refreshMiniTint();
         HARNESS_CHECK(bar.overrideUserInterfaceStyle == UIUserInterfaceStyleDark && mini.overrideUserInterfaceStyle == UIUserInterfaceStyleDark);
+        if (@available(iOS 26.0, *)) HARNESS_CHECK(((UIGlassEffect *)mini.effect).isInteractive == SGEnabled(SGRKeyGlassInteractive));
         HARNESS_CHECK(!platter.subviews.count && !mini.contentView.subviews.count);
         HARNESS_CHECK(!mini.contentView.backgroundColor || CGColorGetAlpha(mini.contentView.backgroundColor.CGColor) == 0);
         HARNESS_CHECK([bar.tintColor getHue:&h saturation:&s brightness:NULL alpha:NULL]);
@@ -851,6 +921,52 @@ static void checkDrawerContrast(UIView *root, UILabel *title, UIColor *field) {
     flow.backgroundColor = nil;
 }
 
+@interface _TtCE16Encore_LayoutKitO16EncoreFoundation6Encore7ListRow : UIControl
+@property (nonatomic, readonly) CAShapeLayer *animationLayer;
+@end
+@implementation _TtCE16Encore_LayoutKitO16EncoreFoundation6Encore7ListRow
+- (instancetype)initWithFrame:(CGRect)frame {
+    if (!(self = [super initWithFrame:frame])) return nil;
+    _animationLayer = [CAShapeLayer layer];
+    _animationLayer.name = @"com.spotify.encore.animationLayer";
+    _animationLayer.frame = self.bounds;
+    _animationLayer.path = [UIBezierPath bezierPathWithRoundedRect:self.bounds cornerRadius:6].CGPath;
+    _animationLayer.fillColor = UIColor.blackColor.CGColor;
+    _animationLayer.opacity = 0;
+    [self.layer insertSublayer:_animationLayer atIndex:0];
+    return self;
+}
+- (void)setHighlighted:(BOOL)highlighted {
+    [super setHighlighted:highlighted];
+    CASpringAnimation *fade = [CASpringAnimation animationWithKeyPath:@"opacity"];
+    fade.fromValue = @(_animationLayer.opacity);
+    float opacity = highlighted ? 1 : 0;
+    fade.toValue = @(opacity);
+    [_animationLayer addAnimation:fade forKey:nil];
+    _animationLayer.opacity = opacity;
+    CGSize size = self.bounds.size;
+    _animationLayer.transform = highlighted ? CATransform3DIdentity :
+        CATransform3DMakeScale((size.width - 8) / size.width, (size.height - 8) / size.height, 0);
+}
+@end
+
+static void checkDrawerPress(_TtCE16Encore_LayoutKitO16EncoreFoundation6Encore7ListRow *row) {
+    UIView *content = row.superview, *well = content.subviews.firstObject;
+    HARNESS_CHECK(SGRIsGlassShape(well) && !well.hidden);
+    // Probe occlusion above the well, outside UIKit's effect and themed tint layers.
+    CALayer *sample = [CALayer layer];
+    sample.frame = CGRectMake(12, 22, 4, 4);
+    sample.backgroundColor = UIColor.redColor.CGColor;
+    [content.layer insertSublayer:sample above:well.layer];
+    HARNESS_CHECK(viewPixel(content, 14, 24) == 0xFF0000);
+    row.highlighted = YES;
+    HARNESS_CHECK(row.highlighted && [content hitTest:CGPointMake(95,24) withEvent:nil] == row);
+    HARNESS_CHECK(row.animationLayer.opacity == 1 && row.animationLayer.hidden);
+    HARNESS_CHECK(viewPixel(content, 14, 24) == 0xFF0000);
+    row.highlighted = NO;
+    [sample removeFromSuperlayer];
+}
+
 static void checkDrawer(UIWindow *window) {
     SideDrawer_ListPageFixture *drawer = [SideDrawer_ListPageFixture new];
     drawer.traitOverrides.displayScale = 2;
@@ -872,7 +988,9 @@ static void checkDrawer(UIWindow *window) {
     UIView *colored = [[UIView alloc] initWithFrame:CGRectMake(0, 50, 350, 16)];
     colored.backgroundColor = SGColorRGB(0x101820);
     root.backgroundColor = header.backgroundColor = list.backgroundColor = row.backgroundColor = content.backgroundColor = grey;
-    SPTEncoreIconView *icon = [[SPTEncoreIconView alloc] initWithFrame:CGRectMake(16, 12, 24, 24)];
+    _TtCE16Encore_LayoutKitO16EncoreFoundation6Encore7ListRow *action = [[_TtCE16Encore_LayoutKitO16EncoreFoundation6Encore7ListRow alloc]
+        initWithFrame:CGRectInset(content.bounds, 4, 0)];
+    SPTEncoreIconView *icon = [[SPTEncoreIconView alloc] initWithFrame:CGRectMake(12, 12, 24, 24)];
     UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(52, 0, 150, 48)];
     title.text = @"Your plan";
     title.textColor = UIColor.whiteColor;
@@ -885,7 +1003,8 @@ static void checkDrawer(UIWindow *window) {
     badge.text = @"Custom";
     badge.textColor = UIColor.whiteColor;
     [pill addSubview:badge];
-    [content addSubview:icon];
+    [action addSubview:icon];
+    [content addSubview:action];
     [content addSubview:title];
     [content addSubview:pill];
     [list addSubview:row];
@@ -913,9 +1032,10 @@ static void checkDrawer(UIWindow *window) {
     for (UIView *v in @[header, list, row, content]) HARNESS_CHECK(!SGIsVisibleColor(v.layer.backgroundColor));
     UIView *well = content.subviews.firstObject;
     HARNESS_CHECK([well isKindOfClass:UIVisualEffectView.class] && ((UIVisualEffectView *)well).effect && !well.userInteractionEnabled);
-    HARNESS_CHECK(CGPointEqualToPoint(well.center, icon.center) && !CGRectIntersectsRect(well.frame, title.frame));
+    HARNESS_CHECK(CGPointEqualToPoint(well.center, CGPointMake(28, 24)) && !CGRectIntersectsRect(well.frame, title.frame));
     SGRDrawerList(list, NO);
     HARNESS_CHECK(content.subviews.firstObject == well && content.subviews.count == 4);
+    checkDrawerPress(action);
     drawerTint = UIColor.redColor;
     SGSetEnabled(SGRKeyHomePlayingColour, YES);
     UIView *wash = root.subviews.firstObject;
@@ -956,6 +1076,7 @@ static void checkDrawer(UIWindow *window) {
     SGRDrawerList(list, NO);
     HARNESS_CHECK(CGColorGetAlpha(container.layer.backgroundColor) == 0);
     HARNESS_CHECK(rgb(root.backgroundColor) == 0x121A24 && !SGIsVisibleColor(list.layer.backgroundColor));
+    checkDrawerPress(action);
     HARNESS_CHECK(!SGIsVisibleColor(carousel.layer.backgroundColor));
     HARNESS_CHECK(!wash.hidden && wash.alpha > 0 && wash.alpha < 1 && rgb(title.textColor) == 0xFFFFFF);
     checkDrawerContrast(root, title, UIColor.whiteColor);
@@ -972,6 +1093,7 @@ static void checkDrawer(UIWindow *window) {
     HARNESS_CHECK(CGColorGetAlpha(container.layer.backgroundColor) == 0);
     SGRDrawerList(list, NO);
     HARNESS_CHECK(!SGIsVisibleColor(list.layer.backgroundColor) && wash.alpha > 0 && wash.alpha < 0.2);
+    checkDrawerPress(action);
     HARNESS_CHECK(!SGIsVisibleColor(carousel.layer.backgroundColor));
     HARNESS_CHECK(viewPixel(icon, 12, 12) == 0x15171A);
     [icon swiftBindColor:UIColor.whiteColor];
@@ -1035,16 +1157,20 @@ static void checkDrawer(UIWindow *window) {
     HARNESS_CHECK([badge.text isEqual:@"Custom"] && rgb(badge.textColor) == 0xFFFFFF);
     SGRDrawerList(list, NO);
     icon.activeForegroundColor = UIColor.greenColor;
-    icon.center = CGPointMake(322, 24);
+    CGRect leadingFrame = icon.frame;
+    icon.center = CGPointMake(CGRectGetWidth(action.bounds) - CGRectGetMidX(leadingFrame), CGRectGetMidY(leadingFrame));
     SGRDrawerList(list, NO);
     HARNESS_CHECK(content.subviews.firstObject.hidden && viewPixel(icon, 12, 12) == 0x00FF00);
+    action.highlighted = YES;
+    HARNESS_CHECK(viewPixel(content, 14, 24) == 0);
+    action.highlighted = NO;
     icon.frame = CGRectZero;
     SGRDrawerList(list, NO);
-    icon.frame = CGRectMake(16, 12, 24, 24);
+    icon.frame = leadingFrame;
     [icon setNeedsLayout];
     [icon layoutIfNeeded];
     HARNESS_CHECK(!content.subviews.firstObject.hidden && viewPixel(icon, 12, 12) == 0x15171A);
-    SPTEncoreIconView *direct = [[SPTEncoreIconView alloc] initWithFrame:icon.frame];
+    SPTEncoreIconView *direct = [[SPTEncoreIconView alloc] initWithFrame:[action convertRect:icon.frame toView:content]];
     [icon removeFromSuperview];
     [content addSubview:direct];
     UIImage *nativeGlyph = solidImage(UIColor.whiteColor, CGSizeMake(48, 48));
@@ -3543,6 +3669,7 @@ static void checkAutomaticTheme(UIWindowScene *scene, dispatch_block_t done) {
     dispatch_async(dispatch_get_main_queue(), ^{
         if ([NSProcessInfo.processInfo.arguments containsObject:@"drawer-mode"]) {
             HARNESS_CHECK(SGCurrentVisualMode() == SGModeAeroDay);
+            checkSkinnedBars();
             drawerTint = UIColor.blueColor;
             UIView *root = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 351, 844)];
             ElementView *element = [[ElementView alloc] initWithFrame:root.bounds];
@@ -3570,10 +3697,12 @@ static void checkAutomaticTheme(UIWindowScene *scene, dispatch_block_t done) {
             return;
         }
         if ([NSProcessInfo.processInfo.arguments containsObject:@"navigation"]) {
+            if (lookLaunch()) checkSkinnedBars();
             startNavigation(self.window);
             return;
         }
         if (chipLook() != SGRLookStandard) {
+            checkSkinnedBars();
             checkChipLayout();
             return;
         }
@@ -3622,8 +3751,9 @@ int main(int argc, char **argv) {
             SGPlanLabelApplyToViewHierarchy(nil);
             HARNESS_CHECK(SGPlanLabelIsActive() && !SGRThemeEnabled());
         }
-        [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyTheme];
-        [NSUserDefaults.standardUserDefaults removeObjectForKey:SGKeyAppBackgroundMode];
+        for (NSString *key in @[SGRKeyTheme, SGKeyAppBackgroundMode, SGRKeyHomePlayingColour,
+                                SGRKeyLibraryPlayingColour, SGRKeyPageAmbient])
+            [NSUserDefaults.standardUserDefaults removeObjectForKey:key];
         return UIApplicationMain(argc, argv, nil, NSStringFromClass(ThemeApp.class));
     }
 }

@@ -72,11 +72,35 @@ static __weak UIView *sg_card;
 static __weak UIView *sg_cardGlass;
 static CGFloat sg_glassRadius;
 
+static UIView *cardPane(UIView *host) {
+    UIView *pane = objc_getAssociatedObject(host, &kGlassKey);
+    if (SGRLookNow() || SGRUsesCustomTabSurface()) {
+        // The plate is the material, including while the bar is moving.
+        if (!pane) {
+            pane = [UIVisualEffectView new];
+            pane.userInteractionEnabled = NO;
+            pane.layer.zPosition = -1;
+            objc_setAssociatedObject(host, &kGlassKey, pane, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        if (pane.superview != host) [host insertSubview:pane atIndex:0];
+        return pane;
+    }
+    BOOL made = pane != nil;
+    pane = SGGlassFor(host, &kGlassKey);
+    if (!made && [pane isKindOfClass:UIVisualEffectView.class] && !SGBelowiOS26()) ((UIVisualEffectView *)pane).effect = SGRGlassEffect();
+    return pane;
+}
+
 static void refreshMiniTint(void) {
     UIView *pane = sg_cardGlass;
     if (!pane) return;
     UIUserInterfaceStyle style = SGRBarStyle();
     if (pane.overrideUserInterfaceStyle != style) pane.overrideUserInterfaceStyle = style;
+    if (SGRLookNow()) return;
+    if (SGRUsesCustomTabSurface()) {
+        SGRPlaceBarFilm(pane, nil, sg_glassRadius, NO);
+        return;
+    }
     if (SGBelowiOS26() && [pane isKindOfClass:UIVisualEffectView.class] && ![pane conformsToProtocol:@protocol(SGAdaptiveGlass)]) {
         UIView *content = ((UIVisualEffectView *)pane).contentView;
         // Round the shade itself; clipping the native effect would cut off its shadow.
@@ -2874,9 +2898,7 @@ static void styleNowPlayingBar(UIViewController *container) {
     }
     [sg_swipe followPager:binding.pager artwork:sg_cardArtwork];
 
-    BOOL made = objc_getAssociatedObject(container.view, &kGlassKey) != nil;
-    UIView *glass = SGGlassFor(container.view, &kGlassKey);
-    if (!made && [glass isKindOfClass:UIVisualEffectView.class] && !SGBelowiOS26()) ((UIVisualEffectView *)glass).effect = SGRGlassEffect();
+    UIView *glass = cardPane(container.view);
     sg_cardGlass = glass;
     moveGlass(glass, frame, card, duration ?: line.hidden ? nil : line);
     placeListeningBanner();

@@ -144,7 +144,7 @@ void SGHarnessSetSquareLook(BOOL square) {
     sgHarnessLook.square = square;
 }
 SGRLook *SGRLookNow(void) { return sgHarnessLook; }
-void SGRLookDressTabBar(UITabBar *bar, UIView *platter, UITabBarItem *chosen) {}
+void SGRLookDressTabBar(UITabBar *bar, UIView *platter, NSArray<UIView *> *buttons) {}
 void SGRLookDressCard(UIView *glass, UIView *bar, CGFloat radius) {}
 UIFont *SGRLookFont(UIFont *font) { return font; }
 static char visibilityKey;

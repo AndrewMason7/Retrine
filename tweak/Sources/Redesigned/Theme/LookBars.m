@@ -6,8 +6,7 @@
 
 #pragma mark - the tab bar
 
-// Drawn over UIKit's platter: the plate, the chosen tab, and each tab's glyph and name where UIKit has them. UIKit's own
-// tabs stay under it for touches and VoiceOver.
+// The platter's buttons keep touches and VoiceOver; the look owns all visible ink.
 @interface SGRLookTabs : UIView
 @property (nonatomic, strong) UIImageView *plate, *chosen;
 @property (nonatomic, strong) NSMutableArray<UIImageView *> *glyphs;
@@ -21,8 +20,7 @@
     if (!(self = [super initWithFrame:frame])) return nil;
     self.userInteractionEnabled = NO;
     self.accessibilityElementsHidden = YES;
-    // UIKit puts its bubble and the tab it lights back on top as it moves them.
-    self.layer.zPosition = 1000;
+    self.clipsToBounds = YES;
     _plate = [UIImageView new];
     _chosen = [UIImageView new];
     _glyphs = [NSMutableArray array];
@@ -62,40 +60,22 @@
 }
 @end
 
-// UIKit's tabs from the leading side, without the copy it lights under its bubble.
-static NSArray<UIView *> *tabsIn(UIView *platter) {
-    NSMutableArray<UIView *> *tabs = [NSMutableArray array];
-    for (UIView *content in platter.subviews) {
-        BOOL legacy = SGClassIs(content.subviews.firstObject.class, @"SGRLegacyTabButton");
-        if (!legacy && (!SGClassNamed(content.class, @"ContentView") || SGClassNamed(content.class, @"SelectedContent"))) continue;
-        for (UIView *tab in content.subviews) if ([tab isKindOfClass:UIControl.class] && !tab.hidden) [tabs addObject:tab];
-        if (legacy) break;
-    }
-    BOOL rightToLeft = platter.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
-    [tabs sortUsingComparator:^NSComparisonResult(UIView *a, UIView *b) {
-        CGFloat ax = a.center.x, bx = b.center.x;
-        return ax == bx ? NSOrderedSame : (ax < bx) != rightToLeft ? NSOrderedAscending : NSOrderedDescending;
-    }];
-    return tabs;
-}
-
-void SGRLookDressTabBar(UITabBar *bar, UIView *platter, UITabBarItem *chosen) {
+void SGRLookDressTabBar(UITabBar *bar, UIView *platter, NSArray<UIView *> *theirs) {
     SGRLook *look = SGRLookNow();
-    if (!look || !platter) return;
+    if (!bar) return;
     static char kTabsKey;
     SGRLookTabs *tabs = objc_getAssociatedObject(bar, &kTabsKey);
     if (!tabs) {
         tabs = [SGRLookTabs new];
         objc_setAssociatedObject(bar, &kTabsKey, tabs, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    UIView *room = SGRLookRoom(platter);
-    if (room.subviews.lastObject != tabs) [room addSubview:tabs];
+    if (platter.subviews.lastObject != tabs) [platter addSubview:tabs];
     CGSize size = platter.bounds.size;
     tabs.frame = platter.bounds;
     tabs.plate.frame = tabs.bounds;
     tabs.plate.image = SGRLookPlate(size, size.height / 2);
 
-    NSArray<UIView *> *theirs = tabsIn(platter);
+    UITabBarItem *chosen = bar.selectedItem;
     NSArray<UITabBarItem *> *items = bar.items;
     NSUInteger count = MIN(theirs.count, items.count);
     [tabs countTo:count];

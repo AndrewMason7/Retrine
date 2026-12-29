@@ -6,6 +6,7 @@
 #import "Redesigned/Kit/SGRAccent.h"
 #import "Redesigned/Kit/SGRAccentSwatches.h"
 #import "TabBarInk.h"
+#import "Redesigned/Theme/AppLook.h"
 #import "Redesigned/Theme/SGRTheme.h"
 #import "Redesigned/Kit/SGRTokens.h"
 #import "Redesigned/Kit/SGRModeFinish.h"
@@ -24,7 +25,7 @@ static inline BOOL SGRUsesCustomTabSurface(void) {
 }
 
 static inline BOOL SGRUsesLegacyPlatter(void) {
-    return SGBelowiOS26() || SGRUsesCustomTabSurface();
+    return SGBelowiOS26() || SGRUsesCustomTabSurface() || SGRLookNow();
 }
 
 typedef NS_ENUM(NSInteger, SGRMiniTintMode) {
