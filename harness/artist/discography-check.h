@@ -1575,6 +1575,10 @@ static void verifyReleaseFilters(UINavigationController *navigation, dispatch_bl
     HarnessWhen(@"Show all hydration pending", ^BOOL { return suspendedDetails != nil; }, ^{
         releaseSnapshot(page, native, @[@"Singles and EPs", kAlbumWonder]);
         releaseSnapshot(page, native, @[@"Albums", kAlbumShawn]);
+        [native layoutIfNeeded];
+        UICollectionViewCell *album = [native cellForItemAtIndexPath:discPath(1)];
+        HARNESS_CHECK(album.window);
+        box(album.contentView, UIImageView.class, CGRectMake(16, 8, 96, 96), @"Encore.ImageView");
         dispatch_block_t resume = suspendedDetails;
         suspendedDetails = nil;
         resume();
@@ -1586,6 +1590,20 @@ static void verifyReleaseFilters(UINavigationController *navigation, dispatch_bl
         UILabel *select = labelTitled(view, @"Select");
         HARNESS_CHECK(select.window && CGRectContainsRect(view.bounds, [select convertRect:select.bounds toView:view]));
         checkAlbumsSelection(list);
+        if (SGRedesignedUI()) {
+            releaseSnapshot(page, native, @[@"New releases", kAlbumShawn, @"Singles and EPs", kAlbumWonder]);
+            SGRReleaseCard *latest = (id)fullRelease(list, 0, 0);
+            [latest layoutIfNeeded];
+            HARNESS_CHECK(labelTitled(list, @"Latest releases") && [latest.accessibilityValue isEqual:@"Album • 2024"]);
+            HARNESS_CHECK(CGSizeEqualToSize(latest.art.bounds.size, CGSizeMake(96, 96)));
+            CGRect strip = pills.frame;
+            UIEdgeInsets insets = native.contentInset;
+            UIEdgeInsets stale = insets;
+            stale.top += strip.size.height * 2;
+            native.contentInset = stale;
+            HARNESS_CHECK(CGRectEqualToRect(pills.frame, strip) && CGRectGetMinY(view.frame) == CGRectGetMaxY(strip));
+            native.contentInset = insets;
+        }
         releaseSnapshot(page, native, catalog);
         SGRArtistSetRelease(kHiddenArtist, kWonderEdition, @"2027", @"album");
         HARNESS_CHECK([fullRelease(list, 0, 0).accessibilityValue isEqual:@"2027 · Album"]);

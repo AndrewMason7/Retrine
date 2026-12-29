@@ -29,9 +29,11 @@ static UICollectionViewCell *earlyLikedRow(UIView *page) {
     [page addSubview:list];
     UICollectionViewCell *cell = (id)box(list, _TtC12Element_List18CollectionViewCell.class, list.bounds, nil);
     UIView *row = box(cell.contentView, UIView.class, cell.bounds, @"Components.UI.LikedSongs.Row");
+    box(row, UIButton.class, CGRectMake(12, 8, 48, 48), @"artist-avatar");
     label(row, row.bounds, @"12 liked songs", 15, UIColor.whiteColor, nil);
     layoutSection(cell);
     HARNESS_CHECK(!SGRArtistLikedLabelForPage(page));
+    HARNESS_CHECK([row.subviews.firstObject isKindOfClass:UIVisualEffectView.class]);
     return cell;
 }
 
@@ -49,6 +51,40 @@ static void verifyLikedRow(UICollectionViewCell *cell, UIView *page, UIView *hea
     list.scanned = NO;
     layoutSection(cell);
     HARNESS_CHECK(!list.scanned);
+    UIView *avatar = SGRFindByIdentifier(row, @"artist-avatar", NULL);
+    UIView *card = row.subviews.firstObject;
+    HARNESS_CHECK([card isKindOfClass:UIVisualEffectView.class] && CGRectContainsRect(card.frame, CGRectInset(avatar.frame, -4, -4)));
+    extern NSURL *artistHarnessRoute;
+    NSURL *savedRoute = artistHarnessRoute;
+    [page bringSubviewToFront:list];
+    list.center = CGPointMake(CGRectGetMidX(page.bounds), CGRectGetMidY(page.bounds));
+    UIWindow *window = cell.window;
+    __block BOOL selected = NO;
+    UIControl *action = [UIControl new];
+    [action addAction:[UIAction actionWithHandler:^(UIAction *sender) {
+        selected = YES;
+    }] forControlEvents:UIControlEventTouchUpInside];
+    [row addSubview:action];
+    for (NSNumber *x in @[@36, @160]) {
+        artistHarnessRoute = nil;
+        selected = NO;
+        action.enabled = YES;
+        CGPoint point = [cell convertPoint:CGPointMake(x.doubleValue, 32) toView:window];
+        UIView *target = [window hitTest:point withEvent:nil];
+        HARNESS_CHECK([target isDescendantOfView:cell] && [list touchesShouldCancelInContentView:target]);
+        HARNESS_CHECK(!target.isAccessibilityElement && target.accessibilityElementsHidden);
+        SGHarnessTap(window, point);
+        HARNESS_AWAIT(selected);
+        HARNESS_CHECK(!artistHarnessRoute);
+        action.enabled = NO;
+        selected = NO;
+        SGHarnessTap(window, point);
+        HARNESS_AWAIT([artistHarnessRoute.absoluteString isEqual:@"spotify:user:_:collection:artist:7n2wHs1TKAczGzO7Dd2rGr"]);
+        HARNESS_CHECK(!selected);
+    }
+    [action removeFromSuperview];
+    artistHarnessRoute = savedRoute;
+    list.scanned = NO;
     SGSetInt(SGRKeyArtistLikedStyle, SGRArtistLikedStyleCovers);
     SGSetEnabled(SGRKeyArtistHideLikedPill, YES);
     layoutSection(cell);
@@ -60,6 +96,7 @@ static void verifyLikedRow(UICollectionViewCell *cell, UIView *page, UIView *hea
     HARNESS_CHECK(!list.scanned && !SGRArtistLikedForPage(page).covers.count);
     layoutSection(cell);
     HARNESS_CHECK(list.scanned && SGRArtistLikedForPage(page).covers.firstObject == art.image);
+    HARNESS_CHECK(CGRectContainsRect(row.subviews.firstObject.frame, CGRectInset(avatar.frame, -4, -4)));
     list.scanned = NO;
     layoutSection(cell);
     HARNESS_CHECK(!list.scanned);
