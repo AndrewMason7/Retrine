@@ -370,6 +370,8 @@ static char releasesKey;
     CGFloat _messageHeight;
     __weak UICollectionView *_nativeList;
     __weak UIViewController *_controller;
+    UIActivityIndicatorView *_loading;
+    NSTimer *_rowWait;
     UICollectionView *_fullList;
     CGFloat _nativeCoverSide;
     BOOL _compact;
@@ -413,6 +415,7 @@ NSNumber *SGRArtistReleaseFilter(UIView *chips) {
     if (!newMembership && _filter == filter && (_latestURI == latest || [_latestURI isEqual:latest])) return;
     _latestURI = latest;
     _filter = filter;
+    if (!_fullList) return;
     if (self.selection) [self endSelection];
     [self refresh];
     _fullList.contentOffset = CGPointZero;
@@ -440,7 +443,7 @@ static UIView *releaseChips(UIViewController *controller) {
 
 + (void)insetsChanged:(UICollectionView *)list controller:(UIViewController *)controller {
     SGRArtistDiscography *view = objc_getAssociatedObject(controller, &releasesKey);
-    if (!view || !view.superview || !view->_fullList || view->_nativeList != list || !list.superview) return;
+    if (!view || !view.superview || view->_nativeList != list || !list.superview) return;
     [view fitList:list chips:releaseChips(controller)];
 }
 
@@ -454,7 +457,7 @@ static UIView *releaseChips(UIViewController *controller) {
     // Element_List can advance without a collection update. Only Compilations and
     // Show all need its current membership or Latest row on a chip transition.
     BOOL needsRows = selection && samePage && view->_filter != filter && (!filter || filter == Compilations);
-    if (samePage && view.superview && !view->_snapshotChanged && selection && !needsRows) {
+    if (samePage && view.superview && view->_fullList && !view->_snapshotChanged && selection && !needsRows) {
         [view applyFilter:filter latest:view->_latestURI rows:nil];
         [view fitList:list chips:chips];
         return;
@@ -484,9 +487,9 @@ static UIView *releaseChips(UIViewController *controller) {
     }
     NSSet *required = albums.set;
     // A failed catalog can be retried with just the active pill's rows.
-    NSSet *unfiltered = samePage ? view->_unfilteredRows : required;
+    NSSet *unfiltered = samePage && view.required ? view->_unfilteredRows : required;
     if (view && (!samePage ||
-                 (!view->_load && required.count && ![view.required isEqual:required] && ![required isSubsetOfSet:view.albums]))) {
+                 (view.required && !view->_load && required.count && ![view.required isEqual:required] && ![required isSubsetOfSet:view.albums]))) {
         if (view.superview) view->_nativeList.hidden = NO;
         [view removeFromSuperview];
         [view invalidate];
@@ -494,8 +497,10 @@ static UIView *releaseChips(UIViewController *controller) {
         view = nil;
     }
     if (!artist || !list.superview) return;
-    if (!required.count) {
+    BOOL awaitingRows = SGRedesignedUI() && headings == rows.count && (!view || view->_rowWait);
+    if (!required.count && !awaitingRows && !(view && view->_load)) {
         if (view.superview) {
+            [view stopLoading];
             list.hidden = NO;
             [view removeFromSuperview];
             if (view.selection) [view endSelection];
@@ -507,34 +512,52 @@ static UIView *releaseChips(UIViewController *controller) {
         view->_controller = controller;
         view->_nativeList = list;
         view->_artist = [artist copy];
+        objc_setAssociatedObject(controller, &releasesKey, view, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (awaitingRows) {
+            // Element exposes no completion signal for an empty or unsupported snapshot.
+            // Cover the push and first second of placeholders, never time out the catalog.
+            const NSTimeInterval postPushSeconds = 1;
+            NSTimeInterval wait = controller.transitionCoordinator.transitionDuration + postPushSeconds;
+            __weak SGRArtistDiscography *weakView = view;
+            view->_rowWait = [NSTimer scheduledTimerWithTimeInterval:wait repeats:NO block:^(NSTimer *timer) {
+                SGRArtistDiscography *disc = weakView;
+                if (!disc) return;
+                disc->_rowWait = nil;
+                [self layoutReleases:disc->_nativeList controller:disc->_controller];
+            }];
+        }
+    }
+    if (required.count && !view.required) {
+        [view cancelRowWait];
         view->_unfilteredRows = unfiltered;
         view->_required = required;
         view->_load = [SGSpotifyReleaseLoad new];
-        objc_setAssociatedObject(controller, &releasesKey, view, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         __weak SGRArtistDiscography *weakView = view;
         [view->_load discography:artist rows:albums.array finished:^(NSArray *records) {
             SGRArtistDiscography *disc = weakView;
             if (!disc || disc->_invalidated) return;
             disc->_albums = disc->_load.albums;
             disc->_load = nil;
-            if (records) {
-                disc->_records = records;
-                if (SGRedesignedUI()) {
-                    for (UICollectionViewCell *cell in disc->_nativeList.visibleCells) {
-                        UIView *cover = SGRHeaderArtworkIn(cell.contentView);
-                        if (cover && cover.bounds.size.width == cover.bounds.size.height) {
-                            disc->_nativeCoverSide = cover.bounds.size.width;
-                            break;
-                        }
-                    }
-                }
-                [disc buildFullList];
-                [disc hiddenChanged:nil];
+            disc->_records = records;
+            if (!records) {
+                [disc stopLoading];
+                if (disc.superview) disc->_nativeList.hidden = NO;
+                [disc removeFromSuperview];
             }
             [disc->_controller.viewIfLoaded setNeedsLayout];
         }];
     }
-    if (!view->_fullList) return;
+    if (!view->_records) {
+        if (SGRedesignedUI() && (awaitingRows || view->_load)) {
+            [view fitList:list chips:chips];
+            if (!view->_loading) {
+                view->_loading = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
+                [view addSubview:view->_loading];
+                [view->_loading startAnimating];
+            }
+        }
+        return;
+    }
     NSString *latest = latestHeading ? firstRelease : nil;
     if (!latest && firstRelease && laterGroups.count) {
         for (SGSpotifyRelease *record in view->_records)
@@ -553,7 +576,21 @@ static UIView *releaseChips(UIViewController *controller) {
     }
     // A mixed snapshot is not a membership list for the selected chip.
     [view applyFilter:filter latest:latest rows:headings <= 1 ? required : nil];
+    if (!view->_fullList) {
+        if (SGRedesignedUI()) {
+            for (UICollectionViewCell *cell in list.visibleCells) {
+                UIView *cover = SGRHeaderArtworkIn(cell.contentView);
+                if (cover && cover.bounds.size.width == cover.bounds.size.height) {
+                    view->_nativeCoverSide = cover.bounds.size.width;
+                    break;
+                }
+            }
+        }
+        [view buildFullList];
+        [view hiddenChanged:nil];
+    }
     [view fitList:list chips:chips];
+    if (view->_loading) [view stopLoading];
 }
 - (void)fitList:(UICollectionView *)list chips:(UIView *)chips {
     if (self.superview != list.superview) [list.superview insertSubview:self aboveSubview:list];
@@ -662,7 +699,17 @@ static UIView *releaseChips(UIViewController *controller) {
     }];
     return self;
 }
+- (void)cancelRowWait {
+    [_rowWait invalidate];
+    _rowWait = nil;
+}
+- (void)stopLoading {
+    [self cancelRowWait];
+    [_loading removeFromSuperview];
+    _loading = nil;
+}
 - (void)invalidate {
+    [self stopLoading];
     _invalidated = YES;
     _load = nil;
     if (_cancel) _cancel();
@@ -1525,6 +1572,7 @@ static void editRelease(NSString *artist, SGRDiscRecord *item, NSArray *items, U
 }
 - (void)layoutSubviews {
     [super layoutSubviews];
+    _loading.center = CGPointMake(CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds));
     CGFloat y = [self barInset];
     if (!_bar || _bar.hidden) return;
     CGFloat measured = [self messageHeight];

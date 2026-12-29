@@ -1395,7 +1395,7 @@ static void verifyOnlyAlbums(UINavigationController *navigation, dispatch_block_
     UICollectionView *native = pushReleases(navigation, NO);
     UIViewController *page = navigation.topViewController;
     releaseSnapshot(page, native, @[@"Albums", kAlbumShawn]);
-    HarnessWhen(@"unfiltered single-category catalog", ^BOOL { return native.hidden; }, ^{
+    HarnessWhen(@"unfiltered single-category catalog", ^BOOL { return native.hidden && projectedReleases(page).window; }, ^{
         albumsOnlyFixture = NO;
         UICollectionView *list = projectedReleases(page);
         SGRArtistSetRelease(kHiddenArtist, kAlbumShawn, nil, @"single");
@@ -1407,22 +1407,45 @@ static void verifyOnlyAlbums(UINavigationController *navigation, dispatch_block_
     });
 }
 
+static void verifyTerminalReleases(UINavigationController *navigation, NSArray<NSArray *> *snapshots, dispatch_block_t done) {
+    if (!snapshots.count || !SGRedesignedUI()) { done(); return; }
+    UICollectionView *list = pushReleases(navigation, YES);
+    UIViewController *page = navigation.topViewController;
+    releaseSnapshot(page, list, snapshots.firstObject);
+    HARNESS_CHECK(list.hidden);
+    HarnessWhen(@"empty or unsupported Releases snapshot returns to Spotify", ^BOOL {
+        return list.window && !list.hidden;
+    }, ^{
+        [page.view setNeedsLayout];
+        [page.view layoutIfNeeded];
+        HARNESS_CHECK(!list.hidden && !SGFirstView(page.view, ^BOOL(UIView *part) {
+            return [part isKindOfClass:SGRArtistDiscography.class];
+        }));
+        [navigation popViewControllerAnimated:NO];
+        HarnessWhen(@"back after terminal snapshot", ^BOOL { return !list.window && navigation.topViewController.view.window; }, ^{
+            verifyTerminalReleases(navigation, [snapshots subarrayWithRange:NSMakeRange(1, snapshots.count - 1)], done);
+        });
+    });
+}
+
 static void verifyLateReleases(UINavigationController *navigation, dispatch_block_t done) {
     UICollectionView *list = pushReleases(navigation, NO);
     UIViewController *page = navigation.topViewController;
     HarnessWhen(@"Show all appears before the snapshot", ^BOOL { return list.window != nil; }, ^{
         [page.view layoutIfNeeded];
-        HARNESS_CHECK(!list.hidden);
+        HARNESS_CHECK(list.hidden == SGRedesignedUI());
         populateReleases(page, list, YES);
         HarnessWhen(@"catalog without late album returned", ^BOOL { return lateAlbumOmitted && !batchActive; }, ^{
             [page.view layoutIfNeeded];
             HARNESS_CHECK(lateAlbumReachable(list));
             releaseSnapshot(page, list, @[@"Albums", kAlbumShawn]);
-            HarnessWhen(@"Albums pill recovers after incomplete catalog", ^BOOL { return list.hidden; }, ^{
+            HarnessWhen(@"Albums pill recovers after incomplete catalog", ^BOOL { return list.hidden && projectedReleases(page).window; }, ^{
                 checkAlbumsSelection(projectedReleases(page));
                 [navigation popViewControllerAnimated:NO];
                 HarnessWhen(@"back after incomplete catalog", ^BOOL { return !list.window && navigation.topViewController.view.window; }, ^{
-                    verifyOnlyAlbums(navigation, done);
+                    verifyTerminalReleases(navigation, @[@[], @[@"Albums"], @[@"Fixture.Error"]], ^{
+                        verifyOnlyAlbums(navigation, done);
+                    });
                 });
             });
         });
@@ -1437,7 +1460,7 @@ static void verifyInitialReleases(UINavigationController *navigation, dispatch_b
                          @"컴필레이션", kAlbumHandwritten, @"피처링", @"spotify:album:000000000000000000002q",
                          @"spotify:track:0000000000000000000001"];
     releaseSnapshot(page, native, catalog);
-    HarnessWhen(@"initial mixed Show all projects saved edits", ^BOOL { return native.hidden; }, ^{
+    HarnessWhen(@"initial mixed Show all projects saved edits", ^BOOL { return native.hidden && projectedReleases(page).window; }, ^{
         UICollectionView *list = projectedReleases(page);
         HARNESS_CHECK(list.numberOfSections == 5 && localLinkButton((id)list.superview).window);
         HARNESS_CHECK([fullRelease(list, 0, 0).accessibilityValue isEqual:@"2027 · Album"]);
@@ -1488,12 +1511,12 @@ static void verifyGuestCompilations(UINavigationController *navigation, BOOL lat
     HarnessWhen(@"Compilations tapped before toolbar", ^BOOL { return suspendedDetails != nil; }, ^{
         chip.accessibilityTraits = UIAccessibilityTraitSelected;
         releaseSnapshot(page, native, lateChip ? @[@"Compilations", guest, soundtrack] : @[@"Compilations", guest]);
-        HARNESS_CHECK(!native.hidden);
+        HARNESS_CHECK(native.hidden == SGRedesignedUI());
         dispatch_block_t resume = suspendedDetails;
         suspendedDetails = nil;
         resume();
     });
-    HarnessWhen(@"guest compilations survive toolbar mount", ^BOOL { return native.hidden; }, ^{
+    HarnessWhen(@"guest compilations survive toolbar mount", ^BOOL { return native.hidden && projectedReleases(page).window; }, ^{
         guestCompilationsOnly = NO;
         UICollectionView *list = projectedReleases(page);
         if (lateChip) {
@@ -1570,9 +1593,13 @@ static void verifyReleaseFilters(UINavigationController *navigation, dispatch_bl
     NSString *guest = @"spotify:album:000000000000000000002q";
     NSArray *catalog = @[@"Latest release", kWonderEdition, @"Albums", kAlbumShawn, @"Singles and EPs", kAlbumWonder,
                          @"Featured on", guest];
+    releaseSnapshot(page, native, @[@"Albums", @"Singles & EPs"]);
+    HARNESS_CHECK(native.hidden == SGRedesignedUI());
     suspendNext = YES;
     releaseSnapshot(page, native, catalog);
     HarnessWhen(@"Show all hydration pending", ^BOOL { return suspendedDetails != nil; }, ^{
+        HARNESS_CHECK(native.hidden == SGRedesignedUI());
+        HARNESS_CHECK(!projectedReleases(page));
         releaseSnapshot(page, native, @[@"Singles and EPs", kAlbumWonder]);
         releaseSnapshot(page, native, @[@"Albums", kAlbumShawn]);
         [native layoutIfNeeded];
@@ -1583,7 +1610,7 @@ static void verifyReleaseFilters(UINavigationController *navigation, dispatch_bl
         suspendedDetails = nil;
         resume();
     });
-    HarnessWhen(@"Albums pill survives pending hydration", ^BOOL { return native.hidden; }, ^{
+    HarnessWhen(@"Albums pill survives pending hydration", ^BOOL { return native.hidden && projectedReleases(page).window; }, ^{
         UICollectionView *list = projectedReleases(page);
         UIView *view = list.superview;
         HARNESS_CHECK(CGRectGetMinY(view.frame) >= CGRectGetMaxY(pills.frame));
@@ -1715,10 +1742,10 @@ static void verifyReleasesPage(UINavigationController *navigation, UICollectionV
         UICollectionView *original = pushReleases(navigation, YES);
         UIViewController *page = navigation.topViewController;
         [page.view layoutIfNeeded];
-        HARNESS_CHECK(!original.hidden);
+        HARNESS_CHECK(original.hidden == !native);
         populateReleases(page, original, NO);
         HarnessWhen(@"full catalog overlays the original collection", ^BOOL {
-            return disc(page.view).window && original.hidden && disc(page.view).bounds.size.height > 0;
+            return projectedReleases(page).window && original.hidden && disc(page.view).bounds.size.height > 0;
         }, ^{
             SGRArtistDiscography *view = disc(page.view);
             HARNESS_CHECK([view.artist isEqual:kHiddenArtist]);
