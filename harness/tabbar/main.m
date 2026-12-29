@@ -18,6 +18,7 @@
 #import "Settings/SGModPage.h"
 #import "Settings/SGPageStyle.h"
 #import "Redesigned/Navbar/Navbar.h"
+#import "Redesigned/Search/SearchKeyboard.h"
 #import "Redesigned/Kit/SGRRepaint.h"
 #import "Redesigned/Navbar/TabBarLegacy.h"
 #import "Redesigned/Radio/RadioBrowser.h"
@@ -497,6 +498,8 @@ static UIView *mockCard(UIView *host) {
 @property (nonatomic, weak) UITapGestureRecognizer *tap;
 @end
 static NSUInteger navigationTaps, unrelatedTaps;
+static BOOL deferStockSelection;
+static UITapGestureRecognizer *deferredStockTap;
 @interface UnrelatedTabGesture : NSObject
 @end
 @implementation UnrelatedTabGesture
@@ -513,6 +516,10 @@ static NSUInteger navigationTaps, unrelatedTaps;
 
 // A tap on a mock item does what Spotify's does to the bar: its label goes white and the others gray.
 + (void)tapped:(UITapGestureRecognizer *)tap {
+    if (deferStockSelection) {
+        deferredStockTap = tap;
+        return;
+    }
     if ([NSProcessInfo.processInfo.arguments containsObject:@"actions"] && tap.view == tap.view.superview.subviews.firstObject) {
         for (UIResponder *r = tap.view; r; r = r.nextResponder) if ([r isKindOfClass:self]) {
             UITableView *list = (id)((_TtC23NavigationUI_TabBarImpl19TabBarContainerImpl *)r).selectedViewController.view;
@@ -1439,6 +1446,199 @@ static void checkHomeHold(SGHarnessChrome *chrome, UITabBar *main, UITabBar *apa
     printf("PASS Home hold from %s and subsequent tap\n", from.UTF8String);
 }
 
+@interface SearchCover : UIView
+@property (nonatomic) BOOL intercepted;
+@end
+@implementation SearchCover
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    UIView *hit = [super hitTest:point withEvent:event];
+    if (hit) self.intercepted = YES;
+    return hit;
+}
+@end
+
+static void checkCoveredSearch(UIButton *field, UITabBar *home, UITabBar *search, void (^tap)(UITabBar *)) {
+    SearchCover *cover = [[SearchCover alloc] initWithFrame:field.frame];
+    dispatch_block_t switchUnderCover = ^{
+        tap(home);
+        field.hidden = NO;
+        [field.window addSubview:cover];
+        tap(search);
+        cover.intercepted = NO;
+        HARNESS_AWAIT(cover.intercepted);
+        HARNESS_CHECK(!field.hidden);
+    };
+    switchUnderCover();
+    [cover removeFromSuperview];
+    HARNESS_AWAIT(field.hidden);
+
+    field.hidden = NO;
+    [field.window addSubview:cover];
+    tap(search);
+    cover.intercepted = NO;
+    HARNESS_AWAIT(cover.intercepted);
+    HARNESS_CHECK(!field.hidden);
+    [cover removeFromSuperview];
+    HARNESS_AWAIT(field.hidden);
+
+    switchUnderCover();
+    NSTimer *pending = SGRSearchPending(field.window);
+    tap(home);
+    [cover removeFromSuperview];
+    HARNESS_AWAIT(!pending.valid);
+    HARNESS_CHECK(!field.hidden);
+
+    switchUnderCover();
+    pending = SGRSearchPending(field.window);
+    HARNESS_CHECK(pending.valid);
+    HARNESS_AWAIT(!pending.valid);
+    [cover removeFromSuperview];
+    HARNESS_CHECK(!field.hidden);
+}
+
+@interface SearchPresenter : UIViewController
+@property (nonatomic, strong) UIViewController *sheet;
+@end
+@implementation SearchPresenter
+- (UIViewController *)presentedViewController { return self.sheet ?: super.presentedViewController; }
+@end
+
+@interface HarnessFLEXWindow : UIWindow @end
+@implementation HarnessFLEXWindow @end
+@interface HarnessUITextEffectsWindow : UIWindow @end
+@implementation HarnessUITextEffectsWindow @end
+@interface HarnessNonTextResponder : UIView @end
+@implementation HarnessNonTextResponder
+- (BOOL)isFirstResponder { return YES; }
+@end
+@interface HarnessTextResponder : UITextField @end
+@implementation HarnessTextResponder
+- (BOOL)isFirstResponder { return YES; }
+@end
+
+static void checkSearchReadiness(SGHarnessChrome *chrome, UIButton *field, UITabBar *home, UITabBar *search, void (^tap)(UITabBar *)) {
+    UIWindow *window = field.window;
+    tap(home);
+    field.hidden = NO;
+    deferStockSelection = YES;
+    tap(search);
+    deferStockSelection = NO;
+    HARNESS_CHECK(deferredStockTap.view == stockItem(chrome, @"Search") && [home valueForKey:@"pendingSelection"]);
+    __block BOOL dismissalComplete = NO;
+    after(0.45, ^{ dismissalComplete = YES; });
+    HARNESS_AWAIT(dismissalComplete && ![home valueForKey:@"pendingSelection"]);
+    HARNESS_CHECK(stockLit(chrome, @"Home") && !field.hidden);
+    SearchCover *cover = [[SearchCover alloc] initWithFrame:field.frame];
+    [window addSubview:cover];
+    [_TtC23NavigationUI_TabBarImpl19TabBarContainerImpl tapped:deferredStockTap];
+    deferredStockTap = nil;
+    HARNESS_AWAIT(cover.intercepted);
+    HARNESS_CHECK(stockLit(chrome, @"Search") && !field.hidden);
+    [cover removeFromSuperview];
+    HARNESS_AWAIT(field.hidden);
+
+    for (Class cls in @[HarnessFLEXWindow.class, HarnessUITextEffectsWindow.class]) {
+        tap(home);
+        field.hidden = NO;
+        UIWindow *overlay = [[cls alloc] initWithWindowScene:window.windowScene];
+        overlay.windowLevel = UIWindowLevelAlert;
+        overlay.rootViewController = [UIViewController new];
+        overlay.hidden = NO;
+        CGPoint center = CGPointMake(CGRectGetMidX(field.bounds), CGRectGetMidY(field.bounds));
+        HARNESS_CHECK([overlay hitTest:[field convertPoint:center toView:overlay] withEvent:nil]);
+        tap(search);
+        HARNESS_AWAIT(field.hidden);
+        overlay.hidden = YES;
+    }
+
+    tap(home);
+    field.hidden = NO;
+    UIView *text = [HarnessTextResponder new];
+    [window addSubview:text];
+    tap(search);
+    [SGRSearchPending(window) fire];
+    HARNESS_CHECK(!field.hidden);
+    [text removeFromSuperview];
+    UIView *other = [HarnessNonTextResponder new];
+    [window addSubview:other];
+    HARNESS_AWAIT(field.hidden);
+    [other removeFromSuperview];
+}
+
+static void checkSearchWindows(UIButton *field, UITabBar *home, UITabBar *search, void (^tap)(UITabBar *)) {
+    UIWindow *window = field.window;
+    UIWindow *overlay = [[UIWindow alloc] initWithWindowScene:window.windowScene];
+    overlay.windowLevel = UIWindowLevelAlert;
+    overlay.rootViewController = [UIViewController new];
+    SearchCover *cover = [[SearchCover alloc] initWithFrame:field.frame];
+    [overlay.rootViewController.view addSubview:cover];
+    SGSetEnabled(SGRKeyNavbarKeyboard, NO);
+    SGSetEnabled(SGRKeySearchOpensKeyboard, YES);
+    tap(home);
+    overlay.hidden = NO;
+    HARNESS_CHECK(window.isKeyWindow);
+    tap(search);
+    HARNESS_AWAIT(cover.intercepted);
+    HARNESS_CHECK(!field.hidden);
+    overlay.hidden = YES;
+    HARNESS_AWAIT(field.hidden);
+
+    field.hidden = NO;
+    overlay.hidden = NO;
+    tap(search);
+    cover.intercepted = NO;
+    HARNESS_AWAIT(cover.intercepted);
+    HARNESS_CHECK(!field.hidden);
+    overlay.hidden = YES;
+    HARNESS_AWAIT(field.hidden);
+
+    field.hidden = NO;
+    [overlay makeKeyAndVisible];
+    HARNESS_AWAIT(overlay.isKeyWindow);
+    tap(search);
+    [SGRSearchPending(window) fire];
+    HARNESS_CHECK(!field.hidden);
+    overlay.hidden = YES;
+    [window makeKeyWindow];
+    HARNESS_AWAIT(field.hidden);
+
+    tap(home);
+    SearchPresenter *page = [SearchPresenter new];
+    [window.rootViewController addChildViewController:page];
+    UIView *parent = window.rootViewController.view;
+    page.view.frame = parent.bounds;
+    [parent addSubview:page.view];
+    [page didMoveToParentViewController:window.rootViewController];
+    [page.view addSubview:field];
+    field.hidden = NO;
+    page.sheet = [UIViewController new];
+    SGRRequestSearch(window, page, nil);
+    [SGRSearchPending(window) fire];
+    HARNESS_CHECK(!field.hidden);
+    page.sheet = nil;
+    HARNESS_AWAIT(field.hidden);
+
+    SGSetEnabled(SGRKeyNavbarKeyboard, YES);
+    field.hidden = NO;
+    overlay.hidden = NO;
+    tap(search);
+    SGRRequestSearch(window, page, nil);
+    cover.intercepted = NO;
+    HARNESS_AWAIT(cover.intercepted);
+    HARNESS_CHECK(!field.hidden);
+    overlay.hidden = YES;
+    HARNESS_AWAIT(field.hidden);
+    field.hidden = NO;
+    SGRRequestSearch(window, page, nil);
+    [SGRSearchPending(window) fire];
+    HARNESS_CHECK(!field.hidden);
+    [window addSubview:field];
+    [page willMoveToParentViewController:nil];
+    [page.view removeFromSuperview];
+    [page removeFromParentViewController];
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeySearchOpensKeyboard];
+}
+
 static void runTabActions(SGHarnessChrome *chrome) {
     SGRSetNavbarStockURIs(@{@"Search":@"spotify:find"});
     UITabBar *home = barHolding(chrome, @"Home"), *search = barHolding(chrome, @"Search");
@@ -1455,8 +1655,11 @@ static void runTabActions(SGHarnessChrome *chrome) {
         selectItem(bar, 0);
         [chrome.view layoutIfNeeded];
     };
+    SGSetEnabled(SGRKeyNavbarKeyboard, NO);
+    SGSetEnabled(SGRKeySearchOpensKeyboard, NO);
     tap(search);
     HARNESS_CHECK(stockLit(chrome, @"Search") && sgHarnessSelections == 1);
+    [SGRSearchPending(chrome.view.window) fire];
     dispatch_async(dispatch_get_main_queue(), ^{
         HARNESS_CHECK(openings == 0);
         [home setValue:@YES forKey:@"holding"];
@@ -1481,9 +1684,15 @@ static void runTabActions(SGHarnessChrome *chrome) {
             [chrome.view layoutIfNeeded];
             dispatch_async(dispatch_get_main_queue(), ^{
                 HARNESS_CHECK(openings == 1 && sgHarnessSelections == 2);
-                [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyNavbarKeyboard];
-                [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyNavbarHaptics];
                 settled(chrome, ^{
+                    checkCoveredSearch(field, home, search, tap);
+                    HARNESS_CHECK(openings == 3);
+                    checkSearchWindows(field, home, search, tap);
+                    HARNESS_CHECK(openings == 8);
+                    checkSearchReadiness(chrome, field, home, search, tap);
+                    HARNESS_CHECK(openings == 12);
+                    [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyNavbarKeyboard];
+                    [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyNavbarHaptics];
                     checkHomeHold(chrome, home, search, @"Search");
                     checkHomeHold(chrome, home, search, @"Your Library");
                     UITableView *list = (id)chrome.tabs.selectedViewController.view;
@@ -1763,6 +1972,112 @@ API_AVAILABLE(ios(18.0))
 }
 @end
 
+API_AVAILABLE(ios(18.0))
+static void checkSystemSearch(_TtC23NavigationUI_TabBarImpl21NativeTabBarContainer *controller, UITab *home, UITab *search,
+                              SPTLinkDispatcherImplementation *dispatcher) {
+    UIWindow *window = controller.view.window;
+    SGSetEnabled(SGRKeyNavbarKeyboard, YES);
+    SGSetEnabled(SGRKeySearchOpensKeyboard, NO);
+    __block NSUInteger openings = 0;
+    UIButton *field = [[UIButton alloc] initWithFrame:CGRectMake(20, 120, 250, 48)];
+    field.accessibilityIdentifier = @"SearchHeaderFind.SearchBar";
+    [field addAction:[UIAction actionWithHandler:^(UIAction *action) {
+        openings++;
+    }] forControlEvents:UIControlEventPrimaryActionTriggered];
+    SearchCover *cover = [[SearchCover alloc] initWithFrame:field.frame];
+    void (^choose)(UITab *) = ^(UITab *tab) {
+        UITab *previous = controller.selectedTab;
+        HARNESS_CHECK([controller tabBarController:controller shouldSelectTab:tab]);
+        controller.selectedTab = tab;
+        [controller tabBarController:controller didSelectTab:tab previousTab:previous];
+    };
+    [window addSubview:field];
+    [window addSubview:cover];
+    choose(search);
+    HARNESS_AWAIT(cover.intercepted);
+    HARNESS_CHECK(openings == 0);
+    [cover removeFromSuperview];
+    HARNESS_AWAIT(openings == 1);
+    [field removeFromSuperview];
+    SPNavigationController *nav = [[SPNavigationController alloc] initWithRootViewController:[UIViewController new]];
+    UIViewController *host = controller.selectedViewController;
+    [host addChildViewController:nav];
+    nav.view.frame = host.view.bounds;
+    [host.view addSubview:nav.view];
+    [nav didMoveToParentViewController:host];
+    dispatcher.navigation = nav;
+    SGSetEnabled(SGRKeyNavbar, YES);
+    for (NSString *uri in @[@"spotify:search", @"spotify:find"]) {
+        NSDictionary *entry = @{@"id":@"discover", @"uri":uri, @"title":@"Discover", @"icon":@"magnifyingglass", @"iconSet":@"symbols"};
+        NSDictionary *queue = @{@"id":@"queue", @"uri":@"spotify:queue", @"title":@"Queue", @"icon":@"list.bullet", @"iconSet":@"symbols"};
+        SGRSetNavbarLayout(@[@{@"id":@"Home"}, entry, queue, @{@"id":@"Create", @"hidden":@YES}]);
+        SGRRefreshTabBar();
+        UITab *custom = controller.tabs[1];
+        UITab *other = controller.tabs[2];
+        HARNESS_CHECK([custom.identifier isEqual:@"discover"]);
+        HARNESS_CHECK([other.identifier isEqual:@"queue"]);
+        HARNESS_CHECK(![controller tabBarController:controller shouldSelectTab:other]);
+        HARNESS_CHECK(controller.selectedTab == search && [nav.topViewController.title isEqual:@"spotify:queue"] && SGRNavbarConfirmedTab());
+        if ([uri isEqual:@"spotify:search"]) {
+            SGSetEnabled(SGRKeyNavbarKeyboard, NO);
+            SGSetEnabled(SGRKeySearchOpensKeyboard, YES);
+        }
+        [window addSubview:cover];
+        HARNESS_CHECK(![controller tabBarController:controller shouldSelectTab:custom]);
+        HARNESS_CHECK([nav.topViewController.title isEqual:uri]);
+        [nav.topViewController.view addSubview:field];
+        [window layoutIfNeeded];
+        cover.intercepted = NO;
+        HARNESS_AWAIT(cover.intercepted);
+        if ([uri isEqual:@"spotify:search"]) {
+            HARNESS_CHECK(nav.viewControllers.count > 1);
+            HARNESS_CHECK(openings == 1);
+            [cover removeFromSuperview];
+            HARNESS_AWAIT(openings == 2);
+            HARNESS_CHECK(![controller tabBarController:controller shouldSelectTab:custom]);
+            [SGRSearchPending(window) fire];
+            HARNESS_CHECK(openings == 2);
+            [field removeFromSuperview];
+            SGSetEnabled(SGRKeyNavbarKeyboard, YES);
+            SGSetEnabled(SGRKeySearchOpensKeyboard, NO);
+            SGSetInt(SGRKeyRadioPlacement, SGRRadioTab);
+            SGRRefreshTabBar();
+            UITab *radio = [controller.tabs filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"identifier == %@", @"retrine.radio"]].firstObject;
+            HARNESS_CHECK(radio && controller.selectedTab == search);
+            choose(radio);
+            HARNESS_CHECK(controller.selectedTab == radio);
+            HARNESS_CHECK(![controller tabBarController:controller shouldSelectTab:custom]);
+            HARNESS_CHECK(controller.selectedTab == search && [nav.topViewController.title isEqual:uri]);
+            [nav.topViewController.view addSubview:field];
+            [window layoutIfNeeded];
+            HARNESS_AWAIT(openings == 3);
+            [field removeFromSuperview];
+            SGSetInt(SGRKeyRadioPlacement, SGRRadioDisabled);
+            SGRRefreshTabBar();
+            [nav popToRootViewControllerAnimated:NO];
+        } else {
+            NSTimer *pending = SGRSearchPending(window);
+            HARNESS_CHECK(![controller tabBarController:controller shouldSelectTab:other]);
+            HARNESS_CHECK(controller.selectedTab == search && [nav.topViewController.title isEqual:@"spotify:queue"]);
+            [window addSubview:field];
+            [cover removeFromSuperview];
+            [pending fire];
+            HARNESS_CHECK(openings == 3);
+            [window addSubview:cover];
+            HARNESS_CHECK(![controller tabBarController:controller shouldSelectTab:custom]);
+            cover.intercepted = NO;
+            HARNESS_AWAIT(cover.intercepted);
+            pending = SGRSearchPending(window);
+            choose(home);
+            [cover removeFromSuperview];
+            [pending fire];
+            HARNESS_CHECK(openings == 3);
+        }
+    }
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeySearchOpensKeyboard];
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyNavbarKeyboard];
+}
+
 static void runSystemTabs(UIWindow *window) {
     if (@available(iOS 18.0, *)) {
         SGSetEnabled(SGRKeyNavbar, YES);
@@ -1878,6 +2193,7 @@ static void runSystemTabs(UIWindow *window) {
                 for (UIView *untouched in @[content, badge, hidden, child])
                     HARNESS_CHECK(untouched.overrideUserInterfaceStyle == UIUserInterfaceStyleUnspecified);
             }
+            checkSystemSearch(controller, home, search, dispatcher);
             puts("[harness] PASS system tabs");
             exit(0);
         });

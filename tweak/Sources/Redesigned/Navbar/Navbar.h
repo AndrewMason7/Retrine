@@ -93,7 +93,6 @@ NSArray *SGRSystemTabGroups(NSArray *visible);
 void SGRRefreshSystemTabBar(void);
 UIImage *SGRSystemTabGlyph(NSString *title, BOOL active);
 UIControl *SGRNavbarLinkControl(NSDictionary *entry);
-void SGRActivateSearch(UIWindow *window);
 void SGRWatchTabReturnToTop(UIViewController *page);
 // The tabs the bar shows, as the shared pages list them (Shared/Navigation/BarTabs.h). The Radio tab is not among them:
 // it opens over the page.

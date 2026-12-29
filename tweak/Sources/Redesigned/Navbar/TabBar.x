@@ -13,6 +13,7 @@
 //   ElementContentView<TabBarItemElement>, each with an SPTEncoreIconView and an SPTEncoreLabel.
 #import "Core/SGCore.h"
 #import "Navbar.h"
+#import "Redesigned/Search/SearchKeyboard.h"
 #import "NavbarRadio.h"
 #import "Redesigned/Theme/AppLook.h"
 #import "BarBackdrop.h"
@@ -462,51 +463,27 @@ UIImage *SGRNavbarGlyph(NSDictionary *entry, BOOL active) {
 
 #pragma mark - the system bar
 
-static UIControl *searchFieldIn(UIWindow *window, UIView *root) {
-    if (!window.isKeyWindow || window.windowScene.activationState != UISceneActivationStateForegroundActive) return nil;
-    __block UIControl *field;
-    SGForEachView(root, ^(UIView *view) {
-        if (field || ![view isKindOfClass:UIControl.class] ||
-            ![view.accessibilityIdentifier isEqual:@"SearchHeaderFind.SearchBar"]) return;
-        CGPoint center = [view convertPoint:CGPointMake(CGRectGetMidX(view.bounds), CGRectGetMidY(view.bounds)) toView:window];
-        if ([[window hitTest:center withEvent:nil] isDescendantOfView:view]) field = (UIControl *)view;
-    });
-    return field.enabled ? field : nil;
-}
-
-static void openSearch(UIControl *field) {
-    if (!field || !SGHidden(SGRKeyNavbarKeyboard)) return;
-    UIControlEvents events = field.allControlEvents;
-    if (events & UIControlEventPrimaryActionTriggered) [field sendActionsForControlEvents:UIControlEventPrimaryActionTriggered];
-    else if (events & UIControlEventTouchUpInside) [field sendActionsForControlEvents:UIControlEventTouchUpInside];
-    else [field accessibilityActivate];
-}
-
-void SGRActivateSearch(UIWindow *window) {
-    if (!SGHidden(SGRKeyNavbarKeyboard)) return;
-    [window layoutIfNeeded];
-    openSearch(searchFieldIn(window, window));
-}
-
 static BOOL destinationActive(UIView *source) {
     UIView *confirmed = SGRNavbarConfirmedTab();
     if (confirmed) return source == confirmed;
     return !isOwnTab(source) && SGTabLabelActive(SGRTabViewsFor(source, nil).label);
 }
 
-static void confirmSelection(SGRSystemTabBar *main, UIView *active, UIControl *activatedField) {
-    if (!active || main.pendingSelection != active || (!activatedField && !destinationActive(active))) return;
+static void requestSearch(SGRSystemTabBar *main, UIView *source) {
+    __weak SGRSystemTabBar *bar = main;
+    __weak UIView *tab = source;
+    SGRRequestSearch(main.window, nil, ^UIView *{
+        if (!bar.window || !tab) return nil;
+        if (destinationActive(tab)) return bar.window;
+        // A custom URI may select the hidden stock Search page instead of pushing.
+        return isOwnTab(tab) && !SGRNavbarConfirmedTab() ? bar.selectedPage.viewIfLoaded : nil;
+    });
+}
+
+static void confirmSelection(SGRSystemTabBar *main, UIView *active, UIViewController *selectedPage) {
+    if (!active || main.pendingSelection != active || (!selectedPage && !destinationActive(active))) return;
     main.pendingSelection = nil;
     SGRPlayTabSelection();
-    if (activatedField) {
-        openSearch(activatedField);
-        return;
-    }
-    if (!SGHidden(SGRKeyNavbarKeyboard) || !isSearch(active, nil)) return;
-    dispatch_async(dispatch_get_main_queue(), ^{
-        if (main.pendingSelection || !destinationActive(active)) return;
-        SGRActivateSearch(main.window);
-    });
 }
 
 // A name too long for its tab (one of the user's own, a split tab's circle) shrinks a little before UIKit cuts
@@ -670,6 +647,9 @@ static void syncBarSoon(UIView *stockBar, dispatch_block_t then) {
     // One of Spotify's own takes the light back from a tab of the mod's own.
     UIView *source = self.sources[index];
     BOOL switching = !again && (main.launchSelection ? source != main.launchSelection : !destinationActive(source));
+    BOOL search = isSearch(source, nil);
+    BOOL focus = search && (switching || SGRSearchCovered(main.window));
+    if (!search || focus) SGRResetSearchVisit(main.window);
     if (again && !isOwnTab(source) && destinationActive(source) && ![SGBarTabID(source) isEqual:@"tab:create"]) {
         id container = containerOf(self.stockBar);
         if ([container respondsToSelector:@selector(selectedViewController)])
@@ -688,6 +668,7 @@ static void syncBarSoon(UIView *stockBar, dispatch_block_t then) {
         main.pendingSelection = source;
         confirmSelection(main, source, nil);
     }
+    if (focus) requestSearch(main, source);
     syncBarSoon(self.stockBar, ^{
         if (main.pendingSelection == source && !isOwnTab(source)) main.pendingSelection = nil;
     });
@@ -2353,8 +2334,11 @@ static void itemDidLayOut(UIView *item) {
         // A Search URI can select the hidden stock tab instead of pushing a page.
         SGRSystemTabBar *main = objc_getAssociatedObject(bar, &kBarKey);
         UIView *source = main.pendingSelection;
-        if (source && isOwnTab(source) && isSearch(source, nil) && controller.viewIfLoaded.window == main.window)
-            confirmSelection(main, source, searchFieldIn(main.window, controller.viewIfLoaded));
+        if (source && isOwnTab(source) && isSearch(source, nil) && controller == main.selectedPage && controller.viewIfLoaded.window == main.window) {
+            UIView *covered = nil;
+            if (SGRSearchFieldIn(main.window, controller.viewIfLoaded, &covered) || covered)
+                confirmSelection(main, source, controller);
+        }
     });
 }
 // The message bar coming or going changes the view's safe area before Spotify lays the bar out for it,

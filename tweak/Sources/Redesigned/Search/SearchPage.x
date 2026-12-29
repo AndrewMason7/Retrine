@@ -23,6 +23,7 @@
 #import "Redesigned/Kit/SGRHeaderLayout.h"
 #import "Redesigned/Theme/SGRTheme.h"
 #import "Search.h"
+#import "SearchKeyboard.h"
 #import "SearchGlowView.h"
 #import "Redesigned/Kit/SGRPass.h"
 
@@ -80,32 +81,8 @@ static void layoutBrowseGlow(UIView *view) {
     [glow refreshAppearance];
 }
 
-static BOOL windowHasFirstResponder(UIView *root) {
-    if (!root) return NO;
-    return SGFirstView(root, ^BOOL(UIView *v) {
-        return v.isFirstResponder;
-    }) != nil;
-}
-
 static void activateSearchBarIfNeeded(UIViewController *controller) {
-    if (!SGHidden(SGRKeySearchOpensKeyboard)) return;
-    if (controller.presentedViewController || controller.navigationController.viewControllers.count > 1) return;
-    UIView *view = controller.viewIfLoaded;
-    if (!view.window || windowHasFirstResponder(view.window)) return;
-    UIView *bar = findOutsideList(view, @"SearchHeaderFind.SearchBar");
-    if (!bar) return;
-    __weak UIView *weakBar = bar;
-    __weak UIViewController *weakVC = controller;
-    dispatch_async(dispatch_get_main_queue(), ^{
-        UIView *liveBar = weakBar;
-        UIViewController *liveVC = weakVC;
-        if (!liveBar.window || !liveVC || liveVC.presentedViewController || windowHasFirstResponder(liveBar.window)) return;
-        UIView *input = SGFirstView(liveBar, ^BOOL(UIView *v) {
-            return [v isKindOfClass:UITextField.class] || [v isKindOfClass:UITextView.class];
-        });
-        if (input && [input canBecomeFirstResponder]) [input becomeFirstResponder];
-        else SGRActivate(liveBar);
-    });
+    SGRRequestSearch(controller.viewIfLoaded.window, controller, nil);
 }
 
 // The page's parts, found once per page: the page lays out on every step of its header sliding. A miss costs a walk of the
@@ -268,8 +245,11 @@ static void layoutHeader(UIStackView *row) {
 - (void)viewWillDisappear:(BOOL)animated {
     %orig;
     UIViewController *vc = (UIViewController *)self;
-    BOOL pushedChild = vc.navigationController && vc.navigationController.viewControllers.count > 1 &&
-                       vc.navigationController.topViewController != vc;
+    UIWindow *window = vc.viewIfLoaded.window;
+    NSTimer *pending = SGRSearchPending(window);
+    if (!vc.presentedViewController && (!pending.valid || pending == objc_getAssociatedObject(vc, sel_registerName("sgr_searchKeyboardTimer"))))
+        SGRResetSearchVisit(window);
+    BOOL pushedChild = SGRSearchBelowTop(vc);
     objc_setAssociatedObject(self, &kPushedChildKey, pushedChild ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
