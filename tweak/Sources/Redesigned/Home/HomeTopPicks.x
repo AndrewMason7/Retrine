@@ -688,7 +688,7 @@ UIControl *SGRHomeTopPicksShowAll(NSString **title) {
 
 #pragma mark - the large card
 
-static char kPartsKey, kCoverKey;
+static char kPartsKey, kCoverKey, kHolderAlphaKey;
 CGFloat SGRHomeCardRadius = 16;
 
 static SGRHomeTopPicksStyle cardStyle(void) {
@@ -710,6 +710,7 @@ static SGRHomeTopPicksStyle cardStyle(void) {
 @property (nonatomic, strong) UIView *surface;
 @property (nonatomic, strong) UIImageView *cover;   // the Kit's, edge to edge at the card's top
 @property (nonatomic, weak) UIImageView *source;
+@property (nonatomic, weak) UIView *holder;
 @property (nonatomic, strong) UILabel *eyebrow, *title, *detail;
 @property (nonatomic, strong) CAGradientLayer *shade, *cap;
 @property (nonatomic, strong) CALayer *record, *back, *middle;
@@ -748,10 +749,16 @@ static NSArray<UILabel *> *spotifyLabels(UIView *card, SGRLargeCardParts *parts)
     }];
 }
 
+// Encore can move a suppressed branch to another card before the old card lays out.
+static void restoreHolder(UIView *card, UIView *holder) {
+    NSNumber *alpha = objc_getAssociatedObject(holder, &kHolderAlphaKey);
+    if (!alpha || ![holder isDescendantOfView:card]) return;
+    objc_setAssociatedObject(holder, &kHolderAlphaKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    holder.alpha = alpha.doubleValue;
+}
+
 static void restore(UIView *card, SGRLargeCardParts *parts) {
     if (SGRHomeCinema()) SGRHomeCinemaClear(card);
-    UIView *holder = SGRFindByIdentifier(card, @"Encore.ImageView", &kCoverKey);
-    if (holder.alpha == 0) holder.alpha = 1;
     card.layer.cornerRadius = 0;
     card.layer.masksToBounds = NO;
     [parts.cover removeFromSuperview];
@@ -899,13 +906,45 @@ static void layoutSleeve(UIView *card, SGRLargeCardParts *parts) {
     parts.detail.frame = CGRectMake(x, y + eyebrow + title + kFooterGap, textWidth, detail);
 }
 
+// The native inset holder may be clipped by a Spotify container. Draw its placeholder
+// into the same rounded square as loaded covers instead of moving the live holder.
+static UIImage *stackedPlaceholder(UIView *holder) {
+    if (CGRectIsEmpty(holder.bounds)) return nil;
+    NSMutableArray<UIView *> *placeholders = [NSMutableArray array];
+    for (UIView *sub in holder.subviews) {
+        if (!sub.hidden && sub.alpha > 0.01 && !CGRectIsEmpty(sub.bounds) && ![sub isKindOfClass:UIImageView.class])
+            [placeholders addObject:sub];
+    }
+    if (!placeholders.count) return nil;
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+    format.scale = holder.traitCollection.displayScale;
+    format.opaque = YES;
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithBounds:holder.bounds format:format];
+    return [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        [SGRStockElevated(UIColor.blackColor) setFill];
+        [context fillRect:holder.bounds];
+        for (UIView *sub in placeholders) {
+            CGContextSaveGState(context.CGContext);
+            CGContextTranslateCTM(context.CGContext, sub.frame.origin.x, sub.frame.origin.y);
+            [sub.layer renderInContext:context.CGContext];
+            CGContextRestoreGState(context.CGContext);
+        }
+    }];
+}
+
 static void layoutCard(UIView *card, SGRLargeCardParts *parts) {
     CGFloat side = CGRectGetWidth(card.bounds), height = CGRectGetHeight(card.bounds);
     SGRHomeTopPicksStyle style = cardStyle();
     BOOL stack = style == SGRHomeTopPicksStyleStacked;
     UIImage *image = style == SGRHomeTopPicksStyleClassic && !SGRHomeCinema() ? parts.source.image : SGRHomeSquareCover(parts.source);
-    UIView *holder = parts.source.superview;
-    if (holder.alpha != (image ? 0 : 1)) holder.alpha = image ? 0 : 1;
+    UIView *holder = parts.holder;
+    if (holder && ![holder isDescendantOfView:card]) return;
+    if (stack && !image) image = stackedPlaceholder(holder);
+    if (image) {
+        if (!objc_getAssociatedObject(holder, &kHolderAlphaKey))
+            objc_setAssociatedObject(holder, &kHolderAlphaKey, @(holder.alpha), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (holder.alpha != 0) holder.alpha = 0;
+    } else restoreHolder(card, holder);
     if (parts.cover.image != image) parts.cover.image = image;
     BOOL showcase = style == SGRHomeTopPicksStylePoster ||
         (style == SGRHomeTopPicksStyleClassic && parts.editorial && image.CGImage && !image.isSymbolImage &&
@@ -988,6 +1027,7 @@ BOOL SGRHomeStyleLargeCard(UIView *card) {
 static BOOL styleLargeCard(UIView *card) {
     SGRLargeCardParts *parts = objc_getAssociatedObject(card, &kPartsKey);
     UIView *holder = SGRFindByIdentifier(card, @"Encore.ImageView", &kCoverKey);
+    if (parts.holder != holder) restoreHolder(card, parts.holder);
     UIImageView *cover = nil;
     for (UIView *sub in holder.subviews) {
         if ([sub isKindOfClass:UIImageView.class]) cover = (UIImageView *)sub;
@@ -996,6 +1036,7 @@ static BOOL styleLargeCard(UIView *card) {
     BOOL stack = style == SGRHomeTopPicksStyleStacked, sleeve = style == SGRHomeTopPicksStyleSleeve;
     if (![card.accessibilityIdentifier isEqual:@"Components.UI.HomeCard"] || !SGRHomeInTopPicks(card) ||
         (style == SGRHomeTopPicksStyleClassic && card.bounds.size.height < card.bounds.size.width + SGRHomeClassicFooter)) {
+        restoreHolder(card, holder);
         if (parts) restore(card, parts);
         return NO;
     }
@@ -1025,9 +1066,13 @@ static BOOL styleLargeCard(UIView *card) {
         // and this view read).
         parts.cover = [UIImageView new];
         parts.cover.contentMode = UIViewContentModeScaleAspectFill;
-        // Spotify's card covers come with rounded corners in the bitmap (about 3pt of 237, transparent); the outer
-        // 1.5% of each side is left out so the cover's bottom meets the footer square.
-        parts.cover.layer.contentsRect = CGRectInset(CGRectMake(0, 0, 1, 1), 0.015, 0.015);
+        if (stack) {
+            // Stacked covers have no flush footer seam. Keep the full bitmap, including round portrait edges.
+            parts.back.zPosition = parts.middle.zPosition = -1;
+        } else {
+            // Trim Spotify's baked-in rounded corners so the cover meets the footer square.
+            parts.cover.layer.contentsRect = CGRectInset(CGRectMake(0, 0, 1, 1), 0.015, 0.015);
+        }
         parts.cover.clipsToBounds = YES;
         parts.cover.userInteractionEnabled = NO;
         parts.cover.accessibilityElementsHidden = YES;
@@ -1038,6 +1083,7 @@ static BOOL styleLargeCard(UIView *card) {
     // On every pass: the block is replaced, so a cover taken into another card tells the card it is in now, and a
     // card given a new image view is followed from this pass on.
     __weak UIView *weakCard = card;
+    parts.holder = holder;
     parts.source = cover;
     SGRObserveImage(cover, ^(UIImageView *view) {
         UIView *strongCard = weakCard;
