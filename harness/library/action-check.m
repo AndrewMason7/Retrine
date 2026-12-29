@@ -473,7 +473,8 @@ static void checkDetails(UICollectionViewCell *cell) {
             [prefs setInteger:SGRLibraryUnderNameNothing forKey:SGRKeyLibraryUnderName];
             [cell layoutSubviews];
             HARNESS_CHECK(metadata.alpha == 0 && metadata.font.pointSize < 13);
-            [prefs setObject:@YES forKey:SGRKeyLibraryLayout];
+            // Defaults keep a stored 1 when @YES is written over it.
+            [prefs setObject:@"1" forKey:SGRKeyLibraryLayout];
             [prefs setObject:@"2" forKey:SGRKeyLibraryUnderName];
             [cell layoutSubviews];
             HARNESS_CHECK(metadata.alpha == 1 && metadata.font.pointSize == 13);
