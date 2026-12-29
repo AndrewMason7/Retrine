@@ -59,7 +59,7 @@ static char kDoneHostKey, kDoneButtonKey, kLabelStyleKey, kLabelObservedKey;
 static char kSheetSurfaceKey, kTopBarKey, kTopCloseGlassKey, kTopDoneGlassKey, kCircleStateKey;
 static char kHeaderTitleSourceKey, kHeaderTitleSyncedKey, kSearchGlassKey, kToggleObservedKey, kPendingTapKey;
 static char kHeaderNewPlaylistKey, kManageKey, kDoneObservedKey, kListPresentationKey;
-static char kMainVisibilityKey, kTopSourceVisibilityKey;
+static char kMainVisibilityKey, kTopSourceVisibilityKey, kTopSourceMaskKey;
 static BOOL sg_stylingContainer = NO, sg_layingOutActions = NO;
 @interface SGRSavedInLabelStyle : NSObject
 @property (nonatomic, strong) UIFont *font;
@@ -1256,9 +1256,14 @@ static void bringOwnedTopBarToFront(UIView *container, SGRSavedInTopBar *bar, UI
     SGKeepInFront(container, front);
 }
 
-// Spotify can fade the original buttons back in after the last container layout of a pop.
+// Resetting model alpha does not stop an in-flight fade on the presentation layer.
 static void hideTopSource(UIView *source) {
     if (!source) return;
+    if (!objc_getAssociatedObject(source.layer.mask, &kTopSourceMaskKey)) {
+        CALayer *blank = [CALayer layer];
+        objc_setAssociatedObject(blank, &kTopSourceMaskKey, (id)source.layer.mask ?: NSNull.null, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        source.layer.mask = blank;
+    }
     if (!objc_getAssociatedObject(source, &kTopSourceVisibilityKey)) {
         __weak UIView *weakSource = source;
         SGRObserveVisibilityForKey(source, &kTopSourceVisibilityKey, ^{
@@ -1498,6 +1503,8 @@ static void layoutHeaderActions(UIView *container, UIView *mainView, UITableView
     } else if (topAction.superview == container && topAction.translatesAutoresizingMaskIntoConstraints) {
         bar.createPlaylistProxy.hidden = YES;
         SGRObserveVisibilityForKey(topAction, &kTopSourceVisibilityKey, nil);
+        id originalMask = objc_getAssociatedObject(topAction.layer.mask, &kTopSourceMaskKey);
+        if (originalMask) topAction.layer.mask = originalMask == NSNull.null ? nil : originalMask;
         topAction.alpha = 1;
         topAction.userInteractionEnabled = YES;
         topAction.accessibilityElementsHidden = NO;

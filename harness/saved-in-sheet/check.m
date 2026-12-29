@@ -1965,6 +1965,7 @@ static void checkNewPlaylistNonOverlap(UIWindow *window, BOOL rtl) {
         layOut(topSheet);
         HARNESS_AWAIT(topSheet.list.visibleCells.count == 2);
         NSString *tag3 = [NSString stringWithFormat:@"overlap/%@/topbar-only/%@", dir, tc[@"name"]];
+        CHECK(!topContainer.topNewPlaylistButton.layer.mask, @"%@: direct action remained masked", tag3);
         checkNonOverlappingAndTappable(topContainer, topContainer.topNewPlaylistButton, nil, topSheet.list, &topNewTaps, tag3);
         CGRect topFirst = [topContainer.topNewPlaylistButton convertRect:topContainer.topNewPlaylistButton.bounds toView:topContainer];
         layOut(topSheet);
@@ -2468,7 +2469,8 @@ static void checkEmbeddedNavigation(UIWindow *window, CGFloat width) {
     [container layoutIfNeeded];
     HARNESS_AWAIT(nav.topViewController == root && main.window != nil);
     // Spotify completes its fade after the final ATPContainerView layout.
-    for (UIControl *native in @[container.cancelButton, container.doneTopButton, source]) {
+    NSArray<UIControl *> *originals = @[container.cancelButton, container.doneTopButton, source];
+    for (UIControl *native in originals) {
         native.hidden = NO;
         native.userInteractionEnabled = YES;
         native.alpha = 1;
@@ -2492,30 +2494,52 @@ static void checkEmbeddedNavigation(UIWindow *window, CGFloat width) {
                     CHECK(view.hidden && ![view hitTest:CGPointZero withEvent:nil],
                           @"%@: %@ overlapped Manage during navigation", phase, view);
                 }
-                for (UIView *native in @[container.cancelButton, container.doneTopButton, source]) {
+                for (UIView *native in originals) {
                     CHECK(native.alpha == 0 && !native.userInteractionEnabled, @"%@: native %@ exposed", phase, native);
                 }
             };
+            BOOL (^sampleFade)(void) = ^{
+                BOOL fading = YES;
+                for (UIControl *native in originals) {
+                    CALayer *layer = native.layer.presentationLayer;
+                    if (layer.opacity <= 0) fading = NO;
+                    CHECK(layer.hidden || layer.opacity == 0 || (layer.mask && CGRectIsEmpty(layer.mask.bounds)),
+                          @"%@: native %@ visible at opacity %f", phase, native, layer.opacity);
+                }
+                return fading;
+            };
+            dispatch_block_t startFade = ^{
+                checkCovered();
+                CABasicAnimation *fade = [CABasicAnimation animationWithKeyPath:@"opacity"];
+                fade.fromValue = @0;
+                fade.toValue = @1;
+                fade.duration = nav.transitionCoordinator.transitionDuration;
+                for (UIControl *native in originals) {
+                    native.alpha = 1;
+                    [native.layer addAnimation:fade forKey:@"nativeFade"];
+                }
+                HARNESS_AWAIT(sampleFade() && nav.transitionCoordinator);
+            };
             tapInSheet(sheet, manage, phase);
             HARNESS_AWAIT(nav.transitionCoordinator.isAnimated && back.window);
-            checkCovered();
-            HARNESS_AWAIT(!nav.transitionCoordinator && nav.topViewController == defaults);
+            startFade();
+            HARNESS_AWAIT((sampleFade(), !nav.transitionCoordinator && nav.topViewController == defaults));
             if (!rtl.boolValue && height.doubleValue == 300) {
                 SGInteractiveBack *gesture = [SGInteractiveBack new];
                 nav.delegate = gesture;
                 [nav popViewControllerAnimated:YES];
                 HARNESS_AWAIT(nav.transitionCoordinator.isInteractive && main.window && back.window);
                 [gesture updateInteractiveTransition:0.5];
-                checkCovered();
+                startFade();
                 [gesture cancelInteractiveTransition];
-                HARNESS_AWAIT(!nav.transitionCoordinator && nav.topViewController == defaults && back.window);
+                HARNESS_AWAIT((sampleFade(), !nav.transitionCoordinator && nav.topViewController == defaults && back.window));
                 nav.delegate = nil;
                 checkCovered();
             }
             tapInSheet(sheet, back, phase);
             HARNESS_AWAIT(nav.transitionCoordinator.isAnimated && nav.topViewController == root && main.window && back.window);
-            checkCovered();
-            HARNESS_AWAIT(!nav.transitionCoordinator && !back.window);
+            startFade();
+            HARNESS_AWAIT((sampleFade(), !nav.transitionCoordinator && !back.window));
             for (UIView *view in owned) {
                 CHECK(view.window && !view.hidden && view.alpha > 0, @"%@: %@ not restored", phase, view);
             }
