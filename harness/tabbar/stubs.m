@@ -117,7 +117,12 @@ void SGRRadioDiscover(NSString *country, void (^receive)(NSArray<SGRStation *> *
     if (sgHarnessDiscoveredStation) stations = [stations arrayByAddingObject:sgHarnessDiscoveredStation];
     dispatch_async(dispatch_get_main_queue(), ^{ receive(stations); });
 }
-void SGRRadioDownload(NSURL *url, void (^receive)(NSData *)) { HARNESS_FAIL(@"unexpected radio network access"); }
+void (^sgHarnessRadioLogo)(NSData *);
+void SGRRadioDownload(NSURL *url, void (^receive)(NSData *)) {
+    if (![url.absoluteString isEqual:@"https://radio.example.org/logo.png"] || sgHarnessRadioLogo)
+        HARNESS_FAIL(@"unexpected radio network access");
+    sgHarnessRadioLogo = [receive copy];
+}
 NSNotificationName const SGRPlayerVisibilityDidChangeNotification = @"SGRPlayerVisibilityDidChange";
 static BOOL sgHarnessCovered;
 void SGHarnessSetCovered(BOOL covered) {

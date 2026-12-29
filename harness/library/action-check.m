@@ -466,6 +466,20 @@ static void checkDetails(UICollectionViewCell *cell) {
         }
         HARNESS_CHECK([item.accessibilityLabel isEqual:@"Artist"] && art.layer.cornerRadius == art.bounds.size.width / 2);
         HARNESS_CHECK(metadata.font.pointSize == 13 && [metadata.textColor isEqual:SGRSecondary()]);
+        if (!grid) {
+            NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
+            id layout = [prefs objectForKey:SGRKeyLibraryLayout], under = [prefs objectForKey:SGRKeyLibraryUnderName];
+            [prefs setInteger:SGRLibraryLayoutCompact forKey:SGRKeyLibraryLayout];
+            [prefs setInteger:SGRLibraryUnderNameNothing forKey:SGRKeyLibraryUnderName];
+            [cell layoutSubviews];
+            HARNESS_CHECK(metadata.alpha == 0 && metadata.font.pointSize < 13);
+            [prefs setObject:@YES forKey:SGRKeyLibraryLayout];
+            [prefs setObject:@"2" forKey:SGRKeyLibraryUnderName];
+            [cell layoutSubviews];
+            HARNESS_CHECK(metadata.alpha == 1 && metadata.font.pointSize == 13);
+            [prefs setObject:layout forKey:SGRKeyLibraryLayout];
+            [prefs setObject:under forKey:SGRKeyLibraryUnderName];
+        }
         HARNESS_CHECK(pin.image.renderingMode == UIImageRenderingModeAlwaysTemplate && glyph.image.renderingMode == UIImageRenderingModeAlwaysTemplate);
         for (UIView *icon in icons)
             HARNESS_CHECK(icon.frame.size.width == 12 && CGRectGetMidY(icon.frame) == 40 && [icon.tintColor isEqual:UIColor.orangeColor]);
