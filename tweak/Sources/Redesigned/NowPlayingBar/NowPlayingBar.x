@@ -1088,6 +1088,7 @@ static void styleNowPlayingBar(UIViewController *container);
 static void placeText(UIView *page);
 static void placeTexts(UIView *bar);
 static void updateBarTextsForTrack(BOOL newTrack);
+static void refreshBlankBarTexts(SPTPlayerTrack *track);
 
 static id barWindowScene(UIWindow *window) {
     return [window respondsToSelector:@selector(windowScene)] ? window.windowScene : nil;
@@ -1408,6 +1409,7 @@ static void showPlayerOptions(void) {
 - (void)playerStateDidReport:(SPTPlayerState *)state {
     showPlayerOptions();
     [sg_swipe refreshArtwork];
+    refreshBlankBarTexts(state.track);
 }
 @end
 
@@ -1775,6 +1777,7 @@ static void updateBarPresence(void) {
     if (sg_radioMini.superview == host) sg_radioMini.hidden = !window;
     if (previous == window) return;
     previous = window;
+    if (window) [sgr_nowPlayingRoot setNeedsLayout];
     SGPlayerBarMoved();
 }
 
@@ -1930,7 +1933,7 @@ static void setBarMask(CALayer *line, CALayer *mask) {
 @end
 
 static BOOL isBarInfoUnit(UIView *view);
-static char kUnitLayers;
+static char kUnitLayers, kNativeContent;
 
 static void updateBarTextsForTrack(BOOL newTrack) {
     for (SGRBarText *text in [sg_barTexts allObjects]) {
@@ -1950,6 +1953,8 @@ static UIColor *artistsInk(void) {
 @implementation SGRBarText {
     __weak CALayer *_unit;
     NSMapTable<CALayer *, SGRBarSuppression *> *_nativeLayers;
+    NSHashTable *_sources;
+    BOOL _needsPlacement;
 }
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
@@ -1973,10 +1978,48 @@ static UIColor *artistsInk(void) {
     [self addSubview:_wrappedTitle];
     [self addSubview:_artists];
     __weak SGRBarText *weakSelf = self;
-    SGRObserveVisibility(self, ^{ [weakSelf updateScrolling]; });
+    SGRObserveVisibility(self, ^{
+        SGRBarText *text = weakSelf;
+        [text updateScrolling];
+        if (text.hidden || text.alpha != 1) [text invalidatePlacement];
+    });
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(updateScrolling)
                                                name:SGRPlayerVisibilityDidChangeNotification object:nil];
     return self;
+}
+
+// Spotify can bind both labels after the last cell/marquee layout. Read the pair
+// together, outside UIKit's setters and sublayer mutations.
+- (void)invalidatePlacement {
+    if (_needsPlacement || !_unit) return;
+    _needsPlacement = YES;
+    __weak SGRBarText *weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        SGRBarText *text = weakSelf;
+        if (!text || !text->_needsPlacement) return;
+        text->_needsPlacement = NO;
+        UIView *page = text.page;
+        if (page && [text isDescendantOfView:page]) placeText(page);
+    });
+}
+
+static NSArray<NSString *> *nativeContentKeys(id source) {
+    return [source isKindOfClass:UILabel.class] ? @[@"text", @"attributedText"] : @[@"sublayers", @"hidden", @"opacity"];
+}
+
+- (void)observeSources:(NSArray *)sources {
+    if (!_sources && sources.count) _sources = [NSHashTable weakObjectsHashTable];
+    for (id source in _sources.allObjects) {
+        if ([sources containsObject:source]) continue;
+        for (NSString *key in nativeContentKeys(source)) [source removeObserver:self forKeyPath:key context:&kNativeContent];
+        [_sources removeObject:source];
+    }
+    for (id source in sources) {
+        if ([_sources containsObject:source]) continue;
+        for (NSString *key in nativeContentKeys(source)) [source addObserver:self forKeyPath:key options:0 context:&kNativeContent];
+        [_sources addObject:source];
+    }
+    _needsPlacement = NO;
 }
 
 - (void)syncNativeLayers {
@@ -1991,22 +2034,32 @@ static UIColor *artistsInk(void) {
     }
 }
 
-- (void)dealloc {
+- (void)stopObservingUnit {
+    [self observeSources:nil];
+    [_unit removeObserver:self forKeyPath:@"bounds" context:&kNativeContent];
     [_unit removeObserver:self forKeyPath:@"sublayers" context:&kUnitLayers];
+}
+
+- (void)dealloc {
+    [self stopObservingUnit];
     for (SGRBarSuppression *suppression in _nativeLayers.objectEnumerator) [suppression stop];
 }
 
 - (void)didMoveToSuperview {
     [super didMoveToSuperview];
-    [_unit removeObserver:self forKeyPath:@"sublayers" context:&kUnitLayers];
+    [self stopObservingUnit];
     _unit = isBarInfoUnit(self.superview) ? self.superview.layer : nil;
     if (_unit && !_nativeLayers) _nativeLayers = [NSMapTable weakToStrongObjectsMapTable];
     if (_nativeLayers) [self syncNativeLayers];
     [_unit addObserver:self forKeyPath:@"sublayers" options:0 context:&kUnitLayers];
+    [_unit addObserver:self forKeyPath:@"bounds" options:0 context:&kNativeContent];
 }
 
 - (void)observeValueForKeyPath:(NSString *)path ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
-    if (context == &kUnitLayers) [self syncNativeLayers];
+    if (context == &kUnitLayers) {
+        [self syncNativeLayers];
+        [self invalidatePlacement];
+    } else if (context == &kNativeContent) [self invalidatePlacement];
     else [super observeValueForKeyPath:path ofObject:object change:change context:context];
 }
 
@@ -2288,14 +2341,14 @@ static BOOL matchesCredits(NSString *artists, NSString *primary) {
         [artists hasPrefix:[primary stringByAppendingString:@" & "]]);
 }
 
-static NSString *pageOwner(UIView *page, NSString *line, NSString *shown, BOOL *requiresOwner) {
+static NSString *pageOwner(UIView *page, NSString *line, NSString *shown, BOOL currentOnly, BOOL *requiresOwner) {
     if (![page isKindOfClass:UICollectionViewCell.class]) return nil;
     UIView *parent = page.superview;
     while (parent && ![parent isKindOfClass:UICollectionView.class]) parent = parent.superview;
     UICollectionView *pager = (id)parent;
     id source = pager.dataSource;
     if (![source respondsToSelector:@selector(itemIdentifierForIndexPath:)]) return nil;
-    *requiresOwner = YES;
+    if (requiresOwner) *requiresOwner = YES;
     if (!line.length) return nil;
     NSIndexPath *path = [pager indexPathForCell:(id)page];
     id item = path ? [source itemIdentifierForIndexPath:path] : nil;
@@ -2307,10 +2360,26 @@ static NSString *pageOwner(UIView *page, NSString *line, NSString *shown, BOOL *
     NSString *subtitle = [SGStoredField stringField:@"subtitle" on:item];
     if (!subtitle || (subtitle.length ? !matchesCredits(artists, subtitle) : artists.length != 0)) return nil;
     NSString *identifier = [SGStoredField stringField:@"id" on:item];
+    if (currentOnly && ![identifier hasPrefix:@"current:"]) return nil;
     for (NSString *prefix in @[@"current:", @"next:", @"previous:"])
         if ([identifier hasPrefix:prefix] && identifier.length > prefix.length)
             return [identifier substringFromIndex:prefix.length];
     return nil;
+}
+
+static BOOL pageMatchesTrack(UIView *page, SPTPlayerTrack *track) {
+    NSString *owner = pageOwner(page, track.trackTitle, track.artistName, YES, NULL);
+    return [owner isEqual:SGURIString(track.URI)];
+}
+
+// Same-URI metadata updates are reports, not playback changes.
+static void refreshBlankBarTexts(SPTPlayerTrack *track) {
+    for (SGRBarText *text in sg_barTexts) {
+        if (text.title.text.length || !text.window || !barIsActiveForView(text)) continue;
+        UIView *page = text.page;
+        if ([page isKindOfClass:UICollectionViewCell.class] && pageMatchesTrack(page, track))
+            [text invalidatePlacement];
+    }
 }
 
 static void placeText(UIView *page) {
@@ -2346,13 +2415,16 @@ static void placeText(UIView *page) {
     // sight is the artists. A promotional line, held at no alpha, is never the artists.
     __block NSString *line = nil, *artists = nil, *shown = nil;
     __block UILabel *titleLabel = nil, *artistsLabel = nil;
+    NSMutableArray *sources = [NSMutableArray array];
     void (^readMarquee)(UIView *) = ^(UIView *v) {
         if (![v.accessibilityIdentifier isEqualToString:@"Encore.MarqueeLabel"]) return;
         UILabel *label = marqueeLabel(v);
+        for (UIView *row = v; row && row != unit; row = row.superview) [sources addObject:row.layer];
+        if (label) [sources addObject:label];
         NSString *text = stripInlineAttachments(label.text);
         if (!line) {
             titleLabel = label;
-            line = text;
+            line = text ?: @"";
             return;
         }
         if (!text.length) return;
@@ -2370,8 +2442,18 @@ static void placeText(UIView *page) {
     SPTPlayerTrack *track = nil;
     SGRBarArtists mode = SGInt(SGRKeyBarArtists, SGRBarArtistsAll);
     BOOL needsTrack = sg_showTitles || mode == SGRBarArtistsMain;
-    NSString *known = foreground && line.length ? knownTitleOf(line, needsTrack ? shown : nil, needsTrack ? &track : NULL) : nil;
-    if (!line.length) {
+    SPTPlayerTrack *current = foreground && [page isKindOfClass:UICollectionViewCell.class] ? SGPlayerState().track : nil;
+    BOOL pendingCredits = current && [line isEqual:current.trackTitle] && !matchesCredits(shown, current.artistName)
+        && !pageOwner(page, line, shown, YES, NULL);
+    BOOL incomplete = current && (!line.length || pendingCredits) && pageMatchesTrack(page, current);
+    NSString *known = !incomplete && foreground && line.length ? knownTitleOf(line, needsTrack ? shown : nil, needsTrack ? &track : NULL) : nil;
+    if (incomplete) {
+        line = current.trackTitle;
+        shown = current.artistName;
+        SGRBarLabels labels = SGRBarTrackLabels(current);
+        title = labels.title;
+        artists = labels.artists;
+    } else if (!line.length) {
         artists = nil;
     } else if (known) {
         title = known;
@@ -2414,6 +2496,9 @@ static void placeText(UIView *page) {
     [UIView performWithoutAnimation:^{
         if (text.superview != unit) [unit addSubview:text];
         else if (unit.subviews.lastObject != text) [unit bringSubviewToFront:text];
+        [text observeSources:sources];
+        if (text.hidden) text.hidden = NO;
+        if (text.alpha != 1) text.alpha = 1;
         BOOL inlineArtist = SGHidden(SGRKeyBarInlineArtist);
         SGRBarTitleLines titleLines = SGInt(SGRKeyBarTitleLines, SGRBarTitleLinesOne);
         SGRBarArtistPosition artistPosition = SGInt(SGRKeyBarArtistPosition, SGRBarArtistUnder);
@@ -2485,7 +2570,7 @@ static BOOL showsTrack(SGRBarText *source, SPTPlayerTrack *track, BOOL allowMiss
     if (!source.title.text.length) return NO;
     // A diffable snapshot can finish binding the cell after its last marquee layout.
     BOOL requiresOwner = NO;
-    NSString *owner = pageOwner(source.page, source.nativeLine, source.nativeArtist, &requiresOwner);
+    NSString *owner = pageOwner(source.page, source.nativeLine, source.nativeArtist, NO, &requiresOwner);
     if (requiresOwner) return [owner isEqual:SGURIString(track.URI)];
     SGRBarLabels expected = SGRBarTrackLabels(track);
     if (![source.title.text isEqual:expected.title]) return NO;

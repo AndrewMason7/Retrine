@@ -498,7 +498,61 @@ static CALayer *opaqueGradient(UIView *row) {
     return gradient;
 }
 
-static void checkForegroundText(void) {
+static void checkReportedText(dispatch_block_t done) {
+    SPTPlayerState *savedState = sg_state;
+    sg_state = [SPTPlayerState new];
+    sg_state.track = makeTrack(nil, nil);
+    sg_state.track.URI = @"spotify:track:often";
+    UIScrollView *pager = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, 300, 56)];
+    pager.traitOverrides.displayScale = 1;
+    [UIApplication.sharedApplication.delegate.window.rootViewController.view addSubview:pager];
+    HarnessPage *cell = informationPage(pager, 0, @"current:spotify:track:often", @"Often", @"The Weeknd", NO);
+    SGRBarText *bound = objc_getAssociatedObject(cell.page, &kTextKey);
+    UIView *unit = cell.page.contentView.subviews.firstObject;
+    UILabel *title = (UILabel *)unit.subviews[0].subviews.firstObject;
+    UILabel *artist = (UILabel *)unit.subviews[1].subviews.firstObject;
+    title.text = artist.text = nil;
+    [sg_optionsWatcher playerStateDidReport:sg_state];
+    HarnessWhen(@"empty labels before metadata", ^BOOL {
+        return !bound.title.text.length && !bound.artists.text.length;
+    }, ^{
+        sg_state.track = makeTrack(@"Often", @"The Weeknd");
+        sg_state.track.URI = @"spotify:track:often";
+        [sg_optionsWatcher playerStateDidReport:sg_state];
+        HarnessWhen(@"same-URI metadata on a blank page", ^BOOL {
+            return [bound.title.text isEqual:@"Often"] && [bound.artists.text isEqual:@"The Weeknd"];
+        }, ^{
+            title.text = @"Often";
+            dispatch_async(dispatch_get_main_queue(), ^{
+                HARNESS_CHECK([bound.title.text isEqual:@"Often"] && [bound.artists.text isEqual:@"The Weeknd"]);
+                artist.text = @"The Weeknd, Guest";
+                HarnessWhen(@"native credits replace player metadata", ^BOOL {
+                    return [bound.artists.text isEqual:@"The Weeknd, Guest"];
+                }, ^{
+                    sg_state.track = makeTrack(@"Stay High", @"Juice WRLD");
+                    sg_state.track.URI = @"spotify:track:stay";
+                    cell.item = [HarnessInformation itemWithID:@"current:spotify:track:stay" title:@"Stay High" subtitle:@"Juice WRLD"];
+                    title.text = @"Stay High";
+                    HarnessWhen(@"new title without previous credits", ^BOOL {
+                        return [bound.title.text isEqual:@"Stay High"] && [bound.artists.text isEqual:@"Juice WRLD"];
+                    }, ^{
+                        cell.item = [HarnessInformation itemWithID:@"next:spotify:track:stay" title:@"Stay High" subtitle:@"Juice WRLD"];
+                        title.text = artist.text = nil;
+                        HarnessWhen(@"no borrowed metadata on neighbor", ^BOOL {
+                            return !bound.title.text.length && !bound.artists.text.length;
+                        }, ^{
+                            [pager removeFromSuperview];
+                            sg_state = savedState;
+                            dispatch_async(dispatch_get_main_queue(), done);
+                        });
+                    });
+                });
+            });
+        });
+    });
+}
+
+static void checkForegroundText(dispatch_block_t done) {
     UIWindow *window = [(id)UIApplication.sharedApplication.delegate window];
     UIView *page = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 200, 40)];
     page.accessibilityIdentifier = kPageId;
@@ -665,7 +719,35 @@ static void checkForegroundText(void) {
     [nextPage removeFromSuperview];
     sg_state = savedState;
     sgr_nowPlayingRoot = savedRoot;
-    [page removeFromSuperview];
+    UIView *marquee = fresh.subviews.firstObject;
+    UILabel *nativeTitle = (UILabel *)marquee.subviews.firstObject;
+    UILabel *nativeArtist = (UILabel *)fresh.subviews[1].subviews.firstObject;
+    nativeTitle.text = nativeArtist.text = nil;
+    HarnessWhen(@"cleared reuse labels", ^BOOL {
+        return !text.title.text.length && !text.artists.text.length;
+    }, ^{
+        nativeTitle.attributedText = [[NSAttributedString alloc] initWithString:@"Often"];
+        HarnessWhen(@"late attributed title", ^BOOL {
+            return [text.title.text isEqual:@"Often"] && !text.artists.text.length;
+        }, ^{
+            nativeArtist.text = @"The Weeknd";
+            HarnessWhen(@"late plain credits", ^BOOL {
+                return [text.artists.text isEqual:@"The Weeknd"];
+            }, ^{
+                onlyOverlay();
+                [nativeTitle removeFromSuperview];
+                copy.text = @"Reminder";
+                [marquee addSubview:copy];
+                HarnessWhen(@"replacement label", ^BOOL {
+                    return [text.title.text isEqual:@"Reminder"] && [text.artists.text isEqual:@"The Weeknd"];
+                }, ^{
+                    onlyOverlay();
+                    [page removeFromSuperview];
+                    checkReportedText(done);
+                });
+            });
+        });
+    });
 }
 
 static void checkInlineArtist(void) {
@@ -1999,6 +2081,7 @@ static void checkM8ComponentToggles(void) {
     sg_checks++;
 }
 
+static void finishDisabled(void);
 static void runDisabled(void) {
 
     // The same page laid out again, with the same state and line, is not scanned again; a new line or a new state
@@ -2033,7 +2116,10 @@ static void runDisabled(void) {
     checkInlineArtist();
     checkTextSize();
     checkMarqueeFonts();
-    checkForegroundText();
+    checkForegroundText(^{ finishDisabled(); });
+}
+
+static void finishDisabled(void) {
     checkPagedMarquee(NO);
     checkPagedMarquee(YES);
     checkBarTransitions();
