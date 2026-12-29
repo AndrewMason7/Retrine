@@ -250,6 +250,8 @@ WATCH=(-w)
 [ -n "$KEEP_WATCH" ] && WATCH=()
 cyan -i "$IN" -o "$APP" -f "${FILES[@]}" -l "$OVERLAY" ${BUNDLE_ID:+-b "$BUNDLE_ID"} ${NAME:+-n "$NAME"} ${ICON:+-k "$ICON"} ${WATCH[@]+"${WATCH[@]}"} -s -u --overwrite
 
+cp -R "$ROOT/plist/RetrineLaunch.storyboardc" "$APP/"
+
 if [ "$WIREGUARD" = 1 ]; then
   if [ -n "$PREBUILT" ]; then
     cp "$PREBUILT/wireguard/libsgwg.dylib" "$APP/Frameworks/"

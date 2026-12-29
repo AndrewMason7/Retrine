@@ -20,7 +20,7 @@ static const CGFloat kSGDropDistances[6] = { 0.0, 88.0, 76.0, 96.0, 82.0, 92.0 }
 
 static const NSTimeInterval kSGReduceMotionPreviewDuration = 0.46;
 static const NSTimeInterval kSGSafetyCleanupMargin = 0.35;
-// SpringBoard dissolves the green LaunchScreen over the first ~0.3 s of app frames.
+// SpringBoard dissolves the system launch screen over the first ~0.3 s of app frames.
 static const NSTimeInterval kSGLaunchScreenDissolve = 0.3;
 
 #pragma mark - Preferences & Metadata
