@@ -733,10 +733,15 @@ int main(int argc, const char **argv) {
             __block NSURL *lease;
             SGMotionPeekFile(remote, ^(NSURL *file) { lease = file; });
             waitFor(^BOOL { return lease != nil; });
+            __block UIImage *poster;
+            SGMotionPoster(lease, ^(UIImage *image) { poster = image; });
+            waitFor(^BOOL { return poster != nil; });
+            HARNESS_CHECK(SGMotionLoadedPoster(remote) == poster);
             __block BOOL invalidated = NO;
             SGMotionPeekFile(remote, ^(NSURL *file) { HARNESS_CHECK(!file); invalidated = YES; });
             clear();
             waitFor(^BOOL { return invalidated; });
+            HARNESS_CHECK(!SGMotionLoadedPoster(remote));
             HARNESS_CHECK([[NSData dataWithContentsOfURL:lease] isEqual:video]);
             lease = nil;
         }

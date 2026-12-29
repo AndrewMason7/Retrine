@@ -19,6 +19,7 @@
 #import "PlayerCoverCD.h"
 
 extern UIView *SGRPlayerOpeningStill(UIImage *image, CGRect bounds);
+extern UIImage *SGRPlayerOpeningArtwork(void);
 extern BOOL SGRPlayerWantsStill(void);
 extern void SGRPlayerOpeningCoverChanged(UIView *overlay, BOOL opening);
 
@@ -465,7 +466,7 @@ static CABasicAnimation *openingMatch(CAAnimation *source, NSString *keyPath, id
         if (_miniGlass) [container insertSubview:_miniGlass belowSubview:_sheet];
     }
 
-    UIImage *artwork = SGCurrentArtwork();
+    UIImage *artwork = route.opening ? SGRPlayerOpeningArtwork() : SGCurrentArtwork();
     [self prepareOpeningStill:artwork];
     if ((artwork || route.opening) && !CGRectIsNull(_barArtwork)) {
         _cover = [UIImageView new];
@@ -479,6 +480,8 @@ static CABasicAnimation *openingMatch(CAAnimation *source, NSString *keyPath, id
         [(_artClip ?: container) addSubview:_cover];
         if (_artClip) [container bringSubviewToFront:_artClip];
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refreshFlyingCover) name:SGCurrentArtworkDidChange object:nil];
+        if (route.opening) [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refreshFlyingCover)
+            name:SGRPlayerMotionDidChangeNotification object:nil];
     }
     UIView *glass;
     UIView *cardSource = SGRNowPlayingCardSource(&glass);
@@ -557,7 +560,7 @@ static CABasicAnimation *openingMatch(CAAnimation *source, NSString *keyPath, id
 }
 
 - (void)refreshFlyingCover {
-    _cover.image = SGCurrentArtwork();
+    _cover.image = _route.opening ? SGRPlayerOpeningArtwork() : SGCurrentArtwork();
     [self prepareOpeningStill:_cover.image];
     _disc.artwork = _cover.image;
     if (!_cover.image) {

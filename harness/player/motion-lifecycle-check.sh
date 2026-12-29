@@ -99,7 +99,7 @@ for pattern, what in (
         (r"^static BOOL brieflyUnseen\(void\) \{\n.*?^\}\n", "brieflyUnseen"),
         (r"^static BOOL alreadyShowing\(NSString \*track, NSURL \*file\) \{\n.*?^\}\n", "alreadyShowing"),
         (r"^BOOL SGRPlayerWantsStill\(void\) \{\n.*?^\}\n", "full-screen policy"),
-        (r"^UIView \*SGRPlayerOpeningStill\(UIImage \*image, CGRect bounds\) \{\n.*?^\}\n", "opening still"),
+        (r"^@interface SGROpeningFrame : NSObject.*?^UIView \*SGRPlayerOpeningStill\(UIImage \*image, CGRect bounds\) \{\n.*?^\}\n", "opening artwork"),
         (r"^static void ownMotion\(SGRPlayerMotionView \*view, NSString \*track, NSString \*name\) \{\n.*?^\}\n", "ownMotion"),
         (r"^static void showBehind\(NSString \*track, NSString \*name, .*?^\}\n", "showBehind"),
         (r"^static BOOL fullWidthWanted\(void\) \{\n.*?^\}\n", "fullWidthWanted"),
@@ -114,6 +114,7 @@ for pattern, what in (
         (r"^void SGRPlayerStillChanged\(void\) \{\n.*?^\}\n", "still mode switch"),
         (r"^static void prepareMixAnswer\(void\) \{\n.*?^\}\n", "prepareMixAnswer"),
         (r"^static void startSelectedClipIfNeeded\(void\) \{\n.*?^\}\n", "startSelectedClipIfNeeded"),
+        (r"^static void presentOpeningFrame\(NSString \*track\) \{\n.*?^static void prepareOpeningFrame\(NSString \*track\) \{\n.*?^\}\n", "local opening read"),
         (r"^static void lifecycleChanged\(NSNotificationName name\) \{\n.*?^\}\n", "lifecycleChanged"),
         (r"^BOOL SGRPlayerTrackHasNoClip\(void\) \{\n.*?^\}\n", "SGRPlayerTrackHasNoClip"),
         (r"^static BOOL beginTrack\(NSString \*track\) \{\n.*?^\}\n", "beginTrack")):

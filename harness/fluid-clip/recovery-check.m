@@ -103,6 +103,10 @@ static BOOL showStill(void) {
     return YES;
 }
 
+static id sg_dismissed;
+static BOOL SGRPlayerIsVisible(void) { return consumerOnScreen; }
+static void prepareOpeningFrame(NSString *track) {}
+static void presentOpeningFrame(NSString *track) {}
 #include "player-motion-handover.inc"
 
 int main(void) {

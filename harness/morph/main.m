@@ -84,6 +84,8 @@ BOOL SGRPlayerCoverReplaced(void) { return NO; }
 BOOL SGRPlayerSkinShowing(void) { return NO; }
 BOOL SGRPlayerCoverHidden(void) { return sg_stage; }
 UIView *SGRPlayerOpeningStill(UIImage *image, CGRect bounds) { return nil; }
+UIImage *SGRPlayerOpeningArtwork(void) { return sg_art; }
+NSNotificationName const SGRPlayerMotionDidChangeNotification = @"morph.motion";
 BOOL SGRPlayerWantsStill(void) { return sg_stage; }
 void SGRPlayerOpeningCoverChanged(UIView *overlay, BOOL opening) {}
 id SGRPlayerField(void) { return liveField; }
