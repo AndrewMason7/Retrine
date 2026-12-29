@@ -1550,8 +1550,61 @@ static void checkTrackHighlightColors(void) {
     [front beginSession];
     UIView *wrapped = light(front);
     check(wrapped.superview == cell && tinted(wrapped, 0x3366FF) &&
-          CGRectContainsRect([wrapped convertRect:wrapped.bounds toView:cell], [title convertRect:title.bounds toView:cell]),
+          CGRectEqualToRect(wrapped.frame, CGRectMake(8, 0, 374, 112)),
           @"a wrapped track's grown highlight carries the outline around every line");
+    [front.session menuEnded];
+    HARNESS_AWAIT(!wrapped.superview);
+
+    title.frame = CGRectMake(16, 0, 180, 56);
+    UILabel *plays = [[UILabel alloc] initWithFrame:CGRectMake(150, 76, 150, 28)];
+    plays.text = @"Spotify plays: 680,145";
+    [cell.contentView addSubview:plays];
+    [front beginSession];
+    UIView *album = light(front);
+    check(tinted(album, 0x3366FF) && CGRectEqualToRect([album convertRect:album.bounds toView:cell], CGRectMake(8, 0, 374, 112)),
+          @"a count beside the inner row extends the outline to both track dividers");
+    [front.session menuEnded];
+    HARNESS_AWAIT(!album.superview);
+
+    [plays removeFromSuperview];
+    cell.clipsToBounds = YES;
+    cell.contentView.autoresizingMask = UIViewAutoresizingNone;
+    cell.contentView.frame = CGRectMake(0, 28, 390, 56);
+    row.frame = cell.contentView.bounds;
+    [row.layer insertSublayer:fill atIndex:0];
+    [front beginSession];
+    UIView *grown = light(front);
+    check(tinted(grown, 0x3366FF) && grown.layer.superlayer == row.layer &&
+          [row.layer.sublayers indexOfObject:grown.layer] > [row.layer.sublayers indexOfObject:fill] &&
+          CGRectEqualToRect([grown convertRect:grown.bounds toView:cell], CGRectMake(8, 0, 374, 112)),
+          @"a taller track keeps the Encore inset without clipping the outline to its natural-height mask");
+    [front.session menuEnded];
+    HARNESS_AWAIT(!grown.superview);
+    check(fill.superlayer == row.layer && !grown.layer.superlayer, @"dismissal removes only the grown highlight");
+
+    cell.bounds = CGRectMake(0, 0, 390, 52);
+    cell.contentView.frame = CGRectMake(0, -6, 390, 64);
+    row.frame = cell.contentView.bounds;
+    title.numberOfLines = 1;
+    title.text = @"Song";
+    title.frame = CGRectMake(16, 22, 180, 20);
+    fill.frame = row.bounds;
+    fill.path = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(8, 0, 374, 64) cornerRadius:10].CGPath;
+    [front beginSession];
+    UIView *compact = light(front);
+    check(tinted(compact, 0x3366FF) && compact.layer.superlayer == row.layer &&
+          [row.layer.sublayers indexOfObject:compact.layer] > [row.layer.sublayers indexOfObject:fill] &&
+          CGRectEqualToRect([compact convertRect:compact.bounds toView:cell], CGRectMake(8, 0, 374, 52)),
+          @"a compact track keeps both outline edges inside the clipped cell above the natural-height fill");
+    [front.session menuEnded];
+    HARNESS_AWAIT(!compact.superview);
+    check(fill.superlayer == row.layer && !compact.layer.superlayer, @"dismissal preserves the compact track's fill");
+
+    UIView *unlit = [UIView new];
+    unlit.accessibilityIdentifier = SGRUnlitRowIdentifier;
+    [cell.contentView insertSubview:unlit belowSubview:row];
+    [front beginSession];
+    check(front.session && !light(front), @"an enlarged search card opts out even over an Encore fill");
     [front.session menuEnded];
     for (NSString *key in @[SGRKeyMenuHighlight, SGRKeyMenuHighlightRGB]) [prefs removeObjectForKey:key];
     accentRGB = 0x1ED760;

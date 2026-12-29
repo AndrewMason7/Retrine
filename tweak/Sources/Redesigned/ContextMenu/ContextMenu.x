@@ -426,28 +426,49 @@ static void lightRow(SGRMenuSession *session, BOOL lit) {
         if ([layer.name isEqualToString:@"com.spotify.encore.backgroundLayer"] && [layer isKindOfClass:CAShapeLayer.class] &&
             layer.path && layer.fillColor && CGColorGetAlpha(layer.fillColor) > 0) { fill = layer; break; }
     }
-    UIView *card = fill ? row : cardBehind(row);
+    UIView *card = cardBehind(row);
     if ([card.accessibilityIdentifier isEqualToString:SGRUnlitRowIdentifier]) return;
+    if (fill) card = row;
     UIView *host = card ?: row;
     CGRect frame = card ? card.bounds : CGRectInset(row.bounds, kLitInset, 0);
-    // AlbumRows centers the natural-height content in a taller cell and lets wrapped labels overflow it.
+    CAShapeLayer *background = fill;
+    // AlbumRows holds contentView at its natural height; the cell edges, not the inner ListRow, delimit the track.
     for (UIView *cell = row.superview; cell; cell = cell.superview) {
         if (![cell isKindOfClass:UICollectionViewCell.class] && ![cell isKindOfClass:UITableViewCell.class]) continue;
-        CGRect box = [host convertRect:frame toView:cell];
-        __block CGRect text = CGRectNull;
-        SGForEachView(row, ^(UIView *view) {
-            if (![view isKindOfClass:UILabel.class] || !((UILabel *)view).text.length) return;
-            for (UIView *v = view; v != row; v = v.superview) if (!SGRContextMenuShows(v)) return;
-            text = CGRectUnion(text, [view convertRect:view.bounds toView:cell]);
-        });
-        if (!CGRectIsNull(text) && (CGRectGetMinY(text) < CGRectGetMinY(box) || CGRectGetMaxY(text) > CGRectGetMaxY(box))) {
-            CGRect padded = CGRectInset(text, 0, -kLitInset);
-            padded.origin.x = box.origin.x;
-            padded.size.width = box.size.width;
-            host = cell;
-            frame = CGRectIntersection(CGRectUnion(box, padded), cell.bounds);
-            fill = nil;
+        CGRect box = [host convertRect:fill ? CGPathGetPathBoundingBox(fill.path) : frame toView:cell];
+        if (CGRectGetMinY(box) == CGRectGetMinY(cell.bounds) && CGRectGetMaxY(box) == CGRectGetMaxY(cell.bounds)) break;
+        BOOL clipped = cell.clipsToBounds &&
+            (CGRectGetMinY(box) < CGRectGetMinY(cell.bounds) || CGRectGetMaxY(box) > CGRectGetMaxY(cell.bounds));
+        BOOL held = [cell isKindOfClass:UICollectionViewCell.class] &&
+            ((UICollectionViewCell *)cell).contentView.bounds.size.height != cell.bounds.size.height;
+        if (!clipped && !held && !SGFirstView(cell, ^BOOL(UIView *view) {
+            if (![view isKindOfClass:UILabel.class] || !((UILabel *)view).text.length) return NO;
+            CGRect text = [view convertRect:view.bounds toView:cell];
+            for (UIView *v = view; v != cell; v = v.superview) {
+                if (!SGRContextMenuShows(v)) return NO;
+                if (v.clipsToBounds) text = CGRectIntersection(text, [v convertRect:v.bounds toView:cell]);
+            }
+            return CGRectIntersectsRect(text, cell.bounds) &&
+                (CGRectGetMinY(text) < CGRectGetMinY(box) || CGRectGetMaxY(text) > CGRectGetMaxY(box));
+        })) break;
+        box.origin.y = cell.bounds.origin.y;
+        box.size.height = cell.bounds.size.height;
+        frame = CGRectIntersection(box, cell.bounds);
+        host = cell;
+        if (background) {
+            for (UIView *v = row; v != cell; v = v.superview) {
+                if (v.clipsToBounds && !CGRectContainsRect([v convertRect:v.bounds toView:cell], frame)) {
+                    background = nil;
+                    break;
+                }
+            }
+            if (background) {
+                host = row;
+                frame = [cell convertRect:frame toView:row];
+            }
         }
+        card = nil;
+        fill = nil;
         break;
     }
     NSInteger highlight = SGRMenuHighlightNow();
@@ -460,8 +481,8 @@ static void lightRow(SGRMenuSession *session, BOOL lit) {
     light.layer.cornerCurve = kCACornerCurveContinuous;
     light.alpha = 0;
     [host insertSubview:light atIndex:0];
+    if (background) [row.layer insertSublayer:light.layer above:background];
     if (fill) {
-        [row.layer insertSublayer:light.layer above:fill];
         CAShapeLayer *corners = [CAShapeLayer layer];
         corners.path = fill.path;
         light.layer.mask = corners;
