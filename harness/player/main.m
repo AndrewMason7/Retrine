@@ -5459,7 +5459,23 @@ static void installSettingsWorkProbes(void) {
                 [defaults setObject:saved forKey:parent.key];
                 SGPrefsChanged();
             }
-            NSIndexPath *linePath = pathOf(rowTitled(@"Lyrics Line"));
+            SGModRow *line = rowTitled(@"Lyrics Line");
+            SGModRow *full = rowTitled(@"Full-screen single-line lyric");
+            HARNESS_CHECK(line.key && full.storeSwitch && full.readSwitch && !SGRPlayerLyricLineOn());
+            id savedFull = [defaults objectForKey:SGRKeyPlayerLyricLineFullScreen];
+            full.storeSwitch(YES);
+            HARNESS_CHECK(full.readSwitch() && SGRPlayerLyricLineFullScreenOn() && !stored(line.key));
+            full.storeSwitch(NO);
+            SGSetEnabled(line.key, YES);
+            if (line.changed) line.changed(YES);
+            HARNESS_CHECK(full.readSwitch() && stored(line.key));
+            full.storeSwitch(NO);
+            HARNESS_CHECK(!full.readSwitch() && [[defaults objectForKey:SGRKeyPlayerLyricLineFullScreen] isEqual:@NO]);
+            SGSetEnabled(line.key, NO);
+            if (line.changed) line.changed(NO);
+            [defaults setObject:savedFull forKey:SGRKeyPlayerLyricLineFullScreen];
+            SGPrefsChanged();
+            NSIndexPath *linePath = pathOf(line);
             SGModRow *size = rowTitled(@"Lyrics line size");
             HARNESS_CHECK([size.waitsOn isEqual:SGRKeyPlayerLyricLine]);
             HARNESS_CHECK(size && linePath && [pathOf(size) isEqual:[NSIndexPath indexPathForRow:linePath.row + 1 inSection:linePath.section]]);
