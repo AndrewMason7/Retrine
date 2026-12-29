@@ -181,6 +181,7 @@ void SGRBarMotionStop(void) {}
 BOOL SGRPageFullCover(NSString *key) { return NO; }
 id SGPublishedPlayer(void) { return nil; }
 id SGPlayerInstance(void) { return nil; }
+void SGMusicSetStreamActive(BOOL (^active)(void)) {}
 @implementation SGRRadioStream
 - (void)start:(NSURL *)url station:(SGRStation *)station {
     dispatch_async(dispatch_get_main_queue(), ^{
