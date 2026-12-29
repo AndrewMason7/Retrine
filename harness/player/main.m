@@ -2642,6 +2642,15 @@ static void checkPreviewFade(UIView *host, UIView *tilt, UIImageView *bitmap) {
                 HARNESS_CHECK([line pointInside:CGPointMake(6, 8) withEvent:nil]);
                 HARNESS_CHECK(![line pointInside:[line convertPoint:CGPointMake(36, 1) fromView:durationView] withEvent:nil]);
                 HARNESS_CHECK([[(NSTimer *)[line valueForKey:@"timer"] fireDate] timeIntervalSinceNow] > 50);
+                if ([scenario() isEqual:@"lyric-line-bar-clip"]) {
+                    tilt.hidden = YES;
+                    HARNESS_CHECK(!SGRPlayerShowingCover());
+                    SGRSetPlayerLineSmall(YES);
+                    HARNESS_CHECK(line.alpha == 1 && words.text.length && CGRectGetMaxY(line.frame) < CGRectGetMinY(row));
+                    SGRSetPlayerLineCompact();
+                    HARNESS_CHECK(line.alpha == 1 && CGRectEqualToRect(line.frame, slot));
+                    tilt.hidden = NO;
+                }
                 NSArray *sheet = SGKaraokeLinesForTrack(SGKaraokePlayingTrack());
                 SGRHarnessPlayFrom(60200);
                 [(id<SGPlayerStateObserver>)line playerStateDidChange:SGPlayerState()];
