@@ -74,21 +74,30 @@ static NSString *attachedGraphField(void) {
         return nil;
     }
 }
-static NSString *activeGraphField(void) {
-    return attachedGraphField() ?: (latest.player.rate != 0 ? @"latest.player.rate" : nil);
-}
 static AVPlayerLayer *video(UIView *host);
-static void assertInactiveAt(UIView *host, const char *file, int line) {
-    NSString *field = activeGraphField();
+// What a teardown owes at once: pause requested, nothing played since, the graph taken apart and its layer gone.
+static void assertDetachedAt(UIView *host, const char *file, int line) {
+    NSString *field = attachedGraphField();
     if (field) HarnessFail(file, line, @"active cover graph: %@", field);
     if (video(host)) HarnessFail(file, line, @"!video(host)");
 }
+// AVFoundation can still deliver the start of a play that pause overtook: on a later run loop turn the paused player
+// reads rate 1 or Playing for about a millisecond.
+static BOOL still(AVPlayer *player) {
+    return player.rate == 0 && player.timeControlStatus == AVPlayerTimeControlStatusPaused;
+}
+static void assertInactiveAt(UIView *host, const char *file, int line) {
+    assertDetachedAt(host, file, line);
+    CoverPipeline *graph = latest;
+    if (!HarnessRunUntil(^BOOL { return still(graph.player); })) HarnessFail(file, line, @"retired cover player left playing");
+}
+#define assertDetached(host) assertDetachedAt(host, __FILE__, __LINE__)
 #define assertInactive(host) assertInactiveAt(host, __FILE__, __LINE__)
 void CoverFixtureAwaitRelease(void) { HARNESS_AWAIT(allocatedGraphs == 0); }
 @interface MeasuredHeroPlayer : AVQueuePlayer
 @end
 @implementation MeasuredHeroPlayer
-- (instancetype)init { assertInactive(latest.host); return [super init]; }
+- (instancetype)init { assertDetached(latest.host); return [super init]; }
 @end
 
 static NSString *const albumA = @"spotify:album:0000000000000000000001";
@@ -160,11 +169,9 @@ static void setting(BOOL on) {
         [NSNotificationCenter.defaultCenter postNotificationName:SGRExtraCoverPreferencesChanged object:nil];
         if (on) return;
         HARNESS_CHECK(latest == graph);
-        NSString *field = attachedGraphField();
-        if (field) HARNESS_FAIL(@"active cover graph: %@", field);
-        HARNESS_CHECK(!video(graph.host) && retiring.timeControlStatus != AVPlayerTimeControlStatusPlaying);
+        assertDetached(graph.host);
         // Pin this player: neither deallocation nor a replacement can satisfy the rate check.
-        HARNESS_AWAIT(retiring.rate == 0 && retiring.timeControlStatus == AVPlayerTimeControlStatusPaused);
+        HARNESS_AWAIT(still(retiring));
         HARNESS_CHECK(latest == graph);
         assertInactive(graph.host);
     }
@@ -752,7 +759,7 @@ static void checkRowsAndBar(void) {
         @autoreleasepool {
             [card.layer addSublayer:[CALayer layer]];
             CoverFixtureClose(window.rootViewController.view, interactive, cancel,
-                              ^BOOL { return !video(bar) && !activeGraphField(); }, playing);
+                              ^BOOL { return !video(bar) && !attachedGraphField(); }, playing);
         }
         // The bar can own a new graph already; the graph revoked at capture must be gone.
         HARNESS_AWAIT(!beforeCapture.player && !beforeCapture.layer && playing());
@@ -760,7 +767,7 @@ static void checkRowsAndBar(void) {
     close(NO, NO);
     for (NSNumber *cancel in @[@YES, @NO]) {
         close(YES, cancel.boolValue);
-        @autoreleasepool { CoverFixtureAppearance(window.rootViewController.view, cancel.boolValue, ^BOOL { return !video(bar) && !activeGraphField(); }); }
+        @autoreleasepool { CoverFixtureAppearance(window.rootViewController.view, cancel.boolValue, ^BOOL { return !video(bar) && !attachedGraphField(); }); }
         HARNESS_AWAIT(video(bar).readyForDisplay);
     }
     UIView *native = [[UIView alloc] initWithFrame:CGRectMake(8,8,71,40)];
@@ -829,7 +836,7 @@ static void checkRowsAndBar(void) {
         MeasuredCoverLooper *looper = [arbiter valueForKey:@"loop"];
         [looper failForFixture];
         HARNESS_CHECK(playing());
-        checkpoint(^{ assertInactive(bar); });
+        checkpoint(^{ assertDetached(bar); });
     }
     // The failure already revoked this graph. Don't sample its retiring player as a new preference teardown.
     CoverFixtureAwaitRelease();
@@ -861,7 +868,7 @@ static void checkRowsAndBar(void) {
     HARNESS_CHECK(dimmed + 10 < plain);
     SGRWithdrawBars(reused);
     HARNESS_CHECK(CoverFixtureGreen(top) > dimmed + 10);
-    @autoreleasepool { fling(outer, ^BOOL { return !video(top) && !video(lower) && !activeGraphField() && allocatedGraphs == 0 && top.image; }); }
+    @autoreleasepool { fling(outer, ^BOOL { return !video(top) && !video(lower) && !attachedGraphField() && allocatedGraphs == 0 && top.image; }); }
     HARNESS_AWAIT(video(top).readyForDisplay);
     SGRHeaderClip *hero = [[SGRHeaderClip alloc] initWithFile:clip() appearance:^(BOOL shown, BOOL entrance) {}];
     [card.layer addSublayer:[CALayer layer]];
