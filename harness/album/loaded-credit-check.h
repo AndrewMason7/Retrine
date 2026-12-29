@@ -155,16 +155,20 @@ static void verifyLoadedCredit(UICollectionViewCell *cell) {
         CGRect button = [menu convertRect:menu.bounds toView:row];
         CGRect song = [title convertRect:title.bounds toView:row];
         BOOL rtl = row.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
-        CGFloat gap = rtl ? CGRectGetMinX(box) - CGRectGetMaxX(button) : CGRectGetMinX(button) - CGRectGetMaxX(box);
+        CGFloat pitch = CGRectGetMidX(box) - CGRectGetMidX(button);
         HARNESS_CHECK(CGRectContainsRect(row.bounds, box) && CGRectContainsRect(row.bounds, button));
-        HARNESS_CHECK(menu.userInteractionEnabled && !CGRectIsEmpty(box) && fabs(gap - 4) < 1);
-        HARNESS_CHECK(fabs(CGRectGetMidY(box) - CGRectGetMidY(row.bounds)) < 1 && !CGRectIntersectsRect(song, box));
+        HARNESS_CHECK(menu.userInteractionEnabled && !CGRectIsEmpty(box) && fabs(pitch - (rtl ? 40 : -40)) < 1);
+        HARNESS_CHECK(fabs(CGRectGetMidY(box) - CGRectGetMidY(button)) < 1 && !CGRectIntersectsRect(song, box));
     };
     [badges addArrangedSubview:download];
     HARNESS_CHECK(settle().image && centered());
     download.image = [UIImage systemImageNamed:@"arrow.down.circle"];
     HARNESS_CHECK(settle().image && wrapper.alpha == 0 && sub.alpha == 1 && download.alpha == 1 && e.alpha == 0 && centered() && onTitle(indicator));
     trailing(download);
+    menuSlot.frame = CGRectOffset(nativeMenu, 0, 3);
+    HARNESS_CHECK(layout().image);
+    trailing(download);
+    menuSlot.frame = nativeMenu;
     download.alpha = 0;
     HARNESS_CHECK(settle().image && centered() && CGAffineTransformIsIdentity(download.transform));
     download.alpha = .7;
@@ -392,7 +396,7 @@ static void checkTrackDensity(UIWindow *window) {
         UICollectionViewCell *solo = [list cellForItemAtIndexPath:[NSIndexPath indexPathForItem:2 inSection:0]];
         UIView *download = byIdentifier(solo, @"Components.UI.DownloadIcon");
         CGRect icon = [download convertRect:download.bounds toView:solo];
-        HARNESS_CHECK(fabs(CGRectGetMidY(icon) - 26) < 1 && fabs(CGRectGetMaxX(icon) - 322) < 1);
+        HARNESS_CHECK(fabs(CGRectGetMidY(icon) - 26) < 1 && fabs(CGRectGetMidX(icon) - 310) < 1);
         HARNESS_CHECK(artist.alpha == 0 && cell.contentView.bounds.size.height == 64);
         UIView *menu = byIdentifier(row, @"Components.UI.ContextMenuButton-5673WA8EEUSPx1ir26lhGW");
         UIImageView *(^mountedBadge)(void) = ^UIImageView *{

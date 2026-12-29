@@ -326,7 +326,7 @@ static void checkCrowded(UIView *page) {
         HARNESS_CHECK(!CGRectIntersectsRect(plays, saved) && !CGRectIntersectsRect(plays, more));
         if (!download.hidden) {
             CGRect arrow = [download convertRect:download.bounds toView:cell];
-            HARNESS_CHECK(CGRectGetWidth(arrow) == 16 && CGRectGetMidX(saved) - CGRectGetMidX(arrow) == 24);
+            HARNESS_CHECK(CGRectGetWidth(arrow) == 16 && CGRectGetMidX(more) - CGRectGetMidX(arrow) == 80);
             HARNESS_CHECK(CGRectGetMaxX(heading) <= CGRectGetMinX(arrow) && CGRectGetMaxX(credit) <= CGRectGetMinX(arrow));
             HARNESS_CHECK(CGRectGetMaxX(plays) <= CGRectGetMinX(arrow) - 8 && fabs(CGRectGetMidY(arrow) - CGRectGetMidY(cell.bounds)) < 1);
             UIImageView *picture = find(heart.superview, UIImageView.class);
@@ -365,7 +365,7 @@ static void checkCrowded(UIView *page) {
             HARNESS_CHECK(cell.layer.needsLayout);
             [list layoutIfNeeded];
             CGRect icon = [download convertRect:download.bounds toView:row];
-            HARNESS_CHECK(CGRectGetMaxX(icon) + 4 == CGRectGetMinX(menu.frame) && CGRectGetMidY(icon) == CGRectGetMidY(row.bounds));
+            HARNESS_CHECK(CGRectGetMidX(menu.frame) - CGRectGetMidX(icon) == 40 && CGRectGetMidY(icon) == CGRectGetMidY(menu.frame));
         }
         menu.accessibilityIdentifier = known;
         heart.hidden = badge.hidden = download.hidden = NO;
@@ -544,7 +544,7 @@ static void check(UIView *page) {
     [cell layoutIfNeeded];
     CGRect arrow = [download convertRect:download.bounds toView:row];
     HARNESS_CHECK(CGSizeEqualToSize(arrow.size, CGSizeMake(16, 16)) && CGSizeEqualToSize(picture.bounds.size, CGSizeMake(12, 12)));
-    HARNESS_CHECK(CGRectGetMaxX(arrow) + 4 == CGRectGetMinX(menu.frame) && CGRectGetMidY(arrow) == 32);
+    HARNESS_CHECK(CGRectGetMidX(arrow) == 318 && CGRectGetMidY(arrow) == 32);
     HARNESS_CHECK(count.superview && count.numberOfLines == 1 && CGRectGetMaxX(count.frame) <= CGRectGetMinX(arrow) - 4);
     [download removeFromSuperview];
     [cell layoutIfNeeded];
