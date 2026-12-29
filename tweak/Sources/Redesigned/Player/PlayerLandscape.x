@@ -234,6 +234,7 @@ static id<SPTPlayer> player(void) {
 
 @interface SGRLandscapeLyricsController : UIViewController <SGPlayerStateObserver, UIGestureRecognizerDelegate>
 - (SGRArtworkField *)lyricsField;
+- (BOOL)coverUsesClip;
 @end
 
 @implementation SGRLandscapeLyricsController {
@@ -534,6 +535,10 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     return _lines ? _field : nil;
 }
 
+- (BOOL)coverUsesClip {
+    return _cover && !_cover.suppressesClip;
+}
+
 - (void)syncBackground:(SPTPlayerState *)state {
     BOOL lyrics = SGRConfigureLyricsField(_field);
     SGRPlayerBackgroundKind kind = lyrics ? SGRPlayerBackgroundStill : SGRPlayerRenderedBackground();
@@ -549,7 +554,12 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
         _field.backdropCovered = _backdrop != nil;
     }
     _cover.hidden = [self noArtwork] || (lyrics && _cinema && !_sides.two);
-    _cover.suppressesClip = lyrics || _cover.hidden;
+    BOOL suppress = lyrics || _cover.hidden;
+    if (_cover.suppressesClip != suppress) {
+        _cover.suppressesClip = suppress;
+        if (sg_opaqueWindow && self == sg_opaqueWindow.rootViewController)
+            [NSNotificationCenter.defaultCenter postNotificationName:SGRPlayerVisibilityDidChangeNotification object:nil];
+    }
     if (lyrics) return;
     BOOL withoutClip = SGRPlayerTrackHasNoClip();
     SGRPlayerConfigureField(_field, withoutClip);
@@ -1640,6 +1650,10 @@ static SGRLandscapeLyricsController *shownScreen(void) {
 
 SGRArtworkField *SGRLandscapeLyricsField(void) {
     return [shownScreen() lyricsField];
+}
+
+BOOL SGRLandscapeCoverUsesClip(void) {
+    return [shownScreen() coverUsesClip];
 }
 
 void SGRPlayerLandscapeLinesChanged(void) {

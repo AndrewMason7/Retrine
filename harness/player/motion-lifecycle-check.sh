@@ -62,11 +62,14 @@ configure = one(r"^static SGRPlayerBackgroundKind noClipFieldKind\(void\) \{\n.*
                 field, "noClipFieldKind and SGRPlayerConfigureField")
 header = pathlib.Path(sys.argv[1]).with_name("Player.h").read_text()
 kinds = one(r"^typedef NS_ENUM\(NSInteger, SGRPlayerBackgroundKind\) \{\n.*?^\};\n", header, "SGRPlayerBackgroundKind")
+kinds += one(r"^typedef NS_ENUM\(NSInteger, SGRLyricsBackgroundKind\) \{\n.*?^\};\n", header, "SGRLyricsBackgroundKind")
 (out / "kinds.inc").write_text(kinds)
 hold = one(r"^void SGRPlayerHoldField\(void\) \{\n.*?^\}\n", field, "SGRPlayerHoldField")
 (out / "field.inc").write_text((region + "\n" + "\n".join(hooks) + "\n" + configure + hold).replace(STATE, "harnessAppState"))
 
 parts = []
+parts.append(one(r"^@interface SGRMixAnswer : NSObject\n.*?^@implementation SGRMixAnswer\n@end\n", motion, "mix answer"))
+parts.append(one(r"^static SGRMixAnswer \*sg_ahead;$", motion, "upcoming answer"))
 parts.append(one(r"^static NSMapTable \*sg_videos;.*?^BOOL SGRPlayerNativeVideoShowing\(void\) \{\n.*?^\}\n",
                  motion, "native video visibility"))
 parts.append(one(r"^static void videoSurface\(.*?^\}\n", motion, "native video callbacks"))
@@ -82,6 +85,7 @@ parts.append(one(r"^BOOL SGRPlayerWantsStill\(void\);.*?^BOOL SGRPlayerMotionOwn
                  motion, "cover visibility policy"))
 for pattern, what in (
         (r"^NSNotificationName const SGRPlayerMotionDidChangeNotification.*?^static void setClip\(.*?^\}\n", "motion file and poster"),
+        (r"^NSURL \*SGRPlayerMotionClip\(UIImage \*\*poster\) \{\n.*?^\}\n", "landscape clip"),
         (r"^static BOOL stillFits\(SGRArtworkField \*field\) \{\n.*?^\}\n", "stillFits"),
         (r"^void SGRPlayerMotionFieldLaidOut\(void\) \{\n.*?^\}\n", "field layout"),
         (r"^void SGRPlayerMotionCoverLaidOut\(void\) \{\n.*?^\}\n", "cover layout"),
@@ -90,6 +94,7 @@ for pattern, what in (
         (r"^void SGRPlayerMotionLyricsChanged\(void\) \{\n.*?^\}\n", "SGRPlayerMotionLyricsChanged"),
         (r"^static BOOL seen\(UIView \*view\) \{\n.*?^\}\n", "seen"),
         (r"^static BOOL consumerVisible\(void\) \{\n.*?^\}\n", "consumerVisible"),
+        (r"^static BOOL landscapeCoverOnly\(void\) \{\n.*?^\}\n", "landscapeCoverOnly"),
         (r"^static BOOL brieflyUnseen\(void\) \{\n.*?^\}\n", "brieflyUnseen"),
         (r"^static BOOL alreadyShowing\(NSString \*track, NSURL \*file\) \{\n.*?^\}\n", "alreadyShowing"),
         (r"^BOOL SGRPlayerWantsStill\(void\) \{\n.*?^\}\n", "full-screen policy"),
@@ -105,6 +110,7 @@ for pattern, what in (
         (r"^static void showInCover\(NSString \*track, NSURL \*file, UIImage \*poster\) \{\n.*?^\}\n", "showInCover"),
         (r"^static void show\(NSString \*track, NSURL \*file\) \{\n.*?^\}\n", "show"),
         (r"^void SGRPlayerStillChanged\(void\) \{\n.*?^\}\n", "still mode switch"),
+        (r"^static void prepareMixAnswer\(void\) \{\n.*?^\}\n", "prepareMixAnswer"),
         (r"^static void lifecycleChanged\(NSNotificationName name\) \{\n.*?^\}\n", "lifecycleChanged"),
         (r"^BOOL SGRPlayerTrackHasNoClip\(void\) \{\n.*?^\}\n", "SGRPlayerTrackHasNoClip"),
         (r"^static BOOL beginTrack\(NSString \*track\) \{\n.*?^\}\n", "beginTrack")):
@@ -119,7 +125,8 @@ for name in ("UIApplicationWillResignActiveNotification", "UIApplicationDidBecom
              "UIApplicationDidEnterBackgroundNotification", "SGRPlayerVisibilityDidChangeNotification", "lifecycleChanged(note.name)"):
     if name not in loop:
         raise SystemExit(f"PlayerMotion.x: the lifecycle observers lack {name}")
-parts.append("static void motion_observe(void) {\n" + loop + "}\n")
+ahead = one(r"^    sg_follower.prepareAhead = .*?^    sg_follower.foundAhead = .*?^    \};\n", motion, "ahead callbacks")
+parts.append("static void motion_observe(void) {\n" + loop + ahead + "}\n")
 (out / "motion.inc").write_text("\n".join(parts).replace(STATE, "harnessAppState")
                                .replace("SGURIString(SGPlayerState().track.URI)", "harnessPlayingURI"))
 

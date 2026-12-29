@@ -12,6 +12,7 @@
 #import "Shared/Player/PlayerState.h"
 #import "Shared/Player/SGLastTrack.h"
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
+#import "Shared/AutoMix/AutoMixPreview.h"
 #import "Shared/ShaderPort/SGShaderPort.h"
 #import "Core/SGPrefs.h"
 #import "Core/SGPowerMode.h"
@@ -20,10 +21,13 @@
 
 NSString *const SGPlayerTransitionEndedNotification = @"spotifyglass.playerTransitionEnded";
 static UIApplicationState harnessAppState = UIApplicationStateActive;
-static BOOL harnessCD;
+static BOOL harnessCD, harnessMixArtwork;
 #define SGRKeyPlayerCoverCD @"cd"
 #define SGRKeyPlayerAnimatedVisualiser @"visualiser"
-BOOL SGFlag(NSString *key, BOOL fallback) { return [key isEqual:SGRKeyPlayerCoverCD] ? harnessCD : fallback; }
+BOOL SGFlag(NSString *key, BOOL fallback) {
+    if ([key isEqual:SGKeyAutoMixArtwork]) return harnessMixArtwork;
+    return [key isEqual:SGRKeyPlayerCoverCD] ? harnessCD : fallback;
+}
 BOOL SGEnabled(NSString *key) { return SGFlag(key, YES); }
 void SGSetEnabled(NSString *key, BOOL on) {}
 SPTPlayerState *SGPlayerState(void) { return nil; }
@@ -42,9 +46,14 @@ void SGRPlayerHoldField(void);
 static BOOL fieldHeld(BOOL withoutClip) { return NO; }
 @class SGRArtworkField;
 static BOOL SGRConfigureLyricsField(SGRArtworkField *field) { return NO; }
-static NSInteger SGRActiveLyricsBackground(void) { return 0; }
 static void SGRSyncLyricsBackground(void) {}
 #include "kinds.inc"
+static SGRLyricsBackgroundKind lyricsBackground;
+static SGRLyricsBackgroundKind SGRActiveLyricsBackground(void) { return lyricsBackground; }
+static SGRArtworkField *landscapeLyrics;
+static SGRArtworkField *SGRLandscapeLyricsField(void) { return landscapeLyrics; }
+static BOOL landscapeCover;
+static BOOL SGRLandscapeCoverUsesClip(void) { return landscapeCover; }
 static SGRPlayerBackgroundKind storedNoClip = SGRPlayerBackgroundColours;
 static BOOL stillOn, visualiserOn;
 static SGRPlayerBackgroundKind SGRPlayerArtworkBackground(void) { return SGRPlayerBackgroundAnimated; }
@@ -149,6 +158,8 @@ static BOOL beginTrack(NSString *track);
 
 @interface FollowerDouble : NSObject
 @property (nonatomic, copy) NSString *foundSource;
+@property (nonatomic, copy) void (^prepareAhead)(SPTPlayerTrack *);
+@property (nonatomic, copy) void (^foundAhead)(SPTPlayerTrack *, NSURL *);
 @property (nonatomic) int restarts;
 @property (nonatomic) BOOL walks;
 @property (nonatomic) BOOL lookup;
@@ -170,7 +181,8 @@ static UIView *sg_customVideo;
 @property(nonatomic) BOOL superseded, reserved;
 @end
 static MotionMixDouble *sg_mix;
-static id sg_ahead;
+static BOOL mixNotified;
+static void SGRPlayerMixCoverLaidOut(void) { mixNotified = YES; }
 static NSString *sg_shownUID;
 static BOOL reserveMix(NSString *track) { return NO; }
 static BOOL mixOwnsAnswer(NSURL *file) { return NO; }
@@ -774,8 +786,89 @@ static void closeEndedByCoordinator(void) {
     puts("motion lifecycle: a close the coordinator ended lets the clip go");
 }
 
+static void coveredWithoutArtwork(void) {
+    SGRPlayerMotionView *held = seat();
+    sg_follower.walks = YES;
+    harnessPlayingURI = kTrack;
+    coveredWindow = sg_field.window;
+    post(SGRPlayerVisibilityDidChangeNotification);
+    coveredWindow = nil;
+    post(SGRPlayerVisibilityDidChangeNotification);
+    motion_found(kTrack, fileA);
+    HARNESS_CHECK(sg_motion == held && !posterReads && !rebuilds);
+
+    coveredWindow = sg_field.window;
+    post(SGRPlayerVisibilityDidChangeNotification);
+    harnessPlayingURI = @"spotify:track:hidden-skip";
+    [sg_follower restart];
+    HARNESS_CHECK(!sg_follower.lookup);
+    motion_found(harnessPlayingURI, fileB);
+    HARNESS_CHECK(!posterReads && !sg_motion && !sg_coverClip && !SGRPlayerMotionClip(NULL));
+    coveredWindow = nil;
+    post(SGRPlayerVisibilityDidChangeNotification);
+    HARNESS_CHECK(sg_follower.lookup);
+    motion_found(harnessPlayingURI, fileB);
+    HARNESS_CHECK(sg_motion && sg_motion != held && [sg_shown isEqual:harnessPlayingURI] && SGRPlayerMotionClip(NULL) == fileB);
+    sg_follower.walks = NO;
+    harnessPlayingURI = nil;
+}
+
+static void landscapeConsumers(void) {
+    seat();
+    sg_follower.walks = YES;
+    coveredWindow = sg_field.window;
+    post(SGRPlayerVisibilityDidChangeNotification);
+    harnessPlayingURI = @"spotify:track:landscape-cover";
+    [sg_follower restart];
+    landscapeCover = YES;
+    post(SGRPlayerVisibilityDidChangeNotification);
+    HARNESS_CHECK(sg_follower.lookup);
+    motion_found(harnessPlayingURI, fileB);
+    UIImage *poster = nil;
+    HARNESS_CHECK(SGRPlayerMotionClip(&poster) == fileB && poster == tallPoster && !sg_motion && !sg_coverClip);
+    harnessMixArtwork = YES;
+    SPTPlayerTrack *next = (id)[NSObject new];
+    sg_follower.prepareAhead(next);
+    sg_follower.foundAhead(next, fileA);
+    HARNESS_CHECK(posterReads == 1 && !mixNotified);
+    int walks = sg_follower.restarts;
+    holdPoster = YES;
+    coveredWindow = nil;
+    post(SGRPlayerVisibilityDidChangeNotification);
+    post(SGRPlayerVisibilityDidChangeNotification);
+    HARNESS_CHECK(sg_motion && [sg_shown isEqual:harnessPlayingURI] && sg_follower.restarts == walks);
+    HARNESS_CHECK(posterReads == 2 && pendingPoster);
+    UIImage *nextPoster = imageOf(120, 200);
+    pendingPoster(nextPoster);
+    HARNESS_CHECK(mixNotified && sg_ahead.track == next && sg_ahead.file == fileA && sg_ahead.poster == nextPoster);
+    pendingPoster = nil;
+    sg_follower.prepareAhead(nil);
+    holdPoster = harnessMixArtwork = mixNotified = NO;
+
+    landscapeCover = NO;
+    coveredWindow = sg_field.window;
+    landscapeLyrics = sg_field;
+    lyricsBackground = SGRLyricsBackgroundStill;
+    post(SGRPlayerVisibilityDidChangeNotification);
+    harnessPlayingURI = @"spotify:track:landscape-lyrics";
+    [sg_follower restart];
+    HARNESS_CHECK(!sg_follower.lookup);
+    lyricsBackground = SGRLyricsBackgroundAnimated;
+    [sg_follower restart];
+    HARNESS_CHECK(sg_follower.lookup);
+    motion_found(harnessPlayingURI, fileA);
+    HARNESS_CHECK(sg_motion && SGRPlayerMotionClip(NULL) == fileA);
+    lyricsBackground = SGRLyricsBackgroundPlayer;
+    landscapeLyrics = nil;
+    coveredWindow = nil;
+    post(SGRPlayerVisibilityDidChangeNotification);
+    sg_follower.walks = NO;
+    harnessPlayingURI = nil;
+}
+
 static void coveredSkip(void) {
     seat();
+    landscapeCover = YES;
     coveredWindow = sg_field.window;
     post(SGRPlayerVisibilityDidChangeNotification);
     harnessPlayingURI = @"spotify:track:covered-skip";
@@ -786,6 +879,7 @@ static void coveredSkip(void) {
     holdPoster = YES;
     motion_found(harnessPlayingURI, fileB);
     HARNESS_CHECK(pendingPoster);
+    landscapeCover = NO;
     coveredWindow = nil;
     post(SGRPlayerVisibilityDidChangeNotification);
     post(SGRPlayerVisibilityDidChangeNotification); // the fade finished during the poster read
@@ -1519,6 +1613,8 @@ int main(void) { @autoreleasepool { @try {
     fullBleedOpen();
     skipWhileClosed();
     coveredInk();
+    coveredWithoutArtwork();
+    landscapeConsumers();
     coveredSkip();
     shaderCoverage();
     fieldOnlyShader();
