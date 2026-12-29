@@ -65,7 +65,8 @@ typedef NS_ENUM(NSInteger, SGRHomeModelRead) {
 @end
 
 @interface SGRHomeMeasurement : NSObject
-@property CGFloat height;
+@property CGFloat height, width, topHeight;
+@property (nonatomic, copy) NSString *category;
 @property BOOL shelf, grid;
 @end
 @implementation SGRHomeMeasurement
@@ -78,6 +79,7 @@ typedef NS_ENUM(NSInteger, SGRHomeModelRead) {
 @property (nonatomic, strong) SGRHomeStoreReceipt *receipt;
 @property (nonatomic, strong) NSMutableIndexSet *known, *dropped;
 @property (nonatomic, strong) NSMutableDictionary<NSNumber *, SGRHomeMeasurement *> *measurements;
+@property (nonatomic, copy) NSArray *items, *layoutEntries;
 @property CGFloat shelfEstimate;
 @property (nonatomic, strong) NSIndexSet *modelSections;
 @property (nonatomic, copy) NSArray *model;
@@ -127,10 +129,10 @@ static UICollectionView *homeListOf(id source) {
     return SGHomeFeedController(((UICollectionView *)list).delegate) ? list : nil;
 }
 
-static NSArray *captureModel(UICollectionView *list, id source, id generation, BOOL *pending) {
+static NSArray *captureModel(UICollectionView *list, id source, id generation, BOOL *pending, NSArray **items) {
     SEL itemSelector = @selector(itemIdentifierForIndexPath:);
     NSArray *model = nil;
-    if (generation && [source respondsToSelector:@selector(numberOfSectionsInCollectionView:)] &&
+    if ([source respondsToSelector:@selector(numberOfSectionsInCollectionView:)] &&
         [source respondsToSelector:@selector(collectionView:numberOfItemsInSection:)]
         && SGWGMethodMatches(class_getInstanceMethod(object_getClass(source), itemSelector), "@", @[@"@"])) {
         NSMutableArray *identifiers = [NSMutableArray array];
@@ -140,7 +142,8 @@ static NSArray *captureModel(UICollectionView *list, id source, id generation, B
                 ((id (*)(id, SEL, NSIndexPath *))objc_msgSend)(source, itemSelector, [NSIndexPath indexPathForItem:0 inSection:section]) : nil;
             [identifiers addObject:identifier ?: NSNull.null];
         }
-        model = [SGRHomeFeed sectionsOf:list.delegate items:identifiers generation:generation awaitingGeneration:pending];
+        *items = identifiers;
+        if (generation) model = [SGRHomeFeed sectionsOf:list.delegate items:identifiers generation:generation awaitingGeneration:pending];
     }
     return model;
 }
@@ -187,17 +190,27 @@ static SGRHomeSectionsState *listState(UICollectionView *list, BOOL allowRefitOn
     }
     BOOL changed = state.source != source || state.receipt != receipt;
     if (changed) {
-        state.dirty |= state.dropped.count != 0;
+        // Keep the last published geometry while one or more stores are in
+        // flight. Reopening even one zero-height group moves the scroll anchor.
+        if (state.source != source || !state.items) {
+            state.items = state.layoutEntries = nil;
+            state.dirty |= state.dropped.count != 0;
+            state.known = [NSMutableIndexSet indexSet];
+            state.dropped = [NSMutableIndexSet indexSet];
+            state.measuredIdentities = [NSMutableDictionary dictionary];
+        } else {
+            // Top Picks grows the shelf after our fit. Its final height is
+            // keyed to the outgoing receipt and unavailable once it changes.
+            for (NSNumber *section in state.measurements) {
+                CGFloat top = SGRHomeTopPicksHeight(state.layout, state.receipt, section.integerValue);
+                if (top) state.measurements[section].topHeight = top;
+            }
+        }
         if (state.receipt && state.source != source) [state.refit removeAllObjects];
         else for (UICollectionViewCell *cell in state.refit.keyEnumerator.allObjects)
             if (![cell isDescendantOfView:list]) [state.refit removeObjectForKey:cell];
         state.source = source;
         state.receipt = receipt;
-        state.known = [NSMutableIndexSet indexSet];
-        state.dropped = [NSMutableIndexSet indexSet];
-        state.measuredIdentities = [NSMutableDictionary dictionary];
-        state.hasReorder = NO;
-        state.customShortcutsEmbedded = NO;
         state.banner = nil;
         state.modelRead = SGRHomeModelUnread;
         state.hasModel = NO;
@@ -208,6 +221,8 @@ static SGRHomeSectionsState *listState(UICollectionView *list, BOOL allowRefitOn
     if (changed || state.layout != list.collectionViewLayout) {
         state.orderCacheValid = NO;
         state.sectionFrames = state.visualFrames = nil;
+    }
+    if ((changed && !state.items) || state.layout != list.collectionViewLayout) {
         state.measurements = [NSMutableDictionary dictionary];
         state.shelfEstimate = 0;
     }
@@ -233,7 +248,7 @@ static void classifyModel(SGRHomeSectionsState *state) {
         if ([state.known containsIndex:i]) return;
         SGRHomeKind kind = kindForEntry(entry, shelves);
         if (kind != SGRHomeKindPending) [classified addIndex:i];
-        if (kind == SGRHomeKindDrop) {
+        if (kind == SGRHomeKindDrop && ![state.dropped containsIndex:i]) {
             [state.dropped addIndex:i];
             state.dirty = YES;
         }
@@ -247,17 +262,61 @@ static void classifyModel(SGRHomeSectionsState *state) {
 
 static void publishModel(SGRHomeSectionsState *state, SGRHomeModelRead phase) {
     SGRHomeStoreReceipt *receipt = state.receipt;
-    if (!receipt.returned || !receipt.inputGeneration || state.modelRead != phase) return;
+    if (!receipt.returned || state.modelRead != phase) return;
     state.modelRead = SGRHomeModelFinished;
     UICollectionView *list = state.list;
     BOOL pending = NO;
-    NSArray *model = captureModel(list, state.source, receipt.inputGeneration, &pending);
+    NSArray *items = nil;
+    NSArray *model = captureModel(list, state.source, receipt.inputGeneration, &pending, &items);
     if (stateForList(list) != state || state.receipt != receipt) return;
+    // UIKit commits the identifiers before the renderer publishes the props.
+    // Reindex every decision at that boundary, even for a model we never see.
+    NSMapTable *positions = [NSMapTable strongToStrongObjectsMapTable];
+    [state.items enumerateObjectsUsingBlock:^(id item, NSUInteger i, BOOL *stop) {
+        if (item != NSNull.null) [positions setObject:@(i) forKey:item];
+    }];
+    NSMutableArray *entries = [NSMutableArray arrayWithCapacity:items.count];
+    NSMutableIndexSet *known = [NSMutableIndexSet indexSet], *dropped = [NSMutableIndexSet indexSet];
+    NSMutableDictionary *measurements = [NSMutableDictionary dictionary], *identities = [NSMutableDictionary dictionary];
+    BOOL samePrefix = YES;
+    for (NSUInteger i = 0; i < items.count; i++) {
+        NSNumber *from = [positions objectForKey:items[i]];
+        NSUInteger j = from.unsignedIntegerValue;
+        id old = from ? state.layoutEntries[j] : NSNull.null;
+        id entry = i < model.count && model[i] != NSNull.null ? model[i] : old;
+        [entries addObject:entry];
+        BOOL carry = from && [old isEqual:entry];
+        if (from && old == NSNull.null && !carry) {
+            // The first readable model supersedes a contradictory cell decision.
+            SGRHomeKind kind = kindForEntry(entry, nil);
+            carry = kind == SGRHomeKindPending || (kind == SGRHomeKindDrop) == [state.dropped containsIndex:j];
+        }
+        samePrefix &= carry && i == j;
+        if (!carry) continue;
+        if ([state.known containsIndex:j]) [known addIndex:i];
+        if ([state.dropped containsIndex:j]) [dropped addIndex:i];
+        identities[@(i)] = state.measuredIdentities[from];
+        SGRHomeMeasurement *record = state.measurements[from];
+        if (record && record.width == list.bounds.size.width &&
+            [record.category isEqual:list.traitCollection.preferredContentSizeCategory]) {
+            if (!samePrefix) record.topHeight = 0;
+            measurements[@(i)] = record;
+        }
+    }
+    state.dirty |= ![state.dropped isEqual:dropped];
+    state.known = known;
+    state.dropped = dropped;
+    state.measuredIdentities = identities;
+    state.measurements = measurements;
+    state.items = items;
+    state.layoutEntries = entries;
+    state.model = model;
     if (!model) {
         if (pending && phase == SGRHomeModelUnread) state.modelRead = SGRHomeModelAwaitingGeneration;
+        state.orderCacheValid = NO;
+        [state requestDrain];
         return;
     }
-    state.model = model;
     classifyModel(state);
 }
 
@@ -531,13 +590,14 @@ static UICollectionViewCompositionalLayoutSectionProvider withoutDroppedSections
         }
         SGRHomeMeasurement *record = state.measurements[@(section)];
         CGFloat measured = state && !record.grid ? SGRHomeTopPicksHeight(owner, state.receipt, section) : 0;
-        if (!measured) measured = record.height;
+        if (!measured) measured = record.topHeight ?: record.height;
         CGFloat spacing = state && section > 0 ? [objc_getAssociatedObject(owner, &kSectionSpacing) doubleValue] : 0;
         if (!spacing && !measured && !state.shelfEstimate && !sg_sectionEstimate) return inner(section, environment);
         CGFloat previous = sg_sectionEstimate;
         sg_sectionEstimate = measured;
         if (!measured && state.shelfEstimate) {
-            id entry = (NSUInteger)section < state.model.count ? state.model[section] : nil;
+            NSArray *model = state.layoutEntries;
+            id entry = (NSUInteger)section < model.count ? model[section] : nil;
             NSString *kind = [entry isKindOfClass:NSArray.class] ? [entry firstObject] : nil;
             if (!kind || [kind isEqual:@"shelf"] || [kind isEqual:@"recents"])
                 sg_sectionEstimate = state.shelfEstimate;
@@ -616,14 +676,15 @@ static void ensureOrderCache(UICollectionViewCompositionalLayout *layout, SGRHom
         return;
     }
     NSMutableArray *identities = [NSMutableArray arrayWithCapacity:(NSUInteger)count];
+    NSArray *model = state.layoutEntries;
     for (NSInteger s = 0; s < count; s++) {
         if ([state.dropped containsIndex:(NSUInteger)s]) {
             [identities addObject:NSNull.null];
             continue;
         }
         NSString *ident = state.measuredIdentities[@(s)];
-        if (!ident.length && (NSUInteger)s < state.model.count) {
-            ident = sectionIdentityForModelEntry(state.model[(NSUInteger)s]);
+        if (!ident.length && (NSUInteger)s < model.count) {
+            ident = sectionIdentityForModelEntry(model[(NSUInteger)s]);
         }
         [identities addObject:ident.length ? ident : NSNull.null];
     }
@@ -1134,6 +1195,7 @@ static BOOL acceptPreparedFit(SGRHomeSectionsState *state, UICollectionViewCell 
 
     objc_setAssociatedObject(cell, &kPreparedFit, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     SGRHomeSectionsState *state = stateForList(list);
+    publishModel(state, SGRHomeModelUnread);
     NSIndexPath *live = state ? [list indexPathForCell:cell] : nil;
 #if SG_DRIVER
     if (!state) {
@@ -1222,16 +1284,17 @@ static BOOL finishSectionFit(SGRHomeSectionsState *state, UICollectionView *list
     static NSMutableSet<NSString *> *loggedKinds[SGRHomeKindDrop + 1];
     BOOL log = SGLogFirst(&loggedKinds[kind], rootName ?: @"no root");
     if (kind == SGRHomeKindDrop) {
-        [state.measurements removeObjectForKey:@(section)];
+        if (state.receipt.returned) [state.measurements removeObjectForKey:@(section)];
         SGRCollapseCell(cell, MAX(1, result.size.height), &kCollapsedKey);
         result.size = CGSizeMake(result.size.width, 0);
         if (log) SGLog(@"redesign home: dropped a section of %@", rootName);
     } else if (kind == SGRHomeKindKeep) {
         // Cells are reused across kinds: one collapsed before holds a section to keep now.
         if (collapsed) SGRRestoreCell(cell, &kCollapsedKey);
-        if (state && measuredID.length && ![state.measuredIdentities[@(section)] isEqualToString:measuredID]) {
+        if (state.receipt.returned && measuredID.length && ![state.measuredIdentities[@(section)] isEqualToString:measuredID]) {
             NSString *previous = state.measuredIdentities[@(section)];
-            if (!previous && (NSUInteger)section < state.model.count) previous = sectionIdentityForModelEntry(state.model[section]);
+            NSArray *model = state.layoutEntries;
+            if (!previous && (NSUInteger)section < model.count) previous = sectionIdentityForModelEntry(model[section]);
             state.measuredIdentities[@(section)] = measuredID;
             if (![previous isEqualToString:measuredID] && SGRHomeHasCustomSectionOrder()) {
                 state.orderCacheValid = NO;
@@ -1239,10 +1302,13 @@ static BOOL finishSectionFit(SGRHomeSectionsState *state, UICollectionView *list
                 [state requestDrain];
             }
         }
-        if (state && root && result.size.height > 0) {
+        if (state.receipt.returned && root && result.size.height > 0) {
             SGRHomeMeasurement *record = state.measurements[@(section)];
             if (!record) state.measurements[@(section)] = record = [SGRHomeMeasurement new];
             record.height = result.size.height;
+            record.topHeight = 0;
+            record.width = list.bounds.size.width;
+            record.category = list.traitCollection.preferredContentSizeCategory;
             record.shelf = [root isKindOfClass:SGHomeShelfClass()];
             record.grid = !record.shelf && [root isKindOfClass:UICollectionView.class] && !root.accessibilityIdentifier.length;
             if (record.shelf && !state.shelfEstimate && !state.dirty && !SGRHomeTopPicksHeight(state.layout, state.receipt, section)) {

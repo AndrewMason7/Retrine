@@ -32,11 +32,22 @@ static UIView *longBarPage(CGRect frame);
 
 #pragma mark - Spotify's classes, by the names the hooks look for
 
+@interface HarnessFeedPan : UIPanGestureRecognizer
+@property CGFloat y;
+@end
+@implementation HarnessFeedPan
+- (CGPoint)translationInView:(UIView *)view { return CGPointMake(0, self.y); }
+@end
+
 @interface HarnessFeedScroll : UIScrollView
 @property (nonatomic) BOOL flinging;
+@property (nonatomic) BOOL atRest;
+@property (nonatomic, strong) HarnessFeedPan *finger;
 @end
 @implementation HarnessFeedScroll
-- (BOOL)isTracking { return !self.flinging; }
+- (BOOL)isTracking { return !self.atRest && !self.flinging; }
+- (BOOL)isDragging { return self.finger != nil; }
+- (UIPanGestureRecognizer *)panGestureRecognizer { return self.finger ?: super.panGestureRecognizer; }
 - (BOOL)isDecelerating { return self.flinging; }
 @end
 
@@ -2334,6 +2345,59 @@ static void checkHomeScroll(SGHarnessChrome *chrome) {
     HARNESS_AWAIT(!SGRTabBarMinimized() && !hasSpring(chrome.tabs.bar.layer));
     feed.flinging = NO;
     feed.contentOffset = CGPointMake(0, 400);
+    drainOffsets();
+    HARNESS_CHECK(SGRTabBarMinimized());
+    feed.contentInset = UIEdgeInsetsMake(0, 0, 179, 0);
+    feed.frame = CGRectMake(0, 0, 390, 844);
+    feed.contentSize = CGSizeMake(390, 6235);
+    feed.contentOffset = CGPointMake(0, 5570);
+    drainOffsets();
+    HARNESS_AWAIT(!hasSpring(chrome.tabs.bar.layer) && !hasSpring(chrome.npb.layer));
+    feed.atRest = YES;
+    transitionEvent(1, YES, NO);
+    transitionEvent(1, YES, YES);
+    transitionEvent(2, NO, NO);
+    transitionEvent(2, NO, YES);
+    HARNESS_CHECK(!SGRTabBarMinimized());
+    // Home on a 13 Pro: dismissal refits the feed before the next touch.
+    feed.contentSize = CGSizeMake(390, 6729.3);
+    feed.contentOffset = CGPointMake(0, 6064.3);
+    drainOffsets();
+    HARNESS_CHECK(!SGRTabBarMinimized());
+    HARNESS_AWAIT(!hasSpring(chrome.tabs.bar.layer) && !hasSpring(chrome.npb.layer));
+    feed.atRest = NO;
+    feed.contentOffset = feed.contentOffset;
+    drainOffsets();
+    HARNESS_CHECK(!SGRTabBarMinimized());
+    feed.flinging = YES;
+    const struct { CGFloat y, height; } samples[] = {
+        {5062.7, 6182.7}, {4519.3, 6205.3}, {4539, 6247}, {4427, 6247},
+        {3955, 6284.7}, {3208.7, 6297.3}, {3241, 6346}, {3207.3, 6346}
+    };
+    for (NSUInteger i = 0; i < sizeof(samples)/sizeof(samples[0]); i++) {
+        feed.contentSize = CGSizeMake(390, samples[i].height);
+        feed.contentOffset = CGPointMake(0, samples[i].y);
+        drainOffsets();
+        BOOL minimized = SGRTabBarMinimized(), spring = hasSpring(chrome.tabs.bar.layer);
+        if (minimized || spring)
+            HARNESS_FAIL(@"Home sample %lu y=%g height=%g minimized=%d spring=%d",
+                         (unsigned long)i, feed.contentOffset.y, feed.contentSize.height, minimized, spring);
+    }
+    feed.contentOffset = CGPointMake(0, 500);
+    drainOffsets();
+    HARNESS_CHECK(!SGRTabBarMinimized());
+    feed.flinging = NO;
+    feed.finger = [HarnessFeedPan new];
+    feed.finger.y = -10;
+    feed.contentOffset = CGPointMake(0, 510);
+    drainOffsets();
+    feed.finger.y = -9;
+    feed.contentOffset = CGPointMake(0, 509);
+    drainOffsets();
+    HARNESS_CHECK(!SGRTabBarMinimized());
+    feed.finger = nil;
+    feed.flinging = YES;
+    feed.contentOffset = CGPointMake(0, 540);
     drainOffsets();
     HARNESS_CHECK(SGRTabBarMinimized());
     feed.contentOffset = CGPointZero;
