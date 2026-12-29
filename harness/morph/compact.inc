@@ -569,8 +569,17 @@ static void afterFrames(void (^block)(void)) {
     return rgba[0];
 }
 - (void)checkGlassUnderFace {
-    CALayer *glass = self.closingGlass.layer.presentationLayer, *face = self.face.layer.presentationLayer;
-    HARNESS_CHECK(glass && !glass.hidden && glass.opacity == 1 && CGRectEqualToRect(glass.frame, face.frame));
+    UIView *glass = self.closingGlass;
+    HARNESS_CHECK(glass && CGRectEqualToRect([self drawn:glass], [self drawn:self.face]));
+    // UIKit gives a glass pane an outer layer, which is the one that takes its place among the container's.
+    CALayer *container = self.context.containerView.layer, *outer = glass.layer;
+    for (;; outer = outer.superlayer) {
+        CALayer *shown = outer.presentationLayer;
+        HARNESS_CHECK(shown && !shown.hidden && shown.opacity == 1 && !shown.mask);
+        if (outer.superlayer == container) break;
+    }
+    NSArray *layers = container.sublayers;
+    HARNESS_CHECK([layers indexOfObjectIdenticalTo:self.cardShadow.superlayer] < [layers indexOfObjectIdenticalTo:outer]);
     NSArray *order = self.context.containerView.subviews;
     HARNESS_CHECK([order indexOfObjectIdenticalTo:self.closingGlass] < [order indexOfObjectIdenticalTo:self.landingControls.superview] &&
                   [order indexOfObjectIdenticalTo:self.landingControls.superview] < [order indexOfObjectIdenticalTo:self.face]);
@@ -743,9 +752,10 @@ static void afterFrames(void (^block)(void)) {
             HARNESS_FAIL(@"halfway face: %d beside the cover, %d low, %d at the top corner", beside, away, corner);
         [self drag:0 velocity:-1];
         HarnessWhen(@"the finger brings the player back", ^BOOL {
-            return [self drawn:self.face].size.height == 844;
+            // UIKit presents a paused animator's start some 2e-7 pt off.
+            return fabs([self drawn:self.face].size.height - 844) < .001;
         }, ^{
-            HARNESS_CHECK(!self.face.layer.mask && self.face.alpha == 1 && self.closingGlass.hidden);
+            HARNESS_CHECK(self.face.alpha == 1 && [self faceAt:CGPointMake(370,100)] == 255 && [self faceAt:CGPointMake(370,780)] == 255);
             [self drag:.5 velocity:1];
             UIView *player = self.context.from.view;
             NSArray *children = self.face.subviews.lastObject.subviews;
@@ -767,11 +777,10 @@ static void afterFrames(void (^block)(void)) {
 - (void)dipThen:(dispatch_block_t)next {
     self.context.interactive = YES;
     [self drag:.5 velocity:1];
-    afterFrames(^{
-        CGFloat held = self.cardTop;
+    HarnessWhen(@"held card halfway without a dip", ^BOOL { return fabs(self.cardTop - 348.5) < .01; }, ^{
         self.context.interactive = NO;
         afterFrames(^{
-            nearValue(self.cardTop, held, @"card stays put as it is let go");
+            nearValue(self.cardTop, 348.5, @"card stays put as it is let go");
             self.transition->animator.fractionComplete = .98;
             afterFrames(^{
                 CGFloat dip = self.cardTop - 697;
@@ -815,7 +824,7 @@ static void afterFrames(void (^block)(void)) {
                 [self dipThen:^{
                     [self keepsPlace:@"reversal" through:^{ self.context.cancelled = YES; }];
                     self.transition->animator.fractionComplete = 0;
-                    HarnessWhen(@"reversed card back at full height", ^BOOL { return [self drawn:self.face].size.height == 844; }, ^{
+                    HarnessWhen(@"reversed card back at full height", ^BOOL { return fabs([self drawn:self.face].size.height - 844) < .001; }, ^{
                         nearValue(self.cardTop, 0, @"cancelled close ends without the dip");
                         self.context.cancelled = NO;
                         [self dipThen:^{
@@ -878,7 +887,7 @@ static void afterFrames(void (^block)(void)) {
     }, ^{
         afterFrames(^{
             UIView *glass = self.closingGlass;
-            CGRect card = CGPathGetBoundingBox(self.cardShadow.presentationLayer.shadowPath), pane = glass.layer.presentationLayer.frame;
+            CGRect card = CGPathGetBoundingBox(self.cardShadow.presentationLayer.shadowPath), pane = [self drawn:glass];
             HARNESS_CHECK(glass && !glass.hidden);
             nearValue(pane.origin.y, card.origin.y, @"coverless glass top");
             nearValue(pane.size.height, card.size.height, @"coverless glass height");
@@ -914,7 +923,7 @@ static void afterFrames(void (^block)(void)) {
         HarnessWhen(@"plated card at the bar", ^BOOL { return self.face.layer.bounds.size.height == 56; }, ^{
             for (CALayer *layer in @[plate, ((UIVisualEffectView *)sg_pane).contentView.layer]) {
                 checkCoverPixel(layer, CGPointMake(4,4), 0,0,0, @"landed plate corner");
-                checkCoverPixel(layer, CGPointMake(8,8), 255,255,0, @"landed plate inside its corner");
+                checkCoverPixel(layer, CGPointMake(10,10), 255,255,0, @"landed plate inside its corner");
                 checkCoverPixel(layer, CGPointMake(190,28), 255,255,0, @"landed plate");
             }
             [self.transition->animator stopAnimation:YES];

@@ -264,7 +264,9 @@ static CABasicAnimation *openingMatch(CAAnimation *source, NSString *keyPath, id
     _exterior.fillRule = kCAFillRuleEvenOdd;
     _shadowField.mask = _exterior;
     UIView *face = _route.closing && _miniGlass ? _miniGlass : _landing ?: _sheet;
-    [_container.layer insertSublayer:_shadowField below:face.layer];
+    // UIKit wraps a glass pane's layer in one of its own, so the pane's is no sibling to go below; the dim under it is.
+    if (_dissolves) [_container.layer insertSublayer:_shadowField above:_dim.layer];
+    else [_container.layer insertSublayer:_shadowField below:face.layer];
 }
 
 - (void)shade:(CGRect)sheet radius:(CGFloat)radius progress:(CGFloat)t prime:(CABasicAnimation *)motion {
