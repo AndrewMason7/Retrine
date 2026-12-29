@@ -136,6 +136,26 @@ static void preserveInheritedTitle(UIViewController *page) {
     item.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeAlways;
 }
 
+// Keep both items untouched while UIKit morphs their platters. The shared backdrop
+// can already be opaque before the outgoing artist's transparent appearance wins.
+static void clearArtistSwipeBackground(UINavigationController *navigation, id<UIViewControllerTransitionCoordinator> transition) {
+    if (SGBelowiOS26() || !transition.initiallyInteractive) return;
+    UIViewController *from = [transition viewControllerForKey:UITransitionContextFromViewControllerKey];
+    UIViewController *to = [transition viewControllerForKey:UITransitionContextToViewControllerKey];
+    if (to != navigation.topViewController || [navigation.viewControllers containsObject:from] || !isContentPage(from)) return;
+    SGRPageClassification *page = objc_getAssociatedObject(from, &kPageKey);
+    if (!SGRArtistPageOf(page.match)) return;
+    for (UIView *background in navigation.navigationBar.subviews) {
+        if (![background isKindOfClass:NSClassFromString(@"_UIBarBackground")] || background.layer.mask) continue;
+        CALayer *mask = [CALayer layer];
+        __weak UIView *weakBackground = background;
+        if ([transition animateAlongsideTransition:nil completion:^(id<UIViewControllerTransitionCoordinatorContext> context) {
+            UIView *live = weakBackground;
+            if (live.layer.mask == mask) live.layer.mask = nil;
+        }]) background.layer.mask = mask;
+    }
+}
+
 static void applyLargeTitle(UIView *title) {
     UINavigationController *navigation = navigationOf(title);
     id<UIViewControllerTransitionCoordinator> transition = navigation.transitionCoordinator;
@@ -189,6 +209,7 @@ static void applyTitle(UIView *title) {
     if (sg_showTitles && SGBelowiOS26() && !objc_getAssociatedObject(title, &kTitleStateKey)) return;
     UINavigationController *navigation = navigationOf(title);
     id<UIViewControllerTransitionCoordinator> transition = navigation.transitionCoordinator;
+    clearArtistSwipeBackground(navigation, transition);
     BOOL owned = !SGBelowiOS26() && SGRLayoutNavigationTitle(navigation, title);
     SGRRefusedTransition *refused = objc_getAssociatedObject(title, &kRefusedKey);
     if (refused && refused.coordinator != transition)
@@ -224,6 +245,8 @@ static void applyTitle(UIView *title) {
 - (void)viewWillAppear:(BOOL)animated {
     %orig;
     objc_setAssociatedObject(self, &kPageKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (animated && [self.parentViewController isKindOfClass:UINavigationController.class])
+        clearArtistSwipeBackground(self.navigationController, self.navigationController.transitionCoordinator);
     if ([self.parentViewController isKindOfClass:UINavigationController.class] &&
         self.navigationController.navigationBar.prefersLargeTitles && !suppressLargeTitle(self))
         preserveInheritedTitle(self);

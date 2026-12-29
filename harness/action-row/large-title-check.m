@@ -66,6 +66,7 @@ UIView *SGRFindByIdentifier(UIView *root, NSString *identifier, const void *cach
 @interface Swipe : NSObject
 @property (nonatomic, strong) UIViewController *from, *to;
 @property (nonatomic) BOOL isCancelled;
+@property (nonatomic) BOOL initiallyInteractive;
 @property (nonatomic) BOOL refuses;
 @property (nonatomic) NSUInteger registrations;
 @property (nonatomic, copy) void (^finish)(id);
@@ -165,6 +166,29 @@ static void artistBarTransitions(void) {
         CHECK([artist.navigationItem.standardAppearance.backgroundColor isEqual:UIColor.blackColor] == !pop.isCancelled);
     }
     puts("PASS glass bar appearance ownership during Album to Artist and cancelled/completed Artist to Search");
+
+    artist.view.accessibilityIdentifier = @"creator-page";
+    [nav.view layoutIfNeeded];
+    // Off-window Catalyst bars have no UIKit children. Mount the backdrop like the title controls below.
+    UIView *background = [[NSClassFromString(@"_UIBarBackground") alloc] initWithFrame:nav.navigationBar.bounds];
+    CHECK(background && !background.layer.mask);
+    background.backgroundColor = UIColor.blackColor;
+    [nav.navigationBar insertSubview:background atIndex:0];
+    for (NSNumber *cancel in @[@YES, @NO]) {
+        Swipe *pop = [Swipe new];
+        pop.from = artist;
+        pop.to = search;
+        pop.initiallyInteractive = YES;
+        pop.isCancelled = cancel.boolValue;
+        nav.swipe = pop;
+        [search viewWillAppear:YES];
+        CHECK(background.superview == nav.navigationBar && background.layer.mask && !nav.navigationBar.layer.mask && pop.finish);
+        CHECK([artist.navigationItem.standardAppearance.backgroundColor isEqual:UIColor.blackColor]);
+        nav.swipe = nil;
+        pop.finish(pop);
+        CHECK(!background.layer.mask);
+    }
+    puts("PASS shared backdrop concealed only during interactive artist pop");
 }
 
 static void toggle(BOOL show) {
