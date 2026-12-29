@@ -2106,15 +2106,20 @@ static void expectLineUncut(NSString *what) {
         HARNESS_FAIL(@"%@: the card clips under a %.1f pt glass", what, shown.bounds.size.height);
 }
 
+// Whether no spring runs and the line stands on the glass's bottom edge, which it follows once more after its spring has
+// ended.
+static BOOL lineAtRest(SGHarnessChrome *chrome) {
+    UIView *glass = nil;
+    SGRNowPlayingCardSource(&glass);
+    CGFloat gap = CGRectGetHeight(glass.bounds) - CGRectGetMaxY([sgMockProgress convertRect:sgMockProgress.bounds toView:glass]);
+    return !hasSpring(chrome.tabs.bar.layer) && !hasSpring(chrome.npb.layer) && fabs(gap) < .001;
+}
+
 // `then` once the springs have ended and Spotify's clips are as `clipping`, the line whole all the way.
 static void lineSettles(SGHarnessChrome *chrome, NSString *what, BOOL clipping, dispatch_block_t then) {
     HarnessWhen(what, ^BOOL {
         expectLineUncut(what);
-        UIView *glass = nil;
-        SGRNowPlayingCardSource(&glass);
-        // The line follows the glass once more after its spring has ended.
-        CGFloat gap = CGRectGetHeight(glass.bounds) - CGRectGetMaxY([sgMockProgress convertRect:sgMockProgress.bounds toView:glass]);
-        return !hasSpring(chrome.tabs.bar.layer) && !hasSpring(chrome.npb.layer) && mockClips(clipping) && fabs(gap) < .001;
+        return lineAtRest(chrome) && mockClips(clipping);
     }, ^{
         // The render server may still draw a spring's last step in the frame its animation ends.
         LyricsAfterDisplayFrames(then);
@@ -2217,6 +2222,8 @@ static void moveThroughSheet(SGHarnessChrome *chrome, BOOL stays, dispatch_block
 static void checkOtherSheetBar(SGHarnessChrome *chrome) {
     UIView *content = sgMockContent, *slot = sgMockSlot, *progress = sgMockProgress, *mask = content.superview.maskView;
     UIView *sheet = mockSheet(chrome);
+    // A new card's line takes the place of the one these name.
+    sgMockSlot = sgMockProgress = nil;
     UIViewController *other = [_TtC18NowPlaying_BarImpl36NowPlayingBarContainerViewController new];
     [chrome addChildViewController:other];
     other.view.frame = sheet.bounds;

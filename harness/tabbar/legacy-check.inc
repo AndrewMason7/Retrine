@@ -292,6 +292,8 @@ static void runLegacy(UIWindow *window) {
         CGRect slot = SGRTabBarInlineSlot(window,56);
         HARNESS_CHECK(!CGRectIsNull(slot));
         HARNESS_AWAIT(fabs(CGRectGetMidY(SGRNowPlayingCardFrameIn(window,NULL)) - CGRectGetMidY(slot)) < .5);
+        // A minimizing turned back leaves the card's springs running, and the line on the glass the screen shows.
+        HARNESS_AWAIT(lineAtRest(chrome));
         checkCompactSwitch(chrome);
         CGPoint p = CGPointMake(CGRectGetMidX(slot),CGRectGetMidY(slot));
         HARNESS_CHECK([[window hitTest:p withEvent:nil] isDescendantOfView:chrome.npb]);
