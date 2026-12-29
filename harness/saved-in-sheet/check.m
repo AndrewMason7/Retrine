@@ -1517,8 +1517,8 @@ static void checkSheet(UIWindow *window, BOOL rtl) {
         checkTopBarAndSearch(sheet, rtl, YES, [pass stringByAppendingString:@" LPM-off-stationary"]);
 
         // Stationary Thermal Optimized Mode transition via SGOptimizedModeDidChange.
-        sg_thermalState = NSProcessInfoThermalStateFair;
-        CHECK(SGOptimizedModeActive(), @"%@: elevated thermal state did not activate optimized mode", pass);
+        sg_thermalState = NSProcessInfoThermalStateSerious;
+        CHECK(SGOptimizedModeActive(), @"%@: serious thermal state did not activate optimized mode", pass);
         [NSNotificationCenter.defaultCenter postNotificationName:SGOptimizedModeDidChange object:nil];
         checkSheetSurface(sheet, [pass stringByAppendingString:@" thermal-stationary"]);
         sg_thermalState = NSProcessInfoThermalStateNominal;

@@ -88,6 +88,8 @@ static void checkLyrics(void) {
     HARNESS_CHECK(lyricsChoice() == SGRLyricsBackgroundStill);
     reduced = NO;
     Conditions.processInfo.thermalState = NSProcessInfoThermalStateFair;
+    HARNESS_CHECK(lyricsChoice() == SGRLyricsBackgroundAnimated);
+    Conditions.processInfo.thermalState = NSProcessInfoThermalStateSerious;
     HARNESS_CHECK(lyricsChoice() == SGRLyricsBackgroundStill);
     Conditions.processInfo.thermalState = NSProcessInfoThermalStateNominal;
     SGSetEnabled(SGKeyOptimizeLowPower, NO);
@@ -173,6 +175,7 @@ static void checkPowerAndBlur(void) {
     process.thermalState = NSProcessInfoThermalStateFair;
     process.lowPowerModeEnabled = NO;
     refreshOptimizedMode();
+    HARNESS_CHECK(!SGOptimizedModeActive() && host.subviews.count == 2);
     process.thermalState = NSProcessInfoThermalStateNominal;
     refreshOptimizedMode();
     HARNESS_CHECK(host.subviews.count == 2);
