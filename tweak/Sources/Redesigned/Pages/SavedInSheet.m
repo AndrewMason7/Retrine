@@ -174,6 +174,8 @@ static void dismissSheetFrom(UIView *view) {
 @interface SGRSavedInTopBar : NSObject
 @property (nonatomic, weak) UIView *container;
 @property (nonatomic, weak) UINavigationController *navigation;
+@property (nonatomic, weak) id<UIViewControllerTransitionCoordinator> rootPop;
+@property (nonatomic) BOOL poppingToRoot;
 @property (nonatomic, weak) UIView *rootMain;
 @property (nonatomic, strong) UIButton *closeButton;
 @property (nonatomic, strong) UIButton *doneButton;
@@ -1618,6 +1620,24 @@ static void layoutHeaderActions(UIView *container, UIView *mainView, UITableView
 static BOOL rootIsCovered(SGRSavedInTopBar *bar) {
     UINavigationController *nav = bar.navigation;
     if (!nav) return NO;
+    // The stack already names the root while Manage is still sliding off it.
+    id<UIViewControllerTransitionCoordinator> transition = nav.transitionCoordinator;
+    if (transition.isAnimated && transition != bar.rootPop &&
+        [transition viewControllerForKey:UITransitionContextToViewControllerKey] == nav.viewControllers.firstObject) {
+        bar.rootPop = transition;
+        bar.poppingToRoot = YES;
+        __weak SGRSavedInTopBar *weakBar = bar;
+        [transition animateAlongsideTransition:nil completion:^(id<UIViewControllerTransitionCoordinatorContext> context) {
+            SGRSavedInTopBar *current = weakBar;
+            current.poppingToRoot = NO;
+            if (context.isCancelled || !current.container.window) return;
+            [UIView performWithoutAnimation:^{
+                [current.container setNeedsLayout];
+                [current.container layoutIfNeeded];
+            }];
+        }];
+    }
+    if (bar.poppingToRoot) return YES;
     UIView *main = bar.rootMain;
     UIView *top = nav.topViewController.viewIfLoaded;
     if (nav.viewControllers.count > 1 || !main.window || !top || ![main isDescendantOfView:top]) return YES;
@@ -1634,6 +1654,8 @@ static void updateNavigationVisibility(SGRSavedInTopBar *bar) {
         bar.doneButton.hidden = YES;
         bar.titleLabel.hidden = YES;
         bar.createPlaylistProxy.hidden = YES;
+        hideTopSource(bar.cancelSource);
+        hideTopSource(bar.doneTopSource);
         hideTopSource(bar.topNewPlaylistSource);
     } else if (bar.closeButton.hidden) {
         [bar.container setNeedsLayout];

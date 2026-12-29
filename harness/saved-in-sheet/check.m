@@ -2290,6 +2290,36 @@ static UIControl *readableHeaderAction(UIView *header, NSString *title) {
 }
 @end
 
+@interface SGInteractiveBack : UIPercentDrivenInteractiveTransition <UINavigationControllerDelegate, UIViewControllerAnimatedTransitioning>
+@end
+@implementation SGInteractiveBack
+- (id<UIViewControllerAnimatedTransitioning>)navigationController:(UINavigationController *)nav
+                                  animationControllerForOperation:(UINavigationControllerOperation)operation
+                                               fromViewController:(UIViewController *)from
+                                                 toViewController:(UIViewController *)to {
+    return self;
+}
+- (id<UIViewControllerInteractiveTransitioning>)navigationController:(UINavigationController *)nav
+                        interactionControllerForAnimationController:(id<UIViewControllerAnimatedTransitioning>)animator {
+    return self;
+}
+- (NSTimeInterval)transitionDuration:(id<UIViewControllerContextTransitioning>)context {
+    return UINavigationControllerHideShowBarDuration;
+}
+- (void)animateTransition:(id<UIViewControllerContextTransitioning>)context {
+    UIView *from = [context viewForKey:UITransitionContextFromViewKey];
+    UIView *to = [context viewForKey:UITransitionContextToViewKey];
+    to.frame = context.containerView.bounds;
+    [context.containerView insertSubview:to belowSubview:from];
+    [UIView animateWithDuration:[self transitionDuration:context] animations:^{
+        from.transform = CGAffineTransformMakeTranslation(CGRectGetWidth(from.bounds), 0);
+    } completion:^(BOOL finished) {
+        from.transform = CGAffineTransformIdentity;
+        [context completeTransition:!context.transitionWasCancelled];
+    }];
+}
+@end
+
 static void checkEmbeddedNavigation(UIWindow *window, CGFloat width) {
     CGRect savedFrame = window.frame;
     window.frame = CGRectMake(0, 0, width, 844);
@@ -2339,7 +2369,10 @@ static void checkEmbeddedNavigation(UIWindow *window, CGFloat width) {
     NSString *tag = [NSString stringWithFormat:@"navigation/%.0f", width];
     __block NSUInteger creates = 0;
     [source addAction:[UIAction actionWithHandler:^(UIAction *action) { creates++; }] forControlEvents:UIControlEventTouchUpInside];
-    for (NSNumber *height in @[@300, @432, @797, @300]) {
+    __block NSUInteger topDoneTaps = 0;
+    [container.doneTopButton addAction:[UIAction actionWithHandler:^(UIAction *action) { topDoneTaps++; }]
+                     forControlEvents:UIControlEventTouchUpInside];
+    void (^resizeSheet)(NSNumber *) = ^(NSNumber *height) {
         sheet.dropShadowView.frame = CGRectMake(0, 844 - height.doubleValue, width, height.doubleValue);
         for (UIView *part in @[sheet.dropShadowClippingView, sheet.sheetView, sheet.washWrapper, container]) {
             part.frame = part.superview.bounds;
@@ -2347,6 +2380,9 @@ static void checkEmbeddedNavigation(UIWindow *window, CGFloat width) {
         layOut(sheet);
         HARNESS_AWAIT(list.visibleCells.count == 2);
         [container layoutIfNeeded];
+    };
+    for (NSNumber *height in @[@300, @432, @797, @300]) {
+        resizeSheet(height);
         NSUInteger passes = main.layoutPasses + container.layoutPasses + list.layoutPasses;
         [container layoutIfNeeded];
         CHECK(passes == main.layoutPasses + container.layoutPasses + list.layoutPasses,
@@ -2363,6 +2399,19 @@ static void checkEmbeddedNavigation(UIWindow *window, CGFloat width) {
               @"%@: hidden search reserved space above %@", tag, NSStringFromCGRect(row));
         tapInSheet(sheet, first.addButton, tag);
     }
+    SGHarnessCell *liked = (id)[list cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]];
+    CHECK(liked.addButton.selected, @"%@: Liked Songs not checked on open", tag);
+    UIControl *close = (id)findById(container, @"SGR.SavedIn.CloseButton");
+    tapInSheet(sheet, close, tag);
+    CHECK(*sheet.cancelTaps == 1 && !*sheet.doneTaps && !topDoneTaps, @"%@: X with Liked Songs checked", tag);
+    liked.addButton.selected = NO;
+    tapInSheet(sheet, liked.addButton, tag);
+    CHECK(!liked.addButton.selected, @"%@: Liked Songs still checked", tag);
+    tapInSheet(sheet, close, tag);
+    CHECK(*sheet.cancelTaps == 2 && !*sheet.doneTaps && !topDoneTaps, @"%@: X after unchecking Liked Songs", tag);
+    tapInSheet(sheet, (id)findById(container, @"SGR.SavedIn.DoneButton"), tag);
+    CHECK(*sheet.cancelTaps == 2 && *sheet.doneTaps == 1 && !topDoneTaps,
+          @"%@: Done did not fire only native Done", tag);
     if (width == kWidth) {
         for (NSNumber *rtl in @[@YES, @NO]) {
             window.traitOverrides.layoutDirection = rtl.boolValue ? UITraitEnvironmentLayoutDirectionRightToLeft : UITraitEnvironmentLayoutDirectionLeftToRight;
@@ -2391,11 +2440,12 @@ static void checkEmbeddedNavigation(UIWindow *window, CGFloat width) {
     title.frame = CGRectMake(64, 18, width - 128, 44);
     [defaults.view addSubview:title];
     __weak UINavigationController *weakNav = nav;
+    __block BOOL animated = NO;
     [manage addAction:[UIAction actionWithHandler:^(UIAction *action) {
-        [weakNav pushViewController:defaults animated:NO];
+        [weakNav pushViewController:defaults animated:animated];
     }] forControlEvents:UIControlEventTouchUpInside];
     [back addAction:[UIAction actionWithHandler:^(UIAction *action) {
-        [weakNav popViewControllerAnimated:NO];
+        [weakNav popViewControllerAnimated:animated];
     }] forControlEvents:UIControlEventTouchUpInside];
     NSArray<UIView *> *owned = @[findById(container, @"SGR.SavedIn.CloseButton"),
                                  findById(container, @"SGR.SavedIn.TopTitle"),
@@ -2429,6 +2479,50 @@ static void checkEmbeddedNavigation(UIWindow *window, CGFloat width) {
         CHECK(!view.hidden && view.window, @"%@: %@ not restored after pop", tag, view);
         if ([view isKindOfClass:UIControl.class]) tapInSheet(sheet, (UIControl *)view, tag);
     }
+    animated = YES;
+    for (NSNumber *rtl in @[@YES, @NO]) {
+        window.traitOverrides.layoutDirection = rtl.boolValue ? UITraitEnvironmentLayoutDirectionRightToLeft : UITraitEnvironmentLayoutDirectionLeftToRight;
+        for (NSNumber *height in @[@797, @300]) {
+            NSString *phase = [NSString stringWithFormat:@"%@/rtl=%@/height=%@", tag, rtl, height];
+            resizeSheet(height);
+            dispatch_block_t checkCovered = ^{
+                [container setNeedsLayout];
+                [container layoutIfNeeded];
+                for (UIView *view in owned) {
+                    CHECK(view.hidden && ![view hitTest:CGPointZero withEvent:nil],
+                          @"%@: %@ overlapped Manage during navigation", phase, view);
+                }
+                for (UIView *native in @[container.cancelButton, container.doneTopButton, source]) {
+                    CHECK(native.alpha == 0 && !native.userInteractionEnabled, @"%@: native %@ exposed", phase, native);
+                }
+            };
+            tapInSheet(sheet, manage, phase);
+            HARNESS_AWAIT(nav.transitionCoordinator.isAnimated && back.window);
+            checkCovered();
+            HARNESS_AWAIT(!nav.transitionCoordinator && nav.topViewController == defaults);
+            if (!rtl.boolValue && height.doubleValue == 300) {
+                SGInteractiveBack *gesture = [SGInteractiveBack new];
+                nav.delegate = gesture;
+                [nav popViewControllerAnimated:YES];
+                HARNESS_AWAIT(nav.transitionCoordinator.isInteractive && main.window && back.window);
+                [gesture updateInteractiveTransition:0.5];
+                checkCovered();
+                [gesture cancelInteractiveTransition];
+                HARNESS_AWAIT(!nav.transitionCoordinator && nav.topViewController == defaults && back.window);
+                nav.delegate = nil;
+                checkCovered();
+            }
+            tapInSheet(sheet, back, phase);
+            HARNESS_AWAIT(nav.transitionCoordinator.isAnimated && nav.topViewController == root && main.window && back.window);
+            checkCovered();
+            HARNESS_AWAIT(!nav.transitionCoordinator && !back.window);
+            for (UIView *view in owned) {
+                CHECK(view.window && !view.hidden && view.alpha > 0, @"%@: %@ not restored", phase, view);
+            }
+            checkNonOverlappingAndTappable(container, owned.lastObject, manage, list, &creates, phase);
+        }
+    }
+    animated = NO;
     if (width == kWidth) {
         UIControl *headerNew = (id)findById(main.header, @"SavedInHeaderAddToPlaylist.NewPlaylistButton");
         headerNew.hidden = NO;
