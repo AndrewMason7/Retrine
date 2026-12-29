@@ -87,13 +87,15 @@ static __weak CALayer *watchRow, *watchCell;
 @end
 
 @interface _TtC12Element_List18CollectionViewCell : UICollectionViewCell
-@property (nonatomic) CGFloat releaseHeight;
+@property (nonatomic) CGFloat nativeHeight;
+@property (nonatomic) NSUInteger nativeFits;
 @end
 @implementation _TtC12Element_List18CollectionViewCell
 - (UICollectionViewLayoutAttributes *)preferredLayoutAttributesFittingAttributes:(UICollectionViewLayoutAttributes *)attrs {
-    if (![self.reuseIdentifier isEqual:@"release"]) return [super preferredLayoutAttributesFittingAttributes:attrs];
+    self.nativeFits++;
+    if (!self.nativeHeight) return [super preferredLayoutAttributesFittingAttributes:attrs];
     UICollectionViewLayoutAttributes *next = [attrs copy];
-    next.size = CGSizeMake(attrs.size.width, self.releaseHeight);
+    next.size = CGSizeMake(attrs.size.width, self.nativeHeight);
     return next;
 }
 - (void)layoutSubviews {
@@ -179,9 +181,19 @@ static UIView *trackRow(UICollectionViewCell *cell) {
     return child(pad, _TtCE16Encore_LayoutKitO16EncoreFoundation6Encore7ListRow.class, pad.bounds, @"Components.UI.RetrievalRowElementUI_Loaded");
 }
 
+@interface MeasuredTitle : UILabel
+@property (nonatomic) NSUInteger measurements;
+@end
+@implementation MeasuredTitle
+- (void)drawTextInRect:(CGRect)rect {
+    if (CGBitmapContextGetAlphaInfo(UIGraphicsGetCurrentContext()) == kCGImageAlphaOnly) self.measurements++;
+    [super drawTextInRect:rect];
+}
+@end
+
 static UILabel *intrinsicLabel(UIView *container, CGFloat inset, NSString *identifier, NSString *text, CGFloat pointSize) {
     UIView *owner = child(container, SPTEncoreLabel.class, container.bounds, identifier);
-    UILabel *label = child(owner, UILabel.class, owner.bounds, nil);
+    UILabel *label = child(owner, identifier ? UILabel.class : MeasuredTitle.class, owner.bounds, nil);
     label.text = text;
     label.font = [UIFont systemFontOfSize:pointSize];
     // Encore's wrapper takes its height from the inner label, not the allocated row height.
@@ -207,7 +219,7 @@ static UILabel *intrinsicLabel(UIView *container, CGFloat inset, NSString *ident
 - (NSInteger)collectionView:(UICollectionView *)list numberOfItemsInSection:(NSInteger)section { return 400; }
 - (UICollectionViewCell *)collectionView:(UICollectionView *)list cellForItemAtIndexPath:(NSIndexPath *)path {
     _TtC12Element_List18CollectionViewCell *cell = [list dequeueReusableCellWithReuseIdentifier:@"release" forIndexPath:path];
-    cell.releaseHeight = self.singleShortRow ? (path.item ? 90 : 60) : self.rowHeights[path.item % self.rowHeights.count].doubleValue;
+    cell.nativeHeight = self.singleShortRow ? (path.item ? 90 : 60) : self.rowHeights[path.item % self.rowHeights.count].doubleValue;
     return cell;
 }
 - (UICollectionViewLayoutAttributes *)layoutAttributesForItemAtIndexPath:(NSIndexPath *)path {
@@ -260,7 +272,7 @@ static void checkReleaseScroll(UIView *host, CGFloat scale) {
     _TtC12Element_List18CollectionViewCell *cell = (id)[list cellForItemAtIndexPath:visible];
     UICollectionViewLayoutAttributes *old = [spec layoutAttributesForItemAtIndexPath:visible];
     HARNESS_CHECK(old.size.height == 90);
-    cell.releaseHeight = 120;
+    cell.nativeHeight = 120;
     [cell preferredLayoutAttributesFittingAttributes:old];
     // Resetting row zero to its estimate adds exactly the 30pt requested by the visible cell.
     [spec invalidateLayout];
@@ -376,6 +388,12 @@ static void checkCrowded(UIView *page) {
                (unsigned long)rowPasses, (unsigned long)titlePasses, cell.bounds.size.height);
         if (!lateCount) first = geometry(list);
         else HARNESS_CHECK([geometry(list) isEqual:first]);
+        NSUInteger measured = ((MeasuredTitle *)title).measurements;
+        HARNESS_CHECK(measured > 0);
+        layout(cell);
+        [row setNeedsLayout];
+        [row layoutIfNeeded];
+        HARNESS_CHECK(passes == 1 && !cell.layer.needsLayout && ((MeasuredTitle *)title).measurements == measured);
     }
     __block UICollectionView *current = list;
     NSArray *sizes = @[@13, @17, @13];
@@ -406,6 +424,42 @@ static void checkCrowded(UIView *page) {
         puts("PASS intrinsic album wrapping and late counts");
         exit(0);
     });
+}
+
+static void checkSettledSizing(UIView *host) {
+    UIView *page = child(host, _TtC32CreativeWorkPlatform_TemplateKit28CreativeWorkTemplateListView.class,
+                         CGRectMake(0, 0, 390, 300), @"CreativeWorkPlatform.CreativeWorkTemplateView");
+    UICollectionView *list = openingList(page.bounds, 64);
+    __attribute__((objc_precise_lifetime)) AlbumSource *source = [AlbumSource new];
+    source.configure = ^(UICollectionViewCell *cell) {
+        ((_TtC12Element_List18CollectionViewCell *)cell).nativeHeight = 64;
+        UIView *row = trackRow(cell);
+        row.translatesAutoresizingMaskIntoConstraints = NO;
+        [NSLayoutConstraint activateConstraints:@[
+            [row.leadingAnchor constraintEqualToAnchor:row.superview.leadingAnchor],
+            [row.trailingAnchor constraintEqualToAnchor:row.superview.trailingAnchor],
+            [row.topAnchor constraintEqualToAnchor:row.superview.topAnchor],
+            [row.bottomAnchor constraintEqualToAnchor:row.superview.bottomAnchor],
+        ]];
+        UIView *box = child(row, _TtCC36CreativeWorkPlatform_RetrievalRowKit21RetrievalRowElementUI9TitleView.class,
+                            CGRectMake(16, 8, 310, 22), nil);
+        UILabel *title = child(box, UILabel.class, box.bounds, nil);
+        title.text = @"Second";
+    };
+    list.dataSource = source;
+    [page addSubview:list];
+    [list layoutIfNeeded];
+    NSIndexPath *path = [NSIndexPath indexPathForItem:0 inSection:0];
+    _TtC12Element_List18CollectionViewCell *cell = (id)[list cellForItemAtIndexPath:path];
+    UICollectionViewLayoutAttributes *attrs = [list layoutAttributesForItemAtIndexPath:path];
+    layout(cell);
+    HARNESS_CHECK([cell preferredLayoutAttributesFittingAttributes:attrs].size.height == 64);
+    NSUInteger fits = cell.nativeFits;
+    HARNESS_CHECK(fits > 0 && [cell preferredLayoutAttributesFittingAttributes:attrs].size.height == 64 && cell.nativeFits == fits);
+    [cell setNeedsLayout];
+    [cell preferredLayoutAttributesFittingAttributes:attrs];
+    HARNESS_CHECK(cell.nativeFits > fits);
+    [page removeFromSuperview];
 }
 
 static void checkOpening(UIView *page, dispatch_block_t finished) {
@@ -511,7 +565,7 @@ static void check(UIView *page) {
     UIView *pad = child(slot, HorizontallyPaddedElementUI.class, slot.bounds, nil);
     UIView *row = child(pad, _TtCE16Encore_LayoutKitO16EncoreFoundation6Encore7ListRow.class, pad.bounds, @"Components.UI.RetrievalRowElementUI_Loaded");
     UIView *box = child(row, _TtCC36CreativeWorkPlatform_RetrievalRowKit21RetrievalRowElementUI9TitleView.class, CGRectMake(16, 8, 310, 22), nil);
-    UILabel *title = child(box, UILabel.class, box.bounds, nil);
+    MeasuredTitle *title = child(box, MeasuredTitle.class, box.bounds, nil);
     title.text = @"First";
     UIView *line = child(row, _TtCC36CreativeWorkPlatform_RetrievalRowKit21RetrievalRowElementUI12SubtitleView.class, CGRectMake(16, 34, 310, 20), nil);
     UILabel *artist = child(line, UILabel.class, CGRectMake(16, 0, 294, 20), @"RetrievalRowElementUI.Subtitle.Label");
@@ -543,12 +597,39 @@ static void check(UIView *page) {
     [line layoutIfNeeded];
     [cell layoutIfNeeded];
     CGRect arrow = [download convertRect:download.bounds toView:row];
-    HARNESS_CHECK(CGSizeEqualToSize(arrow.size, CGSizeMake(16, 16)) && CGSizeEqualToSize(picture.bounds.size, CGSizeMake(12, 12)));
+    HARNESS_CHECK(fabs(arrow.size.width / arrow.size.height - 13.0 / 16) < .001 && fabs(arrow.size.width - 16) < .001 &&
+                  CGSizeEqualToSize(picture.bounds.size, CGSizeMake(12, 12)));
     HARNESS_CHECK(CGRectGetMidX(arrow) == 318 && CGRectGetMidY(arrow) == 32);
     HARNESS_CHECK(count.superview && count.numberOfLines == 1 && CGRectGetMaxX(count.frame) <= CGRectGetMinX(arrow) - 4);
+    UIImageView *wrapper = child(download, UIImageView.class, download.bounds, nil);
+    UIImageView *progress = child(wrapper, UIImageView.class, CGRectMake(0, 3, 10, 10), nil);
+    UIImageView *disk = child(wrapper, UIImageView.class, CGRectMake(0, 1.5, 13, 13), nil);
+    UIImage *circle = [UIImage systemImageNamed:@"arrow.down.circle.fill"];
+    progress.hidden = YES;
+    progress.image = disk.image = circle;
+    layout(cell);
+    void (^checkDisk)(UIImageView *) = ^(UIImageView *image) {
+        [cell layoutIfNeeded];
+        CGRect frame = [image convertRect:image.bounds toView:row];
+        HARNESS_CHECK(fabs(frame.size.width - 16) < .001 && fabs(frame.size.height - 16) < .001 &&
+                      fabs(CGRectGetMidX(frame) - 318) < .001 && fabs(CGRectGetMidY(frame) - 32) < .001);
+    };
+    checkDisk(disk);
+    disk.hidden = YES;
+    [cell layoutIfNeeded];
+    HARNESS_CHECK(disk.contentMode == UIViewContentModeScaleToFill);
+    progress.hidden = NO;
+    checkDisk(progress);
+    progress.image = nil;
+    [cell layoutIfNeeded];
+    HARNESS_CHECK(progress.contentMode == UIViewContentModeScaleToFill);
+    progress.image = circle;
+    checkDisk(progress);
     [download removeFromSuperview];
     [cell layoutIfNeeded];
     HARNESS_CHECK(CGRectEqualToRect(count.frame, beforeDownload) && CGAffineTransformIsIdentity(download.transform));
+    HARNESS_CHECK(progress.contentMode == UIViewContentModeScaleToFill);
+    [wrapper removeFromSuperview];
 
     UICollectionViewLayoutAttributes *natural = [layoutSpec layoutAttributesForItemAtIndexPath:path];
     HARNESS_CHECK([cell preferredLayoutAttributesFittingAttributes:natural].size.height == 64);
@@ -650,11 +731,27 @@ static void check(UIView *page) {
         title.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
         title.lineBreakStrategy = NSLineBreakStrategyPushOut;
         title.text = @"Sherane a.k.a Master Splinter’s Daughter";
+        void (^remeasure)(void) = ^{
+            NSUInteger before = title.measurements;
+            layout(cell);
+            HARNESS_CHECK(title.measurements == before + 1);
+            layout(cell);
+            HARNESS_CHECK(title.measurements == before + 1);
+        };
         for (int rtl = 0; rtl <= 1; rtl++) {
             title.textAlignment = rtl ? NSTextAlignmentRight : NSTextAlignmentLeft;
-            layout(cell);
+            remeasure();
             checkWrappedGap(title, find(row, UIImageView.class), rtl);
         }
+        title.text = @"Sherane a.k.a Master Splinter’s Daughter (Live)";
+        remeasure();
+        title.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
+        remeasure();
+        box.frame = CGRectMake(16, 8, 270, 22);
+        remeasure();
+        title.traitOverrides.displayScale = 3;
+        remeasure();
+        title.traitOverrides.displayScale = 2;
         [cell prepareForReuse];
         box.frame = original;
         title.font = font;
@@ -827,6 +924,7 @@ static void check(UIView *page) {
     } else if (!SGFlag(SGRKeyAlbumTrackNumbers, NO)) dispatch_async(dispatch_get_main_queue(), ^{
         checkReleaseScroll(host.view, 2);
         checkReleaseScroll(host.view, 3);
+        checkSettledSizing(host.view);
         checkOpening(page, ^{ check(page); });
     });
     else [SGRAlbumSpotifyCountsStore() loadTrackIndex:[SGAlbumQueuePage albumURI:host] completion:^(SGRAlbumTrackIndex *index) {
