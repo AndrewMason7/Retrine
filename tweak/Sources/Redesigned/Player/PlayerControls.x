@@ -110,6 +110,24 @@ void SGRPlayerPlaceGlyph(UIView *view, UIView *host, CGFloat dy) {
 
 #pragma mark - previous and next
 
+// The unit can lay out while the content still has zero bounds. Center the plate by the same mask as its glyph.
+static void placeSkipGlyph(UIView *glyph, UIView *content) {
+    SGRPlayerPlaceGlyph(glyph, content, 0);
+    if (!SGCurrentVisualMode()) return;
+    static char plateKey;
+    UIView *plate = objc_getAssociatedObject(glyph, &plateKey);
+    if (!plate) {
+        const CGFloat diameter = 48;
+        plate = [[UIView alloc] initWithFrame:CGRectMake(0, 0, diameter, diameter)];
+        plate.userInteractionEnabled = NO;
+        plate.autoresizingMask = glyph.autoresizingMask;
+        SGRModeControl(plate, SGRModeSkip, diameter);
+        objc_setAssociatedObject(glyph, &plateKey, plate, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (plate.superview != content) [content insertSubview:plate belowSubview:glyph];
+    plate.center = glyph.center;
+}
+
 static void skipGlyph(UIView *host, NSString *identifier, const void *findKey, NSString *symbol, SGRPressOptions nudge) {
     UIView *button = SGRFindByIdentifier(host, identifier, findKey);
     UIView *content = button.subviews.firstObject;
@@ -123,9 +141,7 @@ static void skipGlyph(UIView *host, NSString *identifier, const void *findKey, N
     SGForEachView(content, ^(UIView *view) {
         if (view != glyph && [view isKindOfClass:icon]) SGRVanish(view);
     });
-    SGRPlayerPlaceGlyph(glyph, content, 0);
-    // The touches are the button's; the platter goes in with the glyph, under it.
-    SGRModeControl(content, SGRModeSkip, 48);
+    placeSkipGlyph(glyph, content);
     SGRPressGlyph(button, glyph, content, kSkipPlatter, SGRPressScale | nudge);
 }
 

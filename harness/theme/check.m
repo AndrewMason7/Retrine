@@ -41,6 +41,9 @@ void SGDSPReloadTrackPresets(void) {}
 #import "Redesigned/Player/PlayerTheme.h"
 #import <objc/message.h>
 #import "Core/SGAccentWash.h"
+static BOOL sg_cdEnabled;
+static UIView *cdIn(UIView *tilt) { return nil; }
+CGFloat SGRPlayerCoverScale(void) { return 1; }
 #import "bar-colors.inc"
 #import "Redesigned/Library/Library.h"
 #import "Redesigned/Home/Home.h"
@@ -167,6 +170,8 @@ static UIImage *solidImage(UIColor *color, CGSize size);
 @implementation _TtC21NowPlaying_ScrollImpl23NPVScrollViewController @end
 @interface _TtC21NowPlaying_ScrollImpl27NPVBackgroundViewController : UIViewController @end
 @implementation _TtC21NowPlaying_ScrollImpl27NPVBackgroundViewController @end
+@interface _TtC21NowPlaying_ScrollImpl28NPVTapToScrollViewController : UIViewController @end
+@implementation _TtC21NowPlaying_ScrollImpl28NPVTapToScrollViewController @end
 @interface _TtC19NowPlaying_ViewImpl37NowPlayingViewContainerViewController : UIViewController @end
 @implementation _TtC19NowPlaying_ViewImpl37NowPlayingViewContainerViewController
 - (UIStatusBarStyle)preferredStatusBarStyle { return UIStatusBarStyleLightContent; }
@@ -3764,9 +3769,44 @@ static void checkVisualPlayer(UIWindow *window) {
     pager.accessibilityIdentifier = @"nowplaying-contentlayer-collectionview";
     pager.backgroundColor = UIColor.clearColor;
     [player.view addSubview:pager];
+    UIViewController *band = [_TtC21NowPlaying_ScrollImpl28NPVTapToScrollViewController new];
+    band.view.frame = CGRectMake(6, 585, 308, 55);
+    band.view.backgroundColor = UIColor.clearColor;
+    [player.view addSubview:band.view];
     [window addSubview:player.view];
     HARNESS_CHECK(viewPixel(player.view, 100, 100) == 0xFF0000);
     HARNESS_CHECK(viewPixel(player.view, 100, 400) == 0x0000FF);
+    HARNESS_CHECK(viewPixel(player.view, 100, 639) == 0x0000FF);
+    NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
+    id savedShape = [prefs objectForKey:SGRKeyPlayerCoverShape];
+    SGRShadowPlate *shadow = [SGRShadowPlate new];
+    SGSetInt(SGRKeyPlayerCoverShape, 0);
+    shapeCover(art, shadow);
+    HARNESS_CHECK(art.layer.cornerRadius == 10 && shadow.cornerRadius == 10);
+    SGSetInt(SGRKeyPlayerCoverShape, 1);
+    shapeCover(art, shadow);
+    HARNESS_CHECK(art.layer.cornerRadius == 0 && shadow.cornerRadius == 0 && SGRPlayerCoverRadiusFor(320, NO) == 0);
+    [prefs setObject:savedShape forKey:SGRKeyPlayerCoverShape];
+    SGPrefsChanged();
+
+    NSMutableArray<SGRGlyphView *> *skips = [NSMutableArray array];
+    for (NSString *identifier in @[SGRPlayerPreviousID, SGRPlayerNextID]) {
+        UIControl *button = [[UIControl alloc] initWithFrame:CGRectMake(skips.count ? 216 : 48, 480, 56, 56)];
+        button.accessibilityIdentifier = identifier;
+        UIView *content = [UIView new];
+        [button addSubview:content];
+        [player.view addSubview:button];
+        SGRGlyphView *skip = [[SGRGlyphView alloc] initWithSymbol:skips.count ? @"forward.fill" : @"backward.fill"
+                                                      pointSize:29.5 weight:UIImageSymbolWeightRegular];
+        placeSkipGlyph(skip, content);
+        content.frame = button.bounds;
+        [skips addObject:skip];
+        // Sample the plate behind the arrowheads, not the opaque glyph pixels.
+        skip.hidden = YES;
+        HARNESS_CHECK(brightness(SGColorRGB(viewPixel(button, 28, 10))) / brightness(skip.tintColor) >= 3);
+        HARNESS_CHECK(brightness(SGColorRGB(viewPixel(button, 8, 28))) / brightness(skip.tintColor) >= 3);
+        skip.hidden = NO;
+    }
 
     UIView *play = [[UIView alloc] initWithFrame:CGRectMake(128, 480, 64, 64)];
     play.accessibilityIdentifier = SGRPlayerPlayID;
@@ -3783,6 +3823,10 @@ static void checkVisualPlayer(UIWindow *window) {
     placeGlyph(glyph, button, 0, YES);
     [glyph setSymbol:@"pause.fill" animated:NO];
     HARNESS_CHECK([glyph.image isEqual:pause]);
+    for (SGRGlyphView *skip in skips) {
+        HARNESS_CHECK(brightness(SGColorRGB(viewPixel(skip.superview, 28, 10))) / brightness(skip.tintColor) >= 3);
+        HARNESS_CHECK(rgb(skip.tintColor) == 0x0068B7);
+    }
     art.backgroundColor = UIColor.greenColor;
     HARNESS_CHECK(viewPixel(player.view, 100, 100) == 0x00FF00);
     [player.view removeFromSuperview];

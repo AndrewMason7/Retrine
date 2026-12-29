@@ -39,8 +39,11 @@ sed -n '/^BOOL SGRPictureIsRound(/,/^}/p' "$SRC/Redesigned/Library/LibraryPinned
 "${THEOS:-$HOME/theos}/bin/logos.pl" -c generator=internal "$SRC/Shared/AppBackground/SGAppBackground.x" > "$OUT/SGAppBackground.m"
 "${THEOS:-$HOME/theos}/bin/logos.pl" -c generator=internal "$SRC/Redesigned/Kit/SGRAccent.x" > "$OUT/SGRAccent.m"
 sed -n -e '/^static void placeGlyph(/,/^}/p' -e '/^void SGRPlayerPlaceGlyph(/,/^}/p' \
+    -e '/^static void placeSkipGlyph(/,/^}/p' \
     -e '/^static const CGFloat kBarFillAlpha =/,/^static char kBarKey,/{ /^static char kBarKey,/!p; }' \
     "$SRC/Redesigned/Player/PlayerControls.x" > "$OUT/bar-colors.inc"
+sed -n -e '/^CGFloat SGRPlayerCoverRadius(/,/^}/p' -e '/^CGFloat SGRPlayerCoverRadiusFor(/,/^}/p' \
+    -e '/^static void shapeCover(/,/^}/p' "$SRC/Redesigned/Player/PlayerArtwork.x" >> "$OUT/bar-colors.inc"
 sed -n '/^static const CGFloat kMoreGlyphSize =/,/^}/p' "$SRC/Redesigned/Player/PlayerMenu.m" >> "$OUT/bar-colors.inc"
 sed -n -e '/^static char kGlassKey,/p' -e '/^static __weak UIView \*sg_cardGlass;/,/^}/p' \
     -e '/^static void refreshMiniTint(/,/^}/p' "$SRC/Redesigned/NowPlayingBar/NowPlayingBar.x" >> "$OUT/bar-colors.inc"

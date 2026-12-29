@@ -177,7 +177,7 @@ static NSString *rootPage(UIView *view) {
     if (lyricsPreview(view)) return @"";
     UIResponder *owner = view.nextResponder;
     if (![owner isKindOfClass:UIViewController.class]) return nil;
-    if ([owner isKindOfClass:scrollClass()] || [owner isKindOfClass:tapScrollClass()] ||
+    if ([owner isKindOfClass:scrollClass()] || ([owner isKindOfClass:tapScrollClass()] && !SGCurrentVisualMode()) ||
         [owner isKindOfClass:playerBackgroundClass()]) return @"player";
     if ([owner isKindOfClass:searchHeaderClass()] || [owner isKindOfClass:settingsClass()]) return @"";
     return nil;
@@ -866,6 +866,11 @@ static void attach(UIView *view);
 
 static void styleView(UIView *view, UIColor *foreground, UIColor *fill) {
     if (!view) return;
+    if (foreground && [view isKindOfClass:glyphClass()] && SGCurrentVisualMode() == SGModeAeroDay) {
+        NSString *button = view.superview.superview.accessibilityIdentifier;
+        if ([button isEqual:SGRPlayerPreviousID] || [button isEqual:SGRPlayerNextID])
+            foreground = SGRModeBarSkipInk(SGModeAeroDay);
+    }
     BOOL outer = painting;
     painting = YES;
     SGRThemePaint *paint = [bindings objectForKey:view];
