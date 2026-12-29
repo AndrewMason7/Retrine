@@ -65,6 +65,8 @@ SGPaneKind SGGlassPaneKind(void) { return SGPaneSystem; }
 static BOOL starAdd = YES;
 BOOL SGRStarAddOn(void) { return starAdd; }
 BOOL SGRPlayerPageOpen(void) { return NO; }
+NSNotificationName const SGRPlayerVisibilityDidChangeNotification = @"harness.visibility";
+BOOL SGRPlayerLandscapeCovers(UIWindow *window) { return NO; }
 BOOL SGRPlayerOverlayFaded(UIView *view) { return NO; }
 BOOL SGRPlayerTwoColumns(void) { return NO; }
 BOOL SGRPlayerMotionShowing(void) { return NO; }

@@ -3548,7 +3548,16 @@ static void logLandscape(NSString *step, BOOL wantAlone) {
         @[PLAYER_GATE(SGRPlayerLyricsOpen() && !HarnessLyricsMoving() &&
                       [[landscapeScreen() valueForKeyPath:@"lyrics.extrasBox"] window] &&
                       ![[landscapeScreen() valueForKeyPath:@"lyrics.extrasBox"] isHidden]), ^{
-            checkMicFade([landscapeScreen() valueForKey:@"lyrics"]);
+            UIViewController *screen = landscapeScreen();
+            SGRKaraokeView *lyrics = [screen valueForKey:@"lyrics"];
+            checkMicFade(lyrics);
+            HARNESS_CHECK([lyrics valueForKey:@"link"]);
+            [screen setValue:@YES forKey:@"mixerOpen"];
+            HARNESS_CHECK(![lyrics valueForKey:@"link"] && ![[lyrics valueForKey:@"holdingAwake"] boolValue]);
+            SGKaraokeLine *next = SGKaraokeLinesForTrack(SGKaraokePlayingTrack())[1];
+            SGRHarnessPlayFrom(next.start + 100);
+            [screen setValue:@NO forKey:@"mixerOpen"];
+            HARNESS_CHECK([lyrics valueForKey:@"link"] && [[lyrics valueForKey:@"focus"] integerValue] == 1);
             SGLyricsMeaning *meaning = [SGLyricsMeaning new];
             meaning.author = SGLyricsMeaningByArtist;
             meaning.body = @"A line of the harness's song, explained at the length Genius explains one, so the card has a body to show and to wrap.";

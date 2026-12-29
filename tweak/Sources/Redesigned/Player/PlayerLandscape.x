@@ -674,7 +674,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
         _line.hidden = hidden;
         [self.view setNeedsLayout];
     }
-    _line.held = hidden || !_visible || _alone || ![self restHostActive];
+    _line.held = hidden || !_visible || _alone || _mixerOpen || ![self restHostActive];
 }
 
 - (void)updateBar {
@@ -1143,8 +1143,12 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
 
 #pragma mark - progress
 
+- (BOOL)progressShown {
+    return !_closing && !_scrubber.hidden && (!_mixerOpen || _scrubber.superview != _controls);
+}
+
 - (void)showProgress {
-    if (_closing || _scrubber.hidden) return;
+    if (![self progressShown]) return;
     SPTPlayerState *state = SGPlayerVoice() ? nil : SGPlayerState();
     [_scrubber showPosition:state.isPaused ? state.positionAsOfTimestamp : state.position duration:state.duration];
 }
@@ -1157,7 +1161,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
 // Only while the bar is there to be seen and the song moves it.
 - (void)runProgress {
     [self showProgress];
-    BOOL run = !_alone && !_scrubber.hidden && _visible && self.view.window && !SGPlayerState().isPaused && [self restHostActive];
+    BOOL run = !_alone && [self progressShown] && _visible && self.view.window && !SGPlayerState().isPaused && [self restHostActive];
     if (run == (_progress != nil)) return;
     [self stopProgress];
     if (!run) return;
@@ -1332,6 +1336,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
 // The lyrics or the controls on the column, as the portrait player has them open or not: one crossfade, the title and
 // its buttons moving to their row in it.
 - (void)showLyrics {
+    if (_closing) return;
     BOOL lines = !SGPlayerVoice() && (SGRPlayerLyricsOpen() ? !SGRPlayerLyricsNone() :
         !_skipFirst && _lyricsFirst && SGRPlayerLyricsAvailable() && SGKaraokeLinesForTrack(SGKaraokePlayingTrack()).count);
     if (lines == _lines) return;
@@ -1345,6 +1350,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     [self updateBar];
     if (lines) {
         if (!_lyrics) [self makeLyrics];
+        _lyrics.renderingSuspended = _mixerOpen;
         // Out of the window while they are away, so their display link stops with them.
         [view insertSubview:stage aboveSubview:_controls];
         // In its place before it fades in, or it would grow into it.
@@ -1353,7 +1359,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     [self runProgress];
     [self showModes];
     void (^change)(void) = ^{
-        stage.alpha = lines ? 1 : 0;
+        stage.alpha = lines && !self->_mixerOpen ? 1 : 0;
         [self showButtons:YES];
         [view setNeedsLayout];
         [view layoutIfNeeded];
@@ -1402,8 +1408,11 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
 }
 
 - (void)setMixerOpen:(BOOL)open {
-    if (open == _mixerOpen) return;
+    if (_closing || open == _mixerOpen) return;
     _mixerOpen = open;
+    if (_lines) _lyrics.renderingSuspended = open;
+    [self updateLine];
+    [self runProgress];
     [self updateMixerButton];
     if (open) {
         if (!_mixerHost) {

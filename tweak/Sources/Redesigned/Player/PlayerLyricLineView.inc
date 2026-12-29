@@ -77,6 +77,7 @@ static const CGFloat kCompactDisclosure = 16;
     [self addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tapped)]];
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     [center addObserver:self selector:@selector(queuePlaced:) name:SGRQueueSheetPlacedNotification object:nil];
+    [center addObserver:self selector:@selector(clock) name:SGRPlayerVisibilityDidChangeNotification object:nil];
     [center addObserver:self selector:@selector(sceneActivityChanged:) name:SGSceneActivityDidChangeNotification object:nil];
     // Lyrics kept for the track, or the Lyrics page's Delay changed: the line and its portions are read again.
     [center addObserver:self selector:@selector(linesChanged) name:SGKaraokeLinesKeptNotification object:nil];
@@ -404,7 +405,7 @@ static const CGFloat kCompactDisclosure = 16;
 // Runs while the line is in a window and Spotify is in front; stopped otherwise. Coming back starts it over, which
 // catches up with where the song went while it was away.
 - (void)clock {
-    BOOL run = SGViewForegroundActive(self) && !_covered && !_underQueue;
+    BOOL run = SGViewForegroundActive(self) && !_covered && !_underQueue && !SGRPlayerLandscapeCovers(self.window);
     if (!run) {
         if (!_running) return;
         _running = NO;
