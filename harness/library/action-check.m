@@ -651,5 +651,9 @@ static void checkDetails(UICollectionViewCell *cell) {
 @end
 
 int main(int argc, char *argv[]) {
-    @autoreleasepool { return UIApplicationMain(argc, argv, nil, nil); }
+    @autoreleasepool {
+        // A run that stopped at a failed check leaves its values in the shared domain.
+        for (NSString *key in @[SGRKeyLibraryLayout, SGRKeyLibraryUnderName]) [NSUserDefaults.standardUserDefaults removeObjectForKey:key];
+        return UIApplicationMain(argc, argv, nil, nil);
+    }
 }
