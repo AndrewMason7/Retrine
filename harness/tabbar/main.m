@@ -5,6 +5,8 @@
 #import <objc/runtime.h>
 #import "../harness-fail.h"
 #import "../harness-wait.h"
+#import "../shared/progress-line.h"
+#import "../lyrics/display-witness.h"
 #import "../reduce-motion-fixture.h"
 #import "Shared/Player/PlayerEvents.h"
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
@@ -144,7 +146,7 @@ NSArray<NSString *> *SGHarnessTabArguments(void) {
     return fixtureArguments ?: NSProcessInfo.processInfo.arguments;
 }
 static __weak UIView *sgJamStrip;
-static __weak UIView *sgMockProgress;
+static __weak UIView *sgMockContent, *sgMockSlot, *sgMockProgress;
 
 // `glyphs`: the tabs' icons are Encore's glyph view, SPTEncoreIconView, made at launch (main) on SGHarnessGlyphView with
 // its `icon` ivar as the Spotify version keeps it, drawing a ring for an outline icon and a solid shape for a filled
@@ -289,6 +291,111 @@ __attribute__((objc_runtime_name("_TtC24MusicApp_ContainerWiring18SpotifyAppDele
 @implementation _TtC23NavigationUI_TabBarImpl18TabBarGradientView
 @end
 
+static UIImage *mockPaint(UIColor *color) {
+    return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(1, 1)] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        [color setFill];
+        [context fillRect:CGRectMake(0, 0, 1, 1)];
+    }];
+}
+
+// `view` at `frame` in `host`, as wide and as far from its bottom as there whatever size `host` takes.
+static void mockFill(UIView *view, UIView *host, CGRect frame, UIViewAutoresizing height) {
+    view.frame = frame;
+    view.autoresizingMask = UIViewAutoresizingFlexibleWidth | height;
+    [host addSubview:view];
+}
+
+// Spotify's slider, white from end to end, which PlayerControls.x reports each layout of.
+@interface MockSlider : UISlider
+@end
+@implementation MockSlider {
+    UIImageView *_fill;
+}
+- (CGRect)trackRectForBounds:(CGRect)bounds { return bounds; }
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    if (!_fill) [self addSubview:_fill = [[UIImageView alloc] initWithImage:mockPaint(UIColor.whiteColor)]];
+    _fill.frame = self.bounds;
+    for (UIView *stock in self.subviews) stock.hidden = stock != _fill;
+    SGRNowPlayingBarSliderLaidOut(self);
+}
+@end
+
+// The progress line of `content`: in the slot Spotify names, or the bare stripe of the versions that name none. The
+// slot stands 54 pt down the 56 pt card.
+static void mockLine(UIView *content, BOOL named) {
+    [sgMockSlot ?: sgMockProgress removeFromSuperview];
+    UIView *line = named ? [MockSlider new] : [[UIImageView alloc] initWithImage:mockPaint(UIColor.whiteColor)];
+    if (named) {
+        UIView *slot = [UIView new], *element = [UIView new];
+        slot.accessibilityIdentifier = @"now-playing-bar-duration";
+        mockFill(slot, content, CGRectMake(8, 54, content.bounds.size.width - 16, 2), UIViewAutoresizingFlexibleTopMargin);
+        mockFill(element, slot, slot.bounds, UIViewAutoresizingFlexibleHeight);
+        mockFill(line, element, element.bounds, UIViewAutoresizingFlexibleHeight);
+        sgMockSlot = slot;
+    } else {
+        line.frame = CGRectMake(8, 54, 370, 2);
+        [content addSubview:line];
+        sgMockSlot = nil;
+    }
+    sgMockProgress = line;
+}
+
+// What the card holds, in a view of Spotify's that clips to the same 56 pt as the card (iPhone, Spotify 9.2.10).
+static void mockContent(UIView *card, BOOL named) {
+    UIView *content = [UIView new];
+    content.accessibilityIdentifier = @"now-playing-bar-content";
+    content.clipsToBounds = YES;
+    mockFill(content, card, card.bounds, UIViewAutoresizingFlexibleHeight);
+    UIView *art = [[UIView alloc] initWithFrame:CGRectMake(8, 8, 40, 40)];
+    art.layer.cornerRadius = 4;
+    art.clipsToBounds = YES;
+    UIImageView *image = [[UIImageView alloc] initWithFrame:art.bounds];
+    image.backgroundColor = [UIColor colorWithRed:0.85 green:0.35 blue:0.55 alpha:1];
+    [art addSubview:image];
+    [content addSubview:art];
+    UILabel *title = [UILabel new], *artist = [UILabel new];
+    title.text = @"Stay High";
+    title.font = [UIFont boldSystemFontOfSize:13];
+    title.textColor = UIColor.whiteColor;
+    artist.text = @"Juice WRLD";
+    artist.font = [UIFont systemFontOfSize:13];
+    artist.textColor = [UIColor colorWithWhite:0.7 alpha:1];
+    UIStackView *lines = [[UIStackView alloc] initWithArrangedSubviews:@[title, artist]];
+    lines.axis = UILayoutConstraintAxisVertical;
+    lines.frame = CGRectMake(56, 8, 200, 40);
+    NSArray<NSString *> *launchArgs = NSProcessInfo.processInfo.arguments;
+    BOOL marqueeMode = [launchArgs containsObject:@"marquee"] || [launchArgs containsObject:@"under"] || [launchArgs containsObject:@"marquee-turns"];
+    [content addSubview:marqueeMode ? longBarPage(CGRectMake(56, 8, 180, 40)) : lines];
+    UIButton *play = [UIButton systemButtonWithImage:[UIImage systemImageNamed:@"play.fill"] target:nil action:nil];
+    play.tintColor = UIColor.whiteColor;
+    play.frame = CGRectMake(330, 12, 32, 32);
+    play.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
+    [content addSubview:play];
+    mockLine(content, named);
+    sgMockContent = content;
+}
+
+// The card, 386x56 at {8,0} with the album color, the artwork, two lines and the progress line
+// (trees/clean/home/01.txt, SPTNowPlayingBar).
+static UIView *mockCard(UIView *host) {
+    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 386, 56)];
+    card.accessibilityIdentifier = @"SPTNowPlayingBar";
+    card.backgroundColor = [UIColor colorWithRed:0x18 / 255.0 green:0x14 / 255.0 blue:0x1C / 255.0 alpha:1];
+    card.layer.cornerRadius = 8;
+    card.clipsToBounds = YES;
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    [host addSubview:card];
+    [NSLayoutConstraint activateConstraints:@[
+        [card.leadingAnchor constraintEqualToAnchor:host.leadingAnchor],
+        [card.trailingAnchor constraintEqualToAnchor:host.trailingAnchor],
+        [card.bottomAnchor constraintEqualToAnchor:host.bottomAnchor],
+        sgJam ? [card.heightAnchor constraintEqualToConstant:56] : [card.topAnchor constraintEqualToAnchor:host.topAnchor],
+    ]];
+    mockContent(card, YES);
+    return card;
+}
+
 @interface _TtC18NowPlaying_BarImpl27NowPlayingBarViewController : UIViewController
 @end
 @implementation _TtC18NowPlaying_BarImpl27NowPlayingBarViewController
@@ -302,21 +409,7 @@ __attribute__((objc_runtime_name("_TtC24MusicApp_ContainerWiring18SpotifyAppDele
         host.backgroundColor = album;
         [self.view addSubview:host];
     }
-    // The card, 386x56 at {8,0} with the album color, the artwork, two lines and the progress line
-    // (trees/clean/home/01.txt, SPTNowPlayingBar).
-    UIView *card = [UIView new];
-    card.accessibilityIdentifier = @"SPTNowPlayingBar";
-    card.backgroundColor = album;
-    card.layer.cornerRadius = 8;
-    card.clipsToBounds = YES;
-    card.translatesAutoresizingMaskIntoConstraints = NO;
-    [host addSubview:card];
-    [NSLayoutConstraint activateConstraints:@[
-        [card.leadingAnchor constraintEqualToAnchor:host.leadingAnchor],
-        [card.trailingAnchor constraintEqualToAnchor:host.trailingAnchor],
-        [card.bottomAnchor constraintEqualToAnchor:host.bottomAnchor],
-        sgJam ? [card.heightAnchor constraintEqualToConstant:56] : [card.topAnchor constraintEqualToAnchor:host.topAnchor],
-    ]];
+    UIView *card = mockCard(host);
     if (sgJam) {
         UIView *strip = [_TtGC7SwiftUI14_UIHostingViewV19Jam_AttachmentsImpl13JamHatElement_ new];
         strip.backgroundColor = [UIColor colorWithRed:0.1 green:0.45 blue:0.3 alpha:1];
@@ -342,35 +435,6 @@ __attribute__((objc_runtime_name("_TtC24MusicApp_ContainerWiring18SpotifyAppDele
         ]];
         sgJamStrip = strip;
     }
-    UIView *art = [[UIView alloc] initWithFrame:CGRectMake(8, 8, 40, 40)];
-    art.layer.cornerRadius = 4;
-    art.clipsToBounds = YES;
-    UIImageView *image = [[UIImageView alloc] initWithFrame:art.bounds];
-    image.backgroundColor = [UIColor colorWithRed:0.85 green:0.35 blue:0.55 alpha:1];
-    [art addSubview:image];
-    [card addSubview:art];
-    UILabel *title = [UILabel new], *artist = [UILabel new];
-    title.text = @"Stay High";
-    title.font = [UIFont boldSystemFontOfSize:13];
-    title.textColor = UIColor.whiteColor;
-    artist.text = @"Juice WRLD";
-    artist.font = [UIFont systemFontOfSize:13];
-    artist.textColor = [UIColor colorWithWhite:0.7 alpha:1];
-    UIStackView *lines = [[UIStackView alloc] initWithArrangedSubviews:@[title, artist]];
-    lines.axis = UILayoutConstraintAxisVertical;
-    lines.frame = CGRectMake(56, 8, 200, 40);
-    NSArray<NSString *> *launchArgs = NSProcessInfo.processInfo.arguments;
-    BOOL marqueeMode = [launchArgs containsObject:@"marquee"] || [launchArgs containsObject:@"under"] || [launchArgs containsObject:@"marquee-turns"];
-    [card addSubview:marqueeMode ? longBarPage(CGRectMake(56, 8, 180, 40)) : lines];
-    UIButton *play = [UIButton systemButtonWithImage:[UIImage systemImageNamed:@"play.fill"] target:nil action:nil];
-    play.tintColor = UIColor.whiteColor;
-    play.frame = CGRectMake(330, 12, 32, 32);
-    play.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
-    [card addSubview:play];
-    UIView *progress = [[UIView alloc] initWithFrame:CGRectMake(8, 54, 370, 2)];
-    progress.backgroundColor = UIColor.whiteColor;
-    [card addSubview:progress];
-    sgMockProgress = progress;
 }
 @end
 
@@ -1962,6 +2026,11 @@ static void checkHomeScroll(SGHarnessChrome *chrome) {
     [feed removeFromSuperview];
 }
 
+// Whether the card and what it holds both clip, or both do not.
+static BOOL mockClips(BOOL clipping) {
+    return sgMockContent.clipsToBounds == clipping && sgMockContent.superview.clipsToBounds == clipping;
+}
+
 static void checkInlineSize(SGHarnessChrome *chrome, BOOL compact) {
     UIWindow *window = chrome.view.window;
     CGRect card = SGRNowPlayingCardFrameIn(window, NULL);
@@ -1975,6 +2044,18 @@ static void checkInlineSize(SGHarnessChrome *chrome, BOOL compact) {
         HARNESS_CHECK(fabs(CGRectGetMinY(circle) - CGRectGetMinY(card)) < .5);
         HARNESS_CHECK(fabs(CGRectGetMaxY(circle) - CGRectGetMaxY(card)) < .5);
     }
+    UIView *glass = nil;
+    SGRNowPlayingCardSource(&glass);
+    // The line stands on the glass's bottom edge, reaches its round ends and is cut by nothing it stands in.
+    CGRect line = [sgMockProgress convertRect:sgMockProgress.bounds toView:glass];
+    CGFloat end = compact ? 16 : 22;
+    HARNESS_CHECK(fabs(CGRectGetMaxY(line) - glass.bounds.size.height) < .01 && fabs(line.size.height - 1) < .01);
+    HARNESS_CHECK(fabs(CGRectGetMinX(line) - end) < .5 && fabs(CGRectGetMaxX(line) - glass.bounds.size.width + end) < .5);
+    for (UIView *view = sgMockProgress.superview; view != glass.superview; view = view.superview) {
+        HARNESS_CHECK(view);
+        HARNESS_CHECK(!view.clipsToBounds || CGRectContainsRect(CGRectInset(view.bounds, -.01, -.01), [sgMockProgress convertRect:sgMockProgress.bounds toView:view]));
+    }
+    HARNESS_CHECK(mockClips(compact));
     expectEdges(chrome, compact ? @"compact" : @"full height");
 }
 
@@ -2003,6 +2084,262 @@ static void checkEmptyPlayer(SGHarnessChrome *chrome, UIView *host) {
     SGBarBottomInsetForView(chrome.view, &floating);
     CGRect tabs = [chrome.tabs.bar convertRect:chrome.tabs.bar.bounds toView:window];
     HARNESS_CHECK(fabs(CGRectGetMaxY(chrome.view.frame) - chrome.view.safeAreaInsets.bottom - floating - tabs.origin.y) < .5);
+}
+
+// Nothing the line stands in may cut its bottom off as the screen shows them, moving or still. A line placed from the
+// glass on screen is up to a frame behind it.
+static void expectLineUncut(NSString *what) {
+    UIView *glass = nil;
+    SGRNowPlayingCardSource(&glass);
+    CALayer *shown = glass.layer.presentationLayer, *line = sgMockProgress.layer.presentationLayer;
+    if (!shown || !line) return;
+    for (UIView *view = sgMockProgress.superview; view != glass.superview; view = view.superview) {
+        CALayer *holder = view.layer.presentationLayer, *mask = view.maskView.layer.presentationLayer;
+        if (!holder) continue;
+        CGFloat bottom = CGRectGetMaxY([line convertRect:line.bounds toLayer:holder]);
+        if (view.clipsToBounds && bottom > CGRectGetMaxY(holder.bounds) + .5)
+            HARNESS_FAIL(@"%@: %@ cuts the line %.1f pt below its bottom", what, view.accessibilityIdentifier, bottom - CGRectGetMaxY(holder.bounds));
+        if (mask && bottom > CGRectGetMaxY(mask.frame) + 1)
+            HARNESS_FAIL(@"%@: the outline over %@ cuts the line %.1f pt below its bottom", what, view.accessibilityIdentifier, bottom - CGRectGetMaxY(mask.frame));
+    }
+    if (mockClips(YES) && shown.bounds.size.height > sgMockContent.bounds.size.height + .5)
+        HARNESS_FAIL(@"%@: the card clips under a %.1f pt glass", what, shown.bounds.size.height);
+}
+
+// `then` once the springs have ended and Spotify's clips are as `clipping`, the line whole all the way.
+static void lineSettles(SGHarnessChrome *chrome, NSString *what, BOOL clipping, dispatch_block_t then) {
+    HarnessWhen(what, ^BOOL {
+        expectLineUncut(what);
+        UIView *glass = nil;
+        SGRNowPlayingCardSource(&glass);
+        // The line follows the glass once more after its spring has ended.
+        CGFloat gap = CGRectGetHeight(glass.bounds) - CGRectGetMaxY([sgMockProgress convertRect:sgMockProgress.bounds toView:glass]);
+        return !hasSpring(chrome.tabs.bar.layer) && !hasSpring(chrome.npb.layer) && mockClips(clipping) && fabs(gap) < .001;
+    }, ^{
+        // The render server may still draw a spring's last step in the frame its animation ends.
+        LyricsAfterDisplayFrames(then);
+    });
+}
+
+// What the screen shows of the bar at rest, on black: the line along the glass's bottom from one round end to the other,
+// and nothing the bar holds past the glass, not even what slides out of the card with a track. The compact glass is
+// lower than the card, whose own clip holds what slides there.
+static void checkLinePixels(CGFloat height) {
+    UIView *glass = nil;
+    SGRNowPlayingCardSource(&glass);
+    HARNESS_CHECK(glass.bounds.size.height == height);
+    UIWindow *window = glass.window;
+    const CGFloat scale = 3, margin = 8;
+    UIImageView *ground = [[UIImageView alloc] initWithImage:mockPaint(UIColor.blackColor)];
+    ground.frame = CGRectInset(glass.frame, -margin, -margin);
+    ground.layer.zPosition = -1;
+    UIImageView *sliding = [[UIImageView alloc] initWithImage:mockPaint(UIColor.greenColor)];
+    sliding.frame = CGRectMake(-margin, 4, sgMockContent.bounds.size.width + 2 * margin, 20);
+    [glass.superview insertSubview:ground atIndex:0];
+    [sgMockContent insertSubview:sliding atIndex:0];
+    CGRect area = [glass.superview convertRect:ground.frame toView:window], shown = CGRectMake(margin, margin, glass.bounds.size.width, height);
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat defaultFormat];
+    format.scale = scale;
+    UIImage *shot = [[[UIGraphicsImageRenderer alloc] initWithSize:area.size format:format] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        HARNESS_CHECK([window drawViewHierarchyInRect:CGRectOffset(window.bounds, -area.origin.x, -area.origin.y) afterScreenUpdates:YES]);
+    }];
+    [ground removeFromSuperview];
+    [sliding removeFromSuperview];
+    expectProgressLine(shot, shown, 2);
+    if (height < sgMockContent.bounds.size.height) return;
+    NSData *data = shotPixels(shot);
+    const BarPixel *pixels = data.bytes;
+    int width = (int)CGImageGetWidth(shot.CGImage), rows = (int)CGImageGetHeight(shot.CGImage), drawn = 0;
+    for (int y = 0; y < rows; y++) for (int x = 0; x < width; x++) {
+        BarPixel pixel = pixels[y * width + x];
+        if (pixel.g <= 127 || pixel.r > 100 || pixel.b > 100) continue;
+        CGFloat depth = (y + .5) / scale - margin, across = (x + .5) / scale - margin;
+        CGFloat inset = depth > 0 && depth < height ? capsuleInset(height, depth) : height;
+        if (across < inset - .5 || across > shown.size.width - inset + .5)
+            HARNESS_FAIL(@"%.0f pt glass: the bar shows past its outline at %.1f, %.1f", height, across, depth);
+        drawn++;
+    }
+    HARNESS_CHECK(drawn);
+}
+
+static UIView *mockSheet(SGHarnessChrome *chrome) {
+    UIView *sheet = [[UIView alloc] initWithFrame:CGRectMake(0, 100, chrome.view.bounds.size.width, 64)];
+    sheet.accessibilityIdentifier = @"sheet-view";
+    [chrome.view addSubview:sheet];
+    return sheet;
+}
+
+static void expectSheetBar(UIView *container, UIView *glass) {
+    HARNESS_CHECK(mockClips(YES) && !glass.superview);
+    for (UIView *view = sgMockProgress; view != container.superview; view = view.superview) HARNESS_CHECK(!view.maskView);
+}
+
+// The minimized bar, taken from the tab bar into a sheet and back, the display drawing it there first if it `stays`.
+static void moveThroughSheet(SGHarnessChrome *chrome, BOOL stays, dispatch_block_t then) {
+    UIView *container = sgMockContent.superview, *glass = nil;
+    while (container.superview != chrome.npb) container = container.superview;
+    SGRNowPlayingCardSource(&glass);
+    HARNESS_CHECK(mockClips(NO) && glass.superview == container && sgMockContent.superview.maskView);
+    NSPredicate *own = [NSPredicate predicateWithBlock:^BOOL(NSLayoutConstraint *held, NSDictionary *bindings) {
+        return held.firstItem == container || held.secondItem == container;
+    }];
+    NSArray<NSLayoutConstraint *> *place = [chrome.npb.constraints filteredArrayUsingPredicate:own];
+    UIView *sheet = mockSheet(chrome);
+    CGFloat height = container.bounds.size.height;
+    [sheet addSubview:container];
+    [NSLayoutConstraint activateConstraints:@[
+        [container.leadingAnchor constraintEqualToAnchor:sheet.leadingAnchor],
+        [container.trailingAnchor constraintEqualToAnchor:sheet.trailingAnchor],
+        [container.topAnchor constraintEqualToAnchor:sheet.topAnchor],
+        [container.heightAnchor constraintEqualToConstant:height],
+    ]];
+    [container setNeedsLayout];
+    [sheet layoutIfNeeded];
+    expectSheetBar(container, glass);
+    dispatch_block_t back = ^{
+        expectSheetBar(container, glass);
+        [chrome.npb addSubview:container];
+        [NSLayoutConstraint activateConstraints:place];
+        [sheet removeFromSuperview];
+        [container setNeedsLayout];
+        [chrome.view layoutIfNeeded];
+        HARNESS_CHECK(mockClips(NO) && glass.superview == container);
+        lineSettles(chrome, @"line of the bar back from a sheet", NO, ^{
+            checkLinePixels(62);
+            then();
+        });
+    };
+    if (stays) LyricsAfterDisplayFrames(back);
+    else back();
+}
+
+// Another bar standing in a sheet leaves the tab bar's as it is.
+static void checkOtherSheetBar(SGHarnessChrome *chrome) {
+    UIView *content = sgMockContent, *slot = sgMockSlot, *progress = sgMockProgress, *mask = content.superview.maskView;
+    UIView *sheet = mockSheet(chrome);
+    UIViewController *other = [_TtC18NowPlaying_BarImpl36NowPlayingBarContainerViewController new];
+    [chrome addChildViewController:other];
+    other.view.frame = sheet.bounds;
+    [sheet addSubview:other.view];
+    [other didMoveToParentViewController:chrome];
+    [sheet layoutIfNeeded];
+    HARNESS_CHECK(sgMockContent != content && [sgMockContent isDescendantOfView:sheet] && mockClips(YES));
+    sgMockContent = content;
+    sgMockSlot = slot;
+    sgMockProgress = progress;
+    HARNESS_CHECK(mask && content.superview.maskView == mask && mockClips(NO));
+    checkLinePixels(62);
+    [other willMoveToParentViewController:nil];
+    [sheet removeFromSuperview];
+    [other removeFromParentViewController];
+}
+
+// Spotify's sheets hold the same bar, which stands in them as Spotify drew it, wherever the glass was on the way there.
+static void checkSheets(SGHarnessChrome *chrome, dispatch_block_t then) {
+    SGSetEnabled(SGRKeyBarCompact, NO);
+    SGRSetTabBarMinimized(YES, NO);
+    checkOtherSheetBar(chrome);
+    void (^shrinking)(BOOL, dispatch_block_t) = ^(BOOL stays, dispatch_block_t next) {
+        SGRSetTabBarMinimized(NO, NO);
+        SGRSetTabBarMinimized(YES, YES);
+        after(.15, ^{
+            UIView *glass = nil;
+            SGRNowPlayingCardSource(&glass);
+            HARNESS_CHECK(hasSpring(glass.layer));
+            moveThroughSheet(chrome, stays, next);
+        });
+    };
+    moveThroughSheet(chrome, YES, ^{
+        shrinking(YES, ^{
+            shrinking(NO, ^{
+                SGSetEnabled(SGRKeyBarCompact, YES);
+                SGRSetTabBarMinimized(NO, NO);
+                HARNESS_CHECK(mockClips(YES));
+                then();
+            });
+        });
+    });
+}
+
+static void checkClipsWithLine(SGHarnessChrome *chrome, BOOL named, dispatch_block_t then) {
+    mockLine(sgMockContent, named);
+    SGSetEnabled(SGRKeyBarCompact, NO);
+    SGRNowPlayingBarFollowTabBar();
+    UIView *glass = nil;
+    SGRNowPlayingCardSource(&glass);
+    HARNESS_CHECK(mockClips(YES) && (named || (sgMockProgress.clipsToBounds && sgMockProgress.layer.cornerRadius == .5)));
+    checkLinePixels(56);
+    SGRSetTabBarMinimized(YES, NO);
+    HARNESS_CHECK(mockClips(NO));
+    checkLinePixels(62);
+    // Spotify puts another content in the card, then another card in the bar: the ones that leave clip again.
+    UIView *content = sgMockContent, *card = content.superview, *bar = card.superview;
+    [content removeFromSuperview];
+    mockContent(card, named);
+    SGRNowPlayingBarFollowTabBar();
+    HARNESS_CHECK(content.clipsToBounds && sgMockContent != content && mockClips(NO));
+    checkLinePixels(62);
+    content = sgMockContent;
+    [card removeFromSuperview];
+    mockCard(bar);
+    mockLine(sgMockContent, named);
+    SGRNowPlayingBarFollowTabBar();
+    HARNESS_CHECK(content.clipsToBounds && card.clipsToBounds && sgMockContent.superview != card && mockClips(NO));
+    checkLinePixels(62);
+    SGRSetTabBarMinimized(NO, NO);
+    HARNESS_CHECK(mockClips(YES));
+    checkLinePixels(56);
+
+    SGRSetTabBarMinimized(YES, YES);
+    HARNESS_CHECK(mockClips(NO) && hasSpring(glass.layer));
+    lineSettles(chrome, @"line as the bar shrinks", NO, ^{
+        checkLinePixels(62);
+        SGRSetTabBarMinimized(NO, YES);
+        HARNESS_CHECK(mockClips(NO) && hasSpring(glass.layer) && glass.bounds.size.height == 56);
+        lineSettles(chrome, @"line as the bar expands", YES, ^{
+            SGRSetTabBarMinimized(YES, NO);
+            SGRSetTabBarMinimized(NO, YES);
+            after(.15, ^{
+                expectLineUncut(@"line before the bar turns back");
+                SGRSetTabBarMinimized(YES, YES);
+                HARNESS_CHECK(mockClips(NO));
+                lineSettles(chrome, @"line as the bar turns back", NO, ^{
+                    checkLinePixels(62);
+                    SGRSetTabBarMinimized(NO, YES);
+                    HARNESS_CHECK(mockClips(NO) && hasSpring(glass.layer));
+                    [glass.layer removeAllAnimations];
+                    lineSettles(chrome, @"line after a canceled expansion", YES, ^{
+                        checkLinePixels(56);
+                        SGSetEnabled(SGRKeyBarCompact, YES);
+                        SGRNowPlayingBarFollowTabBar();
+                        // The compact glass changes only its width as it minimizes: the clips wait for nothing.
+                        SGRSetTabBarMinimized(YES, YES);
+                        HARNESS_CHECK(mockClips(YES) && hasSpring(glass.layer) && glass.bounds.size.height == 48);
+                        SGSetEnabled(SGRKeyBarCompact, NO);
+                        SGRNowPlayingBarFollowTabBar();
+                        HARNESS_CHECK(mockClips(NO) && glass.bounds.size.height == 62);
+                        SGSetEnabled(SGRKeyBarCompact, YES);
+                        SGRNowPlayingBarFollowTabBar();
+                        HARNESS_CHECK(mockClips(YES) && hasSpring(glass.layer) && glass.bounds.size.height == 48);
+                        lineSettles(chrome, @"line of the compact bar", YES, ^{
+                            checkLinePixels(48);
+                            SGRSetTabBarMinimized(NO, NO);
+                            lineSettles(chrome, @"line of the bar at rest", YES, then);
+                        });
+                    });
+                });
+            });
+        });
+    });
+}
+
+// With Compact off the minimized glass overhangs the card, so Spotify's clips would cut the line while the glass moves.
+static void checkMovingClip(SGHarnessChrome *chrome, dispatch_block_t then) {
+    checkClipsWithLine(chrome, NO, ^{
+        checkSheets(chrome, ^{
+            checkClipsWithLine(chrome, YES, ^{ checkSheets(chrome, then); });
+        });
+    });
 }
 
 API_AVAILABLE(ios(26.0))
@@ -2094,9 +2431,8 @@ static void runEdges(SGHarnessChrome *chrome) {
         UIColor *veil = ((UIVisualEffectView *)glass).contentView.backgroundColor;
         HARNESS_CHECK(!veil || CGColorGetAlpha(veil.CGColor) == 0);
         CGRect line = [sgMockProgress convertRect:sgMockProgress.bounds toView:glass];
-        HARNESS_CHECK(glass.bounds.size.height == 48 && line.size.height == 1 && CGRectGetMaxY(line) == 46);
+        HARNESS_CHECK(glass.bounds.size.height == 48 && fabs(line.size.height - 1) < .01 && fabs(CGRectGetMaxY(line) - 48) < .01);
         HARNESS_CHECK(fabs(CGRectGetMinX(line) - 16) < .5 && fabs(CGRectGetMaxX(line) - glass.bounds.size.width + 16) < .5);
-        HARNESS_CHECK(sgMockProgress.clipsToBounds && sgMockProgress.layer.cornerRadius == .5);
     }
     if ([args containsObject:@"three"]) checkHomeScroll(chrome);
     BOOL standard = [args containsObject:@"none"] && ![args containsObject:@"regular"] && ![args containsObject:@"rtl"] &&
@@ -2157,9 +2493,13 @@ static void runEdges(SGHarnessChrome *chrome) {
                     SGRSetTabBarMinimized(NO, YES);
                     settled(chrome, ^{
                         expectEdges(chrome, @"expanded on the spring");
-                        if (@available(iOS 26.0, *)) if (standard) checkAccessoryRows(chrome);
-                        puts("PASS all edges");
-                        exit(0);
+                        dispatch_block_t finish = ^{
+                            if (@available(iOS 26.0, *)) if (standard) checkAccessoryRows(chrome);
+                            puts("PASS all edges");
+                            exit(0);
+                        };
+                        if (standard) checkMovingClip(chrome, finish);
+                        else finish();
                     });
                 });
             };

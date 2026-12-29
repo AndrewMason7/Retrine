@@ -555,17 +555,35 @@ static void restyleCardContent(UIView *card, CGFloat visibleHeight) {
     }
 }
 
-static CGRect progressFrame(CGRect frame) {
-    const CGFloat stroke = 1, clearance = 2;
-    // The full-height inline pane can overhang Spotify's clipped track card.
-    if (sg_inline && sg_card && frame.size.height > sg_card.bounds.size.height)
-        frame = CGRectInset(frame, 0, (frame.size.height - sg_card.bounds.size.height) / 2);
-    CGFloat radius = cardRadius(frame.size.height);
-    // Round the lower chord inward and leave a point between each cap and the glass rim.
-    CGFloat depth = MIN(radius, clearance);
-    CGFloat inset = ceil(radius - sqrt(depth * (2 * radius - depth))) + 1;
-    return CGRectMake(CGRectGetMinX(frame) + inset, CGRectGetMaxY(frame) - clearance - stroke,
-                      CGRectGetWidth(frame) - 2 * inset, stroke);
+// Flush with the glass's bottom edge: its lit rim reads as a second line under any gap. Each end starts just outside the
+// round outline, its cap included, for clipToPane to cut it there.
+static CGRect progressFrame(CGRect pane) {
+    const CGFloat stroke = 1;
+    CGFloat radius = cardRadius(pane.size.height);
+    CGFloat depth = MIN(radius, stroke);
+    CGFloat inset = floor(radius - sqrt(depth * (2 * radius - depth)) - stroke / 2);
+    return CGRectMake(CGRectGetMinX(pane) + inset, CGRectGetMaxY(pane) - stroke, CGRectGetWidth(pane) - 2 * inset, stroke);
+}
+
+// `view` shows only inside the glass's outline, `pane` in its own coordinates.
+static void clipToPane(UIView *view, CGRect pane) {
+    UIView *outline = view.maskView;
+    BOOL made = !outline;
+    if (made) {
+        outline = [UIView new];
+        outline.backgroundColor = UIColor.blackColor;
+        // The glass keeps its left side and its middle in what it is drawn behind, so only its size ever moves here.
+        outline.layer.anchorPoint = CGPointMake(0, .5);
+        view.maskView = outline;
+    }
+    CGFloat radius = cardRadius(pane.size.height);
+    void (^shape)(void) = ^{
+        outline.frame = pane;
+        outline.layer.cornerRadius = radius;
+        outline.layer.cornerCurve = radius == pane.size.height / 2 ? kCACornerCurveCircular : kCACornerCurveContinuous;
+    };
+    if (made) [UIView performWithoutAnimation:shape];
+    else shape();
 }
 
 static UIView *unnamedProgress(UIView *card) {
@@ -590,6 +608,7 @@ static void placeUnnamedProgress(UIView *progress, UIView *host, CGRect frame) {
         [progress setNeedsLayout];
         [progress layoutIfNeeded];
     }
+    clipToPane(progress, [progress convertRect:frame fromView:host]);
 }
 
 // The strip's own pane, a strip high less the gaps, on the card's side the strip is on. It is measured from
@@ -1107,6 +1126,85 @@ static BOOL geometryAnimating(CALayer *layer) {
     return NO;
 }
 
+// The full-height inline glass is taller than Spotify's card, whose clip and its content's would cut the line off the
+// glass's bottom edge. The clips stay off until no change of the glass's height is in flight: the screen shows it taller
+// than its frame while it shrinks. Meanwhile the outermost of those views is held to the glass's outline, which text
+// sliding in or out with a track would leave.
+static NSHashTable<UIView *> *sg_unclipped;
+static __weak UIView *sg_outlined;
+static BOOL sg_lineOverhangs;
+
+static void outlineOnly(UIView *view) {
+    if (sg_outlined == view) return;
+    sg_outlined.maskView = nil;
+    sg_outlined = view;
+}
+
+static void restoreClips(void) {
+    if (sg_lineOverhangs) return;
+    for (UIView *view in sg_unclipped) view.clipsToBounds = YES;
+    [sg_unclipped removeAllObjects];
+    outlineOnly(nil);
+}
+
+// Every clip `line` stands in below `host` off, and back on for a view it no longer stands in.
+static void unclipLine(UIView *line, UIView *host) {
+    NSHashTable<UIView *> *holding = [NSHashTable weakObjectsHashTable];
+    UIView *outermost = nil;
+    for (UIView *view = line.superview; view != host; view = view.superview) {
+        if (!view.clipsToBounds && ![sg_unclipped containsObject:view]) continue;
+        view.clipsToBounds = NO;
+        [holding addObject:view];
+        outermost = view;
+    }
+    for (UIView *view in sg_unclipped) if (![holding containsObject:view]) view.clipsToBounds = YES;
+    sg_unclipped = holding;
+    outlineOnly(outermost);
+}
+
+// A spring of the width alone runs on after the compact bar has minimized, and shows the glass no taller.
+static BOOL heightAnimating(CALayer *layer) {
+    for (NSString *key in layer.animationKeys) {
+        if (![key hasPrefix:@"bounds"]) continue;
+        CABasicAnimation *resize = (CABasicAnimation *)[layer animationForKey:key];
+        if (![resize isKindOfClass:CABasicAnimation.class] || ![resize.keyPath isEqualToString:@"bounds.size"] ||
+            [resize.fromValue CGSizeValue].height != [resize.toValue CGSizeValue].height) return YES;
+    }
+    return NO;
+}
+
+// `line` is the progress line's own view, or the slot it is drawn in; nil while it is hidden.
+static void moveGlass(UIView *glass, CGRect frame, UIView *card, UIView *line) {
+    static NSUInteger moves;
+    if (![line isDescendantOfView:glass.superview]) line = nil;
+    sg_lineOverhangs = line && sg_inline && frame.size.height > card.bounds.size.height;
+    if (line && (sg_lineOverhangs || sg_unclipped.count)) unclipLine(line, glass.superview);
+    if (!sg_unclipped.count) {
+        glass.frame = frame;
+        return;
+    }
+    moves++;
+    [CATransaction begin];
+    // Runs when the last animation added here has ended or been removed.
+    [CATransaction setCompletionBlock:^{ if (!--moves) restoreClips(); }];
+    glass.frame = frame;
+    [CATransaction commit];
+    // With nothing animated the completion still waits for the main queue's next turn.
+    if (!heightAnimating(glass.layer)) restoreClips();
+    UIView *outlined = sg_outlined;
+    if (!outlined) return;
+    BOOL made = !outlined.maskView;
+    clipToPane(outlined, [outlined convertRect:glass.bounds fromView:glass]);
+    if (!made) return;
+    for (NSString *key in glass.layer.animationKeys) {
+        if (![key hasPrefix:@"bounds"]) continue;
+        CAAnimation *resize = [[glass.layer animationForKey:key] copy];
+        // UIKit's own would count this copy's end as the glass's.
+        resize.delegate = nil;
+        [outlined.maskView.layer addAnimation:resize forKey:key];
+    }
+}
+
 @interface SGRDurationFollower : NSObject
 @property(nonatomic, weak) UIView *duration, *glass, *track;
 @property(nonatomic, weak) UISlider *slider;
@@ -1117,6 +1215,11 @@ static BOOL geometryAnimating(CALayer *layer) {
 @end
 
 @implementation SGRDurationFollower
+- (void)setDuration:(UIView *)duration {
+    UIView *previous = _duration;
+    if (previous != duration) previous.maskView = nil;
+    _duration = duration;
+}
 - (void)stop {
     [self.link invalidate];
     self.link = nil;
@@ -1150,8 +1253,10 @@ static BOOL geometryAnimating(CALayer *layer) {
     CGFloat dx = CGRectGetMidX(line) - CGRectGetMidX(bounds), dy = CGRectGetMidY(line) - CGRectGetMidY(bounds);
     CGAffineTransform transform = CGAffineTransformMake(scale, 0, 0, vertical,
         CGRectGetMidX(target) - t.position.x - scale * dx, CGRectGetMidY(target) - t.position.y - vertical * dy);
-    if (!CGAffineTransformEqualToTransform(track.transform, transform))
-        [UIView performWithoutAnimation:^{ track.transform = transform; }];
+    [UIView performWithoutAnimation:^{
+        if (!CGAffineTransformEqualToTransform(track.transform, transform)) track.transform = transform;
+        clipToPane(slot, frame);
+    }];
     return YES;
 }
 - (BOOL)geometryAnimating {
@@ -1243,7 +1348,9 @@ void SGRNowPlayingBarSliderLaidOut(UISlider *slider) {
     if (glass.window != window || !container || ![slider isDescendantOfView:container]) return;
     for (UIView *slot = slider.superview; slot && slot != container; slot = slot.superview) {
         if (![slot.accessibilityIdentifier isEqualToString:@"now-playing-bar-duration"]) continue;
-        if (!slot.hidden && !SGBarInSheet(slot) && !SGRRadioMiniPlayer(sg_radioMini)) followDuration(slot, glass);
+        if (slot.hidden || SGBarInSheet(slot) || SGRRadioMiniPlayer(sg_radioMini)) return;
+        moveGlass(glass, glass.frame, sg_card, slot);
+        followDuration(slot, glass);
         return;
     }
 }
@@ -2561,8 +2668,15 @@ void SGRNowPlayingBarFollowTabBar(void) {
 // too (BarConnect.x), and it must not become the bar this file tracks (sg_container, sg_cardGlass,
 // sgr_nowPlayingRoot): the player takes its card frame from those.
 static void restoreSheetProgress(UIView *bar) {
+    if ([sg_progress isDescendantOfView:bar]) sg_progress.maskView = nil;
+    if ([sg_durationFollower.duration isDescendantOfView:bar]) sg_durationFollower.duration.maskView = nil;
     if ([sgr_hiddenBarProgress isDescendantOfView:bar] && SGHideBarLine(&sgr_hiddenBarProgress, nil))
         SGRProgressVisibilityChanged();
+    // The card or its content can be another one by now, the glass another bar's.
+    if ([sg_outlined isDescendantOfView:bar] || [sg_cardGlass isDescendantOfView:bar]) {
+        sg_lineOverhangs = NO;
+        restoreClips();
+    }
 }
 
 static void styleNowPlayingBar(UIViewController *container) {
@@ -2672,7 +2786,7 @@ static void styleNowPlayingBar(UIViewController *container) {
     UIView *glass = SGGlassFor(container.view, &kGlassKey);
     if (!made && [glass isKindOfClass:UIVisualEffectView.class] && !SGBelowiOS26()) ((UIVisualEffectView *)glass).effect = SGRGlassEffect();
     sg_cardGlass = glass;
-    glass.frame = frame;
+    moveGlass(glass, frame, card, duration ?: line.hidden ? nil : line);
     placeListeningBanner();
     SGShapeGlass(glass, radius, roundCard);
     if (duration) {

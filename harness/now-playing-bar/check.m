@@ -6,6 +6,7 @@
 #import <UIKit/UIKit.h>
 #import "../reduce-motion-fixture.h"
 #import "../harness-fail.h"
+#import "../shared/progress-line.h"
 #import "Shared/Player/PlayerState.h"
 #import "Shared/Player/SGPlayingArtwork.h"
 #import "Shared/AnimatedArtwork/SGAlbumCovers.h"
@@ -1237,6 +1238,36 @@ static UIView *attachBarCard(UIViewController *container) {
     return card;
 }
 
+// The pixels the line lights on a capsule `height` high: the glass's last point, each row from the round outline on one
+// side to the outline on the other, and nothing outside it. The glass has moved there from a narrower place.
+static void checkDrawnLine(UIWindow *window, CGFloat height, BOOL unnamed) {
+    const int scale = 3, margin = 10;
+    const CGRect glass = CGRectMake(margin, margin, 220, height);
+    UIView *root = [[UIView alloc] initWithFrame:CGRectMake(0, 100, 220 + 2 * margin, height + 2 * margin)];
+    root.traitOverrides.displayScale = scale;
+    root.backgroundColor = UIColor.blackColor;
+    UIView *pane = [UIView new], *slot = [[UIView alloc] initWithFrame:root.bounds];
+    UIView *line = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 200, 2)];
+    line.backgroundColor = UIColor.whiteColor;
+    [window addSubview:root];
+    [root addSubview:pane];
+    [root addSubview:slot];
+    [slot addSubview:line];
+    SGRDurationFollower *follower = [SGRDurationFollower new];
+    for (NSValue *place in @[[NSValue valueWithCGRect:CGRectMake(margin + 30, 4, 160, height)], [NSValue valueWithCGRect:glass]]) {
+        pane.frame = place.CGRectValue;
+        if (unnamed) placeUnnamedProgress(line, root, pane.frame);
+        else [follower follow:slot glass:pane];
+    }
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat defaultFormat];
+    format.scale = scale;
+    expectProgressLine([[[UIGraphicsImageRenderer alloc] initWithSize:root.bounds.size format:format] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        HARNESS_CHECK([root drawViewHierarchyInRect:root.bounds afterScreenUpdates:YES]);
+    }], glass, CGRectGetMaxY(glass));
+    [root removeFromSuperview];
+    sg_checks++;
+}
+
 static void checkDurationTracking(UIWindow *window) {
     SGSetEnabled(SGRKeyBarCompact, NO);
     unset(SGRHideBarProgress);
@@ -1268,7 +1299,7 @@ static void checkDurationTracking(UIWindow *window) {
     styleNowPlayingBar(container);
     [duration layoutIfNeeded];
     CGRect visible = [line convertRect:line.bounds toView:card];
-    HARNESS_CHECK(card.layer.cornerRadius == 28 && CGRectEqualToRect(visible, CGRectMake(19, 53, 310, 1)));
+    HARNESS_CHECK(card.layer.cornerRadius == 28 && CGRectEqualToRect(visible, CGRectMake(20, 55, 308, 1)));
     HARNESS_CHECK(line.clipsToBounds && line.layer.cornerRadius == 1);
     HARNESS_CHECK(!duration.hidden);
     [NSLayoutConstraint deactivateConstraints:edges];
@@ -1276,7 +1307,7 @@ static void checkDurationTracking(UIWindow *window) {
     sg_inline = container.view;
     sg_cardGlass.frame = CGRectMake(0, 4, 240, 48);
     [sg_durationFollower follow:duration glass:sg_cardGlass];
-    HARNESS_CHECK(CGRectEqualToRect([line convertRect:line.bounds toView:card], CGRectMake(16, 49, 208, 1)));
+    HARNESS_CHECK(CGRectEqualToRect([line convertRect:line.bounds toView:card], CGRectMake(16, 51, 208, 1)));
     sg_inline = nil;
     styleNowPlayingBar(container);
     HARNESS_CHECK(CGRectEqualToRect([line convertRect:line.bounds toView:card], visible));
@@ -1325,10 +1356,10 @@ static void checkDurationTracking(UIWindow *window) {
         SGRDurationFollower *follower = [SGRDurationFollower new];
         [follower follow:duration glass:card];
         visible = [line convertRect:line.bounds toView:card];
-        HARNESS_CHECK(CGRectEqualToRect(visible, h == 76 ? CGRectMake(27, 73, 298, 1) : CGRectMake(16, 45, 320, 1)));
-        CGFloat y = CGRectGetMaxY(visible) - radius;
-        HARNESS_CHECK(hypot(CGRectGetMinX(visible) - radius, y) < radius &&
-                      hypot(CGRectGetMaxX(visible) - (352 - radius), y) < radius);
+        HARNESS_CHECK(CGRectEqualToRect(visible, h == 76 ? CGRectMake(28, 75, 296, 1) : CGRectMake(16, 47, 320, 1)));
+        CGFloat y = CGRectGetMinY(visible) - radius;
+        HARNESS_CHECK(hypot(CGRectGetMinX(visible) - radius, y) >= radius &&
+                      hypot(CGRectGetMaxX(visible) - (352 - radius), y) >= radius);
     }
     sg_capsule = NO;
     sg_inline = nil;
@@ -1354,7 +1385,7 @@ static void checkDurationTracking(UIWindow *window) {
     SGRNowPlayingBarSliderLaidOut(slider);
     CGRect drawn = [card convertRect:[slider trackRectForBounds:slider.bounds] fromView:slider];
     HARNESS_CHECK(card.bounds.size.height == 48 && fabs(CGRectGetMinX(drawn) - 16) < 0.001 &&
-                  fabs(CGRectGetMaxX(drawn) - 336) < 0.001 && fabs(CGRectGetMaxY(drawn) - 46) < 0.001 &&
+                  fabs(CGRectGetMaxX(drawn) - 336) < 0.001 && fabs(CGRectGetMaxY(drawn) - 48) < 0.001 &&
                   fabs(CGRectGetHeight(drawn) - 1) < 0.001);
     CGAffineTransform settled = element.transform;
     SGRNowPlayingBarSliderLaidOut(slider);
@@ -1369,7 +1400,7 @@ static void checkDurationTracking(UIWindow *window) {
     [follower follow:duration glass:card];
     drawn = [card convertRect:[replacement trackRectForBounds:replacement.bounds] fromView:replacement];
     HARNESS_CHECK(fabs(CGRectGetMinX(drawn) - 16) < 0.001 && fabs(CGRectGetMaxX(drawn) - 336) < 0.001 &&
-                  fabs(CGRectGetMaxY(drawn) - 46) < 0.001);
+                  fabs(CGRectGetMaxY(drawn) - 48) < 0.001);
     [element removeFromSuperview];
     styleNowPlayingBar(container);
     HARNESS_CHECK(!sg_durationFollower.duration);
@@ -1379,7 +1410,7 @@ static void checkDurationTracking(UIWindow *window) {
     SGRNowPlayingBarSliderLaidOut(replacement);
     drawn = [card convertRect:[replacement trackRectForBounds:replacement.bounds] fromView:replacement];
     HARNESS_CHECK(fabs(CGRectGetMinX(drawn) - 16) < 0.001 && fabs(CGRectGetMaxX(drawn) - 336) < 0.001 &&
-                  fabs(CGRectGetMaxY(drawn) - 46) < 0.001 && fabs(CGRectGetHeight(drawn) - 1) < 0.001);
+                  fabs(CGRectGetMaxY(drawn) - 48) < 0.001 && fabs(CGRectGetHeight(drawn) - 1) < 0.001);
     SGSetEnabled(SGRHideBarProgress, YES);
     SGRNowPlayingBarFollowTabBar();
     HARNESS_CHECK(duration.hidden);
@@ -1402,7 +1433,7 @@ static void checkDurationTracking(UIWindow *window) {
     unset(SGRHideBarProgress);
     SGRNowPlayingBarFollowTabBar();
     HARNESS_CHECK(!stripe.hidden && !suppressedLine);
-    HARNESS_CHECK(CGRectEqualToRect(stripe.frame, CGRectMake(16, 45, 320, 1)));
+    HARNESS_CHECK(CGRectEqualToRect(stripe.frame, CGRectMake(16, 47, 320, 1)));
     HARNESS_CHECK(stripe.clipsToBounds && stripe.layer.cornerRadius == .5);
     unset(SGRKeyBarCompact);
     [container willMoveToParentViewController:nil];
@@ -1419,7 +1450,7 @@ static void checkDurationTracking(UIWindow *window) {
     sg_durationFollower = [SGRDurationFollower new];
     [sg_durationFollower follow:slot glass:pane];
     CGPoint midpoint = CGPointMake(150, 1);
-    HARNESS_CHECK(CGRectGetMaxY(track.frame) == 56 && [track convertPoint:midpoint toView:slot].x == 120);
+    HARNESS_CHECK(CGRectGetMaxY(track.frame) == 58 && [track convertPoint:midpoint toView:slot].x == 120);
     HARNESS_CHECK(fabs(CGRectGetMinX(track.frame) - 36) < 0.001 && fabs(CGRectGetMaxX(track.frame) - 204) < 0.001);
     [UIView animateWithDuration:1 animations:^{
         pane.center = CGPointMake(140, 34);
@@ -1441,6 +1472,10 @@ static void checkDurationTracking(UIWindow *window) {
     sg_durationFollower = nil;
     [slot removeFromSuperview];
     [pane removeFromSuperview];
+    for (NSNumber *height in @[@48, @56, @62, @76]) {
+        checkDrawnLine(window, height.doubleValue, NO);
+        checkDrawnLine(window, height.doubleValue, YES);
+    }
 }
 
 static void checkCompactCard(UIWindow *window) {
