@@ -609,6 +609,7 @@ static void updateSuppression(UICollectionView *list, NSIndexPath *path) {
 @property (nonatomic) BOOL loggedMount;
 @property (nonatomic, strong) NSMutableSet<NSIndexPath *> *cards;
 @property (nonatomic, strong) NSIndexPath *previewPath, *lessPath;
+@property (nonatomic, strong) UIView *previewSnapshot;
 @property (nonatomic, copy) NSString *previewArtist, *previewCategory;
 @property (nonatomic) CGFloat previewHeight, previewWidth;
 @property (nonatomic) NSUInteger previewGeneration;
@@ -640,6 +641,8 @@ typedef NS_ENUM(NSInteger, SGRPreviewEnd) { SGRPreviewCancel, SGRPreviewTransfer
 
 static void finishPreview(SGRReleaseSizes *sizes, SGRPreviewEnd end) {
     UICollectionView *list = sizes.pendingList;
+    [sizes.previewSnapshot removeFromSuperview];
+    sizes.previewSnapshot = nil;
     if (!list) return;
     sizes.pendingList = nil;
     sizes.previewGeneration++;
@@ -675,6 +678,7 @@ static void finishPreview(SGRReleaseSizes *sizes, SGRPreviewEnd end) {
 // Until that second snapshot, the release heading owns the missing preview's space.
 static void reservePreview(UICollectionView *list, SGRReleaseSizes *sizes) {
     sizes.pendingList = list;
+    if (sizes.previewSnapshot) [list addSubview:sizes.previewSnapshot];
     NSUInteger generation = ++sizes.previewGeneration;
     UIScrollView *overlay = (id)SGRFindByIdentifier(SGRArtistPageOf(list), @"PCFFTabLayoutViewController.overlayScrollView", NULL);
     sizes.previewPan = [overlay isKindOfClass:UIScrollView.class] ? overlay.panGestureRecognizer : list.panGestureRecognizer;
@@ -768,7 +772,23 @@ BOOL SGRArtistHasPopularToggle(UICollectionView *list) {
                 sizes.previewWidth = list.bounds.size.width;
                 sizes.previewCategory = list.traitCollection.preferredContentSizeCategory;
                 sizes.previewArtist = SGRArtistPageArtist(SGRArtistPageOf(list), NULL);
-            } else if (song.less) sizes.lessPath = path;
+                // Keep only the rendered preview, never the reusable cell or its actions.
+                UIView *snapshot = [cell snapshotViewAfterScreenUpdates:NO];
+                snapshot.userInteractionEnabled = NO;
+                snapshot.accessibilityElementsHidden = YES;
+                sizes.previewSnapshot = snapshot;
+            } else if (song.less) {
+                sizes.lessPath = path;
+                if (sizes.previewSnapshot && previewMatches(list, sizes) && path.section == sizes.previewPath.section &&
+                    path.item > sizes.previewPath.item) {
+                    UICollectionViewLayoutAttributes *sixth = [list layoutAttributesForItemAtIndexPath:sizes.previewPath];
+                    if (sixth) {
+                        CGRect frame = sixth.frame;
+                        frame.size.height = sizes.previewHeight;
+                        sizes.previewSnapshot.frame = frame;
+                    } else sizes.previewSnapshot = nil;
+                }
+            }
         }
         return YES;
     }
@@ -815,6 +835,7 @@ static BOOL updateArtistRows(UICollectionView *list, NSArray<UICollectionViewUpd
         sizes.lessPath.section == first.section && [removed containsIndex:sizes.lessPath.item] &&
         removed.lastIndex + 1 == (NSUInteger)heading.item && removed.count == (NSUInteger)(heading.item - first.item) &&
         sizes.host && sizes.shelves.albums.count && [sizes.shelves.artist isEqual:sizes.previewArtist] && previewMatches(list, sizes);
+    if (sizes.lessPath && !reserve && [removed containsIndex:sizes.lessPath.item]) sizes.previewSnapshot = nil;
     sizes.lessPath = nil;
     NSIndexPath *(^move)(NSIndexPath *) = ^NSIndexPath *(NSIndexPath *path) {
         if (!path || path.section != first.section || path.item < first.item) return path;

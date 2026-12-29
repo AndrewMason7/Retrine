@@ -427,7 +427,7 @@ static void checkTrackDensity(UIWindow *window) {
         UIView *explicitIcon = byIdentifier(row, @"Components.UI.ExplicitIcon");
         HARNESS_CHECK(explicitIcon);
         explicitIcon.tintColor = UIColor.magentaColor;
-        title.text = @"I might say something stupid featuring the 1975 & jon hopkins (extended live recording with additional guest vocals)";
+        title.text = @"Like That (feat. InternationalSuperstars and additional guest vocals)";
         [cell setNeedsLayout];
         [cell layoutIfNeeded];
         CGFloat wrappedHeight = [cell preferredLayoutAttributesFittingAttributes:attrs].size.height;
@@ -443,7 +443,9 @@ static void checkTrackDensity(UIWindow *window) {
             CGRect mark = [badge convertRect:badge.bounds toView:cell];
             HARNESS_CHECK(explicitIcon.alpha == 0);
             HARNESS_CHECK(CGRectContainsRect(cell.bounds, mark));
-            HARNESS_CHECK(CGRectGetMinX(mark) == CGRectGetMaxX(text) + 4 && fabs(CGRectGetMidY(mark) - CGRectGetMinY(text) - 9) <= .5);
+            CGFloat first = [@"Like That (feat." sizeWithAttributes:@{NSFontAttributeName:title.font}].width;
+            HARNESS_CHECK(fabs(CGRectGetMinX(mark) - CGRectGetMinX(text) - first - 4) < 1 &&
+                          fabs(CGRectGetMidY(mark) - CGRectGetMinY(text) - 9) <= .5);
             HARNESS_CHECK(CGRectGetMaxY([row convertRect:hairlineIn(row).frame toView:cell]) == cell.bounds.size.height);
             HARNESS_CHECK(CGRectGetMinY([list layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:1 inSection:0]].frame) == cell.bounds.size.height);
             // On the way back up, UIKit asks a reused cell before its first layout.

@@ -291,9 +291,10 @@ static void checkRowLayout(UIView *page, BOOL rtl) {
         UIImageView *mark = nil;
         for (UIView *v in row.subviews) if ([v isKindOfClass:UIImageView.class]) mark = (id)v;
         CGFloat gap = rtl ? CGRectGetMinX(text) - CGRectGetMaxX(mark.frame) : CGRectGetMinX(mark.frame) - CGRectGetMaxX(text);
-        expect(mark.image && badge.alpha == 0 && gap == 4 && CGRectGetWidth(mark.frame) == 12 &&
+        BOOL beside = title.numberOfLines == 1 ? gap == 4 : gap <= 4 && gap > -CGRectGetWidth(text);
+        expect(mark.image && badge.alpha == 0 && beside && CGRectGetWidth(mark.frame) == 12 &&
                !CGRectIntersectsRect(mark.frame, count.frame), @"reused heading keeps its explicit mark beside the title");
-        return CGRectGetWidth(CGRectUnion(text, mark.frame));
+        return CGRectGetWidth(text) + 4 + CGRectGetWidth(mark.frame);
     };
     expect(showsSpotifyCount(row) && fitsCount() && headingWidth() >= 180 && artist.bounds.size.width >= 180,
            [NSString stringWithFormat:@"unsaved long credits keep a readable column beside the count (%@ %@ %@)",

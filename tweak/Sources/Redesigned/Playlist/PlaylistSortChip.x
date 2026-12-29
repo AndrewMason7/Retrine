@@ -23,10 +23,20 @@ static void widen(UICollectionView *row, CGFloat width) {
     row.frame = frame;
 }
 
+static BOOL closedCuration(UICollectionView *row) {
+    if (!SGRPlaylistClosesCuration() || SGRPlaylistSelectHost(row)) return NO;
+    // The free toolbar shares this class but stays visible even when curation is hidden.
+    for (UIView *view = row.superview; view; view = view.superview) {
+        if ([view isKindOfClass:UICollectionViewCell.class])
+            return view.clipsToBounds && view.bounds.size.height == 0;
+    }
+    return NO;
+}
+
 static void leaveOutSort(UICollectionView *row) {
     UIView *page = row.window && row.superview ? SGRPlaylistPageOf(row) : nil;
     if (!page) return;
-    if (SGRPlaylistClosesCuration() && !SGRPlaylistSelectHost(row)) {
+    if (closedCuration(row)) {
         widen(row, MAX(row.superview.bounds.size.width, row.contentSize.width));
         return;
     }

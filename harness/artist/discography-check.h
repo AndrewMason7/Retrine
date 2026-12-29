@@ -1897,6 +1897,13 @@ static void verifyPopularToggle(UICollectionView *music, BOOL nativeLatest, disp
     };
     [data applySnapshotUsingReloadData:snapshot(PopularPreview) completion:nil];
     __block SGRArtistDiscography *view;
+    UIView *(^reservedPreview)(void) = ^UIView *{
+        for (UIView *part in list.subviews) {
+            if ([part isKindOfClass:UICollectionViewCell.class]) continue;
+            if (CGRectEqualToRect(part.frame, CGRectMake(0, 320, list.bounds.size.width, 88))) return part;
+        }
+        return nil;
+    };
     void (^toggle)(PopularState, dispatch_block_t) = ^(PopularState state, dispatch_block_t next) {
         BOOL expand = state == PopularExpanded, waiting = state == PopularBetweenBatches;
         NSInteger footer = expand ? 10 : waiting ? 4 : 5;
@@ -1918,6 +1925,11 @@ static void verifyPopularToggle(UICollectionView *music, BOOL nativeLatest, disp
             HARNESS_CHECK(presentation && presentation.bounds.size.height == height + inset);
             HARNESS_CHECK(shelves && shelves.bounds.size.height == height && CGRectGetMinY(shelves.frame) == inset);
             HARNESS_CHECK(CGRectGetMinY(presentation.frame) + inset == top + (nativeLatest ? 104 : 0));
+            UIView *preview = reservedPreview();
+            if (waiting) {
+                CALayer *shown = preview.layer.presentationLayer;
+                HARNESS_CHECK(shown && !shown.hidden && shown.opacity == 1 && !preview.userInteractionEnabled && preview.accessibilityElementsHidden);
+            } else HARNESS_CHECK(!preview);
             if (nativeLatest) {
                 CALayer *card = [list cellForItemAtIndexPath:discPath(heading + 1)].layer.presentationLayer;
                 HARNESS_CHECK(card && CGRectGetMinY(card.frame) == top && CGRectGetMaxY(card.frame) == CGRectGetMinY(presentation.frame));
@@ -1969,7 +1981,10 @@ static void verifyPopularToggle(UICollectionView *music, BOOL nativeLatest, disp
                 [list layoutIfNeeded];
                 return data.snapshot.numberOfItems == source.items.count && CGRectGetMinY(view.superview.frame) == 320 &&
                     view.superview.bounds.size.height == view.height && CGRectGetMinY(view.frame) == 0;
-            }, finish);
+            }, ^{
+                HARNESS_CHECK(!reservedPreview());
+                finish();
+            });
         };
         dispatch_block_t afterSplit = ^{
             toggle(PopularExpanded, ^{
