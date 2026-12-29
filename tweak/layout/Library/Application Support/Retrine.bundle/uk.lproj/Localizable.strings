@@ -4838,7 +4838,6 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.tabbar.item.hint_toggle" = "Показує або приховує вкладку";
 "settings.tabbar.item.show_format.a11y" = "Показати %@ на панелі";
 "settings.tabbar.item.shown.a11y" = "Показано";
-"settings.tabbar.keyboard" = "Відкривати клавіатуру в Пошуку";
 "settings.tabbar.labels.icons_and_names" = "Іконки й назви";
 "settings.tabbar.labels.icons_only" = "Лише іконки";
 "settings.tabbar.legacy.apart" = "Окремо показується лише остання видима вкладка. Решта залишається на головній панелі; ваш збережений порядок зберігається.";

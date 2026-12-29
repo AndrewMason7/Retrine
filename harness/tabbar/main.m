@@ -1583,8 +1583,6 @@ static void checkSearchWindows(UIButton *field, UITabBar *home, UITabBar *search
     overlay.rootViewController = [UIViewController new];
     SearchCover *cover = [[SearchCover alloc] initWithFrame:field.frame];
     [overlay.rootViewController.view addSubview:cover];
-    SGSetEnabled(SGRKeyNavbarKeyboard, NO);
-    SGSetEnabled(SGRKeySearchOpensKeyboard, YES);
     tap(home);
     overlay.hidden = NO;
     HARNESS_CHECK(window.isKeyWindow);
@@ -1627,10 +1625,16 @@ static void checkSearchWindows(UIButton *field, UITabBar *home, UITabBar *search
     [SGRSearchPending(window) fire];
     HARNESS_CHECK(!field.hidden);
     page.sheet = nil;
+    UIAction *confirm = [UIAction actionWithHandler:^(UIAction *action) {
+        UIWindow *host = ((UIView *)action.sender).window;
+        SGRRequestSearch(host, nil, ^UIView *{ return host; });
+    }];
+    [field addAction:confirm forControlEvents:UIControlEventTouchUpInside];
     HARNESS_AWAIT(field.hidden);
-
-    SGSetEnabled(SGRKeyNavbarKeyboard, YES);
+    [field removeAction:confirm forControlEvents:UIControlEventTouchUpInside];
     field.hidden = NO;
+    [SGRSearchPending(window) fire];
+    HARNESS_CHECK(!field.hidden);
     overlay.hidden = NO;
     tap(search);
     SGRRequestSearch(window, page, nil);
@@ -1647,7 +1651,6 @@ static void checkSearchWindows(UIButton *field, UITabBar *home, UITabBar *search
     [page willMoveToParentViewController:nil];
     [page.view removeFromSuperview];
     [page removeFromParentViewController];
-    [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeySearchOpensKeyboard];
 }
 
 static void runTabActions(SGHarnessChrome *chrome) {
@@ -1666,8 +1669,15 @@ static void runTabActions(SGHarnessChrome *chrome) {
         selectItem(bar, 0);
         [chrome.view layoutIfNeeded];
     };
-    SGSetEnabled(SGRKeyNavbarKeyboard, NO);
+    NSUserDefaults *store = NSUserDefaults.standardUserDefaults;
+    [store removeObjectForKey:SGRKeySearchOpensKeyboard];
+    SGSetEnabled(SGRKeySearchKeyboardWas, YES);
+    SGRMigrateSearchKeyboard();
+    HARNESS_CHECK(SGHidden(SGRKeySearchOpensKeyboard) && ![store objectForKey:SGRKeySearchKeyboardWas]);
     SGSetEnabled(SGRKeySearchOpensKeyboard, NO);
+    SGSetEnabled(SGRKeySearchKeyboardWas, YES);
+    SGRMigrateSearchKeyboard();
+    HARNESS_CHECK(!SGHidden(SGRKeySearchOpensKeyboard) && ![store objectForKey:SGRKeySearchKeyboardWas]);
     tap(search);
     HARNESS_CHECK(stockLit(chrome, @"Search") && sgHarnessSelections == 1);
     [SGRSearchPending(chrome.view.window) fire];
@@ -1684,7 +1694,7 @@ static void runTabActions(SGHarnessChrome *chrome) {
         tap(home);
         HARNESS_CHECK(stockLit(chrome, @"Home") && sgHarnessSelections == 1);
         SGSetEnabled(SGRKeyNavbarHaptics, YES);
-        SGSetEnabled(SGRKeyNavbarKeyboard, YES);
+        SGSetEnabled(SGRKeySearchOpensKeyboard, YES);
         tap(search);
         HarnessWhen(@"Search button activated", ^BOOL { return openings > 0; }, ^{
             field.hidden = NO;
@@ -1702,7 +1712,7 @@ static void runTabActions(SGHarnessChrome *chrome) {
                     HARNESS_CHECK(openings == 8);
                     checkSearchReadiness(chrome, field, home, search, tap);
                     HARNESS_CHECK(openings == 12);
-                    [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyNavbarKeyboard];
+                    [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeySearchOpensKeyboard];
                     [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyNavbarHaptics];
                     checkHomeHold(chrome, home, search, @"Search");
                     checkHomeHold(chrome, home, search, @"Your Library");
@@ -1987,8 +1997,7 @@ API_AVAILABLE(ios(18.0))
 static void checkSystemSearch(_TtC23NavigationUI_TabBarImpl21NativeTabBarContainer *controller, UITab *home, UITab *search,
                               SPTLinkDispatcherImplementation *dispatcher) {
     UIWindow *window = controller.view.window;
-    SGSetEnabled(SGRKeyNavbarKeyboard, YES);
-    SGSetEnabled(SGRKeySearchOpensKeyboard, NO);
+    SGSetEnabled(SGRKeySearchOpensKeyboard, YES);
     __block NSUInteger openings = 0;
     UIButton *field = [[UIButton alloc] initWithFrame:CGRectMake(20, 120, 250, 48)];
     field.accessibilityIdentifier = @"SearchHeaderFind.SearchBar";
@@ -2029,10 +2038,6 @@ static void checkSystemSearch(_TtC23NavigationUI_TabBarImpl21NativeTabBarContain
         HARNESS_CHECK([other.identifier isEqual:@"queue"]);
         HARNESS_CHECK(![controller tabBarController:controller shouldSelectTab:other]);
         HARNESS_CHECK(controller.selectedTab == search && [nav.topViewController.title isEqual:@"spotify:queue"] && SGRNavbarConfirmedTab());
-        if ([uri isEqual:@"spotify:search"]) {
-            SGSetEnabled(SGRKeyNavbarKeyboard, NO);
-            SGSetEnabled(SGRKeySearchOpensKeyboard, YES);
-        }
         [window addSubview:cover];
         HARNESS_CHECK(![controller tabBarController:controller shouldSelectTab:custom]);
         HARNESS_CHECK([nav.topViewController.title isEqual:uri]);
@@ -2049,8 +2054,6 @@ static void checkSystemSearch(_TtC23NavigationUI_TabBarImpl21NativeTabBarContain
             [SGRSearchPending(window) fire];
             HARNESS_CHECK(openings == 2);
             [field removeFromSuperview];
-            SGSetEnabled(SGRKeyNavbarKeyboard, YES);
-            SGSetEnabled(SGRKeySearchOpensKeyboard, NO);
             SGSetInt(SGRKeyRadioPlacement, SGRRadioTab);
             SGRRefreshTabBar();
             UITab *radio = [controller.tabs filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"identifier == %@", @"retrine.radio"]].firstObject;
@@ -2086,7 +2089,6 @@ static void checkSystemSearch(_TtC23NavigationUI_TabBarImpl21NativeTabBarContain
         }
     }
     [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeySearchOpensKeyboard];
-    [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyNavbarKeyboard];
 }
 
 static void runSystemTabs(UIWindow *window) {

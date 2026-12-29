@@ -1238,6 +1238,24 @@ static void runChecks(UIWindowScene *scene) {
         checkTrackColors();
         checkAppearanceBackups(store, suite);
         checkPlayerPreferenceBackups(store, suite);
+        NSDictionary *oldKeyboard = @{@"spotifyglass.redesign.navbar.searchKeyboard":@YES};
+        NSDictionary *keyboard = @{SGRKeySearchOpensKeyboard:@YES};
+        HARNESS_CHECK([exportSettings(oldKeyboard) isEqual:keyboard]);
+        for (NSDictionary *incoming in @[@{SGRKeySearchKeyboardWas:@"yes", SGKeySponsorBlock:@YES},
+                                         @{SGRKeySearchOpensKeyboard:@2, SGKeySponsorBlock:@YES}]) {
+            [store setPersistentDomain:oldKeyboard forName:suite];
+            importSettings(incoming, store, oldKeyboard);
+            HARNESS_CHECK(([[store persistentDomainForName:suite] isEqual:@{SGRKeySearchKeyboardWas:@YES, SGKeySponsorBlock:@YES}]));
+        }
+        [store setPersistentDomain:oldKeyboard forName:suite];
+        importSettings(@{}, store, oldKeyboard);
+        HARNESS_CHECK(![store persistentDomainForName:suite].count);
+        [store setPersistentDomain:oldKeyboard forName:suite];
+        importSettings(oldKeyboard, store, oldKeyboard);
+        HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:keyboard]);
+        NSDictionary *both = @{SGRKeySearchKeyboardWas:@YES, SGRKeySearchOpensKeyboard:@NO};
+        importSettings(both, store, keyboard);
+        HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:@{SGRKeySearchOpensKeyboard:@NO}]);
         NSDictionary *switches = @{@"spotifyglass.speed.remember":@NO, @"spotifyglass.redesign.player.litDevice":@NO,
                                    SGRKeyQueueSearchStyle:@1, SGRKeyLyricsOptionsStyle:@2, SGRKeyLyricsTimestampStyle:@0,
                                    @"spotifyglass.nowPlayingBar.hideListeningBanner":@YES,
@@ -1246,7 +1264,7 @@ static void runChecks(UIWindowScene *scene) {
                                    @"spotifyglass.redesign.player.landscape.lyricsFirst":@YES, @"spotifyglass.redesign.player.landscape.awake":@YES,
                                    @"spotifyglass.redesign.player.landscape.tapOnly":@YES,
                                    @"spotifyglass.redesign.player.landscape.button1":@1, @"spotifyglass.redesign.player.landscape.button2":@2,
-                                   SGRKeyNavbarHaptics:@NO, SGRKeyNavbarKeyboard:@YES, SGRKeyNavbarBlur:@34,
+                                   SGRKeyNavbarHaptics:@NO, SGRKeySearchOpensKeyboard:@YES, SGRKeyNavbarBlur:@34,
                                    SGRKeyNavbarStrength:@65, SGRKeyNavbarRange:@109,
                                    SGKeyShaderPortHDR:@YES, SGKeyShaderPortAmbience:@YES, SGKeyShaderPortHeatOverride:@YES,
                                    SGKeyShaderPortTabBar:@"builtin:rail.tide",

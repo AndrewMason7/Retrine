@@ -247,9 +247,11 @@ static void layoutHeader(UIStackView *row) {
     UIViewController *vc = (UIViewController *)self;
     UIWindow *window = vc.viewIfLoaded.window;
     NSTimer *pending = SGRSearchPending(window);
-    if (!vc.presentedViewController && (!pending.valid || pending == objc_getAssociatedObject(vc, sel_registerName("sgr_searchKeyboardTimer"))))
-        SGRResetSearchVisit(window);
     BOOL pushedChild = SGRSearchBelowTop(vc);
+    if (!vc.presentedViewController && (!pending.valid || pending == objc_getAssociatedObject(vc, sel_registerName("sgr_searchKeyboardTimer")))) {
+        if (pushedChild) [pending invalidate];
+        else SGRResetSearchVisit(window);
+    }
     objc_setAssociatedObject(self, &kPushedChildKey, pushedChild ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
@@ -288,6 +290,7 @@ static void layoutHeader(UIStackView *row) {
 
 %ctor {
     if (!SGRedesignedUI()) return;
+    SGRMigrateSearchKeyboard();
     sg_browseGlows = [NSHashTable weakObjectsHashTable];
     [NSNotificationCenter.defaultCenter addObserverForName:NSUserDefaultsDidChangeNotification object:nil queue:nil
                                                 usingBlock:^(NSNotification *note) {

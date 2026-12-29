@@ -4905,7 +4905,6 @@
 "settings.tabbar.range" = "标签栏上方的渐隐高度";
 "settings.tabbar.reset_backdrop" = "重置模糊和渐隐效果";
 "settings.tabbar.haptics" = "切换标签页时振动";
-"settings.tabbar.keyboard" = "切换到搜索时打开键盘";
 "settings.tabbar.fallback" = "当前没有可见的标签页。在你显示某个标签页之前，标签栏会显示可用的默认标签页。";
 "settings.tabbar.intro" = "拖移可重新排序，轻点可显示或隐藏。";
 "settings.tabbar.item.hidden.a11y" = "已隐藏";

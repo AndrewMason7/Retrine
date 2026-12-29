@@ -18,7 +18,6 @@ void SGRRefreshSearchField(void);
 static inline void SGRPlayTabSelection(void) {
     if (SGEnabled(SGRKeyNavbarHaptics)) SGPlayFeedback(SGFeedbackGrab);
 }
-#define SGRKeyNavbarKeyboard @"spotifyglass.redesign.navbar.searchKeyboard"
 #define SGRKeyNavbarBlur @"spotifyglass.redesign.navbar.blurPercent"
 #define SGRKeyNavbarStrength @"spotifyglass.redesign.navbar.fadePercent"
 #define SGRKeyNavbarRange @"spotifyglass.redesign.navbar.fadeAbovePt"

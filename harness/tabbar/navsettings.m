@@ -516,7 +516,9 @@ void SGHarnessRunNavbarPage(SGHarnessChrome *chrome, void (^barChecked)(BOOL on)
         for (NSInteger row = 0; row < [table numberOfRowsInSection:section]; row++) {
             NSIndexPath *path = [NSIndexPath indexPathForRow:row inSection:section];
             UITableViewCell *cell = [table.dataSource tableView:table cellForRowAtIndexPath:path];
-            if ([((UIListContentConfiguration *)cell.contentConfiguration).text isEqual:@"Home"]) homePath = path;
+            NSString *title = ((UIListContentConfiguration *)cell.contentConfiguration).text;
+            HARNESS_CHECK(![title isEqual:@"Open keyboard on Search"] && ![title isEqual:@"Open keyboard with Search tab"]);
+            if ([title isEqual:@"Home"]) homePath = path;
         }
     }
     SGHarnessToggleEditorRow(table, homePath);

@@ -1,4 +1,3 @@
-#import "Redesigned/Navbar/Navbar.h"
 #import "Redesigned/Search/Search.h"
 #import "Shared/SpotifyControls/SGControlActivation.h"
 #import <objc/runtime.h>
@@ -8,10 +7,6 @@
 #else
 #define SGRSearchLog(...) ((void)0)
 #endif
-
-static inline BOOL SGRSearchKeyboardEnabled(void) {
-    return SGHidden(SGRKeyNavbarKeyboard) || SGHidden(SGRKeySearchOpensKeyboard);
-}
 
 static inline UIViewController *SGRSearchPresented(UIViewController *controller) {
     while (controller) {
@@ -70,7 +65,7 @@ static inline UIView *SGRSearchFieldIn(UIWindow *window, UIView *root, UIView *_
 }
 
 static inline BOOL SGRSearchCovered(UIWindow *window) {
-    if (!SGRSearchKeyboardEnabled() || !window || window.windowScene.activationState != UISceneActivationStateForegroundActive) return NO;
+    if (!SGHidden(SGRKeySearchOpensKeyboard) || !window || window.windowScene.activationState != UISceneActivationStateForegroundActive) return NO;
     if (!window.isKeyWindow || SGRSearchPresented(window.rootViewController)) return YES;
     UIView *cover = nil;
     return !SGRSearchFieldIn(window, window, &cover) && cover;
@@ -107,12 +102,12 @@ static inline BOOL SGRSearchBelowTop(UIViewController *page) {
 
 static inline void SGRRequestSearch(UIWindow *window, UIViewController *browse, UIView *(^destination)(void)) {
     if (!window || window.windowScene.activationState != UISceneActivationStateForegroundActive ||
-        !SGRSearchKeyboardEnabled() || objc_getAssociatedObject(window, sel_registerName("sgr_searchKeyboardOpened"))) return;
+        !SGHidden(SGRKeySearchOpensKeyboard) || objc_getAssociatedObject(window, sel_registerName("sgr_searchKeyboardOpened"))) return;
     if (browse && SGRSearchPending(window).valid) {
         objc_setAssociatedObject(browse, sel_registerName("sgr_searchKeyboardTimer"), SGRSearchPending(window), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         return;
     }
-    if (browse && (!SGHidden(SGRKeySearchOpensKeyboard) || SGRSearchBelowTop(browse))) return;
+    if (browse && SGRSearchBelowTop(browse)) return;
     if (SGRSearchPending(window).valid) SGRResetSearchVisit(window);
     // Spotify can confirm Search before Create's dismissal releases hit testing.
     const NSTimeInterval dismissalBudget = 1.5, probeInterval = 0.05;
@@ -135,7 +130,7 @@ static inline void SGRRequestSearch(UIWindow *window, UIViewController *browse, 
             [tick invalidate];
             return;
         }
-        if (!SGRSearchKeyboardEnabled() || (fromPage && !SGHidden(SGRKeySearchOpensKeyboard))) {
+        if (!SGHidden(SGRKeySearchOpensKeyboard)) {
             SGRSearchLog(@"cancel prefs");
             [tick invalidate];
             return;
@@ -165,17 +160,20 @@ static inline void SGRRequestSearch(UIWindow *window, UIViewController *browse, 
             return [v isKindOfClass:UITextField.class] || [v isKindOfClass:UITextView.class];
         });
         if (!tick.valid) return;
+        // Firing Spotify's button can synchronously push a child or confirm the tab.
+        objc_setAssociatedObject(host, sel_registerName("sgr_searchKeyboardOpened"), @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         BOOL activated;
         if (input.canBecomeFirstResponder) activated = [input becomeFirstResponder];
         else {
             UIControl *control = SGFirstControlIn(field);
             activated = SGRFire(control) || [(control ?: field) accessibilityActivate];
         }
-        if (!activated) SGRSearchWait(@"activation failed=%@", field.class);
+        if (!activated) {
+            if (tick.valid) objc_setAssociatedObject(host, sel_registerName("sgr_searchKeyboardOpened"), nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            SGRSearchWait(@"activation failed=%@", field.class);
+        }
         SGRSearchLog(@"activated %@", field.class);
-        if (!tick.valid) return;
         [tick invalidate];
-        objc_setAssociatedObject(host, sel_registerName("sgr_searchKeyboardOpened"), @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }];
 #undef SGRSearchWait
     objc_setAssociatedObject(window, sel_registerName("sgr_searchKeyboardTimer"), timer, OBJC_ASSOCIATION_RETAIN_NONATOMIC);

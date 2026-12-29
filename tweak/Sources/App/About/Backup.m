@@ -151,7 +151,13 @@ static UIAlertController *settingsAlert(NSString *title, NSString *message, UIAl
 static BOOL importable(NSString *key, id value, NSDictionary *registered, NSDictionary *catalog);
 
 // Resolve the source's pending migration before crossing installs. Rollback state stays local.
-static NSDictionary *coverChoices(NSDictionary *source) {
+static NSDictionary *migratedChoices(NSDictionary *source) {
+    if (source[SGRKeySearchKeyboardWas]) {
+        NSMutableDictionary *choices = [source mutableCopy];
+        choices[SGRKeySearchOpensKeyboard] = source[SGRKeySearchOpensKeyboard] ?: source[SGRKeySearchKeyboardWas];
+        [choices removeObjectForKey:SGRKeySearchKeyboardWas];
+        source = choices;
+    }
     id clips = source[SGKeyMotionSources], photo = source[SGRKeyArtistApplePhoto];
     if (!source[SGKeyArtistPhotoSources] && (clips || photo) &&
         (!clips || importable(SGKeyMotionSources, clips, nil, nil)) && (!photo || [photo isKindOfClass:NSNumber.class])) {
@@ -178,7 +184,7 @@ static NSDictionary *exportSettings(NSDictionary *stored) {
     }
     NSDictionary *registered = [NSUserDefaults.standardUserDefaults volatileDomainForName:NSRegistrationDomain];
     NSMutableDictionary *settings = [NSMutableDictionary dictionary];
-    [coverChoices(stored) enumerateKeysAndObjectsUsingBlock:^(NSString *key, id value, BOOL *stop) {
+    [migratedChoices(stored) enumerateKeysAndObjectsUsingBlock:^(NSString *key, id value, BOOL *stop) {
         if ([key isEqual:SGKeyDSPUserPresets]) settings[key] = SGDSPBackupPresets(value, NO);
         else if (importable(key, value, registered, nil) && [NSJSONSerialization isValidJSONObject:@[value]]) settings[key] = value;
     }];
@@ -401,7 +407,7 @@ static Class settingClass(NSString *key, NSDictionary *registered) {
             "redesign.home.previews redesign.home.shortcutGlass redesign.home.songSuggestions redesign.home.topPicks redesign.home.topPicksColour redesign.home.topPicksHeading "
             "redesign.inlinePlayer.artist redesign.library.hideChips redesign.lyrics.autoHide redesign.lyrics.autoTranslation redesign.lyrics.breakLabels redesign.lyrics.fullRate "
             "redesign.lyrics.keepAwake redesign.lyrics.landscape redesign.lyrics.rhymes redesign.lyrics.study redesign.lyricsPronunciation redesign.lyricsTranslation redesign.navbar redesign.navbar.fade redesign.navbar.hideLabels "
-            "redesign.navbar.haptics redesign.navbar.searchKeyboard redesign.navbar.blurPercent redesign.navbar.fadePercent redesign.navbar.fadeAbovePt shaderport.hdr shaderport.ambience shaderport.heatOverride shaderport.cardTrace "
+            "redesign.navbar.haptics redesign.navbar.blurPercent redesign.navbar.fadePercent redesign.navbar.fadeAbovePt shaderport.hdr shaderport.ambience shaderport.heatOverride shaderport.cardTrace "
             "nowPlayingBar.hideListeningBanner redesign.navbar.minimize redesign.navbar.symbols redesign.nowPlayingBar.artworkShape redesign.nowPlayingBar.inlineConnect redesign.nowPlayingBar.nextButton "
             "redesign.pageTitleWhenScrolled redesign.pageZoom redesign.pages.coverBeside redesign.pages.flatHeaderButtons redesign.plainCheck redesign.playInPageColour redesign.player.animatedStill "
             "redesign.player.animatedVisualizer redesign.player.holdNoClip redesign.player.noClipBackground redesign.player.background redesign.player.background.artwork redesign.player.followsCover redesign.player.headerGlass "
@@ -815,7 +821,7 @@ static BOOL validPinSnapshot(NSDictionary *settings, NSDictionary *stored, NSDic
 }
 
 static NSError *importSettings(NSDictionary *settings, NSUserDefaults *store, NSDictionary *stored) {
-    settings = coverChoices(fromSpotiExport(settings));
+    settings = migratedChoices(fromSpotiExport(settings));
     NSDictionary *registered = [store volatileDomainForName:NSRegistrationDomain];
     id designs = settings[SGKeyArtworkDesigns];
     if (designs) {
@@ -833,9 +839,14 @@ static NSError *importSettings(NSDictionary *settings, NSUserDefaults *store, NS
         if (settings[key] && ![settings[key] isEqual:@0] && ![settings[key] isEqual:@1]) coversFit = NO;
     if (coversFit && stored[SGRKeyFullBleedCovers] && ![store boolForKey:SGRKeyFullCoverMigrated])
         [store setBool:YES forKey:SGRKeyFullCoverMigrated];
-    for (NSString *key in stored)
-        if (!settings[key] && !keptWhenMissing(key) && (coversFit || ![covers containsObject:key]) &&
-            importable(key, stored[key], registered, nil)) [store removeObjectForKey:key];
+    for (NSString *key in stored) {
+        if ([key isEqual:SGRKeySearchKeyboardWas]) {
+            id replacement = settings[SGRKeySearchOpensKeyboard];
+            if (!replacement || importable(SGRKeySearchOpensKeyboard, replacement, registered, nil))
+                [store removeObjectForKey:key];
+        } else if (!settings[key] && !keptWhenMissing(key) && (coversFit || ![covers containsObject:key]) &&
+                   importable(key, stored[key], registered, nil)) [store removeObjectForKey:key];
+    }
     NSUInteger skipped = 0;
     NSDictionary *existing = stored[SGKeyDSPUserPresets];
     NSDictionary *catalog = [existing isKindOfClass:NSDictionary.class] ? existing : @{};

@@ -5256,7 +5256,6 @@
 "settings.tabbar.item.hint_toggle" = "顯示或隱藏分頁";
 "settings.tabbar.item.show_format.a11y" = "在分頁列上顯示 %@";
 "settings.tabbar.item.shown.a11y" = "已顯示";
-"settings.tabbar.keyboard" = "切換到搜尋時開啟鍵盤";
 "settings.tabbar.labels.icons_and_names" = "圖示和名稱";
 "settings.tabbar.labels.icons_only" = "僅圖示";
 "settings.tabbar.legacy.apart" = "僅最後一個可見分頁單獨顯示，其餘留在主分頁列上；你儲存的順序保持不變。";

@@ -744,7 +744,7 @@ static BOOL tabSection(NSInteger section) {
 }
 
 enum {
-    SGRActionHaptics, SGRActionKeyboard, SGRActionStartPage, SGRActionTaps,
+    SGRActionHaptics, SGRActionStartPage, SGRActionTaps,
     SGRActionCollapsedLink, SGRActionCollapsedTrailing, SGRActionCount
 };
 
@@ -1296,16 +1296,13 @@ static const NSUInteger kMaxUndoDepth = 50;
                 cell.accessibilityTraits = UIAccessibilityTraitButton;
                 break;
             }
-            BOOL haptics = path.row == SGRActionHaptics;
-            NSString *key = haptics ? SGRKeyNavbarHaptics : SGRKeyNavbarKeyboard;
-            SGFillCell(cell, haptics ? SGL(@"settings.tabbar.haptics", @"Vibrate when switching tabs") :
-                       SGL(@"settings.tabbar.keyboard", @"Open keyboard on Search"),
-                       haptics ? SGL(@"settings.sponsorblock.haptic_note", @"Uses Vibrations > Controls.") : nil, nil, nil);
+            SGFillCell(cell, SGL(@"settings.tabbar.haptics", @"Vibrate when switching tabs"),
+                       SGL(@"settings.sponsorblock.haptic_note", @"Uses Vibrations > Controls."), nil, nil);
             UISwitch *toggle = [UISwitch new];
             toggle.onTintColor = SGAccentFill();
-            toggle.on = SGFlag(key, haptics);
+            toggle.on = SGEnabled(SGRKeyNavbarHaptics);
             [toggle addAction:[UIAction actionWithHandler:^(UIAction *action) {
-                SGSetEnabled(key, ((UISwitch *)action.sender).on);
+                SGSetEnabled(SGRKeyNavbarHaptics, ((UISwitch *)action.sender).on);
             }] forControlEvents:UIControlEventValueChanged];
             cell.accessoryView = toggle;
             break;

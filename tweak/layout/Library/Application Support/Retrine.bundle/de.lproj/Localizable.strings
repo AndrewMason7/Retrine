@@ -5651,7 +5651,6 @@
 "settings.tabbar.item.hint_toggle" = "Blendet den Tab ein oder aus";
 "settings.tabbar.item.show_format.a11y" = "%@ in der Leiste anzeigen";
 "settings.tabbar.item.shown.a11y" = "Angezeigt";
-"settings.tabbar.keyboard" = "Tastatur bei Suche öffnen";
 "settings.tabbar.labels.icons_and_names" = "Symbole und Namen";
 "settings.tabbar.labels.icons_only" = "Nur Symbole";
 "settings.tabbar.legacy.apart" = "Nur der letzte sichtbare Tab wird getrennt angezeigt. Die anderen bleiben in der Hauptleiste; deine gespeicherte Reihenfolge bleibt erhalten.";

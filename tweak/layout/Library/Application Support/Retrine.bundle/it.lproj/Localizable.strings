@@ -5243,7 +5243,6 @@
 "settings.tabbar.item.hint_toggle" = "Mostra o nasconde la scheda";
 "settings.tabbar.item.show_format.a11y" = "Mostra %@ sulla barra";
 "settings.tabbar.item.shown.a11y" = "Mostrata";
-"settings.tabbar.keyboard" = "Apri tastiera in Cerca";
 "settings.tabbar.labels.icons_and_names" = "Icone e nomi";
 "settings.tabbar.labels.icons_only" = "Solo icone";
 "settings.tabbar.legacy.apart" = "Solo l'ultima scheda visibile è mostrata separata. Le altre restano sulla barra principale; il tuo ordine salvato è mantenuto.";

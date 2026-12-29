@@ -4897,7 +4897,6 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.tabbar.item.hint_toggle" = "Zobrazí nebo skryje panel";
 "settings.tabbar.item.show_format.a11y" = "Zobrazit %@ na liště";
 "settings.tabbar.item.shown.a11y" = "Zobrazeno";
-"settings.tabbar.keyboard" = "Otevřít klávesnici v Hledat";
 "settings.tabbar.labels.icons_and_names" = "Ikony a názvy";
 "settings.tabbar.labels.icons_only" = "Jen ikony";
 "settings.tabbar.legacy.apart" = "Zvlášť je jen poslední viditelný panel. Ostatní zůstávají na hlavní liště; tvoje uložené pořadí se nemění.";

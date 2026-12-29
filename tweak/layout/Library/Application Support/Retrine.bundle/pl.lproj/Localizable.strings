@@ -4817,7 +4817,6 @@ Przeniesione z niego na stronę Premium, reklamy i prywatność: Ukryj reklamy (
 "settings.tabbar.item.hint_toggle" = "Pokazuje lub ukrywa kartę";
 "settings.tabbar.item.show_format.a11y" = "Pokaż na pasku: %@";
 "settings.tabbar.item.shown.a11y" = "Widoczne";
-"settings.tabbar.keyboard" = "Otwieraj klawiaturę w Szukaj";
 "settings.tabbar.labels.icons_and_names" = "Ikony i nazwy";
 "settings.tabbar.labels.icons_only" = "Tylko ikony";
 "settings.tabbar.legacy.apart" = "Tylko ostatnia widoczna karta jest wyświetlana osobno. Pozostałe zostają na głównym pasku; zapisana kolejność jest zachowana.";
