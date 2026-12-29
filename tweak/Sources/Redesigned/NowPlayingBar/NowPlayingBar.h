@@ -106,6 +106,7 @@ NSArray<SGModRow *> *SGRNowPlayingBarRows(UIWindow *window);
 // been styled or while it is out of a window (NowPlayingBar.x). The bar keeps its geometry while
 // Spotify hides it for the player's open and close.
 CGRect SGRNowPlayingCardFrameIn(UIView *host, CGFloat *radius);
+BOOL SGRNowPlayingBarPresentIn(UIWindow *window);
 CGRect SGRNowPlayingBarFrameIn(UIView *host);
 UIView *SGRNowPlayingCardSource(UIView **glass);
 #define SGRRadioBarDidChange @"SGRRadioBarDidChange"

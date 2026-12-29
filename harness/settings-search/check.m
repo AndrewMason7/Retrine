@@ -722,6 +722,21 @@ static void checkPlayerMotion(SGModPage *page) {
             HARNESS_CHECK(fabs(CGRectGetMaxY(field.frame) - (below - 8)) <= 0.5);
         }
         SGPageAccessoryRow = nil;
+        SGPlayerBarRow = ^CGRect(UIView *host) { return CGRectNull; };
+        UIEdgeInsets reserved = nav.additionalSafeAreaInsets;
+        nav.additionalSafeAreaInsets = UIEdgeInsetsMake(0, 0, reserved.bottom - player.bounds.size.height, 0);
+        [nav.view layoutIfNeeded];
+        SGPlayerBarMoved();
+        if (restart) HARNESS_CHECK(fabs(CGRectGetMaxY(restart.frame) - (top + 64 - 8)) <= 0.5);
+        CGFloat below = restart ? CGRectGetMinY(restart.frame) : top + 64;
+        HARNESS_CHECK(fabs(CGRectGetMaxY(field.frame) - (below - 8)) <= 0.5);
+        SGPlayerBarRow = ^CGRect(UIView *host) { return [player convertRect:player.bounds toView:host]; };
+        SGPlayerBarMoved();
+        if (restart) HARNESS_CHECK(fabs(CGRectGetMaxY(restart.frame) - (top - 8)) <= 0.5);
+        below = restart ? CGRectGetMinY(restart.frame) : top;
+        HARNESS_CHECK(fabs(CGRectGetMaxY(field.frame) - (below - 8)) <= 0.5);
+        SGPlayerBarRow = nil;
+        nav.additionalSafeAreaInsets = reserved;
         [nav.view.traitOverrides removeTrait:UITraitHorizontalSizeClass.class];
         [nav.view.traitOverrides removeTrait:UITraitVerticalSizeClass.class];
         [nav.view layoutIfNeeded];

@@ -106,6 +106,7 @@ static void follow(void) {
 
 // UIKit does not lay the place out where only a view above it moves, as Spotify's Offline message comes in under the bar.
 void SGRUIKitTabBarLaidOut(void) {
+    if (!sg_place) SGRUIKitTabBarMinimizeChanged();
     UIView *place = sg_place;
     if (place.window && !CGRectEqualToRect([place convertRect:place.bounds toView:nil], sg_placed)) follow();
 }
@@ -132,17 +133,36 @@ CGRect SGRUIKitMinimizedRow(UIView *host) {
 }
 
 void SGRUIKitTabBarMinimizeChanged(void) {
-    if (@available(iOS 26.0, *)) sg_uikitContainer.tabBarMinimizeBehavior = SGEnabled(SGRKeyNavbarMinimize) ? UITabBarMinimizeBehaviorOnScrollDown : UITabBarMinimizeBehaviorNever;
-}
-
-void SGRUIKitTabBarLoaded(UITabBarController *container) {
     if (@available(iOS 26.0, *)) {
-        if (!SGRUIKitTabBarOn()) return;
+        UITabBarController *container = sg_uikitContainer;
+        if (!container) return;
+        BOOL present = SGRNowPlayingBarPresentIn(container.viewIfLoaded.window);
+        UITabBarMinimizeBehavior behavior = present && SGEnabled(SGRKeyNavbarMinimize)
+            ? UITabBarMinimizeBehaviorOnScrollDown : UITabBarMinimizeBehaviorNever;
+        if (container.tabBarMinimizeBehavior != behavior) container.tabBarMinimizeBehavior = behavior;
+        if (present == (sg_place != nil)) return;
+        if (!present) {
+            sg_place = nil;
+            sg_wasMinimized = NO;
+            container.bottomAccessory = nil;
+            return;
+        }
         SGRAccessoryPlace *place = [SGRAccessoryPlace new];
         sg_place = place;
         [place registerForTraitChanges:@[UITraitTabAccessoryEnvironment.class] withHandler:^(__unused id<UITraitEnvironment> view, __unused UITraitCollection *before) {
             follow();
         }];
+        container.bottomAccessory = [[UITabAccessory alloc] initWithContentView:place];
+    }
+}
+
+void SGRUIKitTabBarLoaded(UITabBarController *container) {
+    if (@available(iOS 26.0, *)) {
+        if (!SGRUIKitTabBarOn()) return;
+        if (sg_uikitContainer != container) {
+            sg_place = nil;
+            sg_wasMinimized = NO;
+        }
         sg_uikitContainer = container;
         SGPageAccessoryRow = ^CGRect(UIView *host) {
             CGRect row = SGRUIKitTabBarMinimized() ? SGRUIKitMinimizedRow(host) : SGRUIKitAccessoryFrame(host);
@@ -152,7 +172,6 @@ void SGRUIKitTabBarLoaded(UITabBarController *container) {
             return CGRectMake(row.origin.x, bar.origin.y, row.size.width, bar.size.height);
         };
         SGRUIKitTabBarMinimizeChanged();
-        container.bottomAccessory = [[UITabAccessory alloc] initWithContentView:place];
     }
 }
 

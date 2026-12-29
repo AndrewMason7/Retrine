@@ -1226,6 +1226,17 @@ void SGRProgressVisibilityChanged(void) { suppressedLine = sgr_hiddenBarProgress
 }
 @end
 
+static UIView *attachBarCard(UIViewController *container) {
+    UIViewController *child = [UIViewController new];
+    [container addChildViewController:child];
+    child.view.frame = container.view.bounds;
+    [container.view addSubview:child.view];
+    [child didMoveToParentViewController:container];
+    UIView *card = [[UIView alloc] initWithFrame:child.view.bounds];
+    [child.view addSubview:card];
+    return card;
+}
+
 static void checkDurationTracking(UIWindow *window) {
     SGSetEnabled(SGRKeyBarCompact, NO);
     unset(SGRHideBarProgress);
@@ -1236,9 +1247,8 @@ static void checkDurationTracking(UIWindow *window) {
     container.view.traitOverrides.displayScale = 3;
     [host addSubview:container.view];
     [container didMoveToParentViewController:window.rootViewController];
-    UIView *card = [[UIView alloc] initWithFrame:container.view.bounds];
+    UIView *card = attachBarCard(container);
     card.backgroundColor = UIColor.grayColor;
-    [container.view addSubview:card];
     UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(56, 12, 190, 32)];
     title.text = @"Track";
     UIButton *play = [[UIButton alloc] initWithFrame:CGRectMake(300, 8, 40, 40)];
@@ -1438,9 +1448,8 @@ static void checkCompactCard(UIWindow *window) {
     container.view.frame = CGRectMake(0, 100, 360, 56);
     container.view.traitOverrides.displayScale = 2;
     [window.rootViewController.view addSubview:container.view];
-    UIView *card = [[UIView alloc] initWithFrame:container.view.bounds];
+    UIView *card = attachBarCard(container);
     card.backgroundColor = UIColor.darkGrayColor;
-    [container.view addSubview:card];
     UIImageView *cover = [[UIImageView alloc] initWithFrame:CGRectMake(8, 8, 40, 40)];
     cover.layer.cornerRadius = 4;
     [card addSubview:cover];

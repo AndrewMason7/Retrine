@@ -262,7 +262,7 @@ UIView *SGRInlineGlassSource(CGFloat *shift) {
 
 void SGRRestoreInlineGlass(void) {
     if (!sg_inline.window) return;
-    sg_cardGlass.hidden = NO;
+    sg_cardGlass.hidden = !SGRNowPlayingBarPresentIn(sg_inline.window);
     sg_cardGlass.alpha = 1;
     [sg_container.viewIfLoaded setNeedsLayout];
 }
@@ -1649,9 +1649,31 @@ void SGRBarTrackListeningBanner(UIView *tooltip, BOOL listening) {
     if (listening) placeListeningBanner();
 }
 
+BOOL SGRNowPlayingBarPresentIn(UIWindow *window) {
+    UIView *bar = sg_container.childViewControllers.firstObject.viewIfLoaded;
+    return window && bar.window == window && bar.superview == sg_container.viewIfLoaded &&
+        !CGRectIsEmpty(SGRVisibleRectInWindow(bar));
+}
+
+static void updateBarPresence(void) {
+    static __weak UIWindow *previous;
+    UIView *host = sg_container.viewIfLoaded;
+    UIWindow *window = host.window;
+    if (!SGRNowPlayingBarPresentIn(window)) window = nil;
+    // These are siblings of Spotify's child, so hiding or removing it doesn't hide them.
+    UIView *glass = objc_getAssociatedObject(host, &kGlassKey);
+    UIView *strip = objc_getAssociatedObject(host, &kStripGlassKey);
+    UIView *dim = objc_getAssociatedObject(host, &kDimKey);
+    glass.hidden = strip.hidden = dim.hidden = !window;
+    if (sg_radioMini.superview == host) sg_radioMini.hidden = !window;
+    if (previous == window) return;
+    previous = window;
+    SGPlayerBarMoved();
+}
+
 CGRect SGRNowPlayingBarFrameIn(UIView *host) {
     UIWindow *window = sg_cardGlass.window;
-    if (!window || (host != window && host.window != window)) return CGRectNull;
+    if (!window || sg_cardGlass.hidden || (host != window && host.window != window)) return CGRectNull;
     CGRect frame = SGRNowPlayingCardFrameIn(host, NULL);
     if (CGRectIsEmpty(frame)) return CGRectNull;
     UIView *pane = objc_getAssociatedObject(sg_cardGlass.superview, &kStripGlassKey);
@@ -2551,10 +2573,19 @@ static void styleNowPlayingBar(UIViewController *container) {
         return;
     }
     UIViewController *barVC = container.childViewControllers.firstObject;
-    UIView *bar = barVC.viewIfLoaded ?: container.view;
+    UIView *bar = barVC.viewIfLoaded;
+    if (sgr_nowPlayingRoot != bar) {
+        if (sgr_nowPlayingRoot) SGRObserveVisibility(sgr_nowPlayingRoot, nil);
+        if (bar) SGRObserveVisibility(bar, ^{ updateBarPresence(); });
+    }
     sg_container = container;
     if (!sgr_nowPlayingPainted) sgr_nowPlayingPainted = [NSHashTable weakObjectsHashTable];
     sgr_nowPlayingRoot = bar;
+    if (!bar || bar.superview != container.view) {
+        updateBarPresence();
+        return;
+    }
+    if (!SGRNowPlayingBarPresentIn(container.view.window)) updateBarPresence();
     if (!barIsActiveForView(container.viewIfLoaded)) {
         sg_barNeedsStyle = YES;
         if (sg_inline != container.view) {
@@ -2655,6 +2686,7 @@ static void styleNowPlayingBar(UIViewController *container) {
     placeStripGlass(container.view, strip, frame, stripAbove);
     if (mini) placeRadioMini(container.view, bar, mini, frame, radius);
     watchCard(container.view, frame, radius);
+    updateBarPresence();
 
     static dispatch_once_t once;
     dispatch_once(&once, ^{
@@ -2784,6 +2816,7 @@ static SGRBarOptionsWatcher *sg_optionsWatcher;
     if (!SGRedesignedUI()) return;
     SGPlayerBarDrop = ^CGFloat { return sg_inline.transform.ty; };
     SGPlayerBarRow = ^CGRect(UIView *host) {
+        if (!SGRNowPlayingBarPresentIn(host.window)) return CGRectNull;
         CGRect row = SGRTabBarGlassRow(host);
         return !CGRectIsNull(row) || sg_inline ? row : SGRNowPlayingCardFrameIn(host, NULL);
     };

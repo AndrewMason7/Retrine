@@ -22,6 +22,7 @@
 #import "BarTint.h"
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
 #import "Settings/SGPage.h"
+#import "Settings/SGPageStyle.h"
 #import "Shared/Gestures/TapActions.h"
 #import "Shared/Navigation/BarTabs.h"
 #import "Shared/Navigation/StartPage.h"
@@ -2020,7 +2021,7 @@ static void setMinimized(BOOL minimized, BOOL animated) {
     if (minimized && sources.count < kMinimumMinimizedTabs) minimized = NO;
     if (minimized == SGRTabBarMinimized() || (minimized && SGRBarCovered(sg_visual))) return;
     // Spotify's regular width bar is not the glass one's row of tabs; it stays as it is.
-    if (minimized && (!stockBar.window || stockBar.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassCompact)) return;
+    if (minimized && (!SGRNowPlayingBarPresentIn(stockBar.window) || stockBar.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassCompact)) return;
     UIView *host = objc_getAssociatedObject(stockBar, &kHostKey);
     // A rejected slot must not start a move: syncBar would otherwise expand from circles never drawn.
     if (minimized && CGRectIsNull(inlineSlot(stockBar, host, sg_rowApartCount || trailingTab(sources, nil, nil), NULL))) return;
@@ -2194,6 +2195,12 @@ CGRect SGRTabBarInlineSlot(UIView *host, CGFloat height) {
     return slot;
 }
 
+static void updatePlayerSlot(void) {
+    if (SGRBarCovered(sg_visual)) return;
+    if (SGRUIKitTabBarOn()) SGRUIKitTabBarMinimizeChanged();
+    else if (SGRTabBarMinimized() && !SGRNowPlayingBarPresentIn(sg_stockBar.window)) SGRSetTabBarMinimized(NO, NO);
+}
+
 static void playerTransition(NSNotification *note) {
     NSUInteger generation = [note.userInfo[@"generation"] unsignedIntegerValue];
     BOOL open = [note.userInfo[@"open"] boolValue];
@@ -2203,6 +2210,7 @@ static void playerTransition(NSNotification *note) {
     ++sg_request;
     if (!ended && open) return;
     [UIView performWithoutAnimation:^{
+        if (ended && !open) updatePlayerSlot();
         if (!ended) [sg_stockBar layoutIfNeeded];
         if (SGRTabBarMinimized() && ((open && !SGBelowiOS26() && !SGRSideways(sg_stockBar.window)) || CGRectIsNull(sg_visual.slotInWindow) ||
             !CGRectEqualToRect(sg_visual.slotInWindow, currentInlineSlot(NULL)))) {
@@ -2387,6 +2395,10 @@ static void itemDidLayOut(UIView *item) {
             if (!note.object || [note.object isEqual:@(SGShaderPortSpotTabBar)]) SGRRefreshBarFade();
         }];
 #endif
+    [NSNotificationCenter.defaultCenter addObserverForName:SGPlayerBarMovedNotification object:nil queue:nil
+                                               usingBlock:^(NSNotification *note) {
+        updatePlayerSlot();
+    }];
     // The start page taps the hidden row directly. Mirror UIKit's selection, not its tap delegate or feedback.
     [NSNotificationCenter.defaultCenter addObserverForName:SGStartPageOpenedNotification object:nil queue:nil
                                                usingBlock:^(NSNotification *note) {

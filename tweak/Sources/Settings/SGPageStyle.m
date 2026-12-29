@@ -309,7 +309,7 @@ CGFloat SGBarBottomInsetForView(UIView *view, CGFloat *floating) {
     for (UIView *v in window ? barsIn(window, (UITableView *)view) : nil) {
         if (v.hidden || v.alpha == 0 || v.bounds.size.height == 0) continue;
         BOOL player = [v isKindOfClass:nowPlayingClass];
-        if (oneRow && player) continue;
+        if (player && (oneRow || (SGPlayerBarRow && CGRectIsNull(SGPlayerBarRow(view))))) continue;
         CGFloat y = SGFrameIn(v, window).origin.y;
         top = MIN(top, y);
         moved = MIN(moved, y + (player ? drop : 0));

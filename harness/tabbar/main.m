@@ -16,6 +16,7 @@
 #import "Settings/SGModPage.h"
 #import "Settings/SGPageStyle.h"
 #import "Redesigned/Navbar/Navbar.h"
+#import "Redesigned/Kit/SGRRepaint.h"
 #import "Redesigned/Navbar/TabBarLegacy.h"
 #import "Redesigned/Radio/RadioBrowser.h"
 #import "Redesigned/Radio/RadioPlayer.h"
@@ -374,11 +375,14 @@ __attribute__((objc_runtime_name("_TtC24MusicApp_ContainerWiring18SpotifyAppDele
 @end
 
 @interface _TtC18NowPlaying_BarImpl36NowPlayingBarContainerViewController : UIViewController
+- (void)attachBar:(UIViewController *)bar;
 @end
 @implementation _TtC18NowPlaying_BarImpl36NowPlayingBarContainerViewController
 - (void)viewDidLoad {
     [super viewDidLoad];
-    UIViewController *bar = [_TtC18NowPlaying_BarImpl27NowPlayingBarViewController new];
+    [self attachBar:[_TtC18NowPlaying_BarImpl27NowPlayingBarViewController new]];
+}
+- (void)attachBar:(UIViewController *)bar {
     [self addChildViewController:bar];
     bar.view.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:bar.view];
@@ -1649,6 +1653,7 @@ NSArray<NSString *> *SGHarnessVisibleTabs(UITabBar *bar);
 @end
 
 extern BOOL sgHarnessAppleBar;
+extern void SGHarnessVisibilityChanged(UIView *view);
 
 API_AVAILABLE(ios(26.0))
 @interface HarnessAccessoryController : UITabBarController
@@ -1660,7 +1665,6 @@ API_AVAILABLE(ios(26.0))
 
 API_AVAILABLE(ios(26.0))
 static UIView *installAccessory(UIWindow *window, HarnessAccessoryController *controller) {
-    SGRUIKitTabBarLoaded(controller);
     UIView *place = controller.place;
     HARNESS_CHECK(place && SGPageAccessoryRow);
     UIView *wrapper = [[UIView alloc] initWithFrame:window.bounds];
@@ -1716,7 +1720,10 @@ static void runSystemTabs(UIWindow *window) {
         [window makeKeyAndVisible];
         SPTLinkDispatcherImplementation *dispatcher = [SPTLinkDispatcherImplementation new];
         [dispatcher setMainUILoaded:YES];
-        HarnessWhen(@"Duo start page", ^BOOL { return !SGStartPagePending && controller.selectedTab == search; }, ^{
+        HarnessWhen(@"active Duo start page", ^BOOL {
+            return window.windowScene.activationState == UISceneActivationStateForegroundActive &&
+                   !SGStartPagePending && controller.selectedTab == search;
+        }, ^{
             HARNESS_CHECK(([[controller.tabs valueForKey:@"identifier"] isEqual:@[@"spotify:home", @"custom", @"spotify:find"]]));
             HARNESS_CHECK([search.title isEqual:@"Find"] && search.image && !sgHarnessSelections);
             HARNESS_CHECK([controller.tabs[1].title isEqual:@"Q"] && controller.tabs[1].image);
@@ -1770,6 +1777,17 @@ static void runSystemTabs(UIWindow *window) {
             }
             if (@available(iOS 26.0, *)) {
                 HarnessAccessoryController *fixture = [HarnessAccessoryController new];
+                SGSetEnabled(SGRKeyNavbarMinimize, YES);
+                [window insertSubview:fixture.view atIndex:0];
+                SGRUIKitTabBarLoaded(fixture);
+                HARNESS_CHECK(!fixture.place && fixture.tabBarMinimizeBehavior == UITabBarMinimizeBehaviorNever);
+                UIViewController *player = [_TtC18NowPlaying_BarImpl36NowPlayingBarContainerViewController new];
+                [controller addChildViewController:player];
+                player.view.frame = CGRectMake(0, 600, window.bounds.size.width, 56);
+                [controller.view addSubview:player.view];
+                [player didMoveToParentViewController:controller];
+                HARNESS_AWAIT(SGRNowPlayingBarPresentIn(window) && !CGRectIsEmpty(SGRNowPlayingBarFrameIn(window)));
+                HARNESS_CHECK(fixture.place && fixture.tabBarMinimizeBehavior == UITabBarMinimizeBehaviorOnScrollDown);
                 UIView *place = installAccessory(window, fixture);
                 bar.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
                 [controller viewDidLayoutSubviews];
@@ -1973,12 +1991,29 @@ static void checkCompactSwitch(SGHarnessChrome *chrome) {
     }
 }
 
+static void checkEmptyPlayer(SGHarnessChrome *chrome, UIView *host) {
+    UIWindow *window = chrome.view.window;
+    HARNESS_CHECK(host.window == window && !host.hidden && host.alpha > 0 && !CGRectIsEmpty(host.bounds));
+    HARNESS_CHECK(!SGRNowPlayingBarPresentIn(window) && CGRectIsNull(SGPlayerBarRow(chrome.view)));
+    HARNESS_CHECK(CGRectIsNull(SGRNowPlayingBarFrameIn(window)));
+    for (UIView *pane in host.subviews) {
+        if ([pane isKindOfClass:UIVisualEffectView.class]) HARNESS_CHECK(pane.hidden || !pane.alpha);
+    }
+    CGFloat floating;
+    SGBarBottomInsetForView(chrome.view, &floating);
+    CGRect tabs = [chrome.tabs.bar convertRect:chrome.tabs.bar.bounds toView:window];
+    HARNESS_CHECK(fabs(CGRectGetMaxY(chrome.view.frame) - chrome.view.safeAreaInsets.bottom - floating - tabs.origin.y) < .5);
+}
+
 API_AVAILABLE(ios(26.0))
 static void checkAccessoryRows(SGHarnessChrome *chrome) {
     UIWindow *window = chrome.view.window;
     CGFloat width = window.bounds.size.width;
     sgHarnessAppleBar = YES;
+    SGSetEnabled(SGRKeyNavbarMinimize, YES);
     HarnessAccessoryController *fixture = [HarnessAccessoryController new];
+    [window insertSubview:fixture.view atIndex:0];
+    SGRUIKitTabBarLoaded(fixture);
     UIView *place = installAccessory(window, fixture);
     for (NSNumber *inlineMode in @[@NO, @YES]) {
         BOOL minimized = inlineMode.boolValue;
@@ -1999,6 +2034,23 @@ static void checkAccessoryRows(SGHarnessChrome *chrome) {
         CGFloat floating;
         SGBarBottomInsetForView(chrome.view, &floating);
         HARNESS_CHECK(fabs(CGRectGetMaxY(chrome.view.frame) - chrome.view.safeAreaInsets.bottom - floating - visible.origin.y) < .5);
+        UIView *child = sgr_nowPlayingRoot;
+        child.hidden = YES;
+        SGHarnessVisibilityChanged(child);
+        HARNESS_CHECK(!fixture.place && fixture.tabBarMinimizeBehavior == UITabBarMinimizeBehaviorNever);
+        HARNESS_CHECK(!SGRUIKitTabBarMinimized() && CGRectIsNull(SGPageAccessoryRow(window)));
+        checkEmptyPlayer(chrome, child.superview);
+        [place.superview removeFromSuperview];
+        child.hidden = NO;
+        SGHarnessVisibilityChanged(child);
+        HARNESS_CHECK(fixture.place && fixture.tabBarMinimizeBehavior == UITabBarMinimizeBehaviorOnScrollDown);
+        place = installAccessory(window, fixture);
+        place.frame = slot;
+        place.traitOverrides.tabAccessoryEnvironment = minimized ? UITabAccessoryEnvironmentInline : UITabAccessoryEnvironmentRegular;
+        [place setNeedsLayout];
+        [place layoutIfNeeded];
+        HARNESS_CHECK(glass.window == window && !glass.hidden && glass.alpha > 0);
+        HARNESS_CHECK(CGRectEqualToRect(SGPageAccessoryRow(window), expected) && !CGRectIsNull(SGPlayerBarRow(chrome.view)));
     }
     UIWindow *otherWindow = [UIWindow new];
     otherWindow.traitOverrides.displayScale = 3;
@@ -2006,7 +2058,15 @@ static void checkAccessoryRows(SGHarnessChrome *chrome) {
         HARNESS_CHECK(CGRectIsNull(SGRUIKitAccessoryFrame(other)) && CGRectIsNull(SGRUIKitMinimizedRow(other)));
         HARNESS_CHECK(CGRectIsNull(SGRNowPlayingBarFrameIn(other)) && CGRectIsNull(SGPageAccessoryRow(other)));
     }
+    chrome.npb.hidden = YES;
+    SGHarnessVisibilityChanged(sgr_nowPlayingRoot);
+    HARNESS_CHECK(!fixture.place && fixture.tabBarMinimizeBehavior == UITabBarMinimizeBehaviorNever);
+    HARNESS_CHECK(!SGRUIKitTabBarMinimized() && CGRectIsNull(SGPageAccessoryRow(window)));
     [place.superview removeFromSuperview];
+    chrome.npb.hidden = NO;
+    SGHarnessVisibilityChanged(sgr_nowPlayingRoot);
+    HARNESS_CHECK(fixture.place && fixture.tabBarMinimizeBehavior == UITabBarMinimizeBehaviorOnScrollDown);
+    [fixture.view removeFromSuperview];
     SGPageAccessoryRow = nil;
     sgHarnessAppleBar = NO;
 }
@@ -2018,6 +2078,13 @@ static void runEdges(SGHarnessChrome *chrome) {
         CGRect bar = SGRNowPlayingBarFrameIn(chrome.view);
         HARNESS_CHECK(fabs(CGRectGetMinY(bar) - (CGRectGetMinY(card) - 40)) < .5);
         HARNESS_CHECK(CGRectEqualToRect(SGRNowPlayingBarFrameIn(chrome.view.window), [chrome.view convertRect:bar toView:chrome.view.window]));
+        UIView *child = sgr_nowPlayingRoot;
+        child.hidden = YES;
+        SGHarnessVisibilityChanged(child);
+        checkEmptyPlayer(chrome, child.superview);
+        child.hidden = NO;
+        SGHarnessVisibilityChanged(child);
+        HARNESS_CHECK(CGRectEqualToRect(SGRNowPlayingBarFrameIn(chrome.view), bar));
     }
     NSArray *args = SGHarnessTabArguments();
     if (![args containsObject:@"regular"] && !sgJam) {
@@ -2036,7 +2103,35 @@ static void runEdges(SGHarnessChrome *chrome) {
                     ![args containsObject:@"one"] && ![args containsObject:@"three"];
     if (standard) checkPlayerRestore(chrome);
     NSUInteger tabs = systemBarIn(chrome.tabs.bar).items.count;
+    if (standard) {
+        SGRSetTabBarMinimized(YES, NO);
+        HARNESS_CHECK(SGRTabBarMinimized());
+        UIViewController *child = (id)sgr_nowPlayingRoot.nextResponder;
+        _TtC18NowPlaying_BarImpl36NowPlayingBarContainerViewController *container = (id)child.parentViewController;
+        [child willMoveToParentViewController:nil];
+        [child.view removeFromSuperview];
+        [child removeFromParentViewController];
+        [container.view setNeedsLayout];
+        [container.view layoutIfNeeded];
+        checkEmptyPlayer(chrome, container.view);
+        HARNESS_CHECK(!SGRTabBarMinimized() && systemBarIn(chrome.tabs.bar).items.count == tabs);
+        [container attachBar:child];
+        [container.view layoutIfNeeded];
+        UIView *glass = nil;
+        SGRNowPlayingCardSource(&glass);
+        HARNESS_CHECK(SGRNowPlayingBarPresentIn(chrome.view.window) && glass.window && !glass.hidden && glass.alpha > 0);
+        SGRSetTabBarMinimized(YES, NO);
+        HARNESS_CHECK(SGRTabBarMinimized());
+        chrome.npb.hidden = YES;
+        SGHarnessVisibilityChanged(sgr_nowPlayingRoot);
+        HARNESS_CHECK(!SGRTabBarMinimized() && systemBarIn(chrome.tabs.bar).items.count == tabs);
+        SGRSetTabBarMinimized(YES, NO);
+        HARNESS_CHECK(!SGRTabBarMinimized());
+        chrome.npb.hidden = NO;
+        SGHarnessVisibilityChanged(sgr_nowPlayingRoot);
+    }
     SGRSetTabBarMinimized(YES, NO);
+    if (standard) HARNESS_CHECK(SGRTabBarMinimized());
     [chrome.view layoutIfNeeded];
     if (sgJam || [args containsObject:@"rtl"]) {
         HARNESS_CHECK(!SGRTabBarMinimized() && systemBarIn(chrome.tabs.bar).items.count == tabs);
