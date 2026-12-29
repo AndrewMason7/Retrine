@@ -72,11 +72,12 @@ void SGRedesignForceFlags(NSString *owner, NSDictionary *flags) {}
 @implementation _TtCO22Reprise_LiquidGlassKit11LiquidGlass13ChipGlassView
 @end
 @interface _TtC12Element_List18CollectionViewCell : UICollectionViewCell
+@property CGFloat naturalHeight;
 @end
 @implementation _TtC12Element_List18CollectionViewCell
 - (UICollectionViewLayoutAttributes *)preferredLayoutAttributesFittingAttributes:(UICollectionViewLayoutAttributes *)attrs {
     UICollectionViewLayoutAttributes *fit = attrs.copy;
-    fit.size = CGSizeMake(attrs.size.width, self.contentView.hidden ? 0 : 84);
+    fit.size = CGSizeMake(attrs.size.width, self.contentView.hidden ? 0 : (self.naturalHeight ?: 84));
     return fit;
 }
 @end

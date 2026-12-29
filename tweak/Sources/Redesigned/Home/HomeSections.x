@@ -42,6 +42,7 @@ typedef NS_ENUM(NSInteger, SGRHomeKind) {
 };
 
 static char kCollapsedKey, kListState, kLatestReceipt, kHeadingStackKey, kRestoreHeadingKey, kPreparedFit;
+static char kSectionSpacing;
 
 @interface SGRHomeStoreReceipt : NSObject
 @property (atomic) BOOL returned;
@@ -302,6 +303,27 @@ static void syncCustomShortcutsPlacement(UICollectionView *list, SGRHomeSections
 
 static BOOL acceptPreparedFit(SGRHomeSectionsState *state, UICollectionViewCell *cell, NSIndexPath *path);
 
+// UIKit charges interSectionSpacing even for a zero-height group. While sections
+// are collapsed, the provider puts the gap only before subsequent visible groups.
+static BOOL updateSectionSpacing(UICollectionViewLayout *layout, BOOL collapsing) {
+    if (![layout isKindOfClass:UICollectionViewCompositionalLayout.class]) return NO;
+    UICollectionViewCompositionalLayout *compositional = (id)layout;
+    NSNumber *saved = objc_getAssociatedObject(layout, &kSectionSpacing);
+    if (collapsing == (saved != nil)) return NO;
+    UICollectionViewCompositionalLayoutConfiguration *configuration = [compositional.configuration copy];
+    if (collapsing) {
+        if (configuration.scrollDirection != UICollectionViewScrollDirectionVertical || configuration.interSectionSpacing <= 0) return NO;
+        saved = @(configuration.interSectionSpacing);
+        configuration.interSectionSpacing = 0;
+    } else {
+        configuration.interSectionSpacing = saved.doubleValue;
+        saved = nil;
+    }
+    objc_setAssociatedObject(layout, &kSectionSpacing, saved, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    compositional.configuration = configuration;
+    return YES;
+}
+
 @implementation SGRHomeSectionsState
 - (instancetype)init {
     if (!(self = [super init])) return nil;
@@ -433,8 +455,9 @@ static BOOL acceptPreparedFit(SGRHomeSectionsState *state, UICollectionViewCell 
     if (geometry && stateForList(list) == self) {
         if (epoch == _receipt && layout == list.collectionViewLayout && settled(self)) {
             _dirty = _refitVisible = _restoreFollowing = NO;
+            BOOL invalidated = updateSectionSpacing(layout, _dropped.count && !isFollowingList(list));
             if (reload) [list reloadData];
-            else [layout invalidateLayout];
+            else if (!invalidated) [layout invalidateLayout];
         }
         else [self requestDrain];
     }
@@ -509,7 +532,8 @@ static UICollectionViewCompositionalLayoutSectionProvider withoutDroppedSections
         SGRHomeMeasurement *record = state.measurements[@(section)];
         CGFloat measured = state && !record.grid ? SGRHomeTopPicksHeight(owner, state.receipt, section) : 0;
         if (!measured) measured = record.height;
-        if (!measured && !state.shelfEstimate && !sg_sectionEstimate) return inner(section, environment);
+        CGFloat spacing = state && section > 0 ? [objc_getAssociatedObject(owner, &kSectionSpacing) doubleValue] : 0;
+        if (!spacing && !measured && !state.shelfEstimate && !sg_sectionEstimate) return inner(section, environment);
         CGFloat previous = sg_sectionEstimate;
         sg_sectionEstimate = measured;
         if (!measured && state.shelfEstimate) {
@@ -519,7 +543,14 @@ static UICollectionViewCompositionalLayoutSectionProvider withoutDroppedSections
                 sg_sectionEstimate = state.shelfEstimate;
         }
         @try {
-            return inner(section, environment);
+            NSCollectionLayoutSection *made = inner(section, environment);
+            if (spacing && [state.dropped countOfIndexesInRange:NSMakeRange(0, section)] < (NSUInteger)section) {
+                made = [made copy];
+                NSDirectionalEdgeInsets insets = made.contentInsets;
+                insets.top += spacing;
+                made.contentInsets = insets;
+            }
+            return made;
         } @finally {
             sg_sectionEstimate = previous;
         }
