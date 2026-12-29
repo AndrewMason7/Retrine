@@ -153,9 +153,15 @@ static inline void SGRRequestSearch(UIWindow *window, UIViewController *browse, 
         if (!field) SGRSearchWait(@"hit=%@", cover.class);
         UIView *responder = SGRSearchTextResponder(host);
         if (responder) SGRSearchWait(@"responder=%@", responder.class);
-        for (UIResponder *r = field; r; r = r.nextResponder)
+        for (UIResponder *r = field; r; r = r.nextResponder) {
+            // During a pop Browse can already be top and hittable before viewDidAppear.
+            if (objc_getAssociatedObject(r, sel_registerName("sgr_searchPushedChild"))) {
+                [tick invalidate];
+                return;
+            }
             if ([r isKindOfClass:UIViewController.class] && SGRSearchBelowTop((UIViewController *)r))
                 SGRSearchWait(@"pushed");
+        }
         UIView *input = SGFirstView(field, ^BOOL(UIView *v) {
             return [v isKindOfClass:UITextField.class] || [v isKindOfClass:UITextView.class];
         });
@@ -179,5 +185,28 @@ static inline void SGRRequestSearch(UIWindow *window, UIViewController *browse, 
     objc_setAssociatedObject(window, sel_registerName("sgr_searchKeyboardTimer"), timer, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (browse) objc_setAssociatedObject(browse, sel_registerName("sgr_searchKeyboardTimer"), timer, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     timer.fireDate = NSDate.date;
+}
+
+static inline void SGRSearchBrowseWillDisappear(UIViewController *browse) {
+    UIWindow *window = browse.viewIfLoaded.window;
+    NSTimer *pending = SGRSearchPending(window);
+    BOOL pushedChild = SGRSearchBelowTop(browse);
+    if (!browse.presentedViewController && (!pending.valid || pending == objc_getAssociatedObject(browse, sel_registerName("sgr_searchKeyboardTimer")))) {
+        if (pushedChild) [pending invalidate];
+        else SGRResetSearchVisit(window);
+    }
+    objc_setAssociatedObject(browse, sel_registerName("sgr_searchPushedChild"), pushedChild ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static inline void SGRSearchBrowseDidAppear(UIViewController *browse) {
+    UIWindow *window = browse.viewIfLoaded.window;
+    SEL pushed = sel_registerName("sgr_searchPushedChild");
+    if (objc_getAssociatedObject(browse, pushed)) {
+        // A tab switch while the child was retained may have started a new probe.
+        [SGRSearchPending(window) invalidate];
+        objc_setAssociatedObject(browse, pushed, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return;
+    }
+    SGRRequestSearch(window, browse, nil);
 }
 #undef SGRSearchLog

@@ -1653,6 +1653,43 @@ static void checkSearchWindows(UIButton *field, UITabBar *home, UITabBar *search
     [page removeFromParentViewController];
 }
 
+static void checkRetainedSearchChild(UIViewController *host, dispatch_block_t revisit) {
+    UIWindow *window = host.view.window;
+    UIViewController *browse = [UIViewController new];
+    UINavigationController *stack = [[UINavigationController alloc] initWithRootViewController:browse];
+    [host addChildViewController:stack];
+    stack.view.frame = host.view.bounds;
+    [host.view addSubview:stack.view];
+    [stack didMoveToParentViewController:host];
+    UIButton *field = [[UIButton alloc] initWithFrame:CGRectMake(20, 120, 250, 48)];
+    field.accessibilityIdentifier = @"SearchHeaderFind.SearchBar";
+    __block NSUInteger openings = 0;
+    [field addAction:[UIAction actionWithHandler:^(UIAction *action) {
+        openings++;
+    }] forControlEvents:UIControlEventPrimaryActionTriggered];
+    [browse.view addSubview:field];
+    [window layoutIfNeeded];
+    for (NSNumber *duringPop in @[@NO, @YES]) {
+        [stack pushViewController:[UIViewController new] animated:NO];
+        SGRSearchBrowseWillDisappear(browse);
+        revisit();
+        HARNESS_CHECK(SGRSearchPending(window).valid);
+        [stack popViewControllerAnimated:NO];
+        [window layoutIfNeeded];
+        HARNESS_AWAIT(field.window == window);
+        if (duringPop.boolValue) [SGRSearchPending(window) fire];
+        SGRSearchBrowseDidAppear(browse);
+        [SGRSearchPending(window) fire];
+        HARNESS_CHECK(openings == 0);
+    }
+    revisit();
+    SGRSearchBrowseDidAppear(browse);
+    HARNESS_AWAIT(openings == 1);
+    [stack willMoveToParentViewController:nil];
+    [stack.view removeFromSuperview];
+    [stack removeFromParentViewController];
+}
+
 static void runTabActions(SGHarnessChrome *chrome) {
     SGRSetNavbarStockURIs(@{@"Search":@"spotify:find"});
     UITabBar *home = barHolding(chrome, @"Home"), *search = barHolding(chrome, @"Search");
@@ -1712,6 +1749,11 @@ static void runTabActions(SGHarnessChrome *chrome) {
                     HARNESS_CHECK(openings == 8);
                     checkSearchReadiness(chrome, field, home, search, tap);
                     HARNESS_CHECK(openings == 12);
+                    [field removeFromSuperview];
+                    checkRetainedSearchChild(chrome, ^{
+                        tap(home);
+                        tap(search);
+                    });
                     [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeySearchOpensKeyboard];
                     [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyNavbarHaptics];
                     checkHomeHold(chrome, home, search, @"Search");
@@ -2019,6 +2061,10 @@ static void checkSystemSearch(_TtC23NavigationUI_TabBarImpl21NativeTabBarContain
     [cover removeFromSuperview];
     HARNESS_AWAIT(openings == 1);
     [field removeFromSuperview];
+    checkRetainedSearchChild(controller.selectedViewController, ^{
+        choose(home);
+        choose(search);
+    });
     SPNavigationController *nav = [[SPNavigationController alloc] initWithRootViewController:[UIViewController new]];
     UIViewController *host = controller.selectedViewController;
     [host addChildViewController:nav];

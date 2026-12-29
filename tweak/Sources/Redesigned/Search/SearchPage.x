@@ -36,7 +36,7 @@ static const CGFloat kPillHeight = 44, kPillPad = 6, kPillFaceGap = 32;
 // The capsule's material goes and comes back over this long as Spotify fades the row out and in.
 static const NSTimeInterval kGlassFade = 0.15;
 
-static char kTitleKey, kGroupKey, kGlowKey, kPushedChildKey;
+static char kTitleKey, kGroupKey, kGlowKey;
 static NSHashTable<SGRSearchGlowView *> *sg_browseGlows;
 
 static __weak UICollectionView *sg_list;
@@ -79,10 +79,6 @@ static void layoutBrowseGlow(UIView *view) {
     CGRect frame = CGRectMake(0, 0, view.bounds.size.width, height);
     if (!CGRectEqualToRect(glow.frame, frame)) glow.frame = frame;
     [glow refreshAppearance];
-}
-
-static void activateSearchBarIfNeeded(UIViewController *controller) {
-    SGRRequestSearch(controller.viewIfLoaded.window, controller, nil);
 }
 
 // The page's parts, found once per page: the page lays out on every step of its header sliding. A miss costs a walk of the
@@ -237,22 +233,12 @@ static void layoutHeader(UIStackView *row) {
 %hook _TtC21Browse_BrowsePageImpl24BrowsePageViewController
 - (void)viewDidAppear:(BOOL)animated {
     %orig;
-    BOOL returnedFromChild = [objc_getAssociatedObject(self, &kPushedChildKey) boolValue];
-    objc_setAssociatedObject(self, &kPushedChildKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    if (!returnedFromChild) activateSearchBarIfNeeded((UIViewController *)self);
+    SGRSearchBrowseDidAppear((UIViewController *)self);
 }
 
 - (void)viewWillDisappear:(BOOL)animated {
     %orig;
-    UIViewController *vc = (UIViewController *)self;
-    UIWindow *window = vc.viewIfLoaded.window;
-    NSTimer *pending = SGRSearchPending(window);
-    BOOL pushedChild = SGRSearchBelowTop(vc);
-    if (!vc.presentedViewController && (!pending.valid || pending == objc_getAssociatedObject(vc, sel_registerName("sgr_searchKeyboardTimer")))) {
-        if (pushedChild) [pending invalidate];
-        else SGRResetSearchVisit(window);
-    }
-    objc_setAssociatedObject(self, &kPushedChildKey, pushedChild ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    SGRSearchBrowseWillDisappear((UIViewController *)self);
 }
 
 - (void)viewDidLayoutSubviews {
