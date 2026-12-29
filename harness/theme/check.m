@@ -3798,7 +3798,7 @@ static void checkVisualPlayer(UIWindow *window) {
         [player.view addSubview:button];
         SGRGlyphView *skip = [[SGRGlyphView alloc] initWithSymbol:skips.count ? @"forward.fill" : @"backward.fill"
                                                       pointSize:29.5 weight:UIImageSymbolWeightRegular];
-        placeSkipGlyph(skip, content);
+        placeTransportGlyph(skip, content, SGRModeSkip);
         content.frame = button.bounds;
         [skips addObject:skip];
         // Sample the plate behind the arrowheads, not the opaque glyph pixels.
@@ -3810,19 +3810,27 @@ static void checkVisualPlayer(UIWindow *window) {
 
     UIView *play = [[UIView alloc] initWithFrame:CGRectMake(128, 480, 64, 64)];
     play.accessibilityIdentifier = SGRPlayerPlayID;
-    UIButton *button = [[UIButton alloc] initWithFrame:play.bounds];
+    play.backgroundColor = UIColor.blueColor;
+    UIButton *button = [[UIButton alloc] initWithFrame:CGRectZero];
     [play addSubview:button];
     [player.view addSubview:play];
     SGRGlyphView *glyph = [[SGRGlyphView alloc] initWithSymbol:@"play.fill" pointSize:34 weight:UIImageSymbolWeightRegular];
-    placeGlyph(glyph, button, 0, YES);
+    placeTransportGlyph(glyph, button, SGRModePlay);
+    button.frame = play.bounds;
+    HARNESS_CHECK(viewPixel(play, 4, 32) != 0x0000FF && viewPixel(play, 59, 32) != 0x0000FF);
+    button.transform = CGAffineTransformMakeScale(0.75, 0.75);
+    HARNESS_CHECK(viewPixel(play, 4, 32) == 0x0000FF && viewPixel(play, 59, 32) == 0x0000FF);
+    HARNESS_CHECK(viewPixel(play, 12, 32) != 0x0000FF && viewPixel(play, 51, 32) != 0x0000FF);
+    button.transform = CGAffineTransformIdentity;
     playing = @"spotify:track:song";
     [glyph setSymbol:@"pause.fill" animated:YES];
     UIImage *pause = glyph.image;
     [player.view removeFromSuperview];
     [window addSubview:player.view];
-    placeGlyph(glyph, button, 0, YES);
+    placeTransportGlyph(glyph, button, SGRModePlay);
     [glyph setSymbol:@"pause.fill" animated:NO];
     HARNESS_CHECK([glyph.image isEqual:pause]);
+    HARNESS_CHECK(viewPixel(play, 4, 32) != 0x0000FF && viewPixel(play, 59, 32) != 0x0000FF);
     for (SGRGlyphView *skip in skips) {
         HARNESS_CHECK(brightness(SGColorRGB(viewPixel(skip.superview, 28, 10))) / brightness(skip.tintColor) >= 3);
         HARNESS_CHECK(rgb(skip.tintColor) == 0x0068B7);
