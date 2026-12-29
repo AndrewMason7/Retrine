@@ -105,6 +105,7 @@ NSUInteger SGAdBlockChecked(NSString *label) { return NSNotFound; }
 
 @interface DiagnosticState : NSObject
 @property (nonatomic) id track;
+@property (nonatomic) id restrictions;
 @property (nonatomic) NSString *URI, *contextURI, *trackTitle, *artistName;
 @property (nonatomic) NSDictionary *metadata;
 @property (nonatomic) BOOL isPaused, isPlaying, isLoading;
@@ -112,6 +113,8 @@ NSUInteger SGAdBlockChecked(NSString *label) { return NSNotFound; }
 @end
 @implementation DiagnosticState
 @end
+
+void checkTransport(uint64_t nowNS);
 
 static void checkDiagnostics(NSString *expected) {
     for (int synchronous = 0; synchronous <= 1; synchronous++) {
@@ -138,6 +141,8 @@ static void checkDiagnostics(NSString *expected) {
         HARNESS_CHECK(![text containsString:@"X-Phone-Token"] && ![text containsString:passwordCanary]);
         NSString *section = [@"\n[redacted]\n\n== playback transitions\n" stringByAppendingString:expected];
         HARNESS_CHECK([text containsString:[section stringByAppendingString:@"\n== player layout, this launch\n#34 ns=0 playerLayout"]]);
+        HARNESS_CHECK([text containsString:@"\n== system transport, this launch\n"]);
+        if (playerTimeNS) HARNESS_CHECK([text containsString:@"next registered=0 enabled=0"]);
         HARNESS_CHECK([text containsString:@"\n== player layout, latest churn\n#33 ns=0 playerLayout"]);
         HARNESS_CHECK([text containsString:
             @"\n== log, this launch\n1970-01-01 00:00:00 +0000 settings opened\n1970-01-01 00:00:00 +0000 spotify:local:(file)"
@@ -166,6 +171,7 @@ static void checkPlaybackExports(void) {
     sample.isLoading = YES;
     playerTimeNS += 37 * NSEC_PER_MSEC;
     publish((id)sample);
+    checkTransport(playerTimeNS);
     checkDiagnostics(@"+0ms paused=0 playing=1 loading=0 shuffling=0 speed=1\n"
                       "+37ms paused=0 playing=1 loading=1 shuffling=0 speed=1\n");
     for (int rate = 2; rate <= 66; rate++) {

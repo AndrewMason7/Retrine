@@ -233,6 +233,8 @@ static NSMutableString *diagnosticMetadata(void) {
     [text appendString:SGPlaybackTransitionDiagnostics()];
     [text appendString:@"\n== player layout, this launch\n"];
     [text appendString:SGPlayerLayoutDiagnostics()];
+    [text appendString:@"\n== system transport, this launch\n"];
+    [text appendString:SGTransportDiagnostics()];
     return text;
 }
 
