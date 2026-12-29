@@ -47,6 +47,12 @@ sed -n -e '/^static char kGlassKey,/p' -e '/^static __weak UIView \*sg_cardGlass
 sed -n -e '/^UIView \*SGRCopyBarGlass(/,/^}/p' -e '/^void SGRShapeBarGlass(/,/^}/p' \
     "$SRC/Redesigned/NowPlayingBar/BarTransition.x" >> "$OUT/bar-colors.inc"
 "${THEOS:-$HOME/theos}/bin/logos.pl" -c generator=internal "$SRC/Redesigned/Library/LibraryRows.x" > "$OUT/LibraryRows.gen.m"
+{
+    echo '#import "Library.h"'
+    sed -n '/^%hook _TtC28YourLibrary_YourLibraryXImpl15YourLibraryView$/,/^- (void)layoutSubviews/{ /^- (void)layoutSubviews/!p; }' "$SRC/Redesigned/Library/LibraryHeader.x"
+    echo '%end'
+} > "$OUT/LibraryWindow.x"
+"${THEOS:-$HOME/theos}/bin/logos.pl" -c generator=internal "$OUT/LibraryWindow.x" > "$OUT/LibraryWindow.m"
 sed -n -e '/^static NSString \*const kSortID =/p' -e '/^static NSString \*const kViewID =/p' -e '/^static NSString \*const kChipsID =/p' \
     -e '/^static NSString \*const kClearChipMarker =/p' \
     -e '/^static UICollectionView \*chipsIn(/,/^}/p' -e '/^static UIView \*liveIn(/,/^}/p' \
@@ -78,7 +84,7 @@ xcrun clang -target $(uname -m)-apple-ios17.0-macabi -fobjc-arc -O0 -isysroot "$
     "$SRC/Shared/TrackColors/TrackInk.m" "$SRC/Shared/TrackColors/TrackColors.m" \
     "$SRC/Shared/TrackColors/TrackColorSettings.m" \
     "$HERE/../catalyst-start.c" "$SRC/Redesigned/Kit/SGRRefinements.m" "$SRC/Redesigned/Kit/SGRPress.m" \
-    "$OUT/SGRRepaint.m" "$OUT/SGAppBackground.m" -I"$SRC/Shared/AppBackground" \
+    "$OUT/SGRRepaint.m" "$OUT/LibraryWindow.m" "$OUT/SGAppBackground.m" -I"$SRC/Shared/AppBackground" \
     "$SRC/Shared/AppBackground/SGAppBackgroundView.m" "$SRC/Shared/AppBackground/SGAppBackgroundStore.m" \
     "$SRC/Shared/AppBackground/SGAppBackgroundSettings.m" "$SRC/Shared/AppBackground/SGAppBackgroundPhoto.m" \
     "$SRC/Core/SGDataRoot.m" -framework ImageIO -framework PhotosUI \

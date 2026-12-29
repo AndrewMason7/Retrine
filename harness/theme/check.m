@@ -203,6 +203,7 @@ static void recordLayerAssociation(id owner, const void *key, id value, objc_Ass
 @end
 
 void SGRLibraryWatchFilterChanges(UIView *filters) {}
+void SGRLibraryResetSavedFilterRestore(UIView *page) {}
 static char kChipsKey, kFade, kBackingKey, kFoldedKey;
 #define NSNotificationCenter LayerCenter
 #define objc_setAssociatedObject recordLayerAssociation
@@ -3214,6 +3215,14 @@ static void checkLibraryBackground(UIWindow *window) {
     [page layoutIfNeeded];
     HARNESS_CHECK(pagePixel(page, 300) == 0x0E3B43);
     checkLibraryItemBackground(page);
+    [page removeFromSuperview];
+    SGSetInt(SGKeyAppBackgroundRGB, 0x121212);
+    SGBackgroundReload();
+    [window addSubview:page];
+    HARNESS_CHECK(pagePixel(page, 300) == 0x121212);
+    SGSetInt(SGKeyAppBackgroundRGB, 0x0E3B43);
+    SGBackgroundReload();
+    HARNESS_CHECK(pagePixel(page, 300) == 0x0E3B43);
 
     UIView *underlap = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 390, 180)];
     underlap.backgroundColor = UIColor.redColor;
