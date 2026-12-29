@@ -1252,6 +1252,41 @@ static void checkQuickFollowing(void) {
     puts("[harness] PASS quick Following, cancellation, timeout and live LTR/RTL pill");
 }
 
+static void checkHomeTabReturn(CGSize size, BOOL hasContent) {
+    HarnessHomePage *page = openPage(size, NO);
+    arrive(page, @[]);
+    if (!hasContent) page->contentViewController = nil;
+    page.feedList.traitOverrides.displayScale = 2;
+    UIView *header = page.element.header;
+    UILabel *title = objc_getAssociatedObject(header, &kTitleKey);
+    UIView *buttons = buttonsIn(header);
+    UIView *holder = objc_getAssociatedObject(header, &kGlassKey);
+    UIView *pane = holder.subviews.firstObject;
+    HARNESS_CHECK(title.bounds.size.height > 0 && pane && !pane.hidden);
+    NSUInteger feedPasses = sg_feedPasses, pagePasses = page.pagePasses;
+    [page.view removeFromSuperview];
+    scrollTitle(page, 0.5);
+    HARNESS_CHECK(title.alpha == 1 && title.transform.ty == 0);
+    scrollTitle(page, 0);
+    [host().view addSubview:page.view];
+    scrollTitle(page, 0.5);
+    for (UIView *part in @[title, buttons, page.avatar]) {
+        HARNESS_CHECK(part.alpha == 0.5 && part.transform.ty == -title.bounds.size.height / 2);
+    }
+    scrollTitle(page, 1);
+    for (UIView *part in @[title, buttons, page.avatar]) {
+        HARNESS_CHECK(part.alpha == 0 && part.transform.ty == -title.bounds.size.height);
+    }
+    HARNESS_CHECK(pane.hidden && holder.transform.ty == -title.bounds.size.height);
+    scrollTitle(page, 0);
+    for (UIView *part in @[title, buttons, page.avatar]) {
+        HARNESS_CHECK(part.alpha == 1 && part.transform.ty == 0);
+    }
+    HARNESS_CHECK(!pane.hidden && !holder.hidden && holder.transform.ty == 0);
+    HARNESS_CHECK(sg_feedPasses == feedPasses && page.pagePasses == pagePasses);
+    closePage(page);
+}
+
 static void checkScrollPill(BOOL pinned) {
     HarnessHomePage *page = openPage(kPortrait, NO);
     arrive(page, @[]);
@@ -2236,6 +2271,8 @@ static void run(void) {
         puts("PASS pinned Home pill");
         exit(0);
     }
+    withPage(^{ checkHomeTabReturn(CGSizeMake(390, 844), YES); });
+    withPage(^{ checkHomeTabReturn(kPortrait, NO); });
     if (SGBelowiOS26()) {
         UIEdgeInsets saved = host().additionalSafeAreaInsets;
         host().additionalSafeAreaInsets = UIEdgeInsetsMake(44, saved.left, saved.bottom, saved.right);

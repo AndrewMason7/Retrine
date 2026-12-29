@@ -514,6 +514,7 @@ static SGRHomePillButtons *buttonsIn(UIView *header) {
 @property BOOL resigning;
 // The feed's page its own Home shows, whose colors its Friday ring wears (pairFriday).
 @property (nonatomic, weak) UIView *page;
+@property (nonatomic, weak) UIView *watchedPage;
 // The Home's content while it shows no page, watched for coming back (watchUnshown).
 @property (nonatomic, weak) UIView *unshown;
 - (void)ringPolicyChanged:(NSNotification *)note;
@@ -565,7 +566,7 @@ static void place(UIView *view, CGRect frame) {
 // the color is the card's. The ring fades with the title as the row scrolls away (followScroll); the next layout after
 // midnight hides it. A layer of the pill's glass holder, cut to a capsule's outline; Reduce Motion stops its turn as
 // soon as it goes on. A turn of 6 s needs no more than 30 frames a second.
-static char kFridayKey, kFridayPageKey, kFridayGoneKey, kHomeRootKey;
+static char kFridayKey, kFridayPageKey, kHomeRootKey;
 static const CGFloat kFridayRing = 1.5;
 static const CFTimeInterval kFridayTurn = 6;
 static const CFTimeInterval kFridayGreetTurn = 3, kFridayTurnDelay = 0.4;
@@ -959,16 +960,26 @@ static void watchUnshown(SGRHomeGlassHolder *holder, UIView *content) {
     SGRObserveVisibilityForKey(content, key, ^{ reconcileHome(homeRoot(weakHolder), nil, nil); });
 }
 
+// A tab switch can leave no shown page and no content controller to watch. Keep watching the
+// page's branch through that gap, or the Home itself if the page has been removed.
+static void watchPage(SGRHomeGlassHolder *holder, UIView *root, UIView *page) {
+    UIView *previous = holder.watchedPage;
+    UIView *target = page ?: ([previous isDescendantOfView:root] ? previous : root);
+    if (previous == target) return;
+    const void *key = (__bridge const void *)root;
+    SGRObserveVisibilityForKey(previous, key, nil);
+    holder.watchedPage = target;
+    __weak UIView *weakRoot = root;
+    SGRObserveVisibilityForKey(target, key, ^{ reconcileHome(weakRoot, nil, nil); });
+}
+
 // Pairs the holder with a feed's page, unpairing each from the one it was paired with, and gives both rings their pages'
-// colors at once. The paired page leaving or moving asks its holder's Home again which page it shows.
+// colors at once.
 static void pairFriday(SGRHomeGlassHolder *holder, UIView *page) {
     SGRHomeFridayPage *record = fridayPage(page, page != nil);
     if (holder.page == page && (!page || record.holder == holder)) return;
     SGRHomeFridayPage *was = fridayPage(holder.page, NO);
-    if (was.holder == holder) {
-        was.holder = nil;
-        SGRObserveVisibilityForKey(holder.page, &kFridayGoneKey, nil);
-    }
+    if (was.holder == holder) was.holder = nil;
     SGRHomeGlassHolder *other = record.holder;
     if (other && other != holder && other.page == page) {
         other.page = nil;
@@ -976,10 +987,6 @@ static void pairFriday(SGRHomeGlassHolder *holder, UIView *page) {
     }
     holder.page = page;
     record.holder = holder;
-    if (page) {
-        __weak SGRHomeGlassHolder *weakHolder = holder;
-        SGRObserveVisibilityForKey(page, &kFridayGoneKey, ^{ reconcileHome(homeRoot(weakHolder), nil, nil); });
-    }
     repaintHolder(holder);
 }
 
@@ -1707,7 +1714,6 @@ static void followScroll(UIScrollView *scroll) {
 static char kFollowerKey, kEdgeKey;
 static __weak UIView *sg_pageView;
 
-// A list followed before keeps its observer; only the list followed now moves the title.
 @implementation SGRHomeTitleFollower
 - (void)setObserving:(BOOL)observing {
     if (_observing == observing) return;
@@ -1756,8 +1762,12 @@ static void shapeEdge(UIScrollView *feed) {
     }
 }
 
-// The feed: the list of the page the titled Home shows (reconcileHome), followed by an observer that lives as long as it
-// does.
+static void syncFollower(void) {
+    SGRHomeTitleFollower *follower = objc_getAssociatedObject(sg_feed, &kFollowerKey);
+    follower.observing = sg_feed.window && sg_pageView.window && UIApplication.sharedApplication.applicationState != UIApplicationStateBackground;
+    if (follower.observing) followScroll(sg_feed);
+}
+
 static void followFeed(UIScrollView *feed) {
     SGRHomeTitleFollower *old = objc_getAssociatedObject(sg_feed, &kFollowerKey);
     if (sg_feed != feed && old) {
@@ -1773,18 +1783,15 @@ static void followFeed(UIScrollView *feed) {
     if (!objc_getAssociatedObject(feed, &kFollowerKey)) {
         SGRHomeTitleFollower *follower = [SGRHomeTitleFollower new];
         follower.scroll = feed;
-        follower.observing = feed.window && UIApplication.sharedApplication.applicationState != UIApplicationStateBackground;
         objc_setAssociatedObject(feed, &kFollowerKey, follower, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    followScroll(feed);
+    syncFollower();
 }
 
 %hook UICollectionView
 - (void)didMoveToWindow {
     %orig;
-    if ((UIScrollView *)self == sg_feed)
-        ((SGRHomeTitleFollower *)objc_getAssociatedObject(self, &kFollowerKey)).observing =
-            sg_feed.window && UIApplication.sharedApplication.applicationState != UIApplicationStateBackground;
+    if ((UIScrollView *)self == sg_feed) syncFollower();
 }
 %end
 
@@ -1904,17 +1911,18 @@ static void reconcileHome(UIView *root, UIStackView *knownStack, NSArray *availa
     if (stack != knownStack) available = chips(stack);
     publishFilter(root, stack, available, list);
     // A page with no list yet leaves the title to no list: the one before it no longer moves it.
-    if (root == sg_pageView && list != sg_feed) {
-        followFeed(list);
-    }
+    if (root == sg_pageView && list != sg_feed) followFeed(list);
     if (root == sg_pageView && list) {
+        SGRHomeTitleFollower *follower = objc_getAssociatedObject(list, &kFollowerKey);
+        if (follower && !follower.observing) syncFollower();
         if (SGBelowiOS26()) liftFeed(root, sg_header.superview, list);
         else if (SGRHomeLook()) insetFeed(list);
         if (SGRHomeLook()) SGRLayoutFeedIndicator(list);
     }
     SGRHomeGlassHolder *holder = holderIn(root);
     if (holder) {
-        watchUnshown(holder, unshown);
+        watchPage(holder, root, page);
+        watchUnshown(holder, unshown == holder.watchedPage ? nil : unshown);
         pairFriday(holder, page);
     }
     if (root == sg_pageView && SGRHomeLook() && [page.accessibilityIdentifier hasPrefix:@"HomePageView"] &&
@@ -2323,11 +2331,8 @@ void SGRInstallHomeThemeAppearance(void) {
     }
     for (NSNotificationName name in @[UIApplicationDidEnterBackgroundNotification, UIApplicationDidBecomeActiveNotification]) {
         [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *note) {
-            dispatch_async(dispatch_get_main_queue(), ^{
-                SGRHomeTitleFollower *follower = objc_getAssociatedObject(sg_feed, &kFollowerKey);
-                follower.observing = sg_feed.window && UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
-                if (follower.observing) followScroll(sg_feed);
-            });
+            if ([note.name isEqual:UIApplicationDidBecomeActiveNotification]) syncFollower();
+            else ((SGRHomeTitleFollower *)objc_getAssociatedObject(sg_feed, &kFollowerKey)).observing = NO;
         }];
     }
     // The filter pill needs the mod's strings on its first layout. Start reading on
