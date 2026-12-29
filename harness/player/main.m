@@ -1244,6 +1244,7 @@ static void loadLyrics(void) {
     if ([scenario() isEqual:@"lyric-line-ownership"])
         texts = @[@"Short", @"A longer phrase that cannot possibly fit onto one row of the available width"];
     if ([scenario() hasPrefix:@"lyric-line-chip"]) texts = @[@"Now I don't want you calling me baby now"];
+    if ([scenario() hasPrefix:@"lyric-line-bar"]) texts = @[@"ea"];
     if ([scenario() isEqual:@"lyric-line-chip-live"] || [scenario() hasPrefix:@"lyric-line-bar"])
         texts = [texts arrayByAddingObject:@"Second verse"];
     BOOL longFirst = [scenario() isEqual:@"lyric-line-long"];
@@ -1774,6 +1775,7 @@ static void checkPreviewFade(UIView *host, UIView *tilt, UIImageView *bitmap) {
     UIView *durationView = box(bottom, UIView.class, CGRectMake(0, 64, W, 40), nil);
     BOOL barLine = [scenario() hasPrefix:@"lyric-line-bar"];
     if (barLine) {
+        self.window.traitOverrides.displayScale = 3;
         // PlayerFooter normally places the rail 37 pt below the artist's last line.
         infoView.frame = CGRectOffset(infoView.frame, 0, -16);
         box(durationView, UISlider.class, CGRectMake(24, 0, W - 48, 22), @"SPTNowPlayingSliderV2");
@@ -2623,7 +2625,20 @@ static void checkPreviewFade(UIView *host, UIView *tilt, UIImageView *bitmap) {
                 HARNESS_CHECK(CGRectGetMinY(slot) > CGRectGetMaxY([host convertRect:artist.bounds fromView:artist]));
                 HARNESS_CHECK(CGRectGetMaxY(slot) <= CGRectGetMidY(rail) - 8 && CGRectGetMinX(slot) == row.origin.x);
                 HARNESS_CHECK(CGRectIsNull(SGRPlayerVisibleClipLineIn(host)) == ![scenario() hasSuffix:@"-clip"]);
-                HARNESS_CHECK([words.attributedText attribute:NSShadowAttributeName atIndex:0 effectiveRange:nil]);
+                NSShadow *shadow = [words.attributedText attribute:NSShadowAttributeName atIndex:0 effectiveRange:nil];
+                HARNESS_CHECK(shadow);
+                NSAttributedString *filled = [[NSAttributedString alloc] initWithString:@"ea" attributes:@{
+                    NSFontAttributeName:words.font, NSForegroundColorAttributeName:UIColor.whiteColor, NSShadowAttributeName:shadow
+                }];
+                UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat defaultFormat];
+                format.scale = self.window.traitCollection.displayScale;
+                UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:words.bounds.size format:format];
+                NSData *(^glyphs)(NSAttributedString *) = ^NSData *(NSAttributedString *text) {
+                    return [renderer PNGDataWithActions:^(UIGraphicsImageRendererContext *ctx) {
+                        [text drawAtPoint:CGPointZero];
+                    }];
+                };
+                HARNESS_CHECK([glyphs(words.attributedText) isEqual:glyphs(filled)]);
                 HARNESS_CHECK([line pointInside:CGPointMake(6, 8) withEvent:nil]);
                 HARNESS_CHECK(![line pointInside:[line convertPoint:CGPointMake(36, 1) fromView:durationView] withEvent:nil]);
                 HARNESS_CHECK([[(NSTimer *)[line valueForKey:@"timer"] fireDate] timeIntervalSinceNow] > 50);

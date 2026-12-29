@@ -639,14 +639,12 @@ static const CGFloat kCompactDisclosure = 16;
     [self setNeedsLayout];
     NSDictionary *attributes = @{NSFontAttributeName:font};
     if (_aboveBar) {
-        // Draw contrast into the glyphs once per portion, independent of the moving image behind them.
+        // Keep contrast over moving artwork without outlining the small glyph counters.
         NSShadow *shadow = [NSShadow new];
         shadow.shadowColor = [UIColor.blackColor colorWithAlphaComponent:0.95];
         shadow.shadowOffset = CGSizeMake(0, 1);
         shadow.shadowBlurRadius = 2;
-        attributes = @{NSFontAttributeName:font, NSForegroundColorAttributeName:UIColor.whiteColor, NSShadowAttributeName:shadow,
-                       NSStrokeColorAttributeName:[UIColor.blackColor colorWithAlphaComponent:0.6],
-                       NSStrokeWidthAttributeName:@(-2)};
+        attributes = @{NSFontAttributeName:font, NSForegroundColorAttributeName:UIColor.whiteColor, NSShadowAttributeName:shadow};
     }
     NSAttributedString *styled = [[NSAttributedString alloc] initWithString:text attributes:attributes];
     if (!_shown || _refreshAfterQueue || [label.text isEqual:text]) label.attributedText = styled;
