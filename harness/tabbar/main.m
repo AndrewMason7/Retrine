@@ -2515,22 +2515,20 @@ static void checkLinePixels(CGFloat height) {
     HARNESS_CHECK(glass.bounds.size.height == height);
     UIWindow *window = glass.window;
     const CGFloat scale = 3, margin = 8;
+    // Over the glass, whose light under the line's soft ends would count as the line's.
     UIImageView *ground = [[UIImageView alloc] initWithImage:mockPaint(UIColor.blackColor)];
     ground.frame = CGRectInset(glass.frame, -margin, -margin);
-    ground.layer.zPosition = -1;
+    ground.layer.zPosition = glass.layer.zPosition;
     UIImageView *sliding = [[UIImageView alloc] initWithImage:mockPaint(UIColor.greenColor)];
     sliding.frame = CGRectMake(-margin, 4, sgMockContent.bounds.size.width + 2 * margin, 20);
-    [glass.superview insertSubview:ground atIndex:0];
+    [glass.superview insertSubview:ground aboveSubview:glass];
     [sgMockContent insertSubview:sliding atIndex:0];
     CGRect area = [glass.superview convertRect:ground.frame toView:window], shown = CGRectMake(margin, margin, glass.bounds.size.width, height);
-    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat defaultFormat];
-    format.scale = scale;
-    UIImage *shot = [[[UIGraphicsImageRenderer alloc] initWithSize:area.size format:format] imageWithActions:^(UIGraphicsImageRendererContext *context) {
-        HARNESS_CHECK([window drawViewHierarchyInRect:CGRectOffset(window.bounds, -area.origin.x, -area.origin.y) afterScreenUpdates:YES]);
-    }];
+    UIImage *shot = shotOf(window, area);
     [ground removeFromSuperview];
     [sliding removeFromSuperview];
-    expectProgressLine(shot, shown, 2);
+    expectOneOutline(sgMockSlot ?: sgMockProgress, glass.superview);
+    expectProgressLine(shot, window, area, shown, 2);
     if (height < sgMockContent.bounds.size.height) return;
     NSData *data = shotPixels(shot);
     const BarPixel *pixels = data.bytes;

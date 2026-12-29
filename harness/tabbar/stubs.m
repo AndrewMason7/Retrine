@@ -127,8 +127,18 @@ void SGHarnessSetCovered(BOOL covered) {
 }
 CGRect SGRSettledPlayerRect(UIWindow *window) { return sgHarnessCovered ? window.bounds : CGRectNull; }
 BOOL SGRPlayerLandscapeCovers(UIWindow *window) { return NO; }
-@class SGRLook;
-SGRLook *SGRLookNow(void) { return nil; }
+@interface SGRLook : NSObject
+@property (nonatomic) BOOL square;
+@property (nonatomic) UIColor *barInk, *barDim;
+@end
+@implementation SGRLook
+@end
+static SGRLook *sgHarnessLook;
+void SGHarnessSetSquareLook(BOOL square) {
+    sgHarnessLook = square ? [SGRLook new] : nil;
+    sgHarnessLook.square = square;
+}
+SGRLook *SGRLookNow(void) { return sgHarnessLook; }
 void SGRLookDressTabBar(UITabBar *bar, UIView *platter, UITabBarItem *chosen) {}
 void SGRLookDressCard(UIView *glass, UIView *bar, CGFloat radius) {}
 UIFont *SGRLookFont(UIFont *font) { return font; }

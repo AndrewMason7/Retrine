@@ -1320,8 +1320,8 @@ static UIView *attachBarCard(UIViewController *container) {
     return card;
 }
 
-// The pixels the line lights on a capsule `height` high: the glass's last point, each row from the round outline on one
-// side to the outline on the other, and nothing outside it. The glass has moved there from a narrower place.
+// The pixels the line lights on a capsule `height` high: the glass's last point, each row from the glass's outline on one
+// side to its outline on the other, and nothing outside it. The glass has moved there from a narrower place.
 static void checkDrawnLine(UIWindow *window, CGFloat height, BOOL unnamed) {
     const int scale = 3, margin = 10;
     const CGRect glass = CGRectMake(margin, margin, 220, height);
@@ -1332,8 +1332,14 @@ static void checkDrawnLine(UIWindow *window, CGFloat height, BOOL unnamed) {
     UIView *line = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 200, 2)];
     line.backgroundColor = UIColor.whiteColor;
     [window addSubview:root];
+    // The card's own clip, over the same frame as the glass, leaves the line's ends as they are.
+    UIView *card = [[UIView alloc] initWithFrame:glass];
+    card.clipsToBounds = YES;
+    roundView(card, height / 2);
+    slot.frame = [root convertRect:root.bounds toView:card];
     [root addSubview:pane];
-    [root addSubview:slot];
+    [root addSubview:card];
+    [card addSubview:slot];
     [slot addSubview:line];
     SGRDurationFollower *follower = [SGRDurationFollower new];
     for (NSValue *place in @[[NSValue valueWithCGRect:CGRectMake(margin + 30, 4, 160, height)], [NSValue valueWithCGRect:glass]]) {
@@ -1341,11 +1347,8 @@ static void checkDrawnLine(UIWindow *window, CGFloat height, BOOL unnamed) {
         if (unnamed) placeUnnamedProgress(line, root, pane.frame);
         else [follower follow:slot glass:pane];
     }
-    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat defaultFormat];
-    format.scale = scale;
-    expectProgressLine([[[UIGraphicsImageRenderer alloc] initWithSize:root.bounds.size format:format] imageWithActions:^(UIGraphicsImageRendererContext *context) {
-        HARNESS_CHECK([root drawViewHierarchyInRect:root.bounds afterScreenUpdates:YES]);
-    }], glass, CGRectGetMaxY(glass));
+    expectOneOutline(unnamed ? line : slot, root);
+    expectProgressLine(shotOf(root, root.bounds), root, root.bounds, glass, CGRectGetMaxY(glass));
     [root removeFromSuperview];
     sg_checks++;
 }

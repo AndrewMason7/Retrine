@@ -358,9 +358,11 @@ static CGRect contentBounds(UIView *bar, UIView *target) {
     return CGRectIsNull(box) ? box : CGRectInset(box, -10, -8);
 }
 
+// Along the circle, which no outline of the glass passes: cut along the glass's own here as well as by clipToPane, the ends
+// of the progress line in `view` would fade twice.
 static void roundView(UIView *view, CGFloat radius) {
     view.layer.cornerRadius = radius;
-    view.layer.cornerCurve = kCACornerCurveContinuous;
+    view.layer.cornerCurve = kCACornerCurveCircular;
 }
 
 // The cover's corners for the Player page's Artwork shape (SGRKeyBarArtworkShape), on a card `cardHeight` high.
@@ -565,8 +567,13 @@ static CGRect progressFrame(CGRect pane) {
     return CGRectMake(CGRectGetMinX(pane) + inset, CGRectGetMaxY(pane) - stroke, CGRectGetWidth(pane) - 2 * inset, stroke);
 }
 
-// `view` shows only inside the glass's outline, `pane` in its own coordinates.
-static void clipToPane(UIView *view, CGRect pane) {
+// UIKit draws even a capsule of glass with continuous corners, inside the circle's; SGLegacyGlassView's are circular.
+static CALayerCornerCurve glassCornerCurve(void) {
+    return SGUseLegacyGlass() ? kCACornerCurveCircular : kCACornerCurveContinuous;
+}
+
+// `view` shows only inside `pane`, the glass's frame in its own coordinates, with corners of `curve`.
+static void clipToPane(UIView *view, CGRect pane, CALayerCornerCurve curve) {
     UIView *outline = view.maskView;
     BOOL made = !outline;
     if (made) {
@@ -580,7 +587,7 @@ static void clipToPane(UIView *view, CGRect pane) {
     void (^shape)(void) = ^{
         outline.frame = pane;
         outline.layer.cornerRadius = radius;
-        outline.layer.cornerCurve = radius == pane.size.height / 2 ? kCACornerCurveCircular : kCACornerCurveContinuous;
+        outline.layer.cornerCurve = curve;
     };
     if (made) [UIView performWithoutAnimation:shape];
     else shape();
@@ -608,7 +615,7 @@ static void placeUnnamedProgress(UIView *progress, UIView *host, CGRect frame) {
         [progress setNeedsLayout];
         [progress layoutIfNeeded];
     }
-    clipToPane(progress, [progress convertRect:frame fromView:host]);
+    clipToPane(progress, [progress convertRect:frame fromView:host], glassCornerCurve());
 }
 
 // The strip's own pane, a strip high less the gaps, on the card's side the strip is on. It is measured from
@@ -1195,7 +1202,8 @@ static void moveGlass(UIView *glass, CGRect frame, UIView *card, UIView *line) {
     UIView *outlined = sg_outlined;
     if (!outlined) return;
     BOOL made = !outlined.maskView;
-    clipToPane(outlined, [outlined convertRect:glass.bounds fromView:glass]);
+    // It holds the line, which has an outline of its own: along the circle, as in roundView.
+    clipToPane(outlined, [outlined convertRect:glass.bounds fromView:glass], kCACornerCurveCircular);
     if (!made) return;
     for (NSString *key in glass.layer.animationKeys) {
         if (![key hasPrefix:@"bounds"]) continue;
@@ -1256,7 +1264,7 @@ static void moveGlass(UIView *glass, CGRect frame, UIView *card, UIView *line) {
         CGRectGetMidX(target) - t.position.x - scale * dx, CGRectGetMidY(target) - t.position.y - vertical * dy);
     [UIView performWithoutAnimation:^{
         if (!CGAffineTransformEqualToTransform(track.transform, transform)) track.transform = transform;
-        clipToPane(slot, frame);
+        clipToPane(slot, frame, glassCornerCurve());
     }];
     return YES;
 }
@@ -2862,7 +2870,6 @@ static void styleNowPlayingBar(UIViewController *container) {
         UIView *previous = sg_cardArtwork;
         restyleCardContent(card, frame.size.height);
         if (previous && previous != sg_cardArtwork) SGRBarMotionStop();
-        if (roundCard) card.layer.cornerCurve = kCACornerCurveCircular;
         if (!duration && line && !line.hidden) placeUnnamedProgress(line, container.view, frame);
     }
     [sg_swipe followPager:binding.pager artwork:sg_cardArtwork];
