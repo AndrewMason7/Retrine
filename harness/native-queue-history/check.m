@@ -341,12 +341,22 @@ static NSInteger gQueueDidScrollCalls = 0;
 @end
 
 // Exact class name hooked by QueueHistory.x %ctor.
+@interface TrackingQueueTableView : UITableView
+@property (nonatomic) NSUInteger tableHeaderViewSetCount;
+@end
+@implementation TrackingQueueTableView
+- (void)setTableHeaderView:(UIView *)tableHeaderView {
+    self.tableHeaderViewSetCount++;
+    [super setTableHeaderView:tableHeaderView];
+}
+@end
+
 @interface _TtC14Queue_ViewImpl19QueueViewController : FakeQueueBaseVC <UITableViewDataSource>
 @property (nonatomic, strong) UIView *contentContainerView;
 @property (nonatomic, strong) UIStackView *queueHeaderStackView;
 @property (nonatomic, strong) UIView *queueHeaderView;
 @property (nonatomic, strong) UIView *currentTrackContainerView;
-@property (nonatomic, strong) UITableView *tableView;
+@property (nonatomic, strong) TrackingQueueTableView *tableView;
 @property (nonatomic, strong) UIView *sessionModifiersView;
 @property (nonatomic, strong) NSLayoutConstraint *tableTopConstraint;
 @property (nonatomic, copy) NSArray<FakeTrack *> *upcoming;
@@ -378,7 +388,7 @@ static NSInteger gQueueDidScrollCalls = 0;
     self.queueHeaderStackView.translatesAutoresizingMaskIntoConstraints = NO;
     [self.contentContainerView addSubview:self.queueHeaderStackView];
 
-    self.tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
+    self.tableView = [[TrackingQueueTableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
     self.tableView.dataSource = self;
     self.tableView.delegate = self;
     self.tableView.allowsSelectionDuringEditing = YES;
@@ -479,11 +489,9 @@ static void runChecks(UIWindow *window) {
     [defaults removeObjectForKey:SGKeyImageFraming];
     gArtworkFileURLs = [NSMutableDictionary dictionary];
 
-    SGNativeQueueHistoryStart();
-    SGNativeQueueHistoryResetForTesting();
-
-    // Verify Logos %ctor actually ran and registered the real observer.
+    // Verify Logos %ctor actually ran and registered the real observer before any reset/manual setup.
     check(gStateObservers.count >= 1, @"Logos %ctor registers real SGPlayerStateObserver");
+    SGNativeQueueHistoryResetForTesting();
     Class queueCls = objc_getClass("_TtC14Queue_ViewImpl19QueueViewController");
     SEL willBeginReorderSel = NSSelectorFromString(@"tableView:willBeginReorderingRowAtIndexPath:");
     SEL didEndReorderSel = NSSelectorFromString(@"tableView:didEndReorderingRowAtIndexPath:");
@@ -763,10 +771,18 @@ static void runChecks(UIWindow *window) {
     check(SGNativeQueueHistorySharedTracker().isCarrying, @"marks tracker carrying after replay tap");
 
     gQueueDidSelectCalls = 0;
+    [SGNativeQueueHistorySharedTracker() resetCarry];
+    check(!SGNativeQueueHistorySharedTracker().isCarrying, @"carry reset cleanly before upcoming selection hook check");
     vc.tableView.contentOffset = CGPointMake(0, session.restOffset - 50.0);
     [vc tableView:vc.tableView didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:1 inSection:0]];
     check(gQueueDidSelectCalls == 1 && SGNativeQueueHistorySharedTracker().isCarrying,
-          @"real didSelectRowAtIndexPath hook calls orig and carries state");
+          @"real didSelectRowAtIndexPath hook calls orig and establishes fresh carry state");
+    [SGNativeQueueHistorySharedTracker() notePast:@[h1, h2, h3, now, u1] current:u2 authoritative:YES];
+    NSArray<SPTPlayerTrack *> *postSelectHistory = [SGNativeQueueHistorySharedTracker() updateWithPast:@[h1, h2, h3, now, u1] current:u2 holdEmpty:NO];
+    check(![postSelectHistory containsObject:u1],
+          @"upcoming selection hook hides skipped track u1 from History");
+    [SGNativeQueueHistorySharedTracker() resetCarry];
+    [SGNativeQueueHistorySharedTracker() updateWithPast:@[h1, h2, h3] current:now holdEmpty:NO];
 
     // 9. _lastFetchedUpcoming delimiter filter, context switch clear, OOB/negative bounds, SGDJQueueDidSelectTrackNotification
     snap.nextTracks = @[makeDelimiter(), u1, makeDelimiter(), u2];
@@ -1270,13 +1286,28 @@ static void runChecks(UIWindow *window) {
               rs.queueHeaderView == rvc.queueHeaderView,
               @"Bug #5: inserting slottedHeaderView at index 0 keeps currentTrackContainerView and queueHeaderView bound");
 
-        // Bug #6: pre-mutated _containerView totalHeight (via trait refresh) still reassigns tableHeaderView
+        // Bug #6: pre-mutated _containerView totalHeight behind tableView still reassigns tableHeaderView
         CGFloat beforeH = rCont.totalHeight;
-        [rCont configureWithRowCount:rCont.rowViews.count nowPlayingSlotHeight:rCont.nowPlayingSlotHeight + 24.0 width:rCont.bounds.size.width];
+        CGFloat beforeSlotH = rCont.nowPlayingSlotHeight;
+        NSLayoutConstraint *curHeightConstraint = nil;
+        for (NSLayoutConstraint *c in rvc.currentTrackContainerView.constraints) {
+            if (c.firstAttribute == NSLayoutAttributeHeight && c.secondItem == nil) {
+                curHeightConstraint = c;
+                break;
+            }
+        }
+        curHeightConstraint.constant = beforeSlotH + 24.0;
+        [rvc.view layoutIfNeeded];
+        [rCont configureWithRowCount:rCont.rowViews.count nowPlayingSlotHeight:beforeSlotH + 24.0 width:rCont.bounds.size.width];
         check(rCont.totalHeight > beforeH + 20.0, @"Bug #6 setup: container mutated height behind tableView");
+        NSUInteger headerSetsBefore = rvc.tableView.tableHeaderViewSetCount;
         [rvc viewDidLayoutSubviews];
-        check(fabs(rvc.tableView.tableHeaderView.frame.size.height - rCont.totalHeight) < 1.0,
-              @"Bug #6: layout pass detects committed header height drift and resyncs tableHeaderView");
+        check(rvc.tableView.tableHeaderViewSetCount > headerSetsBefore &&
+              fabs(rvc.tableView.tableHeaderView.frame.size.height - rCont.totalHeight) < 1.0,
+              @"Bug #6: layout pass detects committed header height drift and reassigns tableHeaderView");
+        curHeightConstraint.constant = beforeSlotH;
+        [rvc.view layoutIfNeeded];
+        [rvc viewDidLayoutSubviews];
 
         // Bug #7: placeholder row preserves usesPlaceholder == YES when cover is nil
         SGNativeQueueHistoryRowView *phRow = [SGNativeQueueHistoryRowView new];
@@ -1284,6 +1315,75 @@ static void runChecks(UIWindow *window) {
         check(phRow.usesPlaceholder, @"Bug #7: row with nil cover preserves usesPlaceholder == YES");
         [phRow configureWithTrack:r1 title:@"T2" artist:@"A2" explicitKind:SGNativeQueueExplicitNone playable:YES cover:phRow.usesPlaceholder ? nil : phRow.coverView.image];
         check(phRow.usesPlaceholder, @"Bug #7: metadata refresh with no fetched cover keeps usesPlaceholder == YES");
+
+        // Review regression #4: stale _lastFetchedUpcoming is invalidated when queue mutates under same track
+        FakeTrack *qA = makeTrack(@"qa", @"Queue A", @"Artist QA", nil);
+        FakeTrack *qB = makeTrack(@"qb", @"Queue B", @"Artist QB", nil);
+        FakeState *qState = [FakeState new];
+        qState.track = rCur;
+        qState.reverse = @[r1, r2];
+        qState.future = @[qA, qB];
+        qState.contextURI = [NSURL URLWithString:[@"spotify:playlist:" stringByAppendingString:pad22(@"qmut")]];
+        gActiveState = qState;
+        FakeQueueSnapshot *qSnap = [FakeQueueSnapshot new];
+        qSnap.track = rCur;
+        qSnap.prevTracks = @[r1, r2];
+        qSnap.nextTracks = @[qA, qB];
+        player.snapshot = qSnap;
+        [rs refreshNow];
+        check([rs currentUpcomingTracks].count == 2 && [rs currentUpcomingTracks][0] == qA,
+              @"upcoming cache populated with [A, B]");
+        // Delete qA while rCur stays playing (only playerStateDidReport fires).
+        qState.future = @[qB];
+        qSnap.nextTracks = @[qB];
+        player.deferFetch = YES;
+        for (id obs in gStateObservers) {
+            if ([obs respondsToSelector:@selector(playerStateDidReport:)]) [obs playerStateDidReport:qState];
+        }
+        NSArray<SPTPlayerTrack *> *afterDelete = [rs currentUpcomingTracks];
+        check(afterDelete.count == 1 && afterDelete[0] == qB,
+              @"stale _lastFetchedUpcoming is invalidated when upcoming queue mutates under same playing track");
+        player.deferFetch = NO;
+        [player flushPendingFetches];
+
+        // Review regression #5: external bottom inset increase resets _appliedBottomPad so deactivation preserves it
+        rvc.upcoming = @[qB];
+        [rvc.tableView reloadData];
+        [rvc.view layoutIfNeeded];
+        UIEdgeInsets extInset = rvc.tableView.contentInset;
+        extInset.bottom = 200.0;
+        rvc.tableView.contentInset = extInset;
+        [rvc viewDidLayoutSubviews];
+        [defaults setBool:NO forKey:SGKeyPlayerQueueHistory];
+        firePrefChange();
+        check(fabs(rvc.tableView.contentInset.bottom - 200.0) < 0.5,
+              @"external bottom inset increase (200) is preserved on deactivate without subtracting stale pad");
+        [defaults setBool:YES forKey:SGKeyPlayerQueueHistory];
+        firePrefChange();
+
+        // Review regression #6: artwork/framing change refreshes already-populated row covers (including across hide/reappear)
+        NSURL *altCoverURL = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:
+            [NSString stringWithFormat:@"nqh-alt-%@.png", NSUUID.UUID.UUIDString]]];
+        UIGraphicsImageRenderer *altRenderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(24, 24)];
+        UIImage *altImg = [altRenderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+            [[UIColor systemGreenColor] setFill];
+            [ctx fillRect:CGRectMake(0, 0, 24, 24)];
+        }];
+        [UIImagePNGRepresentation(altImg) writeToURL:altCoverURL atomically:YES];
+        gArtworkFileURLs[r1.URI.absoluteString] = tmpCoverURL;
+        [rvc viewWillAppear:NO];
+        SGNativeQueueHistoryRowView *artRow = rCont.rowViews.firstObject;
+        waitForCondition(^BOOL{ return artRow.coverView.image != nil && !artRow.usesPlaceholder; }, 2.0);
+        UIImage *initialRowImg = artRow.coverView.image;
+        check(initialRowImg != nil && !artRow.usesPlaceholder, @"row has loaded cover image before artwork change");
+        [rvc viewDidDisappear:NO];
+        gArtworkFileURLs[r1.URI.absoluteString] = altCoverURL;
+        [NSNotificationCenter.defaultCenter postNotificationName:SGAlbumCoverChanged object:nil];
+        [rvc viewWillAppear:NO];
+        waitForCondition(^BOOL{ return artRow.coverView.image != nil && artRow.coverView.image != initialRowImg; }, 2.0);
+        check(artRow.coverView.image != nil && artRow.coverView.image != initialRowImg,
+              @"artwork change while hidden refreshes existing row cover on reappear with unchanged tracks");
+        [NSFileManager.defaultManager removeItemAtURL:altCoverURL error:nil];
     }
 
     // 25. Weak association box clears to nil after session/controller dealloc

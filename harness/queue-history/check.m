@@ -467,6 +467,17 @@ static void runTrackerRegressionChecks(void) {
     [tracker carryTo:np[2] replaying:nil current:np[1]];
     [tracker clear];
     check(tracker.carry && ![tracker.carry isKindOfClass:NSMutableArray.class], @"clear stores immutable copy in carry");
+
+    // l. Latest-10 Spotify window is fixed before hidden filtering so clear never backfills older past tracks.
+    [tracker reset];
+    NSArray<QueueTrack *> *twelve = songs(@"w", 12);
+    [tracker updateWithPast:twelve current:now holdEmpty:NO];
+    check(tracker.tracks.count == 10 && [names(tracker.tracks) isEqual:@[@"w2", @"w3", @"w4", @"w5", @"w6", @"w7", @"w8", @"w9", @"w10", @"w11"]],
+          @"initial 12-track past shows latest 10 (w2..w11)");
+    [tracker clear];
+    [tracker updateWithPast:twelve current:now holdEmpty:NO];
+    check(tracker.tracks.count == 0,
+          @"clearing latest 10 does not backfill older tracks (w0, w1) on subsequent same past");
 }
 
 static void run(void) {
@@ -901,7 +912,46 @@ static void run(void) {
               @"resolved address-only track exposes Go to Album, Go to Artist, and Share");
         check([eTitles containsObject:@"Go to Show"] && [eTitles containsObject:@"Share"],
               @"resolved address-only episode exposes Go to Show and Share");
+
+        // Memory-warning cache trim preserves metadata for active queue items while evicting stale entries.
+        NSString *staleURI = @"spotify:track:stale000000000000000001";
+        id staleMeta = metaMap[addrTrackURI];
+        ((void (*)(id, SEL, id, id))objc_msgSend)(list, NSSelectorFromString(@"storeMeta:forURI:"), staleMeta, staleURI);
+        check(metaMap[staleURI] != nil, @"stale metadata entry stored before trimMetaCache");
+        ((void (*)(id, SEL))objc_msgSend)(list, NSSelectorFromString(@"trimMetaCache"));
+        check(metaMap[addrTrackURI] != nil && metaMap[addrEpURI] != nil && metaMap[staleURI] == nil,
+              @"trimMetaCache preserves current queue metadata and evicts stale URIs");
+        NSString *titleAfterTrim = ((id (*)(id, SEL, id))objc_msgSend)(list, NSSelectorFromString(@"titleForTrack:"), addrTrack);
+        check([titleAfterTrim isEqual:@"Named Song"], @"address-only track remains searchable after trimMetaCache");
         metadataHandler = nil;
+
+        // Non-fetchQueue player path (reportKey == nil) releases stale carry on empty past rewind.
+        QueuePlayer *savedPlayer = player;
+        NonSkippingPlayer *noFetchPlayer = [NonSkippingPlayer new];
+        player = (id)noFetchPlayer;
+        NSArray<QueueTrack *> *nf = songs(@"nf", 5);
+        QueueState *savedState = state;
+        QueueState *nfState = [QueueState new];
+        [nfState setValue:nf[3] forKey:@"track"];
+        [nfState setValue:@[nf[0], nf[1], nf[2]] forKey:@"reverse"];
+        [nfState setValue:@[nf[4]] forKey:@"future"];
+        [nfState setValue:[NSURL URLWithString:@"spotify:playlist:nofetch"] forKey:@"contextURI"];
+        state = nfState;
+        SGQueueHistoryTracker *listTracker = [list valueForKey:@"historyTracker"];
+        [listTracker reset];
+        [listTracker updateWithPast:@[nf[0], nf[1], nf[2]] current:nf[3] holdEmpty:NO];
+        [listTracker carryTo:nf[4] replaying:nil current:nf[3]];
+        [listTracker notePast:@[nf[0], nf[1], nf[2], nf[3]] current:nf[4] authoritative:YES];
+        QueueState *rewindState = [QueueState new];
+        [rewindState setValue:nf[0] forKey:@"track"];
+        [rewindState setValue:@[] forKey:@"reverse"];
+        [rewindState setValue:@[nf[1], nf[2]] forKey:@"future"];
+        [rewindState setValue:nfState.contextURI forKey:@"contextURI"];
+        state = rewindState;
+        [(id<SGPlayerStateObserver>)list playerStateDidReport:rewindState];
+        check(!listTracker.carrying, @"player without fetchQueue:on: releases stale carry on empty past rewind");
+        player = savedPlayer;
+        state = savedState;
     }
 
     runTrackerRegressionChecks();

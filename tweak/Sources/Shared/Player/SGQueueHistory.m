@@ -299,6 +299,9 @@ BOOL SGQueueHistoryReplayTrack(id player, SPTPlayerTrack *track) {
     } else {
         history = [self filteredPast];
     }
+    if (!hold && history.count > SGQueueHistoryMaxRows) {
+        history = [history subarrayWithRange:NSMakeRange(history.count - SGQueueHistoryMaxRows, SGQueueHistoryMaxRows)];
+    }
     NSMutableArray<SPTPlayerTrack *> *reversed = [NSMutableArray arrayWithCapacity:SGQueueHistoryMaxRows];
     NSMutableSet<NSString *> *seen = carried ? [NSMutableSet setWithCapacity:SGQueueHistoryMaxRows] : nil;
     BOOL hasHidden = _hiddenKeys.count > 0;

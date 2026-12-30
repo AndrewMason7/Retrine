@@ -74,12 +74,16 @@ static uint64_t sgStateArtworkDigest(SPTPlayerState *state, NSUInteger *countOut
         _snapshot = nil;
         [self releaseSubmission];
     }
-    if (_musicStyle) [_historyTracker notePast:_historyTracker.carrying ? SGQueueHistoryStatePast(state) : nil current:state.track authoritative:NO];
+    NSArray *key = reportKey(state);
+    if (_musicStyle) {
+        [_historyTracker notePast:_historyTracker.carrying ? SGQueueHistoryStatePast(state) : nil
+                          current:state.track
+                    authoritative:(key == nil)];
+    }
     if (![self queueIsVisible]) {
         [self suspendQueue];
         return;
     }
-    NSArray *key = reportKey(state);
     if (_pendingMove && (![_reportedKey[0][0] isEqual:key[0][0]] || ![_reportedKey[1] isEqual:key[1]] ||
                          ![_reportedKey[2] isEqual:key[2]])) _pendingMove = nil;
     BOOL sameReport = [_reportedKey isEqual:key];

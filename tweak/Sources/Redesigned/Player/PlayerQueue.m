@@ -922,8 +922,19 @@ static char kCellBadgeKey;
 }
 
 - (void)trimMetaCache {
-    [_meta removeAllObjects];
-    [_metaOrder removeAllObjects];
+    NSMutableSet<NSString *> *active = [NSMutableSet set];
+    void (^keep)(SPTPlayerTrack *) = ^(SPTPlayerTrack *track) {
+        NSString *uri = SGURIString(track.URI);
+        if (uri.length) [active addObject:uri];
+    };
+    keep(_current);
+    for (SPTPlayerTrack *track in _tracks) keep(track);
+    for (SPTPlayerTrack *track in _historyTracker.tracks) keep(track);
+    for (SPTPlayerTrack *track in _historyTracker.rawPast) keep(track);
+    for (NSString *uri in _meta.allKeys) {
+        if (![active containsObject:uri]) [_meta removeObjectForKey:uri];
+    }
+    [_metaOrder intersectSet:active];
 }
 
 - (NSString *)titleForTrack:(SPTPlayerTrack *)track {

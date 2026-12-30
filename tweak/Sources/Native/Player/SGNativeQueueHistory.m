@@ -231,6 +231,7 @@ SGQueueHistoryTracker *SGNativeQueueHistorySharedTracker(void) {
 - (BOOL)isHoldingEmptyHistory;
 - (BOOL)isVisibleInHierarchy;
 - (void)clearUpcomingCache;
+- (void)invalidateUpcomingCacheIfNeededForState:(nullable SPTPlayerState *)state;
 - (void)markNeedsRefresh;
 - (void)handleDJQueueDidChange;
 - (void)handleDJQueueDidSelectTrack:(nullable SPTPlayerTrack *)track skipped:(nullable NSArray<SPTPlayerTrack *> *)skipped;
@@ -251,9 +252,15 @@ static BOOL anyVisibleSessionHoldingEmpty(void) {
 static void broadcastStateChange(SPTPlayerState *state, BOOL authoritative) {
     SGQueueHistoryTracker *tracker = SGNativeQueueHistorySharedTracker();
     NSArray *notePast = tracker.carrying ? SGQueueHistoryStatePast(state) : nil;
-    [tracker notePast:notePast current:state.track authoritative:authoritative];
+    BOOL canFetch = [activePlayer() respondsToSelector:@selector(fetchQueue:on:)];
+    [tracker notePast:notePast current:state.track authoritative:(authoritative || !canFetch)];
 
-    if (!authoritative) return;
+    if (!authoritative) {
+        for (SGNativeQueueHistorySession *session in sSessions.allObjects) {
+            [session invalidateUpcomingCacheIfNeededForState:state];
+        }
+        return;
+    }
 
     BOOL holdEmpty = anyVisibleSessionHoldingEmpty();
     NSArray *past = SGQueueHistoryStatePast(state);
@@ -508,8 +515,10 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     CGFloat _nowPlayingSlotHeight;
     CGFloat _lastContainerWidth;
     CGFloat _committedHeaderHeight;
+    BOOL _artworkNeedsForceReload;
     NSArray<SPTPlayerTrack *> *_displayedTracks;
     NSArray<SPTPlayerTrack *> *_lastFetchedUpcoming;
+    NSString *_lastFetchedUpcomingKey;
     SGNativeQueueHistoryContainerView *_containerView;
     SGNativeQueueHistoryHeaderView *_pinnedHeaderView;
     CALayer *_currentTrackMask;
@@ -543,7 +552,20 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
 }
 - (void)clearUpcomingCache {
     _lastFetchedUpcoming = nil;
+    _lastFetchedUpcomingKey = nil;
     _completedFetchStateKey = nil;
+}
+- (void)invalidateUpcomingCacheIfNeededForState:(nullable SPTPlayerState *)state {
+    NSString *upcomingKey = [self upcomingCacheKeyFor:state];
+    BOOL cacheStale = _lastFetchedUpcoming.count && ![_lastFetchedUpcomingKey isEqualToString:upcomingKey];
+    if (cacheStale) {
+        _lastFetchedUpcoming = nil;
+        _lastFetchedUpcomingKey = nil;
+        _completedFetchStateKey = nil;
+        if (_isVisible && historyFeatureEnabled()) {
+            [self refreshNow];
+        }
+    }
 }
 - (void)markNeedsRefresh {
     _needsRefresh = YES;
@@ -816,6 +838,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     _fetching = NO;
     _fetchingStateKey = nil;
     _lastFetchedUpcoming = nil;
+    _lastFetchedUpcomingKey = nil;
     ++_fetchGeneration;
     [self endReturning];
     [[SGNativeQueueHistoryMediaStore sharedStore] cancelLoadsForToken:self];
@@ -867,7 +890,8 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
 
 #pragma mark - State & queue sync
 
-- (NSString *)stateSignatureFor:(SPTPlayerState *)state {
+- (NSString *)upcomingCacheKeyFor:(nullable SPTPlayerState *)state {
+    if (!state) return @"";
     NSString *current = SGQueueHistoryTrackKey(state.track) ?: @"";
     NSString *ctx = [state respondsToSelector:@selector(contextURI)] ? (nonEmptyURIString(state.contextURI) ?: @"") : @"";
     SEL revSel = NSSelectorFromString(@"queueRevision");
@@ -876,17 +900,27 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     id playbackId = [state respondsToSelector:pidSel] ? [state valueForKey:@"playbackId"] : nil;
     BOOL shuffle = ([state respondsToSelector:@selector(options)] &&
                     [state.options respondsToSelector:@selector(shufflingContext)]) ? state.options.shufflingContext : NO;
+    NSArray<SPTPlayerTrack *> *future = SGPlayerUpcomingTracks(state, NSUIntegerMax);
+    NSString *firstUp = future.count ? (SGQueueHistoryTrackKey(future.firstObject) ?: @"") : @"";
+    NSString *lastUp = future.count > 1 ? (SGQueueHistoryTrackKey(future.lastObject) ?: @"") : @"";
+    return [NSString stringWithFormat:@"%@|%@|%@|%@|%d|%lu|%@|%@",
+            current, ctx, queueRev ?: @"", playbackId ?: @"", shuffle,
+            (unsigned long)future.count, firstUp, lastUp];
+}
+
+- (NSString *)stateSignatureFor:(SPTPlayerState *)state {
     NSUInteger reverseCount = [state respondsToSelector:@selector(reverse)] && [state.reverse isKindOfClass:NSArray.class]
         ? state.reverse.count : 0;
-    return [NSString stringWithFormat:@"%@|%@|%@|%@|%d|%lu",
-            current, ctx, queueRev ?: @"", playbackId ?: @"", shuffle, (unsigned long)reverseCount];
+    return [NSString stringWithFormat:@"%@|%lu", [self upcomingCacheKeyFor:state], (unsigned long)reverseCount];
 }
 
 - (void)syncQueueFromPlayer {
     if (!historyFeatureEnabled()) return;
     id<SGNativeQueueFetchingPlayer> player = activePlayer();
     if (!player || ![player respondsToSelector:@selector(fetchQueue:on:)]) return;
-    NSString *sig = [self stateSignatureFor:SGPlayerState()];
+    SPTPlayerState *startState = SGPlayerState();
+    NSString *sig = [self stateSignatureFor:startState];
+    NSString *upcomingKey = [self upcomingCacheKeyFor:startState];
     if (_fetching && [_fetchingStateKey isEqualToString:sig]) return;
     if (_completedFetchStateKey && [_completedFetchStateKey isEqualToString:sig]) return;
 
@@ -915,14 +949,20 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
         NSArray *rawNext = [queue respondsToSelector:@selector(nextTracks)] && [queue.nextTracks isKindOfClass:NSArray.class]
             ? queue.nextTracks : nil;
         NSArray<SPTPlayerTrack *> *next = rawNext ? SGQueueHistoryFilterTracks(rawNext, NSUIntegerMax, NO) : nil;
-        strongSelf->_lastFetchedUpcoming = next.count ? [next copy] : nil;
-
         SPTPlayerState *state = SGPlayerState();
+        if (next.count && [upcomingKey isEqualToString:[strongSelf upcomingCacheKeyFor:state]]) {
+            strongSelf->_lastFetchedUpcoming = [next copy];
+            strongSelf->_lastFetchedUpcomingKey = upcomingKey;
+        } else {
+            strongSelf->_lastFetchedUpcoming = nil;
+            strongSelf->_lastFetchedUpcomingKey = nil;
+        }
+
         SPTPlayerTrack *current = queueTrack ?: state.track;
         SGQueueHistoryTracker *tracker = SGNativeQueueHistorySharedTracker();
         BOOL holdEmpty = anyVisibleSessionHoldingEmpty();
-        if (rawPrev.count || !holdEmpty) {
-            [tracker notePast:rawPrev current:current authoritative:NO];
+        if (rawPrev && (rawPrev.count || !holdEmpty)) {
+            [tracker notePast:rawPrev current:current authoritative:YES];
         }
         NSArray<SPTPlayerTrack *> *result = [tracker updateWithPast:rawPrev current:current holdEmpty:holdEmpty];
         if (!result.count) {
@@ -948,6 +988,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     if (stateChanged) {
         _reportedStateKey = sig;
         _lastFetchedUpcoming = nil;
+        _lastFetchedUpcomingKey = nil;
         _completedFetchStateKey = nil;
         BOOL holdEmpty = anyVisibleSessionHoldingEmpty();
         NSArray *past = SGQueueHistoryStatePast(state);
@@ -1190,6 +1231,8 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     if (fabs(currentBottom - _lastWrittenBottomInset) > 0.5) {
         // An external owner updated contentInset.bottom; treat it as the new baseline.
         _baseBottomInset = currentBottom;
+        _appliedBottomPad = 0.0;
+        _lastWrittenBottomInset = currentBottom;
     }
     CGFloat safeAreaBottom = MAX(0.0, table.adjustedContentInset.bottom - table.contentInset.bottom);
     CGFloat belowHistory = MAX(0.0, table.contentSize.height - _containerView.historyHeight);
@@ -1374,8 +1417,9 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
 
 - (void)reloadMissingArtworkIfNeeded {
     if (!_active || !_containerView) return;
+    BOOL forceAll = _artworkNeedsForceReload;
+    _artworkNeedsForceReload = NO;
     SGNativeQueueHistoryMediaStore *media = SGNativeQueueHistoryMediaStore.sharedStore;
-    UIImage *placeholder = SGNativeQueueHistoryPlaceholderCover();
     CGFloat scale = _tableView.traitCollection.displayScale ?: UIScreen.mainScreen.scale;
     CGFloat sideInPx = 48.0 * MAX(1.0, scale);
     NSMutableArray<SPTPlayerTrack *> *needingMeta = [NSMutableArray array];
@@ -1387,8 +1431,8 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
         NSString *uri = [track respondsToSelector:@selector(URI)] ? nonEmptyURIString(track.URI) : nil;
         if (!uri.length) continue;
         BOOL missingTitle = !row.titleLabel.text.length;
-        BOOL missingCover = !row.coverView.image || row.coverView.image == placeholder;
-        if (missingCover) {
+        BOOL missingCover = !row.coverView.image || row.usesPlaceholder;
+        if (forceAll || missingCover) {
             UIImage *cached = [media cachedCoverForTrack:track sideInPx:sideInPx];
             if (cached) {
                 [row setCoverImage:cached];
@@ -1871,6 +1915,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
 
 - (void)handleDJQueueDidChange {
     _lastFetchedUpcoming = nil;
+    _lastFetchedUpcomingKey = nil;
     _completedFetchStateKey = nil;
     if (_isVisible && historyFeatureEnabled()) {
         [self refreshNow];
@@ -1889,6 +1934,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
 
 - (void)handleAccountDidChange {
     _lastFetchedUpcoming = nil;
+    _lastFetchedUpcomingKey = nil;
     _completedFetchStateKey = nil;
     _reportedStateKey = nil;
     _fetching = NO;
@@ -1906,6 +1952,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
 
 - (void)handleArtworkOrFramingChanged:(nullable NSNotification *)note {
     (void)note;
+    _artworkNeedsForceReload = YES;
     if (!_active || !_isVisible) return;
     [self reloadMissingArtworkIfNeeded];
 }
@@ -1932,7 +1979,10 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
 - (NSArray<SPTPlayerTrack *> *)currentUpcomingTracks {
     SGDJPlayableSnapshot *dj = SGDJQueuePlayableSnapshot();
     if (dj) return dj.tracks ?: @[];
-    if (_lastFetchedUpcoming.count) return _lastFetchedUpcoming;
+    if (_lastFetchedUpcoming.count &&
+        [_lastFetchedUpcomingKey isEqualToString:[self upcomingCacheKeyFor:SGPlayerState()]]) {
+        return _lastFetchedUpcoming;
+    }
     return SGPlayerUpcomingTracks(SGPlayerState(), NSUIntegerMax) ?: @[];
 }
 
