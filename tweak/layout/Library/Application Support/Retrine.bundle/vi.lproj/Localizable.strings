@@ -915,6 +915,8 @@
 "settings.album.hide.related_videos.title" = "Video âm nhạc liên quan";
 "settings.album.hide.you_might_like.title" = "Có thể bạn cũng thích";
 "settings.album.hide_track_artists.title" = "Nghệ sĩ lặp lại của bài hát";
+"settings.album.neutral_playing_track.subtitle" = "Làm nổi bật hàng của bài hát đang phát mà không dùng màu nhấn hay thanh phát";
+"settings.album.neutral_playing_track.title" = "Bài hát đang phát trung tính";
 "settings.album.notes.off" = "Tắt";
 "settings.album.notes.open" = "Đọc toàn bộ ghi chú album";
 "settings.album.notes.title" = "Ghi chú album";

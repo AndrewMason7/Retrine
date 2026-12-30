@@ -1001,6 +1001,8 @@
 "settings.album.hide_track_artists.title" = "Wiederholte Titelkünstler";
 "settings.album.logo_effect.subtitle" = "Verwendet den für Künstler gewählten Logo-Effekt.";
 "settings.album.logo_effect.title" = "Logo-Effekt auf Album-Logos";
+"settings.album.neutral_playing_track.subtitle" = "Hebt die Zeile des laufenden Songs ohne Akzentfarbe und Wiedergabeanzeige hervor";
+"settings.album.neutral_playing_track.title" = "Neutraler laufender Titel";
 "settings.album.notes.off" = "Aus";
 "settings.album.notes.open" = "Vollständige Albumnotiz lesen";
 "settings.album.notes.title" = "Albumnotizen";

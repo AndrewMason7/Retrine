@@ -39,6 +39,12 @@
 // title. That is the In the row place of the Albums page's Play counts; In menu the row shows
 // none, and its ⋯ tells AlbumPlaysMenu.x which track the sheet it opens is for.
 //
+// **The neutral playing row.** With SGRKeyAlbumNeutralPlayingTrack the album's playing track is marked by a faint band
+// across its cell instead of the accent and the bars: the title in the page's primary color (Kit/SGRField.h), no
+// hairline under it, Spotify's playing indicator transparent and the room it had in the title given back, so the title
+// starts where the others do. With track numbers the row keeps its number, in the primary color, and a dot stands in
+// the margin before it. Off, reused or not playing, all of it is put back.
+//
 // Keep the overlays mounted and solve all label reservations against Spotify's geometry before writing a frame.
 // Removing subviews or expanding and shrinking labels in a collection resize dirties the layout being solved.
 //
@@ -59,6 +65,7 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Kit/SGRRefit.h"
 #import "Redesigned/Kit/SGRCoverRead.h"
+#import "Redesigned/Theme/SGRTheme.h"
 #import "Album.h"
 #import "AlbumSpotifyCounts.h"
 
@@ -1444,6 +1451,130 @@ static void applyMore(UIView *cell, UIView *row, UIView *page) {
     [CATransaction commit];
 }
 
+#pragma mark - the neutral playing row
+
+static const CGFloat kBandAlpha = 0.08, kBandAlphaContrast = 0.14;
+static const CGFloat kLightBandAlpha = 0.07, kLightBandAlphaContrast = 0.12;
+static const CGFloat kDotSide = 5, kDotAlpha = 0.85;
+// Nothing to see, and yet not 0: Spotify fading its indicator out meanwhile is then still a change to be told of.
+static const CGFloat kConcealedAlpha = 1.0 / 1024;
+
+static char kNeutralKey;
+
+static BOOL neutralOn(void) {
+    return SGFlag(SGRKeyAlbumNeutralPlayingTrack, NO);
+}
+
+// What marks a cell's playing row, and what of Spotify's and this file's own it hid.
+@interface SGRNeutralRow : NSObject
+@property (nonatomic, strong) CALayer *band, *dot;
+@property (nonatomic, weak) CALayer *hairline;
+@property (nonatomic, weak) UIView *indicator;
+@property (nonatomic) CGFloat indicatorAlpha;
+@end
+
+@implementation SGRNeutralRow
+- (void)conceal:(UIView *)indicator {
+    if (self.indicator != indicator) [self showIndicator];
+    if (!indicator || (self.indicator && indicator.alpha == kConcealedAlpha)) return;
+    self.indicator = indicator;
+    self.indicatorAlpha = indicator.alpha;
+    indicator.alpha = kConcealedAlpha;
+}
+- (void)showIndicator {
+    UIView *indicator = self.indicator;
+    self.indicator = nil;
+    if (indicator.alpha == kConcealedAlpha) indicator.alpha = self.indicatorAlpha;
+}
+@end
+
+// Whether Spotify shows its indicator in the row, concealed here or not.
+static BOOL indicatorPlays(UIView *cell, UIView *indicator, UIView *row) {
+    SGRNeutralRow *kept = objc_getAssociatedObject(cell, &kNeutralKey);
+    if (!indicator || kept.indicator != indicator || indicator.alpha != kConcealedAlpha) return SGRVisibleThroughRow(indicator, row);
+    return kept.indicatorAlpha > .01 && !indicator.hidden && !CGRectIsEmpty(indicator.bounds) &&
+        SGRVisibleThroughRow(indicator.superview, row);
+}
+
+static BOOL playsRow(UIView *row) {
+    UIView *menu = SGRFindByIdentifier(row, @"Components.UI.ContextMenuButton*", &kMenuKey);
+    NSString *uri = SGSpotifyTrackFromMenu(menu.accessibilityIdentifier);
+    return uri && [uri isEqual:SGURIString(SGPlayerState().track.URI)];
+}
+
+// The detail page's own palette can be light over a dark base theme, whose primary SGRPrimary() is.
+static UIColor *neutralInk(void) {
+    return SGRThemeForPage(@"detail").primary ?: SGRPrimary();
+}
+
+static UIColor *bandColour(void) {
+    SGRThemePalette *palette = SGRThemeForPage(@"detail");
+    BOOL contrast = SGRIncreaseContrast();
+    if (palette.style == UIUserInterfaceStyleLight)
+        return [palette.primary colorWithAlphaComponent:contrast ? kLightBandAlphaContrast : kLightBandAlpha];
+    return [UIColor colorWithWhite:1 alpha:contrast ? kBandAlphaContrast : kBandAlpha];
+}
+
+static void restoreNeutral(UIView *cell) {
+    SGRNeutralRow *kept = objc_getAssociatedObject(cell, &kNeutralKey);
+    if (!kept) return;
+    objc_setAssociatedObject(cell, &kNeutralKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    [kept.band removeFromSuperlayer];
+    [kept.dot removeFromSuperlayer];
+    kept.hairline.hidden = NO;
+    [CATransaction commit];
+    [kept showIndicator];
+}
+
+// `middle`: the title's first line, a y in the row.
+static void applyNeutral(UIView *cell, UIView *row, UIView *indicator, BOOL dotted, CGFloat middle, BOOL rtl) {
+    SGRNeutralRow *kept = objc_getAssociatedObject(cell, &kNeutralKey);
+    if (!kept) {
+        kept = [SGRNeutralRow new];
+        kept.band = [CALayer layer];
+        kept.band.zPosition = -1;
+        kept.dot = [CALayer layer];
+        kept.dot.cornerRadius = kDotSide / 2;
+        objc_setAssociatedObject(cell, &kNeutralKey, kept, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    if (kept.band.superlayer != cell.layer) [cell.layer addSublayer:kept.band];
+    kept.band.frame = cell.bounds;
+    kept.band.backgroundColor = bandColour().CGColor;
+    if (dotted) {
+        CGFloat scale = row.window.screen.scale ?: UIScreen.mainScreen.scale;
+        CGFloat x = round((SGRSideMargin - kDotSide) / 2), y = round((middle - kDotSide / 2) * scale) / scale;
+        if (kept.dot.superlayer != row.layer) [row.layer addSublayer:kept.dot];
+        kept.dot.frame = CGRectMake(rtl ? CGRectGetWidth(row.bounds) - x - kDotSide : x, y, kDotSide, kDotSide);
+        kept.dot.backgroundColor = [neutralInk() colorWithAlphaComponent:kDotAlpha].CGColor;
+    } else [kept.dot removeFromSuperlayer];
+    CALayer *hairline = objc_getAssociatedObject(row, &kLineKey);
+    if (kept.hairline != hairline) kept.hairline.hidden = NO;
+    hairline.hidden = YES;
+    kept.hairline = hairline;
+    [CATransaction commit];
+    [kept conceal:indicator];
+}
+
+// The title taken back over the room Spotify leaves in it for the concealed indicator, its far edge where it was. NO for
+// a title with none.
+static BOOL cancelIndent(SGRAlbumFrames *frames, UILabel *title, BOOL rtl) {
+    CGFloat indent = titleIndent(title);
+    CGRect frame = labelFrame(frames, title);
+    if (indent <= 0 || CGRectIsEmpty(frame)) return NO;
+    frame.size.width += indent;
+    if (!rtl) frame.origin.x -= indent;
+    reserveLabel(frames, title, frame);
+    return YES;
+}
+
+static void layOutAlbumsAgain(void) {
+    for (UIView *page in morePages().allObjects) layOutRowsAgain(page);
+}
+
 #pragma mark - the rows
 
 // Layout coordinates, independent of the vertical transform that belongs to the credit change.
@@ -1610,11 +1741,17 @@ static void forgetOrdinalCell(UIView *cell) {
 
 @interface SGROrdinalPlayback : NSObject <SGPlayerStateObserver>
 @end
-@implementation SGROrdinalPlayback
+@implementation SGROrdinalPlayback {
+    NSString *_track;
+}
 - (void)playerStateDidChange:(SPTPlayerState *)state {
     dispatch_async(dispatch_get_main_queue(), ^{
         if (!SGRPlayingBarsEnabled())
             for (UIView *cell in ordinalCells.allObjects) [cell setNeedsLayout];
+        NSString *track = SGURIString(SGPlayerState().track.URI);
+        if (self->_track == track || [self->_track isEqual:track]) return;
+        self->_track = [track copy];
+        if (neutralOn()) layOutAlbumsAgain();
     });
 }
 @end
@@ -1738,7 +1875,7 @@ static void shiftLine(SGROrdinal *number, UIView *row, NSArray<UIView *> *line, 
     }
 }
 
-static SGROrdinal *applyOrdinal(UIView *cell, UIView *row, UIView *page, BOOL bars, UIView *indicator, SGRGutter gutter,
+static SGROrdinal *applyOrdinal(UIView *cell, UIView *row, UIView *page, BOOL bars, UIView *indicator, UIColor *ink, SGRGutter gutter,
                                 NSArray<UIView *> *line, BOOL *mark, SGRAlbumFrames *frames) {
     SGRAlbumTrackIndex *index = objc_getAssociatedObject(page, &kTrackIndex);
     if (!bars && !gutter.width) return nil;
@@ -1763,7 +1900,7 @@ static SGROrdinal *applyOrdinal(UIView *cell, UIView *row, UIView *page, BOOL ba
     if (number.text != text && ![number.text isEqual:text]) number.text = text;
     UIFont *font = ordinalFont(title);
     if (![number.font isEqual:font]) number.font = font;
-    if (![number.textColor isEqual:SGRPageSecondary()]) number.textColor = SGRPageSecondary();
+    if (![number.textColor isEqual:ink]) number.textColor = ink;
     if (position) {
         if (SGRHasMountedBars(cell)) SGRApplyOrdinalAlpha(cell, number, title.alpha);
         else if (number.alpha != title.alpha) number.alpha = title.alpha;
@@ -1949,7 +2086,8 @@ static UICollectionView *prepareTrackLayout(UICollectionViewCell *cell, UIView *
     return list;
 }
 
-static CGFloat fitTrack(UICollectionViewCell *cell, UIView *row, SGRCreditChange *credit, UILabel *title,
+// `aligned`: the title whose wrapped lines start under its first line's text, past the indent.
+static CGFloat fitTrack(UICollectionViewCell *cell, UIView *row, SGRCreditChange *credit, UILabel *title, UILabel *aligned,
                         UILabel *artist, NSArray<UIView *> *line, UIView *indicator, SGRAlbumFrames *frames,
                         UICollectionView *list, UILabel *below) {
     SGRAlbumTrackFit *fit = objc_getAssociatedObject(cell, &kTrackFitKey);
@@ -1967,7 +2105,7 @@ static CGFloat fitTrack(UICollectionViewCell *cell, UIView *row, SGRCreditChange
     BOOL hasArtist = title && SGRVisibleThroughRow(artist, row);
     CGRect titleBox = hasArtist ? [title.superview convertRect:labelFrame(frames, title) toView:row] : CGRectZero;
     CGRect artistBox = hasArtist ? [artist.superview convertRect:labelFrame(frames, artist) toView:row] : CGRectZero;
-    CGFloat heading = wrapTrackLabel(frames, title, number.titleLabel == title && number.inGutter);
+    CGFloat heading = wrapTrackLabel(frames, title, aligned == title);
     CGFloat credits = hasArtist ? wrapTrackLabel(frames, artist, NO) : 0;
     BOOL wrappedCredit = hasArtist && (heading || credits);
     CGFloat extra = heading + credits;
@@ -2090,6 +2228,7 @@ static void applyRow(UIView *cell, UIView *page) {
         forgetOrdinalCell(cell);
         SGRForgetBarsRow(cell, SGRBarsAlbum);
         SGRFieldForgetTrack(cell);
+        restoreNeutral(cell);
         restoreMore(cell);
         return;
     }
@@ -2099,7 +2238,9 @@ static void applyRow(UIView *cell, UIView *page) {
         if (v == cell) break;
     }
 
-    if ([uri hasPrefix:@"spotify:show:"]) {
+    BOOL show = [uri hasPrefix:@"spotify:show:"];
+    if (show || local) restoreNeutral(cell);
+    if (show) {
         SGRShowDressRow((id)cell, row);
         SGRFieldStyleTrack(cell, titleOf(row), SGRFindByIdentifier(row, @"Components.UI.PlayIndicator", NULL), nil, row, SGRAlbumResolvedColor(cell));
         return;
@@ -2108,7 +2249,8 @@ static void applyRow(UIView *cell, UIView *page) {
     // Child layouts during this solve see restored badges, not a change to a settled row.
     objc_setAssociatedObject(row, &kRowSizeKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (!local) SGRWatchBarsRow(cell, SGRBarsAlbum);
-    BOOL bars = SGRPlayingBarsEnabled() && cell.window && [row.accessibilityIdentifier isEqual:@"Components.UI.RetrievalRowElementUI_Loaded"];
+    BOOL neutral = !local && neutralOn();
+    BOOL bars = !neutral && SGRPlayingBarsEnabled() && cell.window && [row.accessibilityIdentifier isEqual:@"Components.UI.RetrievalRowElementUI_Loaded"];
     // Rebinding can change line metrics without reuse. Let Encore solve the new single line first.
     SGRAlbumFrames *previous = objc_getAssociatedObject(cell, &kLabelFrames);
     for (UILabel *label in previous) {
@@ -2149,16 +2291,18 @@ static void applyRow(UIView *cell, UIView *page) {
     if (countsPlace() == SGRAlbumPlayCountsInMenu) watchMenu(cell, row);
     BOOL mark = NO;
     UIView *wrapper = SGRFindByIdentifier(row, @"Components.UI.PlayIndicator", NULL);
-    if (sg_trackNumbers) {
-        [ordinalCells addObject:cell];
-        observeOrdinalSignal(cell, SGRPlayingBarsEnabled() ? nil : wrapper);
-    }
+    if (sg_trackNumbers) [ordinalCells addObject:cell];
+    observeOrdinalSignal(cell, neutral || (sg_trackNumbers && !SGRPlayingBarsEnabled()) ? wrapper : nil);
     SGRObserveIndicator(cell, wrapper, row, nil, nil, nil);
-    UIView *indicator = SGRVisibleThroughRow(wrapper, row) ? wrapper : nil;
+    BOOL playing = neutral && (indicatorPlays(cell, wrapper, row) || playsRow(row));
+    if (!playing) restoreNeutral(cell);
+    UIView *indicator = !neutral && SGRVisibleThroughRow(wrapper, row) ? wrapper : nil;
     restoreLine(objc_getAssociatedObject(cell, &kOrdinal), gutter.width ? line : nil);
     SGRAlbumFrames *frames = beginLabelLayout(cell);
-    SGROrdinal *number = sg_trackNumbers || bars ? applyOrdinal(cell, row, page, bars, indicator, gutter, line, &mark, frames) : nil;
+    UIColor *ink = playing ? neutralInk() : SGRPageSecondary();
+    SGROrdinal *number = sg_trackNumbers || bars ? applyOrdinal(cell, row, page, bars, indicator, ink, gutter, line, &mark, frames) : nil;
     if (!number) restoreOrdinal(cell);
+    UILabel *aligned = number.inGutter || (playing && cancelIndent(frames, title, rtl)) ? title : nil;
     NSMutableArray *checks = inRow ? [NSMutableArray array] : nil;
     UILabel *artist = onlyLabel(subtitle);
     NSString *albumArtist = hidesCredits() ? objc_getAssociatedObject(page, &kArtistKey) : nil;
@@ -2171,7 +2315,7 @@ static void applyRow(UIView *cell, UIView *page) {
     UIView *obstacle = inRow ? applyCount(cell, row, page, menu, controls, line, title, hideArtist ? artist : nil, frames, checks, list ? &below : NULL) : nil;
     applyCredit(cell, row, hideArtist, container, subtitle, title, wrapper, frames);
     SGRCreditChange *credit = objc_getAssociatedObject(cell, &kChangeKey);
-    CGFloat bottom = fitTrack((id)cell, row, credit, title, artist, line, indicator, frames, list, below);
+    CGFloat bottom = fitTrack((id)cell, row, credit, title, aligned, artist, line, indicator, frames, list, below);
     placeDownload(download, row);
     SGRAlbumTrackFit *fit = objc_getAssociatedObject(cell, &kTrackFitKey);
     if (frames.count) {
@@ -2179,7 +2323,7 @@ static void applyRow(UIView *cell, UIView *page) {
         for (UILabel *label in frames.keyEnumerator.allObjects) {
             SGRAlbumLabelFrame *frame = [frames objectForKey:label];
             BOOL wrapped = frame.settled.size.height > frame.natural.size.height;
-            if (!wrapped || label != number.titleLabel || !number.inGutter) alignContinuation(label, frame, NO);
+            if (!wrapped || label != aligned) alignContinuation(label, frame, NO);
             if (!wrapped && frame.wrappedText && label.numberOfLines == kTrackLines) label.numberOfLines = 1;
             frame.wrappedText = wrapped ? label.attributedText : nil;
             BOOL restored = CGRectEqualToRect(frame.natural, frame.settled);
@@ -2244,7 +2388,9 @@ static void applyRow(UIView *cell, UIView *page) {
     }
     if (mark) SGRMountBars(cell, row, number.frame, 0, kCACornerCurveContinuous, YES, indicator, number.text.length ? number : nil);
     else SGRWithdrawBars(cell);
-    SGRFieldStyleTrack(cell, title, wrapper, mark ? row.subviews.lastObject : nil, row, SGRAlbumResolvedColor(cell));
+    if (playing) applyNeutral(cell, row, wrapper, number.inGutter && number.text.length, fit ? fit.firstLineMiddle : naturalTitleMiddle(row, title), rtl);
+    if (neutral) SGRFieldStyleNeutralTrack(cell, title, wrapper, row, playing);
+    else SGRFieldStyleTrack(cell, title, wrapper, mark ? row.subviews.lastObject : nil, row, SGRAlbumResolvedColor(cell));
     applyMore(cell, row, page);
 }
 
@@ -2321,6 +2467,11 @@ static void rowLaidOut(UIView *view) {
         return;
     }
     if (![self.accessibilityIdentifier isEqual:@"Components.UI.PlayIndicator"]) return;
+    if (neutralOn()) {
+        UIView *cell = cellOf(self);
+        if (cell && trackPage((id)cell)) [cell setNeedsLayout];
+        return;
+    }
     for (UIView *cell = self.superview; cell; cell = cell.superview) {
         SGRCreditChange *credit = objc_getAssociatedObject(cell, &kChangeKey);
         if (!credit.title && ![ordinalCells containsObject:cell]) continue;
@@ -2475,6 +2626,7 @@ static void motionBatch(UICollectionView *list, NSInteger delta) {
             restoreOrdinal(cell);
             forgetOrdinalCell(cell);
             SGRFieldForgetTrack(cell);
+            restoreNeutral(cell);
             SGRForgetBarsRow(cell, SGRBarsAlbum);
             restoreMore(cell);
         }
@@ -2496,6 +2648,7 @@ static void motionBatch(UICollectionView *list, NSInteger delta) {
         restoreTrackFit(cell);
         forgetOrdinalCell(cell);
         SGRFieldForgetTrack(cell);
+        restoreNeutral(cell);
         SGRForgetBarsRow(cell, SGRBarsAlbum);
     }];
     if (!barsSlot) %orig;
@@ -2582,12 +2735,10 @@ static void motionBatch(UICollectionView *list, NSInteger delta) {
 %ctor {
     if (!SGRedesignedUI()) return;
     sg_trackNumbers = SGFlag(SGRKeyAlbumTrackNumbers, NO);
-    if (sg_trackNumbers) {
-        ordinalCells = [NSHashTable weakObjectsHashTable];
-        static SGROrdinalPlayback *playback;
-        playback = [SGROrdinalPlayback new];
-        SGAddPlayerStateObserver(playback);
-    }
+    if (sg_trackNumbers) ordinalCells = [NSHashTable weakObjectsHashTable];
+    static SGROrdinalPlayback *playback;
+    playback = [SGROrdinalPlayback new];
+    SGAddPlayerStateObserver(playback);
     %init(SGRAlbumIndicatorInsertion);
     %init;
     %init(SGRLoadedCreditLayouts);
@@ -2608,10 +2759,13 @@ static void motionBatch(UICollectionView *list, NSInteger delta) {
         UIView *page = SGRAlbumPageOf(note.object);
         if ([morePages() containsObject:page]) layOutRowsAgain(page);
     }];
-    for (NSNotificationName name in @[SGRExplicitBadgeDidChangeNotification, UIAccessibilityDarkerSystemColorsStatusDidChangeNotification, UIApplicationDidBecomeActiveNotification]) {
-        [center addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *note) {
-            for (UIView *page in morePages().allObjects) layOutRowsAgain(page);
-        }];
+    for (NSNotificationName name in @[SGRExplicitBadgeDidChangeNotification, UIAccessibilityDarkerSystemColorsStatusDidChangeNotification, UIApplicationDidBecomeActiveNotification,
+                                      SGRAlbumNeutralPlayingTrackDidChangeNotification]) {
+        [center addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *note) { layOutAlbumsAgain(); }];
     }
+    // The band and the dot are layers of this file's, which a theme does not repaint.
+    [center addObserverForName:SGPageThemeDidChange object:nil queue:nil usingBlock:^(NSNotification *note) {
+        if (neutralOn()) layOutAlbumsAgain();
+    }];
     SGRequireClasses(@[@"_TtC12Element_List18CollectionViewCell", @"_TtCE16Encore_LayoutKitO16EncoreFoundation6Encore7ListRow"]);
 }

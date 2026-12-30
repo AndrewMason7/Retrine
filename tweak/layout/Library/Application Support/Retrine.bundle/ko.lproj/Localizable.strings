@@ -1014,6 +1014,8 @@
 "settings.album.hide.related_videos.title" = "관련 뮤직비디오";
 "settings.album.hide.you_might_like.title" = "추천 음악";
 "settings.album.hide_track_artists.title" = "중복되는 트랙 아티스트";
+"settings.album.neutral_playing_track.subtitle" = "강조 색상과 재생 막대 없이 재생 중인 곡의 행을 은은하게 표시합니다";
+"settings.album.neutral_playing_track.title" = "재생 중인 곡 중립 표시";
 "settings.album.notes.off" = "끔";
 "settings.album.notes.open" = "전체 앨범 소개 읽기";
 "settings.album.notes.title" = "앨범 소개";

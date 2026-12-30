@@ -5,6 +5,7 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Kit/SGRPlayingBarsView.h"
 #import "Redesigned/Kit/SGRCoverRead.h"
+#import "Redesigned/Theme/SGRTheme.h"
 #import "Album.h"
 #import "AlbumSpotifyCounts.h"
 #import "../shared/bars-player.h"
@@ -40,9 +41,20 @@ NSNotificationName const SGRPlayerVisibilityDidChangeNotification = @"FixturePla
 const CGFloat SGRSideMargin = 16, SGRRadiusArtwork = 12, SGRRadiusCover = 8;
 BOOL SGRedesignedUI(void) { return YES; }
 BOOL SGRReduceMotion(void) { return NO; }
-BOOL SGRIncreaseContrast(void) { return NO; }
+static BOOL increasedContrast;
+BOOL SGRIncreaseContrast(void) { return increasedContrast; }
 UIColor *SGRAccent(void) { return UIColor.greenColor; }
+// The base theme's primary, and the detail page's palette, which can be of the other polarity.
+static UIColor *basePrimary;
+@interface DetailPalette : NSObject
+@property (nonatomic, strong) UIColor *primary;
+@property (nonatomic) UIUserInterfaceStyle style;
+@end
+@implementation DetailPalette @end
+static DetailPalette *detailPalette;
+UIColor *SGRPrimary(void) { return basePrimary ?: UIColor.whiteColor; }
 UIColor *SGRSecondary(void) { return UIColor.lightGrayColor; }
+SGRThemePalette *SGRThemeForPage(NSString *page) { return [page isEqual:@"detail"] ? (id)detailPalette : nil; }
 UIColor *SGRHairline(void) { return UIColor.grayColor; }
 CGRect SGRSettledPlayerRect(UIWindow *window) { return CGRectNull; }
 UIFont *SGCategoryCappedFont(UIFontTextStyle style, UIFontWeight weight, UIContentSizeCategory largest) {
@@ -53,6 +65,7 @@ UIFont *SGMonospacedDigitsFont(UIFont *font) { return [UIFont monospacedDigitSys
 UIColor *SGRAlbumFieldColor(UIView *view) { return nil; }
 UIColor *SGRAlbumResolvedColor(UIView *view) { return nil; }
 void SGRFieldStyleTrack(UIView *cell, UILabel *title, UIView *indicator, UIView *bars, UIView *row, UIColor *color) {}
+void SGRFieldStyleNeutralTrack(UIView *cell, UILabel *title, UIView *indicator, UIView *row, BOOL playing) {}
 void SGRFieldForgetTrack(UIView *cell) {}
 SGRLab SGRLabFromRGB(CGFloat red, CGFloat green, CGFloat blue) { return (SGRLab){0}; }
 void SGRLabToRGB(SGRLab lab, CGFloat *red, CGFloat *green, CGFloat *blue) { *red = *green = *blue = 0; }
@@ -545,6 +558,23 @@ static void checkWrappedGap(UILabel *title, UIImageView *badge, BOOL rtl) {
     if (fabs(gap - 4) > 1 / scale) HARNESS_FAIL(@"wrapped title RTL=%d has %.2fpt after the first line", rtl, gap);
 }
 
+static CALayer *bandIn(UIView *cell) {
+    for (CALayer *layer in cell.layer.sublayers) if (layer.zPosition == -1) return layer;
+    return nil;
+}
+static CALayer *dotIn(UIView *row) {
+    for (CALayer *layer in row.layer.sublayers) if (CGSizeEqualToSize(layer.bounds.size, CGSizeMake(5, 5))) return layer;
+    return nil;
+}
+static CALayer *hairlineIn(UIView *row) {
+    for (CALayer *layer in row.layer.sublayers) if (layer.zPosition == 1 && layer.bounds.size.height == .5) return layer;
+    return nil;
+}
+static void setNeutral(BOOL on) {
+    SGSetEnabled(SGRKeyAlbumNeutralPlayingTrack, on);
+    [NSNotificationCenter.defaultCenter postNotificationName:SGRAlbumNeutralPlayingTrackDidChangeNotification object:nil];
+}
+
 static void check(UIView *page) {
     BOOL numbers = SGFlag(SGRKeyAlbumTrackNumbers, NO), bars = SGRPlayingBarsEnabled();
     NSCollectionLayoutSize *size = [NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:1]
@@ -862,7 +892,125 @@ static void check(UIView *page) {
         HARNESS_CHECK(original.headIndent == 0 && original.firstLineHeadIndent == (rtl ? 16 : 0));
         title.attributedText = nil;
     };
+    void (^checkNeutral)(BOOL) = ^(BOOL rtl) {
+        NSMutableParagraphStyle *style = [NSMutableParagraphStyle new];
+        style.firstLineHeadIndent = 16;
+        style.baseWritingDirection = rtl ? NSWritingDirectionRightToLeft : NSWritingDirectionLeftToRight;
+        style.lineBreakMode = NSLineBreakByTruncatingTail;
+        signal.hidden = NO;
+        SGRFixturePlayingTrack(rtl ? @"spotify:track:0000000000000000000002" : firstURI);
+        artist.text = @"Artist, Guest";
+        NSAttributedString *indented = [[NSAttributedString alloc] initWithString:longSong attributes:@{
+            NSFontAttributeName: title.font, NSParagraphStyleAttributeName: style
+        }];
+        title.attributedText = indented;
+        void (^startsAt)(CGFloat) = ^(CGFloat lead) {
+            CGRect text = [title convertRect:title.bounds toView:row];
+            NSParagraphStyle *applied = [title.attributedText attribute:NSParagraphStyleAttributeName atIndex:0 effectiveRange:NULL];
+            for (NSNumber *indent in @[@(applied.firstLineHeadIndent), @(applied.headIndent)])
+                HARNESS_CHECK((rtl ? 360 - CGRectGetMaxX(text) : CGRectGetMinX(text)) + indent.doubleValue == lead);
+        };
+        void (^plain)(void) = ^{
+            HARNESS_CHECK(!bandIn(cell) && !dotIn(row) && signal.alpha == 1);
+            HARNESS_CHECK(hairlineIn(row) && !hairlineIn(row).hidden);
+        };
+        layout(cell);
+        plain();
+        setNeutral(YES);
+        HARNESS_CHECK(cell.layer.needsLayout);
+        // The indicator, then the player alone, as when Spotify hides its indicator on a pause.
+        for (NSNumber *hidden in @[@NO, @YES]) {
+            signal.hidden = hidden.boolValue;
+            layout(cell);
+            HARNESS_CHECK(CGRectEqualToRect(bandIn(cell).frame, cell.bounds) && hairlineIn(row).hidden);
+            HARNESS_CHECK(signal.alpha < .01 && !find(row, SGRPlayingBarsView.class));
+            HARNESS_CHECK(title.numberOfLines == 0 && title.bounds.size.height > 22);
+            startsAt(numbers ? 36 : 16);
+            if (!numbers) {
+                HARNESS_CHECK(!dotIn(row));
+                continue;
+            }
+            HARNESS_CHECK(number.superview == row && [number.text isEqual:rtl ? @"2" : @"1"] && number.alpha == 1);
+            HARNESS_CHECK([number.textColor isEqual:UIColor.whiteColor]);
+            CGRect dot = dotIn(row).frame;
+            HARNESS_CHECK(CGRectGetMinX(dot) == (rtl ? 349 : 6) && fabs(CGRectGetMidY(dot) - CGRectGetMidY(number.frame)) <= .5);
+        }
+        signal.hidden = NO;
+        for (NSNumber *light in @[@YES, @NO]) for (NSNumber *contrast in @[@NO, @YES]) {
+            increasedContrast = contrast.boolValue;
+            detailPalette = [DetailPalette new];
+            if (light.boolValue) {
+                basePrimary = UIColor.whiteColor;
+                detailPalette.style = UIUserInterfaceStyleLight;
+                detailPalette.primary = [UIColor colorWithRed:0 green:0 blue:contrast.boolValue ? 0 : .1 alpha:1];
+            } else {
+                basePrimary = UIColor.blackColor;
+                detailPalette.style = UIUserInterfaceStyleDark;
+                detailPalette.primary = [UIColor colorWithRed:1 green:1 blue:contrast.boolValue ? 1 : .9 alpha:1];
+            }
+            [NSNotificationCenter.defaultCenter postNotificationName:SGPageThemeDidChange object:nil];
+            HARNESS_CHECK(cell.layer.needsLayout);
+            layout(cell);
+            UIColor *band = light.boolValue ? [detailPalette.primary colorWithAlphaComponent:contrast.boolValue ? .12 : .07]
+                                            : [UIColor colorWithWhite:1 alpha:contrast.boolValue ? .14 : .08];
+            HARNESS_CHECK(CGColorEqualToColor(bandIn(cell).backgroundColor, band.CGColor));
+            if (!numbers) continue;
+            HARNESS_CHECK([number.textColor isEqual:detailPalette.primary]);
+            HARNESS_CHECK(CGColorEqualToColor(dotIn(row).backgroundColor, [detailPalette.primary colorWithAlphaComponent:.85].CGColor));
+        }
+        increasedContrast = NO;
+        basePrimary = nil;
+        detailPalette = nil;
+        [NSNotificationCenter.defaultCenter postNotificationName:SGPageThemeDidChange object:nil];
+
+        // No gutter at these sizes, whatever Track numbers says: no number, so no dot, and the playing title where the rest are.
+        for (NSString *category in @[UIContentSizeCategoryAccessibilityLarge, UIContentSizeCategoryAccessibilityExtraExtraExtraLarge]) {
+            cell.traitOverrides.preferredContentSizeCategory = category;
+            [cell updateTraitsIfNeeded];
+            HARNESS_CHECK([row.traitCollection.preferredContentSizeCategory isEqual:category]);
+            layout(cell);
+            HARNESS_CHECK(bandIn(cell) && !dotIn(row) && !find(row, ordinal) && signal.alpha < .01);
+            startsAt(16);
+            [cell prepareForReuse];
+            SGRFixturePlayingTrack(nil);
+            signal.hidden = YES;
+            title.attributedText = [[NSAttributedString alloc] initWithString:longSong attributes:@{NSFontAttributeName: title.font}];
+            layout(cell);
+            plain();
+            startsAt(16);
+            [cell prepareForReuse];
+            title.attributedText = indented;
+            signal.hidden = NO;
+            SGRFixturePlayingTrack(rtl ? @"spotify:track:0000000000000000000002" : firstURI);
+        }
+        [cell.traitOverrides removeTrait:UITraitPreferredContentSizeCategory.class];
+        [cell updateTraitsIfNeeded];
+        layout(cell);
+        HARNESS_CHECK(bandIn(cell) && (dotIn(row) != nil) == numbers);
+        startsAt(numbers ? 36 : 16);
+
+        setNeutral(NO);
+        layout(cell);
+        plain();
+        HARNESS_CHECK((find(row, SGRPlayingBarsView.class) != nil) == bars);
+        if (numbers) HARNESS_CHECK([number.textColor isEqual:UIColor.lightGrayColor]);
+        setNeutral(YES);
+        layout(cell);
+        HARNESS_CHECK(bandIn(cell));
+        [cell prepareForReuse];
+        plain();
+        NSParagraphStyle *original = [title.attributedText attribute:NSParagraphStyleAttributeName atIndex:0 effectiveRange:NULL];
+        HARNESS_CHECK(original.firstLineHeadIndent == 16 && original.headIndent == 0 && CGRectEqualToRect(title.frame, box.bounds));
+        SGRFixturePlayingTrack(nil);
+        signal.hidden = YES;
+        layout(cell);
+        plain();
+        setNeutral(NO);
+        [cell prepareForReuse];
+        title.attributedText = nil;
+    };
     if (numbers) checkPlaying(NO);
+    checkNeutral(NO);
     title.text = @"Second";
     artist.text = @"Guest";
     menu.accessibilityIdentifier = @"Components.UI.ContextMenuButton-0000000000000000000002";
@@ -887,6 +1035,7 @@ static void check(UIView *page) {
     [cell prepareForReuse];
     HARNESS_CHECK(title.numberOfLines == 1 && artist.numberOfLines == 1 && CGAffineTransformIsIdentity(line.transform));
     if (numbers) checkPlaying(YES);
+    checkNeutral(YES);
     title.text = @"Second";
     artist.text = @"Guest";
     row.frame = CGRectMake(0, 0, 390, 64);
@@ -895,12 +1044,23 @@ static void check(UIView *page) {
     [row layoutIfNeeded];
     [cell layoutIfNeeded];
     HARNESS_CHECK(CGRectGetMaxX([title convertRect:title.bounds toView:row]) == (numbers ? 354 : 374));
-    [track removeFromSuperview];
-    [cell.contentView addSubview:[UIView new]];
+    setNeutral(YES);
     layout(cell);
-    HARNESS_CHECK(!number.superview && CGRectEqualToRect(title.frame, box.bounds) && CGAffineTransformIsIdentity(line.transform));
-    puts("PASS ordinal geometry, credits, compact fit, badge, playback, count, RTL, resize and reuse");
-    exit(0);
+    HARNESS_CHECK(!bandIn(cell));
+    SGRFixturePlayingTrack(@"spotify:track:0000000000000000000002");
+    HarnessWhen(@"the neutral row follows the player", ^BOOL{ return bandIn(cell) != nil; }, ^{
+        SGRFixturePlayingTrack(nil);
+        HarnessWhen(@"the neutral row leaves with its track", ^BOOL{ return !bandIn(cell); }, ^{
+            HARNESS_CHECK(list.dataSource == source);
+            setNeutral(NO);
+            [track removeFromSuperview];
+            [cell.contentView addSubview:[UIView new]];
+            layout(cell);
+            HARNESS_CHECK(!number.superview && CGRectEqualToRect(title.frame, box.bounds) && CGAffineTransformIsIdentity(line.transform));
+            puts("PASS ordinal geometry, credits, compact fit, badge, playback, count, RTL, resize and reuse");
+            exit(0);
+        });
+    });
 }
 
 @interface OrdinalScene : UIResponder <UIWindowSceneDelegate>
@@ -940,6 +1100,8 @@ int main(int argc, char **argv) {
         HARNESS_FAIL(@"album ordinal layout did not finish");
     });
     @autoreleasepool {
+        // Left on by a launch that failed midway.
+        [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyAlbumNeutralPlayingTrack];
         return UIApplicationMain(argc, argv, nil, NSStringFromClass(OrdinalApp.class));
     }
 }

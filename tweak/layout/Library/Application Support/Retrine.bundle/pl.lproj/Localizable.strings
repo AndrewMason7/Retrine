@@ -667,6 +667,8 @@
 "settings.album.hide.related_videos.title" = "Powiązane teledyski";
 "settings.album.hide.you_might_like.title" = "To też może Ci się spodobać";
 "settings.album.hide_track_artists.title" = "Powtórzeni wykonawcy przy utworach";
+"settings.album.neutral_playing_track.subtitle" = "Wyróżnia wiersz odtwarzanego utworu bez koloru akcentu i pasków odtwarzania";
+"settings.album.neutral_playing_track.title" = "Neutralny odtwarzany utwór";
 "settings.album.notes.off" = "Wył.";
 "settings.album.notes.open" = "Przeczytaj pełny opis albumu";
 "settings.album.notes.title" = "Opisy albumów";

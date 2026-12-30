@@ -743,6 +743,8 @@
 "settings.album.hide.related_videos.title" = "Схожі музичні відео";
 "settings.album.hide.you_might_like.title" = "Вам також може сподобатися";
 "settings.album.hide_track_artists.title" = "Повторювані виконавці треків";
+"settings.album.neutral_playing_track.subtitle" = "Виділяє рядок пісні, що грає, без акцентного кольору та індикатора відтворення";
+"settings.album.neutral_playing_track.title" = "Нейтральний трек, що грає";
 "settings.album.notes.off" = "Вимкнено";
 "settings.album.notes.open" = "Читати повну нотатку про альбом";
 "settings.album.notes.title" = "Нотатки про альбом";

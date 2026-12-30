@@ -792,6 +792,8 @@
 "settings.album.hide_track_artists.title" = "重複曲目的藝人";
 "settings.album.logo_effect.subtitle" = "使用為藝人選擇的標誌效果。";
 "settings.album.logo_effect.title" = "專輯標誌效果";
+"settings.album.neutral_playing_track.subtitle" = "突顯正在播放的歌曲所在列，不使用強調色和播放指示條";
+"settings.album.neutral_playing_track.title" = "中性顯示正在播放的歌曲";
 "settings.album.notes.off" = "關閉";
 "settings.album.notes.open" = "閱讀完整專輯說明";
 "settings.album.notes.title" = "專輯簡介";

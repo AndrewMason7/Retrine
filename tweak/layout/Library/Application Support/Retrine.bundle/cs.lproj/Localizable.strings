@@ -744,6 +744,8 @@
 "settings.album.hide.related_videos.title" = "Související videoklipy";
 "settings.album.hide.you_might_like.title" = "Mohlo by se ti líbit";
 "settings.album.hide_track_artists.title" = "Opakovaní interpreti skladeb";
+"settings.album.neutral_playing_track.subtitle" = "Zvýrazní řádek hrající skladby bez barvy zvýraznění a ukazatele přehrávání";
+"settings.album.neutral_playing_track.title" = "Neutrální hrající skladba";
 "settings.album.notes.off" = "Vypnuto";
 "settings.album.notes.open" = "Přečíst celý text o albu";
 "settings.album.notes.title" = "Text o albu";

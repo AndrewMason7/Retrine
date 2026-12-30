@@ -2442,6 +2442,7 @@ static SGRHeaderInfo *applyInfo(UIView *header, UIView *page, UIView *headerItem
     UIView *gear = show ? SGRFindByIdentifier(header, @"SettingsButton", &kSettingsKey) : nil;
     UIView *follow = show ? SGRFindByIdentifier(header, @"Curation.FollowButtonElementKit.FollowButton", &kFollowKey) : nil;
     info.showActions = show;
+    info.roomyThreeActions = albumURI != nil;
     pinned.followsHeaderMaterial = !show;
     BOOL moved = albumURI && SGAlbumDownloadMoves(more, download);
     if (show) [info showShuffle:gear play:follow trailing:bell.hidden ? nil : bell

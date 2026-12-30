@@ -993,6 +993,8 @@
 "settings.album.hide.related_videos.title" = "Похожие клипы";
 "settings.album.hide.you_might_like.title" = "Вам также может понравиться";
 "settings.album.hide_track_artists.title" = "Повторяющиеся исполнители треков";
+"settings.album.neutral_playing_track.subtitle" = "Выделяет строку текущего трека без цвета акцента и индикатора воспроизведения";
+"settings.album.neutral_playing_track.title" = "Нейтральный текущий трек";
 "settings.album.notes.off" = "Выкл.";
 "settings.album.notes.open" = "Читать полную заметку об альбоме";
 "settings.album.notes.title" = "Заметки об альбоме";

@@ -837,6 +837,8 @@
 "settings.album.hide.related_videos.title" = "Video musicali correlati";
 "settings.album.hide.you_might_like.title" = "Potrebbe piacerti anche";
 "settings.album.hide_track_artists.title" = "Artisti ripetuti nei brani";
+"settings.album.neutral_playing_track.subtitle" = "Evidenzia la riga del brano in riproduzione senza il colore principale né le barre di riproduzione";
+"settings.album.neutral_playing_track.title" = "Brano in riproduzione neutro";
 "settings.album.notes.off" = "No";
 "settings.album.notes.open" = "Leggi la nota completa dell'album";
 "settings.album.notes.title" = "Note dell'album";

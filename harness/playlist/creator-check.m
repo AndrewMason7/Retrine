@@ -717,6 +717,9 @@ void checkPlaylistDetails(void) {
     showDetails(info, @"Playlist", nil, nil, @"Short", 350);
     HARNESS_CHECK(button.hidden && preview.isAccessibilityElement && [preview.text isEqual:@"Short"]);
     checkActions(info);
+    SGRHeaderInfo *three = [[SGRPlaylistHeaderInfo alloc] initWithFrame:CGRectMake(0, 0, 390, 300)];
+    three.traitOverrides.displayScale = 3;
+    checkThreeActions(three, 55, 115, 160, 287);
     checkShuffle(info, NO);
     setMaterial(YES);
     checkShuffle(info, YES);

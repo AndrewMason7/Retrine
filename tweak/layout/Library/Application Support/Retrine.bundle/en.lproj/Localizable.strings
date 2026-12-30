@@ -1001,6 +1001,8 @@
 "settings.album.hide_track_artists.title" = "Repeated track artists";
 "settings.album.logo_effect.subtitle" = "Uses the logo effect picked for artists.";
 "settings.album.logo_effect.title" = "Logo effect on album logos";
+"settings.album.neutral_playing_track.subtitle" = "Highlights the playing song's row without the accent color or playing bars";
+"settings.album.neutral_playing_track.title" = "Neutral playing track";
 "settings.album.notes.off" = "Off";
 "settings.album.notes.open" = "Read the full album note";
 "settings.album.notes.title" = "Album notes";
