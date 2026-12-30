@@ -111,6 +111,7 @@ void SGRAlbumRecommendationsUpdate(UIView *page, NSString *uri) {
     if (!SGHidden(SGRKeyAlbumRecommendations)) uri = nil;
     if ((!owner && !uri) || [owner.uri isEqual:uri]) return;
     BOOL hadShelf = owner.shelf != nil;
+    owner.radio.paused = YES;
     [owner.shelf removeFromSuperview];
     [owner removeFromSuperview];
     owner = uri ? [SGRAlbumSuggestions new] : nil;

@@ -639,6 +639,12 @@ static CGFloat drawnWidth(NSAttributedString *text) {
     return ceil(text.size.width);
 }
 
+// Spotify's layout has UIKit mirror the row right to left: the frames in it still run from the left, and only the cells
+// are turned back to read. What else stands in the row has to turn itself.
+static BOOL mirrored(UICollectionView *chips) {
+    return [chips convertPoint:CGPointMake(1, 0) toView:chips.superview].x < [chips convertPoint:CGPointZero toView:chips.superview].x;
+}
+
 @interface SGRLibrarySinglesChip : UIControl
 @property (nonatomic, weak) UICollectionView *chips;
 @property (nonatomic, copy) NSIndexPath *albums;
@@ -712,26 +718,25 @@ static CGFloat drawnWidth(NSAttributedString *text) {
 }
 
 // The room the chip takes past the end of Spotify's chips, given back when it goes.
-- (void)keepRoom:(CGFloat)room flipped:(BOOL)flipped {
+- (void)keepRoom:(CGFloat)room {
     UICollectionView *chips = self.chips;
     UIEdgeInsets inset = chips.contentInset;
-    CGFloat *side = flipped ? &inset.left : &inset.right;
-    CGFloat spotify = *side == _written ? *side - _room : *side;
+    CGFloat spotify = inset.right == _written ? inset.right - _room : inset.right;
     _room = room;
     _written = spotify + room;
-    if (*side == _written) return;
-    *side = _written;
+    if (inset.right == _written) return;
+    inset.right = _written;
     chips.contentInset = inset;
 }
 
-- (void)leaveFlipped:(BOOL)flipped {
+- (void)leave {
     if (!self.superview) return;
     [self removeFromSuperview];
-    [self keepRoom:0 flipped:flipped];
+    [self keepRoom:0];
 }
 
 // After Spotify's last chip, as far from it as the chips stand from each other, in the text and padding of `albums`.
-- (void)standAfter:(NSArray<UICollectionViewLayoutAttributes *> *)row like:(UILabel *)label width:(CGFloat)width flipped:(BOOL)flipped {
+- (void)standAfter:(NSArray<UICollectionViewLayoutAttributes *> *)row like:(UILabel *)label width:(CGFloat)width {
     UICollectionView *chips = self.chips;
     CGRect first = row.firstObject.frame, before = row[row.count - 2].frame, last = row.lastObject.frame;
     NSAttributedString *text = drawnAs(label, singlesTitle());
@@ -742,19 +747,19 @@ static CGFloat drawnWidth(NSAttributedString *text) {
         [self setNeedsLayout];
     }
     _padding = width - drawnWidth(label.attributedText);
-    CGFloat gap = flipped ? CGRectGetMinX(before) - CGRectGetMaxX(last) : CGRectGetMinX(last) - CGRectGetMaxX(before);
+    CGFloat gap = CGRectGetMinX(last) - CGRectGetMaxX(before);
     CGFloat own = drawnWidth(text) + _padding;
-    CGRect frame = CGRectMake(flipped ? CGRectGetMinX(last) - gap - own : CGRectGetMaxX(last) + gap, CGRectGetMinY(last), own, last.size.height);
+    CGRect frame = CGRectMake(CGRectGetMaxX(last) + gap, CGRectGetMinY(last), own, last.size.height);
     BOOL coming = self.superview != chips;
     if (coming || !CGRectEqualToRect(self.frame, frame)) {
         [UIView performWithoutAnimation:^{
+            if (coming) self.transform = mirrored(chips) ? CGAffineTransformMakeScale(-1, 1) : CGAffineTransformIdentity;
             self.frame = frame;
             if (coming) [chips addSubview:self];
             [self layoutIfNeeded];
         }];
     }
-    CGFloat edge = flipped ? chips.contentSize.width - CGRectGetMaxX(first) : CGRectGetMinX(first);
-    [self keepRoom:MAX(0, flipped ? edge - CGRectGetMinX(frame) : CGRectGetMaxX(frame) + edge - chips.contentSize.width) flipped:flipped];
+    [self keepRoom:MAX(0, CGRectGetMaxX(frame) + CGRectGetMinX(first) - chips.contentSize.width)];
 }
 @end
 
@@ -767,7 +772,7 @@ static CGFloat drawnWidth(NSAttributedString *text) {
 @implementation SGRSinglesTitle
 @end
 
-static void readSingles(UIView *cell, CGRect place, BOOL flipped) {
+static void readSingles(UIView *cell, CGRect place, BOOL fromRight) {
     UILabel *label = shownLabel(cell);
     if (!label) return;
     NSString *title = singlesTitle();
@@ -791,14 +796,14 @@ static void readSingles(UIView *cell, CGRect place, BOOL flipped) {
         });
     }
     CGFloat width = was.padding + drawnWidth(label.attributedText);
-    CGRect frame = CGRectMake(flipped ? CGRectGetMaxX(place) - width : CGRectGetMinX(place), CGRectGetMinY(place), width, place.size.height);
+    CGRect frame = CGRectMake(fromRight ? CGRectGetMaxX(place) - width : CGRectGetMinX(place), CGRectGetMinY(place), width, place.size.height);
     if (!CGRectEqualToRect(cell.frame, frame)) cell.frame = frame;
 }
 
-// Spotify slides a copy of the chip over the row until the cell itself shows.
-static void readSinglesInCopies(UICollectionView *chips, BOOL flipped) {
+// Spotify slides a copy of the chip over the row, beside it and so not mirrored with it, until the cell itself shows.
+static void readSinglesInCopies(UICollectionView *chips) {
     for (UIView *copy in chips.superview.subviews)
-        if ([copy.accessibilityIdentifier isEqualToString:kDownloadedAlbumsID]) readSingles(copy, copy.frame, flipped);
+        if ([copy.accessibilityIdentifier isEqualToString:kDownloadedAlbumsID]) readSingles(copy, copy.frame, mirrored(chips));
 }
 
 // Spotify may give the cell to another chip, or keep it and find its own title unchanged, so ours goes from both.
@@ -853,7 +858,6 @@ static void laySingles(UICollectionView *chips) {
         }
     }
     objc_setAssociatedObject(chips, &kSinglesSeenKey, [NSValue valueWithCGPoint:seen], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    BOOL flipped = CGRectGetMinX(row.firstObject.frame) > CGRectGetMinX(row.lastObject.frame);
 
     UICollectionViewCell *albums = nil;
     BOOL elsewhere = singles && !places[singles.albums];
@@ -878,8 +882,8 @@ static void laySingles(UICollectionView *chips) {
         if (chosen && singles.phase == SGRSinglesTapped) [singles enter:SGRSinglesShown];
         if (!chosen && singles.phase == SGRSinglesShown) [singles enter:SGRSinglesOff];
         if (chosen && singles.phase == SGRSinglesShown) {
-            readSingles(albums, place, flipped);
-            readSinglesInCopies(chips, flipped);
+            readSingles(albums, place, NO);
+            readSinglesInCopies(chips);
         } else readAlbums(albums, place);
         UILabel *label = chosen ? nil : shownLabel(albums);
         if (label) {
@@ -889,11 +893,11 @@ static void laySingles(UICollectionView *chips) {
                 singles.albums = path;
                 objc_setAssociatedObject(chips, &kSinglesKey, singles, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             }
-            [singles standAfter:row like:label width:place.size.width flipped:flipped];
-        } else [singles leaveFlipped:flipped];
+            [singles standAfter:row like:label width:place.size.width];
+        } else [singles leave];
     } else if (elsewhere) {
         [singles enter:SGRSinglesOff];
-        [singles leaveFlipped:flipped];
+        [singles leave];
     }
 }
 

@@ -10,6 +10,7 @@
 extern BOOL harnessSinglesChosen, harnessSinglesAsked;
 extern SGAccountScope *harnessAccount;
 
+// EncoreConsumerMobile_BaseKit's CollectionViewLayout, the row's own on 9.2.10, answers the same: UIKit mirrors the row.
 @interface SGRSinglesHarnessLayout : UICollectionViewFlowLayout @end
 @implementation SGRSinglesHarnessLayout
 - (BOOL)flipsHorizontallyInOppositeLayoutDirection { return YES; }
@@ -144,7 +145,7 @@ void SGRRunSinglesChecks(UIView *page, UIView *filters) {
     for (UIView *view in filters.subviews) [view removeFromSuperview];
     SGRSinglesHarnessLayout *layout = [SGRSinglesHarnessLayout new];
     layout.scrollDirection = UICollectionViewScrollDirectionHorizontal;
-    layout.minimumLineSpacing = 8;
+    layout.minimumInteritemSpacing = 8;
     layout.sectionInset = UIEdgeInsetsMake(0, 16, 0, 16);
     UICollectionView *chips = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, filters.bounds.size.width, 27) collectionViewLayout:layout];
     chips.accessibilityIdentifier = @"Layout.CollectionView";
@@ -158,6 +159,8 @@ void SGRRunSinglesChecks(UIView *page, UIView *filters) {
     [page layoutIfNeeded];
     [chips layoutIfNeeded];
     HARNESS_CHECK(!singlesIn(chips));
+    SGSetEnabled(SGRKeyLibraryKeepFilter, YES);
+    SGRLibraryRestoreSavedFilter(page, filters);
 
     tap(chips, @"downloaded");
     showEnd(chips);
@@ -172,27 +175,27 @@ void SGRRunSinglesChecks(UIView *page, UIView *filters) {
 
     BOOL rtl = [NSProcessInfo.processInfo.arguments containsObject:@"rtl"];
     UIControl *singles = singlesIn(chips);
-    CGRect albums = chipNamed(chips, @"downloaded_albums").frame;
     HARNESS_CHECK(singles && singles.isAccessibilityElement && [singles.accessibilityLabel isEqualToString:@"Singles"]);
     HARNESS_CHECK(singles.accessibilityTraits == UIAccessibilityTraitButton);
-    CGFloat gap = rtl ? CGRectGetMinX(albums) - CGRectGetMaxX(singles.frame) : CGRectGetMinX(singles.frame) - CGRectGetMaxX(albums);
-    HARNESS_CHECK(fabs(gap - 8) < 0.5 && CGRectGetMinY(singles.frame) == CGRectGetMinY(albums) && singles.frame.size.height == 27);
+    // Where the two stand on screen: the frames inside a mirrored row are not mirrored.
+    CGRect albums = SGFrameIn(chipNamed(chips, @"downloaded_albums"), filters), own = SGFrameIn(singles, filters);
+    CGFloat gap = rtl ? CGRectGetMinX(albums) - CGRectGetMaxX(own) : CGRectGetMinX(own) - CGRectGetMaxX(albums);
+    HARNESS_CHECK(fabs(gap - 8) < 0.5 && CGRectGetMinY(own) == CGRectGetMinY(albums) && own.size.height == 27);
     UILabel *label = (UILabel *)SGFirstView(singles, ^BOOL(UIView *view) { return [view isKindOfClass:UILabel.class]; });
     HARNESS_CHECK([label.font isEqual:model.font] && label.bounds.size.width >= label.intrinsicContentSize.width);
-    // Every point of it can be scrolled on screen, with the chips' 16pt after it.
-    CGFloat lowest = -chips.contentInset.left, highest = chips.contentSize.width + chips.contentInset.right - chips.bounds.size.width;
-    HARNESS_CHECK(rtl ? CGRectGetMinX(singles.frame) >= lowest + 15.5 : CGRectGetMaxX(singles.frame) <= MAX(lowest, highest) + chips.bounds.size.width - 15.5);
-    chips.contentOffset = CGPointMake(MAX(lowest, MIN(highest, CGRectGetMidX(singles.frame) - chips.bounds.size.width / 2)), 0);
-    HARNESS_CHECK([chips hitTest:CGPointMake(CGRectGetMidX(singles.frame), 13) withEvent:nil] == singles);
-    puts("PASS Singles stands 8pt after Albums, in its font and height, within the row's scroll");
+    HARNESS_CHECK([label convertPoint:CGPointMake(1, 0) toView:filters].x > [label convertPoint:CGPointZero toView:filters].x);
+    // Scrolled to its end, the row shows all of it, with the chips' 16pt after it.
+    chips.contentOffset = CGPointMake(MAX(-chips.contentInset.left, chips.contentSize.width + chips.contentInset.right - chips.bounds.size.width), 0);
+    own = SGFrameIn(singles, filters);
+    HARNESS_CHECK(rtl ? CGRectGetMinX(own) >= 15.5 : CGRectGetMaxX(own) <= filters.bounds.size.width - 15.5);
+    HARNESS_CHECK([chips hitTest:[singles convertPoint:CGPointMake(own.size.width / 2, 13) toView:chips] withEvent:nil] == singles);
+    puts("PASS Singles stands 8pt after Albums, in its font and height, reading as it does, within the row's scroll");
 
-    SGSetEnabled(SGRKeyLibraryKeepFilter, YES);
     [singles sendActionsForControlEvents:UIControlEventTouchUpInside];
     [chips layoutIfNeeded];
     HARNESS_CHECK([model.child isEqualToString:@"downloaded_albums"]);
     expectSinglesChosen(chips);
     HARNESS_CHECK(UIEdgeInsetsEqualToEdgeInsets(chips.contentInset, UIEdgeInsetsZero));
-    SGRLibraryRestoreSavedFilter(page, filters);
     HARNESS_CHECK([[store stringForKey:SGRKeyLibrarySavedFilter] isEqualToString:@"Downloaded"]);
     [chips setNeedsLayout];
     [chips layoutIfNeeded];

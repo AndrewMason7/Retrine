@@ -1585,6 +1585,8 @@ void SGRRunSettingsChecks(UIWindow *window);
 __attribute__((constructor(101))) static void sgr_harnessDefaults(void) {
     NSUserDefaults *store = NSUserDefaults.standardUserDefaults;
     [store setBool:YES forKey:@"spotifyglass.redesign"];
+    // A run before iOS 26 exits before its start counts as finished, and the next one would come up native.
+    [store removeObjectForKey:SGKeyRedesignStarting];
     [store removeObjectForKey:SGRKeyLibraryLayout];
     [store removeObjectForKey:SGRKeyLibrarySavedFilter];
     [store removeObjectForKey:SGRKeyLibraryKeepFilter];
