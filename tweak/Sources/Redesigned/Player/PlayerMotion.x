@@ -16,7 +16,7 @@
 //
 // The clip holds still when the moving field does (SGRField.m): out of a window, with the app not in front,
 // while the player opens or closes automatically, and while the song is paused. Under Reduce Motion, Low Power Mode or
-// serious heat the clip goes away: the cover stays over Fluid until the clip can be looked up again.
+// a heat hold the clip goes away: the cover stays over Fluid until the clip can be looked up again.
 // While a clip is showing, the Fluid field under it is held still too, and once the clip has faded in it is
 // hidden (the field's covered): the field's color is what shows above the clip on the pull that dismisses.
 //
@@ -58,7 +58,7 @@
 // square clips play full-screen behind the player at least kStillLeastAspect tall instead.
 //
 // With the full-screen cover on (SGRKeyPlayerAnimatedStill, off until switched on), a track without a playable clip
-// (lookup miss, poster/playback failure, or video motion held off by Reduce Motion, Low Power Mode or serious heat)
+// (lookup miss, poster/playback failure, or video motion held off by Reduce Motion, Low Power Mode or a heat hold)
 // shows its cover the way a clip is shown, as a still: the same view (its foot, the blur under the controls, the dim
 // and the lyrics' blur), at least kStillLeastAspect tall, so a square cover fills the top of the screen cut at its
 // sides, with a scrim of its own under the status bar and the header's controls (kStillScrimTop). The cover is the
@@ -738,7 +738,7 @@ BOOL SGRPlayerVideoShowing(void) {
     return sg_customVideo || SGCustomVideos().fullscreen || SGRPlayerNativeVideoShowing();
 }
 
-// Reduce Motion asks for no looping clip; low power or serious heat spares the video decoding.
+// Reduce Motion asks for no looping clip; power and heat holds spare the video decoding.
 static BOOL motionAllowed(void) {
     return !SGRReduceMotion() && !SGRMotionHeldForPowerOrHeat();
 }
@@ -1447,7 +1447,7 @@ static void prepareOpeningFrame(NSString *track) {
 
 // A skip on screen leaves the last clip a moment for the next one's to cross over, and the same track
 // walked again (its Canvas came late) keeps its clip until the new one does. Otherwise the clip goes: at
-// once where it cannot be seen, with a fade for Spotify's video, under Reduce Motion, Low Power Mode or serious heat, and
+// once where it cannot be seen, with a fade for Spotify's video, under Reduce Motion, Low Power Mode or a heat hold, and
 // when the background is not Animated.
 static BOOL beginTrack(NSString *track) {
     sg_track = track;
@@ -1713,7 +1713,7 @@ static void lifecycleChanged(NSNotificationName name) {
                 if (nowAllowed != allowed || fieldChanged) {
                     optimized = nowOptimized;
                     allowed = nowAllowed;
-                    SGLog(@"redesign player: animated artwork %@", allowed ? @"allowed again, the clip looked up" : @"held off by Reduce Motion, Low Power Mode or serious heat, Fluid shows");
+                    SGLog(@"redesign player: animated artwork %@", allowed ? @"allowed again, the clip looked up" : @"held off by Reduce Motion, Low Power Mode or heat, Fluid shows");
                     SGRLyricsBackgroundKind previous = SGRActiveLyricsBackground();
                     SGRSyncLyricsBackground();
                     if (previous == SGRActiveLyricsBackground()) [sg_follower restart];

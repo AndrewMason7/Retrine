@@ -376,10 +376,14 @@ static BOOL gpuStems(void) {
            SGStageOn() && SGSingChosenModel() == SGSingModelStems && !sg_neuralFailed;
 }
 
+static BOOL heldForHeat(void) {
+    return sg_hot && !SGHidden(SGKeySingIgnoreHeat);
+}
+
 static SGStageSource stageSource(void) {
     if (!SGStageOn()) return SGStageDry;
     return SGStageStemRoute(SGHidden(SGKeyStageBands), gpuStems(), sg_active && !sg_leaving,
-                            sg_hot, NSProcessInfo.processInfo.lowPowerModeEnabled);
+                            heldForHeat(), NSProcessInfo.processInfo.lowPowerModeEnabled);
 }
 
 static BOOL stageWithoutModel(void) {
@@ -1012,7 +1016,7 @@ static BOOL apartNeeded(void) {
 }
 
 static BOOL canRest(void) {
-    BOOL held = sg_hot && !SGHidden(SGKeySingIgnoreHeat) && !standIn();
+    BOOL held = heldForHeat() && !standIn();
     return SGSingRuns() && !SGSingMissing() && !held && !sg_stopKind && !sg_refused && (!SGSingOn() || (fabsf(SGSingLevel() - 1) <= 0.001f && sg_stemMutedMask == 0 && sg_soloStem < 0)) && !needsInstruments();
 }
 
@@ -1158,7 +1162,7 @@ static void apply(void) {
     if (engine) SGSingEngineSetLevel(engine, levelNow());
     applyInstruments(engine);
     applyStage(engine);
-    BOOL held = sg_hot && !SGHidden(SGKeySingIgnoreHeat) && !standIn();
+    BOOL held = heldForHeat() && !standIn();
     // Off, the model is kept a minute for a quick off and on. Held for the heat, it is let go at once, which frees
     // its memory and stops its work; it loads again once the iPhone cools.
     // ponytail: a phone flickering about Serious loads and drops the model each time; add a cooling-off delay if logs show it.
@@ -1439,7 +1443,7 @@ static SGSingState stateNow(void) {
     if (model != SGSingModelReady) return SGSingStateNoModel;
     if (!SGSingRuns()) return SGSingStateOff;
     // Held for the heat, the model is let go: held, not loading.
-    if (sg_hot && !SGHidden(SGKeySingIgnoreHeat)) return SGSingStateHot;
+    if (heldForHeat()) return SGSingStateHot;
     SGSingEngine *engine = atomic_load(&sg_engine);
     if (sg_stopKind || sg_refused || SGSingLoaderError() || !engine || SGSingEngineError(engine)) return SGSingStateFailed;
     // Resting, ready for the level to move, whether the model is still kept or not.
@@ -1469,7 +1473,7 @@ SGSingState SGStageCurrentState(void) {
         if (sg_refused || sg_stopKind || !engine || !SGSingEngineOn(engine) || atomic_load(&sg_formatRefused)) return SGSingStateFailed;
         return atomic_load(&sg_staged) && atomic_load(&sg_formatTaken) && !sg_interrupted ? SGSingStateSinging : SGSingStateWaiting;
     }
-    if (SGStageOn() && stageSource() == SGStageDry) return sg_hot ? SGSingStateHot : SGSingStateWaiting;
+    if (SGStageOn() && stageSource() == SGStageDry) return heldForHeat() ? SGSingStateHot : SGSingStateWaiting;
     SGSingState state = stateNow();
     return SGStageOn() ? state : MIN(state, SGSingStateOff);
 }
@@ -2687,7 +2691,7 @@ static void readHeat(void) {
                 if (wasReady) SGSingLoaderPurge(@"the voice model is gone from the iPhone");
                 SGSingEngine *engine = atomic_load(&sg_engine);
                 if (sg_resting || (engine && SGSingEngineOn(engine))) apply();
-            } else if (SGSingRuns() && sg_active && !sg_resting && !(sg_hot && !SGHidden(SGKeySingIgnoreHeat))
+            } else if (SGSingRuns() && sg_active && !sg_resting && !heldForHeat()
                        && (SGSingLoaderCurrentState() == SGSingLoaderIdle || ![SGSingLoaderURLs() isEqual:wantedURLs()])) {
                 // (whose files are gone; its copies in memory run until the new ones are in).
                 apply();

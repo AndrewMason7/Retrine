@@ -612,6 +612,17 @@ static void checkWatch(NSSet *listeners) {
     HarnessThermal(NSProcessInfoThermalStateSerious);
     until(^BOOL { return SGSingCurrentState() == SGSingStateHot; }, 2, @"thermal hold");
     HARNESS_CHECK([listeners isEqual:gestures]);
+    SGSetSingOn(NO);
+    SGStageShown(YES);
+    HARNESS_CHECK(SGStageCurrentState() == SGSingStateHot && !SGSingEngineOn(engine));
+    SGSetSingIgnoresHeat(YES);
+    HARNESS_CHECK(SGStageCurrentState() != SGSingStateHot && SGSingEngineSeparating(engine));
+    HARNESS_CHECK([listeners isEqual:both]);
+    SGSetSingIgnoresHeat(NO);
+    HARNESS_CHECK(SGStageCurrentState() == SGSingStateHot && !SGSingEngineOn(engine));
+    HARNESS_CHECK([listeners isEqual:gestures]);
+    SGStageShown(NO);
+    SGSetSingOn(YES);
     HarnessThermal(NSProcessInfoThermalStateNominal);
     until(^BOOL { return SGSingCurrentState() != SGSingStateHot; }, 2, @"cooling");
     HARNESS_CHECK([listeners isEqual:both]);
