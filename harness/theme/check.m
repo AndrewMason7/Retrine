@@ -2138,6 +2138,8 @@ SGRPlayerBackgroundKind SGRPlayerBackground(void) { return SGRPlayerBackgroundSt
 void SGRPlayerBackgroundDraw(SGRPlayerBackgroundKind kind, CGSize size) {}
 
 void SGRPlayerSkinFollowStyle(void) {}
+static BOOL skinShowing;
+BOOL SGRPlayerSkinShowing(void) { return skinShowing; }
 
 static void checkStyleRestart(UIUserInterfaceIdiom idiom) {
     Method method = class_getInstanceMethod(UIDevice.class, @selector(userInterfaceIdiom));
@@ -2200,6 +2202,23 @@ static void checkPlayerControls(UIWindow *window) {
     [player.view addSubview:repeat];
     [window addSubview:player.view];
     HARNESS_CHECK(SGRThemeSelect(@"light"));
+    player.view.frame = CGRectMake(0, 0, 390, 844);
+    player.view.traitOverrides.displayScale = 2;
+    UIView *skin = [[UIView alloc] initWithFrame:player.view.bounds];
+    skin.backgroundColor = UIColor.redColor;
+    [player.view addSubview:skin];
+    UIViewController *band = [_TtC21NowPlaying_ScrollImpl28NPVTapToScrollViewController new];
+    band.view.frame = CGRectMake(0, 789, 390, 55);
+    band.view.backgroundColor = UIColor.clearColor;
+    [player.view addSubview:band.view];
+    skinShowing = YES;
+    [NSNotificationCenter.defaultCenter postNotificationName:SGRPlayerVisibilityDidChangeNotification object:nil];
+    HARNESS_CHECK(viewPixel(player.view, 58, 805) == 0xFF0000);
+    skinShowing = NO;
+    [NSNotificationCenter.defaultCenter postNotificationName:SGRPlayerVisibilityDidChangeNotification object:nil];
+    HARNESS_CHECK(viewPixel(player.view, 58, 805) == 0xF2F4F8);
+    [band.view removeFromSuperview];
+    [skin removeFromSuperview];
     [window addSubview:retained];
     for (UIView *control in retained.subviews) HARNESS_CHECK(rgb(control.tintColor) == 0x15171A);
     HARNESS_CHECK(rgb(mini.tintColor) == 0xFFFFFF && rgb(next.tintColor) == 0xFFFFFF);
