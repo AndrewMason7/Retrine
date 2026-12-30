@@ -319,7 +319,7 @@ static SGModRow *thumbed(SGModRow *row) {
     NSIndexPath *colors = [NSIndexPath indexPathForRow:[SGRMenuLayoutForKey(SGRKeyPlayerMenuLayout)[@"main"] indexOfObject:SGMenuTrackColors] inSection:0];
     NSIndexPath *more = [NSIndexPath indexPathForRow:0 inSection:1];
     NSIndexPath *hidden = [NSIndexPath indexPathForRow:0 inSection:2];
-    NSIndexPath *spotify = [NSIndexPath indexPathForRow:3 inSection:0];
+    NSIndexPath *spotify = [NSIndexPath indexPathForRow:[SGRMenuLayoutForKey(SGRKeyPlayerMenuLayout)[@"main"] indexOfObject:@"spotify"] inSection:0];
     HARNESS_CHECK([[table.delegate tableView:table targetIndexPathForMoveFromRowAtIndexPath:spotify
                          toProposedIndexPath:hidden] isEqual:spotify]);
     NSIndexPath *background = [NSIndexPath indexPathForRow:colors.row - 2 inSection:0];
@@ -380,7 +380,7 @@ static SGModRow *thumbed(SGModRow *row) {
     NSIndexPath *hidden = [NSIndexPath indexPathForRow:0 inSection:2];
     showMenuRow(table, moreFirst, ^{
         UITableViewCell *cell = [table cellForRowAtIndexPath:moreFirst];
-        HARNESS_CHECK([((UIListContentConfiguration *)cell.contentConfiguration).text isEqual:@"Hide song"]);
+        HARNESS_CHECK([((UIListContentConfiguration *)cell.contentConfiguration).text isEqual:@"Go to Artist"]);
         [table.delegate tableView:table didSelectRowAtIndexPath:moreFirst];
         HARNESS_CHECK([editor.value() isEqual:@"1 hidden"]);
         whenMenuRowVisible(table, hidden, ^{
