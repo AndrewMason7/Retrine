@@ -205,7 +205,98 @@ static UIView *sectionArrow(UIView *heading) {
     return arrow;
 }
 
-static void verifySections(UIView *page) {
+static BOOL deferFirstCarousel;
+@interface DeferredCarouselCell : _TtC12Element_List18CollectionViewCell @end
+@implementation DeferredCarouselCell
+- (UICollectionViewLayoutAttributes *)preferredLayoutAttributesFittingAttributes:(UICollectionViewLayoutAttributes *)attributes {
+    if (deferFirstCarousel && attributes.indexPath.item == 4) return attributes;
+    return [super preferredLayoutAttributesFittingAttributes:attributes];
+}
+@end
+
+static void verifyFeaturing(UIView *page, UIView *header, UILabel *barName) {
+    UILabel *title = (id)SGRFindByIdentifier(header, @"Encore.AdaptiveTitle-internal", NULL);
+    HARNESS_CHECK([title isKindOfClass:UILabel.class]);
+    NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
+    id saved = [prefs objectForKey:SGRKeyArtistHideFeaturing];
+    [prefs removeObjectForKey:SGRKeyArtistHideFeaturing];
+    SGPrefsChanged();
+    UIView *host = box(page, _TtC32CreativeWorkPlatform_TemplateKit28CreativeWorkTemplateListView.class,
+                       CGRectMake(0, 0, 320, 640), nil);
+    host.traitOverrides.displayScale = 2;
+    UICollectionView *list = scrollList(host, 40);
+    list.frame = host.bounds;
+    __attribute__((objc_precise_lifetime)) SGRListSource *source = [SGRListSource new];
+    source.items = @[
+        @[@"Components.UI.SectionHeadingHome", @36, @"Popular"], @[@"Components.UI.RetrievalRowElementUI", @64, @"Stitches"],
+        @[@"", @16], @[@"Components.UI.SectionHeadingHome", @36, @"Featuring Shawn Mendes"],
+        @[@"Components.UI.HomeCard", @96], @[@"Components.UI.HomeCard", @80],
+        @[@"", @16], @[@"Components.UI.SectionHeadingHome", @36, @"Fans also like"], @[@"Components.UI.HomeCard", @96],
+        @[@"", @16], @[@"Components.UI.SectionHeadingHome", @36, @"Appears on"], @[@"Components.UI.HomeCard", @96]
+    ];
+    list.dataSource = source;
+    NSArray *shown = @[@36, @64, @16, @36, @96, @80, @16, @36, @96, @16, @36, @96];
+    NSArray *hidden = @[@36, @64, @0, @0, @0, @0, @16, @36, @96, @16, @36, @96];
+    [list layoutIfNeeded];
+    HARNESS_AWAIT(list.contentSize.height == 624);
+    scrollExpect(list, 0, shown, YES);
+    for (NSNumber *hide in @[@YES, @NO]) {
+        SGSetEnabled(SGRKeyArtistHideFeaturing, hide.boolValue);
+        [NSNotificationCenter.defaultCenter postNotificationName:SGRArtistLookDidChange object:nil];
+        HARNESS_AWAIT(list.contentSize.height == (hide.boolValue ? 396 : 624));
+        scrollExpect(list, 0, hide.boolValue ? hidden : shown, YES);
+    }
+    [list removeFromSuperview];
+
+    SGSetEnabled(SGRKeyArtistHideFeaturing, YES);
+    NSString *originalTitle = title.text, *originalBar = barName.text;
+    title.text = barName.text = @"";
+    [header setNeedsLayout];
+    [header layoutIfNeeded];
+    NSString *name = nil;
+    NSString *uri = SGRArtistPageArtist(page, &name);
+    HARNESS_CHECK([uri isEqual:@"spotify:artist:7n2wHs1TKAczGzO7Dd2rGr"] && !name.length);
+    list = scrollList(host, 40);
+    list.frame = host.bounds;
+    list.dataSource = source;
+    [list layoutIfNeeded];
+    HARNESS_AWAIT(list.contentSize.height == 624);
+    scrollExpect(list, 0, shown, YES);
+    title.text = originalTitle;
+    barName.text = originalBar;
+    [header setNeedsLayout];
+    [header layoutIfNeeded];
+    HARNESS_CHECK([SGRArtistPageArtist(page, &name) isEqual:uri] && [name isEqual:@"Shawn Mendes"]);
+    HARNESS_AWAIT(list.contentSize.height == 396);
+    scrollExpect(list, 0, hidden, YES);
+    [list removeFromSuperview];
+
+    list = scrollList(host, 40);
+    list.frame = host.bounds;
+    [list registerClass:DeferredCarouselCell.class forCellWithReuseIdentifier:@"cell"];
+    deferFirstCarousel = YES;
+    list.dataSource = source;
+    [list layoutIfNeeded];
+    HARNESS_AWAIT(list.contentSize.height == 516);
+    scrollExpect(list, 0, @[@36, @64, @0, @0, @40, @80, @16, @36, @96, @16, @36, @96], YES);
+    fitFixture(list, 5);
+    deferFirstCarousel = NO;
+    UICollectionViewLayout *layout = list.collectionViewLayout;
+    UICollectionViewLayoutInvalidationContext *context = [[[layout.class invalidationContextClass] alloc] init];
+    [context invalidateItemsAtIndexPaths:@[discPath(4)]];
+    [layout invalidateLayoutWithContext:context];
+    HARNESS_AWAIT(list.contentSize.height == 396);
+    scrollExpect(list, 0, hidden, YES);
+    SGSetEnabled(SGRKeyArtistHideFeaturing, NO);
+    [NSNotificationCenter.defaultCenter postNotificationName:SGRArtistLookDidChange object:nil];
+    HARNESS_AWAIT(list.contentSize.height == 624);
+    scrollExpect(list, 0, shown, YES);
+    [host removeFromSuperview];
+    [prefs setObject:saved forKey:SGRKeyArtistHideFeaturing];
+    SGPrefsChanged();
+}
+
+static void verifySections(UIView *page, UIView *header, UILabel *barName) {
     UICollectionView *list = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 180, 320, 112)
                                                 collectionViewLayout:[UICollectionViewFlowLayout new]];
     [page addSubview:list];
@@ -337,6 +428,7 @@ static void verifySections(UIView *page) {
     [button setNeedsLayout];
     layoutSection(cell);
     HARNESS_CHECK(!sectionArrow(element) && !button.accessibilityCustomActions.count);
-    NSLog(@"[harness] PASS artist sections: cards, contrast, reuse, heading tap, exclusions and RTL");
+    verifyFeaturing(page, header, barName);
+    NSLog(@"[harness] PASS artist sections: cards, contrast, reuse, heading tap, exclusions, RTL and live Featuring");
     exit(0);
 }

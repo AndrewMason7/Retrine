@@ -9,11 +9,10 @@
 // pick), HomeCard (a carousel), UpcomingReleaseRow, CreatorBiographyCard (About),
 // Components.UI.MusicVideoShelfHeader and WatchFeedCarouselEntryPointElement (videos).
 //
-// So the rule is by kind, never by the heading's words, which are the app's language: a hidden section's content
-// reports no height, and so do the heading and the spacer in the two cells before it. They were sized before it, so
+// A hidden section's content reports no height, and neither do its heading and spacer. They were sized before it, so
 // the list is asked to lay out again once they are known. Every carousel is the same kind whatever it holds,
-// so the carousels all stay; merch has a tab of its own, which ArtistField.x takes away. With a section's switch
-// off (Artist.h) its content is any other cell and stays. The pick's, the countdown's and About's identifiers are
+// so Featuring needs its localized heading and artist name. Merch has a tab of its own, which ArtistField.x takes
+// away. The pick's, the countdown's and About's identifiers are
 // strings of the 9.1.78 and 9.1.90 binaries (About's as its two labels', so it matches by prefix).
 //
 // A dropped cell is 0 tall but what it holds keeps the height it measured at, hidden and cut off by the
@@ -472,6 +471,7 @@ static BOOL sectionHeadingHidden(SGRArtistSectionKind kind) {
         case SGRArtistSectionSingles: return SGHidden(SGRKeyArtistHideSingles);
         case SGRArtistSectionCompilations: return SGHidden(SGRKeyArtistHideCompilations);
         case SGRArtistSectionAppearsOn: return SGHidden(SGRKeyArtistHideAppears);
+        case SGRArtistSectionFeaturing: return SGHidden(SGRKeyArtistHideFeaturing);
         default: return NO;
     }
 }
@@ -485,25 +485,30 @@ static BOOL discographyCategory(SGRArtistSectionKind kind) {
 static NSMutableDictionary<NSIndexPath *, NSNumber *> *headingKindsOf(UICollectionView *list) {
     NSMutableDictionary *map = objc_getAssociatedObject(list, &kHeadingKindKey);
     if (!map) {
+        [sectionLists addObject:list];
         map = [NSMutableDictionary dictionary];
         objc_setAssociatedObject(list, &kHeadingKindKey, map, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     return map;
 }
 
-static BOOL underHiddenHeading(UICollectionView *list, NSIndexPath *path, NSIndexPath *discographyHeading) {
+static SGRArtistSectionKind sectionAbove(UICollectionView *list, NSIndexPath *path, SGRArtistCell kind, NSIndexPath *discographyHeading) {
     NSDictionary *kinds = objc_getAssociatedObject(list, &kKindsKey);
     NSDictionary *headings = objc_getAssociatedObject(list, &kHeadingKindKey);
-    if (!headings.count) return NO;
+    if (!headings.count) return SGRArtistSectionUnknown;
+    BOOL contiguousContent = kind == SGRArtistCellOther;
     for (NSIndexPath *cursor = neighbor(list, path, -1); cursor; cursor = neighbor(list, cursor, -1)) {
         SGRArtistCell k = [kinds[cursor] integerValue];
         if (k == SGRArtistCellHeading || k == SGRArtistCellHiddenHeading) {
-            if ([cursor isEqual:discographyHeading]) return NO;
-            return sectionHeadingHidden([headings[cursor] integerValue]);
+            if ([cursor isEqual:discographyHeading]) break;
+            SGRArtistSectionKind section = [headings[cursor] integerValue];
+            if (section == SGRArtistSectionFeaturing && !contiguousContent) break;
+            return section;
         }
-        if (k == SGRArtistCellSpacer) return NO;
+        if (k == SGRArtistCellSpacer) break;
+        if (!kinds[cursor] || k != SGRArtistCellOther) contiguousContent = NO;
     }
-    return NO;
+    return SGRArtistSectionUnknown;
 }
 
 static BOOL listenersInAbout;
@@ -618,6 +623,22 @@ static void updateSuppression(UICollectionView *list, NSIndexPath *path) {
     NSMutableSet *pending = objc_getAssociatedObject(list, &kInvalidateKey);
     BOOL scheduled = pending != nil;
     [pending removeObject:path];
+    // Measuring a heading or filling a gap can connect an already measured suffix to Featuring.
+    NSDictionary *headings = objc_getAssociatedObject(list, &kHeadingKindKey);
+    SGRArtistCell currentKind = [kinds[path] integerValue];
+    BOOL refitContent = currentKind == SGRArtistCellHiddenHeading && [headings[path] integerValue] == SGRArtistSectionFeaturing;
+    if (currentKind == SGRArtistCellOther && kinds[path] && sectionHeadingHidden(SGRArtistSectionFeaturing)) {
+        NSIndexPath *after = neighbor(list, path, 1);
+        if (after && kinds[after] && [kinds[after] integerValue] == SGRArtistCellOther)
+            refitContent = sectionAbove(list, path, currentKind, nil) == SGRArtistSectionFeaturing;
+    }
+    if (refitContent || (currentKind == SGRArtistCellHeading && [dropped containsObject:path])) {
+        for (NSIndexPath *p = neighbor(list, path, 1); p; p = neighbor(list, p, 1)) {
+            if (!kinds[p] || [kinds[p] integerValue] != SGRArtistCellOther) break;
+            if (!pending) pending = [NSMutableSet set];
+            [pending addObject:p];
+        }
+    }
     NSIndexPath *next = nil;
     for (NSIndexPath *item = path; item; item = neighbor(list, item, -1)) {
         SGRArtistCell kind = [kinds[item] integerValue];
@@ -1710,18 +1731,26 @@ static UICollectionViewLayoutAttributes *dropCell(UICollectionViewCell *cell, UI
         removeLikedRow(cell);
     }
     if (kind == SGRArtistCellHeading) {
-        SGRArtistSectionKind secKind = SGRArtistClassifyHeading(SGRFirstLabelText(content));
+        NSString *title = SGRFirstLabelText(content);
+        SGRArtistSectionKind secKind = SGRArtistClassifyHeading(title);
+        if (secKind == SGRArtistSectionUnknown) {
+            NSString *name = nil;
+            SGRArtistPageArtist(owner, &name);
+            [sectionLists addObject:list];
+            if (SGRArtistIsFeaturingHeading(title ?: itemIdentifier(content, headingID).accessibilityLabel, name))
+                secKind = SGRArtistSectionFeaturing;
+        }
         if (secKind != SGRArtistSectionUnknown) headingKindsOf(list)[path] = @(secKind);
         else [objc_getAssociatedObject(list, &kHeadingKindKey) removeObjectForKey:path];
         if (secKind != SGRArtistSectionUnknown && sectionHeadingHidden(secKind) &&
             !(discographyCategory(secKind) && [sizes.nativeHeading isEqual:path])) {
             kind = SGRArtistCellHiddenHeading;
         }
-    }
+    } else [objc_getAssociatedObject(list, &kHeadingKindKey) removeObjectForKey:path];
     BOOL hideLikedRow = kind == SGRArtistCellLiked && SGRArtistShouldHideLikedListRow(SGHidden(SGRKeyArtistHideLikedPill), SGRArtistLikedStyleNow());
     BOOL hideLatestRow = kind == SGRArtistCellLatest && SGHidden(SGRKeyArtistHideLatest);
     BOOL hideUnderHeading = kind != SGRArtistCellHeading && kind != SGRArtistCellSpacer && kind != SGRArtistCellHiddenHeading &&
-        underHiddenHeading(list, path, sizes.nativeHeading);
+        sectionHeadingHidden(sectionAbove(list, path, kind, sizes.nativeHeading));
     BOOL hide = (kind >= SGRArtistCellVideos && (kind == SGRArtistCellHiddenHeading || hidden[kind])) || hideLikedRow || hideLatestRow || hideUnderHeading;
     if (kind >= SGRArtistCellVideos && !hide) kind = SGRArtistCellOther;
     recordKind(list, path, kind);
@@ -1854,6 +1883,23 @@ static UICollectionViewLayoutAttributes *dropCell(UICollectionViewCell *cell, UI
         else SGRArtistClearLikedForPage(page);
         if (snap.popularCell && SGRArtistPageOf(snap.popularCell) == page) updatePopularLikedChip(snap.popularCell);
         refitReleaseLists(page);
+    }];
+    [NSNotificationCenter.defaultCenter addObserverForName:SGRArtistPageNameDidChange object:nil queue:nil usingBlock:^(NSNotification *note) {
+        if (!SGHidden(SGRKeyArtistHideFeaturing)) return;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            for (UICollectionView *list in sectionLists.allObjects) {
+                if (SGRArtistPageOf(list) != note.object) continue;
+                NSDictionary *kinds = objc_getAssociatedObject(list, &kKindsKey);
+                NSDictionary *headings = objc_getAssociatedObject(list, &kHeadingKindKey);
+                NSMutableArray *paths = [NSMutableArray array];
+                for (NSIndexPath *path in kinds) {
+                    if (([kinds[path] integerValue] == SGRArtistCellHeading && !headings[path]) ||
+                        [headings[path] integerValue] == SGRArtistSectionFeaturing)
+                        [paths addObject:path];
+                }
+                SGRRefitItems(list, paths);
+            }
+        });
     }];
     [NSNotificationCenter.defaultCenter addObserverForName:SGRArtistLookDidChange object:nil queue:nil usingBlock:^(NSNotification *note) {
         dispatch_async(dispatch_get_main_queue(), ^{

@@ -107,6 +107,7 @@ static char kPageHeaderKey, kBarFootKey;
 @interface SGRArtistHeaderReference : NSObject
 @property (nonatomic, weak) UIView *header;
 @property (nonatomic, copy) NSString *artist;   // what the last pass found, for SGRArtistPageArtistDidChange
+@property (nonatomic, copy) NSString *displayName;
 @property (nonatomic) BOOL disclosed;
 @end
 @implementation SGRArtistHeaderReference @end
@@ -1072,6 +1073,10 @@ static void applyHeader(UIView *header, BOOL full) {
         reference.disclosed = NO;
         full = YES;
         [NSNotificationCenter.defaultCenter postNotificationName:SGRArtistPageArtistDidChange object:page];
+    }
+    if (name != reference.displayName && ![name isEqual:reference.displayName]) {
+        reference.displayName = name;
+        [NSNotificationCenter.defaultCenter postNotificationName:SGRArtistPageNameDidChange object:page];
     }
     BOOL wantHeaderLiked = !SGHidden(SGRKeyArtistHideLikedPill) && SGRArtistLikedStyleNow() == SGRArtistLikedStyleHeader;
     NSString *likedHeaderLabel = wantHeaderLiked ? SGRArtistLikedLabelForPage(page) : nil;

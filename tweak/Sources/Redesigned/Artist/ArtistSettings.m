@@ -426,6 +426,9 @@ UIViewController *SGRArtistSettingsPage(void) {
     SGModRow *hideAppears = SGAppliesAtOnce(SGShownRow(SGL(@"settings.artist.hide.appears.title", @"Appears on"),
         nil, SGRKeyArtistHideAppears));
     hideAppears.changed = applyLookSwitch;
+    SGModRow *hideFeaturing = SGAppliesAtOnce(SGShownRow(SGL(@"settings.artist.hide.featuring.title", @"Featuring"),
+        nil, SGRKeyArtistHideFeaturing));
+    hideFeaturing.changed = applyLookSwitch;
     NSArray<SGModRow *> *hide = @[
         hideLikedPill,
         hideListeners,
@@ -435,6 +438,7 @@ UIViewController *SGRArtistSettingsPage(void) {
         hideSingles,
         hideCompilations,
         hideAppears,
+        hideFeaturing,
         SGHiddenAtFirstRow(SGL(@"settings.artist.hide.videos.title", @"Videos"), SGL(@"settings.artist.hide.videos.subtitle", @"In the Music list, and in the Video tab"), SGRKeyArtistHideVideos),
         SGHiddenAtFirstRow(SGL(@"settings.artist.hide.tabs.title", @"Music, Video and Merch tabs"), SGL(@"settings.artist.hide.tabs.subtitle", @"Without them the Music list is the page"), SGRKeyArtistHideTabs),
         SGShownRow(SGL(@"settings.artist.hide.pick.title", @"Artist pick"), nil, SGRKeyArtistHidePick),

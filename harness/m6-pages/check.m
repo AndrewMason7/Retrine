@@ -307,6 +307,22 @@ static void checkAlbumArtistPlaylistSearchRules(void) {
     HARNESS_CHECK(SGRArtistClassifyHeading(@"최신 발매") == SGRArtistSectionLatest);
     HARNESS_CHECK(SGRArtistClassifyHeading(@"Singles & EPs") == SGRArtistSectionSingles);
     HARNESS_CHECK(SGRArtistClassifyHeading(@"Appears On") == SGRArtistSectionAppearsOn);
+    for (NSString *title in @[
+        @" \nFeAtUrInG\u00a0  BeYonce\u0301\t", @"Beyoncé 피처링", @"Beyoncéをフィーチャー",
+        @"Beyoncé 精选内容", @"Beyoncé 精選內容", @"Con Beyoncé", @"Obsahuje: Beyoncé",
+        @"Có sự xuất hiện của Beyoncé", @"Mit Beyoncé", @"Con la partecipazione di Beyoncé",
+        @"Z udziałem Beyoncé", @"За участю Beyoncé", @"С участием Beyoncé", @"Avec Beyoncé", @"Com Beyoncé"
+    ]) HARNESS_CHECK(SGRArtistIsFeaturingHeading(title, @"Beyoncé"));
+    for (NSString *title in @[
+        @"Popular", @"Latest release", @"Popular releases", @"Albums", @"Singles & EPs", @"Compilations",
+        @"Appears on", @"Artist pick", @"Release countdown", @"Music videos", @"About", @"Artist playlists",
+        @"Fans also like", @"Discovered on", @"Watch more from Beyoncé", @"Еще с этим исполнителем",
+        @"Beyoncé", @"Featuring  ", @" 피처링", @"をフィーチャー", @" 精選內容", @"Obsahuje: ",
+        @"Con", @"Featuring Adele", @"Featuring Beyoncé and Adele", @"AvecBeyoncé", @"Not featuring Beyoncé"
+    ]) HARNESS_CHECK(!SGRArtistIsFeaturingHeading(title, @"Beyoncé"));
+    HARNESS_CHECK(!SGRArtistIsFeaturingHeading(@"Popular", @"Popular"));
+    HARNESS_CHECK(!SGRArtistIsFeaturingHeading(@"Con Beyoncé", nil));
+    HARNESS_CHECK(!SGRArtistIsFeaturingHeading(@"Featuring ", @" \n"));
     HARNESS_CHECK([SGRArtistLikedCompactLabel(@"Liked Songs", @"8 songs") isEqualToString:@"8 songs"]);
 
     // Playlist & Liked Songs
