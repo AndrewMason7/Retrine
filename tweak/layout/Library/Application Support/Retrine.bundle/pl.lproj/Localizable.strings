@@ -4237,7 +4237,7 @@ Przeniesione z niego na stronę Premium, reklamy i prywatność: Ukryj reklamy (
 "settings.player.queue.autoplaying" = "Autoodtwarzanie podobnej muzyki";
 "settings.player.queue.blend.crossfade" = "Przenikanie, %ld s";
 "settings.player.queue.blend.spotify" = "Spotify AutoMix";
-"settings.player.queue.clear" = "Przezroczyste";
+"settings.player.queue.clear" = "Wyczyść";
 "settings.player.queue.clear_history.message" = "Ukryć historię wyświetlaną na tej stronie? Twoja historia Spotify i nadchodzące utwory nie ulegną zmianie.";
 "settings.player.queue.continue" = "Odtwarzaj dalej";
 "settings.player.queue.empty" = "Nic nie jest następne.";
