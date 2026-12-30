@@ -950,13 +950,15 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
             ? queue.nextTracks : nil;
         NSArray<SPTPlayerTrack *> *next = rawNext ? SGQueueHistoryFilterTracks(rawNext, NSUIntegerMax, NO) : nil;
         SPTPlayerState *state = SGPlayerState();
-        if (next.count && [upcomingKey isEqualToString:[strongSelf upcomingCacheKeyFor:state]]) {
-            strongSelf->_lastFetchedUpcoming = [next copy];
-            strongSelf->_lastFetchedUpcomingKey = upcomingKey;
-        } else {
+        BOOL matchesCurrentState = [upcomingKey isEqualToString:[strongSelf upcomingCacheKeyFor:state]] &&
+            (!queueTrack || !state.track || SGQueueHistorySameSong(queueTrack, state.track));
+        if (!matchesCurrentState) {
             strongSelf->_lastFetchedUpcoming = nil;
             strongSelf->_lastFetchedUpcomingKey = nil;
+            return;
         }
+        strongSelf->_lastFetchedUpcoming = next.count ? [next copy] : nil;
+        strongSelf->_lastFetchedUpcomingKey = next.count ? upcomingKey : nil;
 
         SPTPlayerTrack *current = queueTrack ?: state.track;
         SGQueueHistoryTracker *tracker = SGNativeQueueHistorySharedTracker();

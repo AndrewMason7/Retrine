@@ -1346,20 +1346,58 @@ static void runChecks(UIWindow *window) {
         player.deferFetch = NO;
         [player flushPendingFetches];
 
-        // Review regression #5: external bottom inset increase resets _appliedBottomPad so deactivation preserves it
+        // Review regression #5: external bottom inset increase above padded inset resets _appliedBottomPad so deactivation preserves it
         rvc.upcoming = @[qB];
         [rvc.tableView reloadData];
         [rvc.view layoutIfNeeded];
+        [rvc viewDidLayoutSubviews];
         UIEdgeInsets extInset = rvc.tableView.contentInset;
-        extInset.bottom = 200.0;
+        check(extInset.bottom > 20.0, @"bottom inset has active padding before external update");
+        const CGFloat externalBottom = extInset.bottom + 200.0;
+        extInset.bottom = externalBottom;
         rvc.tableView.contentInset = extInset;
         [rvc viewDidLayoutSubviews];
         [defaults setBool:NO forKey:SGKeyPlayerQueueHistory];
         firePrefChange();
-        check(fabs(rvc.tableView.contentInset.bottom - 200.0) < 0.5,
-              @"external bottom inset increase (200) is preserved on deactivate without subtracting stale pad");
+        check(fabs(rvc.tableView.contentInset.bottom - externalBottom) < 0.5,
+              @"external bottom inset increase (above padded inset) is preserved on deactivate without subtracting stale pad");
         [defaults setBool:YES forKey:SGKeyPlayerQueueHistory];
         firePrefChange();
+
+        // Review regression #7: late stale empty fetch response after advancing to carried target does not reset carry
+        FakeTrack *stC = makeTrack(@"stc", @"Stale Current", @"Artist", nil);
+        FakeTrack *stT = makeTrack(@"stt", @"Stale Target", @"Artist", nil);
+        FakeState *stState = [FakeState new];
+        stState.track = stC;
+        stState.reverse = @[r1, r2];
+        stState.future = @[stT];
+        stState.contextURI = [NSURL URLWithString:[@"spotify:playlist:" stringByAppendingString:pad22(@"stft")]];
+        gActiveState = stState;
+        FakeQueueSnapshot *staleSnap = [FakeQueueSnapshot new];
+        staleSnap.track = stC;
+        staleSnap.prevTracks = @[];
+        staleSnap.nextTracks = @[stT];
+        player.snapshot = staleSnap;
+        player.deferFetch = YES;
+        [rs refreshNow];
+        [SGNativeQueueHistorySharedTracker() updateWithPast:@[r1, r2] current:stC holdEmpty:NO];
+        [SGNativeQueueHistorySharedTracker() carryTo:stT replaying:nil current:stC];
+        stState.track = stT;
+        stState.reverse = @[r1, r2, stC];
+        stState.future = @[];
+        for (id obs in gStateObservers) {
+            if ([obs respondsToSelector:@selector(playerStateDidReport:)]) [obs playerStateDidReport:stState];
+        }
+        check(SGNativeQueueHistorySharedTracker().isCarrying, @"carry enters phase 1 after non-authoritative report of target T");
+        // Flush the earlier fetch {track: stC, prevTracks: []} with same generation.
+        [player flushPendingFetches];
+        check(SGNativeQueueHistorySharedTracker().isCarrying,
+              @"late stale empty fetch response for prior track C does not reset active carry for T");
+        player.deferFetch = NO;
+        gActiveState = qState;
+        player.snapshot = qSnap;
+        [SGNativeQueueHistorySharedTracker() resetCarry];
+        [SGNativeQueueHistorySharedTracker() updateWithPast:@[r1, r2] current:rCur holdEmpty:NO];
 
         // Review regression #6: artwork/framing change refreshes already-populated row covers (including across hide/reappear)
         NSURL *altCoverURL = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:
