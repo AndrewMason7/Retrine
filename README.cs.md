@@ -300,6 +300,8 @@ Podporované verze a omezení: [docs/pixie.md](docs/pixie.md) (anglicky)
 
 K vydáním se IPA nepřikládá. Aktualizuješ tak, že synchronizuješ svůj fork (**Sync fork**) a znovu spustíš workflow, nebo si na Macu stáhneš nejnovější zdrojový kód a spustíš `make release`.
 
+Když v aplikaci zvolíš instalaci podepsané IPA, Retrine podle potřeby stáhne veřejný balíček certifikátů TLS z `https://retrine.app/api/v1/loopback-tls.json` a uloží ho do Klíčenky. Profil důvěryhodnosti nepotřebuješ. Manifest i IPA zůstanou na zařízení: DNS musí pro `local.retrine.app` vrátit `127.0.0.1`. Pokud síť tuto odpověď blokuje, zkus jinou síť nebo sdílej podepsanou IPA.
+
 ### Rychlé řešení potíží
 
 Všechny nabídky a výchozí hodnoty popisuje [uživatelská příručka](docs/user-guide.cs.md), další odpovědi najdeš v [častých dotazech a řešení potíží](docs/faq.cs.md).

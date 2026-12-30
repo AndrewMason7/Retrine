@@ -6427,14 +6427,14 @@
 
 "trackcolors.title" = "Farbe des Songtitels";
 
-"update.ota.consent" = "Die lokale Installation benötigt ein vertrauenswürdiges Stammzertifikat. Das Speichern eines Profils erstellt ein Zertifikat auf diesem Gerät für lokales HTTPS. Volles Vertrauen betrifft das gesamte Gerät. Fahre nur fort, wenn du diese Änderung verstehst. Um die Einrichtung zu überspringen, teile stattdessen die signierte IPA.";
-"update.ota.guide" = "In „Dateien“ sichern und das Profil dort öffnen. Unter Einstellungen → Allgemein → VPN und Geräteverwaltung nur „%@“ installieren. Unter Allgemein → Info → Zertifikatsvertrauenseinstellungen volles Vertrauen für diesen Namen aktivieren. Kehre hierher zurück und prüfe das Vertrauen. Entferne das Profil, wenn es nicht mehr benötigt wird.";
-"update.ota.install" = "Vertrauen prüfen und Installation anfordern";
+"update.ota.certificate" = "Das Installationszertifikat konnte nicht geladen oder überprüft werden. Prüfe deine Internetverbindung und versuche es erneut oder teile die signierte IPA.";
+"update.ota.checking" = "Verbindung für die lokale Installation wird geprüft…";
+"update.ota.install" = "Auf diesem Gerät installieren";
 "update.ota.ready" = "Deine IPA ist signiert. Fordere die Installation über einen temporären HTTPS-Server auf diesem Gerät an oder teile die Datei.";
 "update.ota.requested" = "Anfrage gesendet, nicht bestätigt. Lasse diesen Bildschirm während der Übertragung geöffnet. Prüfe den Home-Bildschirm auf die Installation. „Fertig“ beendet die lokale Freigabe.";
-"update.ota.setup" = "Vertrauensprofil sichern";
 "update.ota.share" = "Signierte IPA teilen";
 "update.ota.unavailable" = "Die lokale Installation ist nicht verfügbar oder die Anfrage ist abgelaufen. Prüfe vor einem neuen Versuch den Home-Bildschirm oder teile die signierte IPA.";
+"update.ota.unreachable" = "Auf diesem Gerät konnte keine sichere Verbindung zu local.retrine.app hergestellt werden. Versuche es in einem anderen Netzwerk oder prüfe deine DNS-Filter. Du kannst auch die signierte IPA teilen.";
 
 "updater.add" = "Zertifikat hinzufügen";
 

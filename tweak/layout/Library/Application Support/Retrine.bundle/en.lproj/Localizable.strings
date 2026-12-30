@@ -6430,14 +6430,14 @@
 
 "trackcolors.title" = "Song title color";
 
-"update.ota.consent" = "Local installation needs a trusted root certificate. Saving a profile creates a certificate on this device for local HTTPS. Full trust affects the whole device. Only continue if you understand this change. To skip setup, share the signed IPA instead.";
-"update.ota.guide" = "Save to Files, then open the profile there. In Settings → General → VPN & Device Management, install only “%@”. In General → About → Certificate Trust Settings, enable full trust for that name. Return here and check trust. Remove the profile when no longer needed.";
-"update.ota.install" = "Check trust and request installation";
+"update.ota.certificate" = "Could not download or verify the installation certificate. Check your internet connection and try again, or share the signed IPA.";
+"update.ota.checking" = "Checking the local installation connection…";
+"update.ota.install" = "Install on this device";
 "update.ota.ready" = "Your IPA is signed. Request installation through a temporary HTTPS server on this device, or share the file.";
 "update.ota.requested" = "Request sent, not confirmed. Keep this screen open during transfer. Check the Home Screen for installation. Done stops sharing locally.";
-"update.ota.setup" = "Save trust profile";
 "update.ota.share" = "Share signed IPA";
 "update.ota.unavailable" = "Local installation is unavailable or the request expired. Check the Home Screen before retrying, or share the signed IPA.";
+"update.ota.unreachable" = "Could not connect securely to local.retrine.app on this device. Try another network or check your DNS filters, or share the signed IPA.";
 
 "updater.add" = "Add certificate";
 

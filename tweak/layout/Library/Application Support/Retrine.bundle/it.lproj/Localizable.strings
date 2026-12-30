@@ -5977,14 +5977,14 @@
 
 "trackcolors.title" = "Colore titolo brano";
 
-"update.ota.consent" = "L'installazione locale richiede un certificato root attendibile. Il salvataggio di un profilo crea un certificato su questo dispositivo per l'HTTPS locale. L'attendibilità completa influisce sull'intero dispositivo. Continua solo se comprendi questa modifica. Per saltare la configurazione, condividi invece l'IPA firmato.";
-"update.ota.guide" = "Salva su File, poi apri il profilo lì. In Impostazioni → Generali → VPN e gestione dispositivi, installa solo “%@”. In Generali → Info → Impostazioni attendibilità certificati, attiva l'attendibilità completa per quel nome. Torna qui e verifica l'attendibilità. Rimuovi il profilo quando non serve più.";
-"update.ota.install" = "Verifica attendibilità e richiedi installazione";
+"update.ota.certificate" = "Impossibile scaricare o verificare il certificato di installazione. Controlla la connessione a internet e riprova oppure condividi l'IPA firmato.";
+"update.ota.checking" = "Verifica della connessione per l'installazione locale…";
+"update.ota.install" = "Installa su questo dispositivo";
 "update.ota.ready" = "Il tuo IPA è firmato. Richiedi l'installazione tramite un server HTTPS temporaneo su questo dispositivo, oppure condividi il file.";
 "update.ota.requested" = "Richiesta inviata, non confermata. Tieni aperta questa schermata durante il trasferimento. Controlla la schermata Home per l'installazione. Fine interrompe la condivisione locale.";
-"update.ota.setup" = "Salva profilo di attendibilità";
 "update.ota.share" = "Condividi IPA firmato";
 "update.ota.unavailable" = "L'installazione locale non è disponibile o la richiesta è scaduta. Controlla la schermata Home prima di riprovare, oppure condividi l'IPA firmato.";
+"update.ota.unreachable" = "Impossibile stabilire una connessione sicura a local.retrine.app su questo dispositivo. Prova un'altra rete o controlla i filtri DNS. Puoi anche condividere l'IPA firmato.";
 
 "updater.add" = "Aggiungi certificato";
 

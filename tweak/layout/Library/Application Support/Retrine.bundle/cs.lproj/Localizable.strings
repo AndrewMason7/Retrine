@@ -5735,14 +5735,14 @@ Copyright (c) GD Studio (README neuvádí rok)
 "sponsorblock.vote_unknown_note" = "Není známo, zda hlas dorazil.";
 
 "settings.mod.update.show_betas" = "Zobrazit beta verze";
-"update.ota.consent" = "Místní instalace potřebuje důvěryhodný kořenový certifikát. Uložením profilu se v tomto zařízení vytvoří certifikát pro místní HTTPS. Úplná důvěra se týká celého zařízení. Pokračuj, jen když téhle změně rozumíš. Jestli chceš nastavení přeskočit, sdílej místo toho podepsanou IPA.";
-"update.ota.guide" = "Ulož profil do Souborů a tam ho otevři. V Nastavení → Obecné → VPN a správa zařízení nainstaluj jen „%@“. V Obecné → Informace → Nastavení důvěryhodnosti certifikátů zapni pro tento název úplnou důvěru. Vrať se sem a důvěryhodnost ověř. Až profil nebudeš potřebovat, odeber ho.";
-"update.ota.install" = "Ověřit důvěru a vyžádat instalaci";
+"update.ota.certificate" = "Instalační certifikát se nepodařilo stáhnout nebo ověřit. Zkontroluj připojení k internetu a zkus to znovu, nebo sdílej podepsanou IPA.";
+"update.ota.checking" = "Kontroluji připojení pro místní instalaci…";
+"update.ota.install" = "Nainstalovat na toto zařízení";
 "update.ota.ready" = "IPA je podepsaná. Vyžádej si instalaci přes dočasný HTTPS server v tomto zařízení, nebo soubor sdílej.";
 "update.ota.requested" = "Požadavek je odeslaný, ale nepotvrzený. Během přenosu nech tuto obrazovku otevřenou. Instalaci zkontroluj na ploše. Hotovo ukončí místní sdílení.";
-"update.ota.setup" = "Uložit profil důvěryhodnosti";
 "update.ota.share" = "Sdílet podepsanou IPA";
 "update.ota.unavailable" = "Místní instalace není k dispozici nebo požadavek vypršel. Než to zkusíš znovu, zkontroluj plochu, nebo sdílej podepsanou IPA.";
+"update.ota.unreachable" = "Na tomto zařízení se nepodařilo navázat zabezpečené spojení s local.retrine.app. Zkus jinou síť nebo zkontroluj filtry DNS. Můžeš také sdílet podepsanou IPA.";
 "updater.add" = "Přidat certifikát";
 "updater.adhoc" = "Ad Hoc";
 "updater.beta" = "Beta";

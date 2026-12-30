@@ -6026,14 +6026,14 @@
 
 "trackcolors.title" = "歌曲標題顏色";
 
-"update.ota.consent" = "本機安裝需要受信任的根憑證。儲存描述檔案會在本裝置上建立用於本機 HTTPS 的憑證。完全信任會影響整個裝置。請僅在理解此更改時繼續。如需略過設定，請改為分享已簽章的 IPA。";
-"update.ota.guide" = "儲存到「檔案」，然後在其中開啟描述檔案。在設定 → 通用 → VPN 與裝置管理中，僅安裝「%@」。在通用 → 關於本機 → 憑證信任設定中，為該名稱啟用完全信任。返回此處並檢查信任狀態。不再需要時請移除該描述檔案。";
-"update.ota.install" = "檢查信任並請求安裝";
+"update.ota.certificate" = "無法下載或驗證安裝憑證。請檢查網際網路連線後再試一次，或分享已簽章的 IPA。";
+"update.ota.checking" = "正在檢查本機安裝所需的連線…";
+"update.ota.install" = "在此裝置上安裝";
 "update.ota.ready" = "IPA 已簽章。可透過本裝置上的暫時 HTTPS 伺服器請求安裝，或分享該檔案。";
 "update.ota.requested" = "請求已傳送，尚未確認。傳輸期間請保持此頁面開啟。請在主畫面檢視安裝進度。「完成」會停止本機分享。";
-"update.ota.setup" = "儲存信任描述檔案";
 "update.ota.share" = "分享已簽章 IPA";
 "update.ota.unavailable" = "本機安裝無法使用或請求已過期。重試前請先檢查主畫面，或分享已簽章的 IPA。";
+"update.ota.unreachable" = "無法在此裝置上與 local.retrine.app 建立安全連線。請嘗試其他網路或檢查 DNS 過濾設定。你也可以分享已簽章的 IPA。";
 
 "updater.add" = "新增憑證";
 

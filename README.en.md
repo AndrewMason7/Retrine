@@ -306,6 +306,8 @@ Supported builds and limitations: [docs/pixie.md](docs/pixie.md)
 
 Releases do not attach an IPA. To update, sync your fork (**Sync fork**) and re-run the workflow, or pull the latest source and run `make release` on your Mac.
 
+When you choose to install a signed IPA in the app, Retrine downloads a public TLS certificate bundle from `https://retrine.app/api/v1/loopback-tls.json` as needed and caches it in Keychain. No trust profile is required. The manifest and IPA stay on your device: `local.retrine.app` must resolve to `127.0.0.1`. If your network blocks that DNS answer, try another network or share the signed IPA instead.
+
 ### Quick troubleshooting
 
 See the [User Guide](docs/user-guide.en.md) for the complete menu hierarchy and defaults, and the [FAQ & Troubleshooting Guide](docs/faq.en.md) for additional answers.

@@ -5595,14 +5595,14 @@
 "sponsorblock.vote_unknown_note" = "Không rõ phiếu đã đến nơi hay chưa.";
 
 "settings.mod.update.show_betas" = "Hiển thị bản beta";
-"update.ota.consent" = "Cài đặt cục bộ cần chứng chỉ gốc đáng tin cậy. Lưu hồ sơ sẽ tạo chứng chỉ trên thiết bị này cho HTTPS cục bộ. Tin cậy hoàn toàn ảnh hưởng đến toàn bộ thiết bị. Chỉ tiếp tục nếu bạn hiểu thay đổi này. Để bỏ qua thiết lập, hãy chia sẻ IPA đã ký.";
-"update.ota.guide" = "Lưu vào Tệp rồi mở hồ sơ tại đó. Trong Cài đặt → Cài đặt chung → VPN & Quản lý thiết bị, chỉ cài đặt “%@”. Trong Cài đặt chung → Giới thiệu → Cài đặt tin cậy chứng chỉ, bật tin cậy hoàn toàn cho tên đó. Quay lại đây và kiểm tra độ tin cậy. Xóa hồ sơ khi không còn cần nữa.";
-"update.ota.install" = "Kiểm tra tin cậy và yêu cầu cài đặt";
+"update.ota.certificate" = "Không thể tải xuống hoặc xác minh chứng chỉ cài đặt. Hãy kiểm tra kết nối internet và thử lại hoặc chia sẻ IPA đã ký.";
+"update.ota.checking" = "Đang kiểm tra kết nối để cài đặt cục bộ…";
+"update.ota.install" = "Cài đặt trên thiết bị này";
 "update.ota.ready" = "IPA của bạn đã được ký. Yêu cầu cài đặt qua máy chủ HTTPS tạm thời trên thiết bị này hoặc chia sẻ tệp.";
 "update.ota.requested" = "Đã gửi yêu cầu, chưa được xác nhận. Giữ màn hình này mở trong khi truyền. Kiểm tra Màn hình chính để xem cài đặt. Xong sẽ dừng chia sẻ cục bộ.";
-"update.ota.setup" = "Lưu hồ sơ tin cậy";
 "update.ota.share" = "Chia sẻ IPA đã ký";
 "update.ota.unavailable" = "Cài đặt cục bộ không khả dụng hoặc yêu cầu đã hết hạn. Kiểm tra Màn hình chính trước khi thử lại hoặc chia sẻ IPA đã ký.";
+"update.ota.unreachable" = "Không thể kết nối an toàn với local.retrine.app trên thiết bị này. Hãy thử mạng khác hoặc kiểm tra bộ lọc DNS. Bạn cũng có thể chia sẻ IPA đã ký.";
 "updater.add" = "Thêm chứng chỉ";
 "updater.adhoc" = "Ad Hoc";
 "updater.beta" = "Beta";
