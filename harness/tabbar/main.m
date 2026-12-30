@@ -13,6 +13,7 @@
 #import "touch.h"
 #import "Core/SGGlass.h"
 #import "Core/SGUIMode.h"
+#import "Core/SGVisualMode.h"
 #import "Core/SGViewTree.h"
 #import "Core/SGPrefs.h"
 #import "Settings/SGModPage.h"
@@ -1969,6 +1970,8 @@ __attribute__((constructor(101))) static void sgr_harnessDefaults(void) {
     NSUserDefaults *store = NSUserDefaults.standardUserDefaults;
     NSArray<NSString *> *args = NSProcessInfo.processInfo.arguments;
     [store setBool:YES forKey:@"spotifyglass.redesign"];
+    if ([args containsObject:@"mode-accent"])
+        [store setVolatileDomain:@{SGKeyVisualMode:@(SGModeAeroDay)} forName:NSArgumentDomain];
     if (!SGRedesignAvailable()) [store setBool:[args containsObject:@"material"] forKey:SGKeyLegacyGlass];
     if ([args containsObject:@"off"]) [store setBool:NO forKey:SGRKeyNavbarFade];
     else [store removeObjectForKey:SGRKeyNavbarFade];

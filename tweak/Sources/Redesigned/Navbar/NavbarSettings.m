@@ -1032,7 +1032,7 @@ static const NSUInteger kMaxUndoDepth = 50;
     if (section == SGRNavbarSectionMiniPlayer || section == SGRNavbarSectionTint || section == SGRNavbarSectionFade || section == SGRNavbarSectionActions)
         return [super tableView:table numberOfRowsInSection:section];
     if (tabSection(section)) return [self group:section].count + 1;
-    if (section == SGRNavbarSectionSymbols && SGBelowiOS26()) return 2;
+    if (section == SGRNavbarSectionSymbols && SGBelowiOS26() && !SGRLookNow()) return 2;
     return section == SGRNavbarSectionLinks ? 2 : 1;
 }
 
@@ -1229,7 +1229,8 @@ static const NSUInteger kMaxUndoDepth = 50;
                            SGL(@"settings.tabbar.lens_accent.subtitle", @"Icons and names glow only inside the tab lens; white outside"), nil, nil);
                 UISwitch *toggle = [UISwitch new];
                 toggle.onTintColor = SGAccentFill();
-                toggle.on = SGHidden(SGRKeyNavbarLensAccent);
+                toggle.enabled = SGCurrentVisualMode() == SGModeNormal;
+                toggle.on = !toggle.enabled || SGHidden(SGRKeyNavbarLensAccent);
                 [toggle addTarget:self action:@selector(lensToggled:) forControlEvents:UIControlEventValueChanged];
                 cell.accessoryView = toggle;
                 break;

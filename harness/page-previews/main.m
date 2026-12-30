@@ -592,6 +592,13 @@ static void runNeutralTrack(void) {
 
 static void runChecks(void) {
     reset();
+    SGSetEnabled(SGRKeyHomeKeepTitle, YES);
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    [defaults setBool:YES forKey:@"harness.below26"];
+    HARNESS_CHECK(!showsRow(tableOf(SGRHomeSettingsPage()), @"Title stays on scroll"));
+    [defaults removeObjectForKey:@"harness.below26"];
+    HARNESS_CHECK(SGHidden(SGRKeyHomeKeepTitle) && showsRow(tableOf(SGRHomeSettingsPage()), @"Title stays on scroll"));
+    reset();
     UIViewController *home = SGRHomeSettingsPage();
     SGModRow *look = setting(home, SGRKeyHomeLook), *glass = setting(home, SGRKeyHomeShortcutGlass);
     HARNESS_CHECK(look.needsRestart && glass.needsRestart && glass.readSwitch() && look.willChange);

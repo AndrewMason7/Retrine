@@ -174,8 +174,24 @@ static void checkLegacyThemeSync(SGHarnessChrome *chrome, UITabBar *main, UITabB
 }
 
 static void runLegacy(UIWindow *window) {
-    checkUnsizedPlatter();
     NSArray *args = NSProcessInfo.processInfo.arguments;
+    if ([args containsObject:@"mode-accent"]) {
+        UITableViewController *page = (id)SGRNavbarSettingsPage();
+        UITableView *table = page.tableView;
+        UISwitch *accent = nil;
+        for (NSInteger section = 0; section < table.numberOfSections; section++) {
+            if ([table numberOfRowsInSection:section] != 2) continue;
+            NSIndexPath *path = [NSIndexPath indexPathForRow:1 inSection:section];
+            UITableViewCell *cell = [table.dataSource tableView:table cellForRowAtIndexPath:path];
+            if ([cell.contentConfiguration isKindOfClass:UIListContentConfiguration.class] &&
+                [((UIListContentConfiguration *)cell.contentConfiguration).text isEqual:@"Tabs in the accent"])
+                accent = (UISwitch *)cell.accessoryView;
+        }
+        HARNESS_CHECK(accent.isOn && !accent.enabled && ![NSUserDefaults.standardUserDefaults objectForKey:SGRKeyNavbarLensAccent]);
+        puts("[harness] PASS forced Legacy mode accent");
+        exit(0);
+    }
+    checkUnsizedPlatter();
     BOOL one = [args containsObject:@"single"], three = [args containsObject:@"trio"];
     BOOL regular = [args containsObject:@"regular"];
     BOOL rail = [args containsObject:@"rail"];
