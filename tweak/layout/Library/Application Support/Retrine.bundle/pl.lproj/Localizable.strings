@@ -3152,8 +3152,8 @@ Przeniesione z niego na stronę Premium, reklamy i prywatność: Ukryj reklamy (
 "settings.launch_animation.detail.spotify_default" = "Klasyczny puls i zanikanie zielonego symbolu Spotify";
 "settings.launch_animation.detail.vinyl" = "Obracająca się płyta winylowa z ostatnią okładką";
 "settings.launch_animation.detail.waves" = "Koncentryczne półprzezroczyste fale w kolorze akcentu";
-"settings.launch_animation.footer" = "Odtwarzana raz przy otwarciu Spotify. Uwzględnia Ogranicz ruch i działa od następnego uruchomienia bez restartu.";
-"settings.launch_animation.keywords" = "uruchomienie start animacja ekran szkło winyl fale krople losowo splash startup intro animation launch glass vinyl waves drops shuffle";
+"settings.launch_animation.footer" = "Zmiana zadziała przy następnym uruchomieniu Spotify. Animacja zostanie pominięta, jeśli włączono opcję Ogranicz ruch.";
+"settings.launch_animation.keywords" = "uruchomienie start animacja ekran szkło winyl fale krople losowo czekaj strona główna ładowanie okładki pomiń splash startup intro animation launch glass vinyl waves drops shuffle";
 "settings.launch_animation.preview" = "Podgląd";
 "settings.launch_animation.preview_none" = "Brak animacji startowej";
 "settings.launch_animation.preview_row" = "Podgląd animacji";
@@ -3166,6 +3166,8 @@ Przeniesione z niego na stronę Premium, reklamy i prywatność: Ukryj reklamy (
 "settings.launch_animation.style.vinyl" = "Winyl";
 "settings.launch_animation.style.waves" = "Fale";
 "settings.launch_animation.title" = "Animacja startowa";
+"settings.launch_animation.wait" = "Poczekaj na załadowanie strony głównej";
+"settings.launch_animation.wait_detail" = "Animacja powtarza się podczas ładowania okładek. Stuknij w dowolne miejsce, aby ją pominąć.";
 "settings.nowplayingbar.controls.like" = "Odtwórz i Polub";
 "settings.nowplayingbar.controls.next" = "Odtwórz i Następny";
 "settings.nowplayingbar.controls.play" = "Tylko odtwórz";

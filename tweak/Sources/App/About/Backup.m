@@ -613,7 +613,7 @@ static BOOL importable(NSString *key, id value, NSDictionary *registered, NSDict
         [key isEqual:SGKeyShaderPort] || [key isEqual:SGKeyShaderPortHeatOverride] ||
         [key isEqual:SGKeyShaderPortOptimize] || [key isEqual:SGKeyShaderPortDebugHUD] ||
         [key isEqual:SGKeyShaderPortCardTrace] || [key isEqual:SGRKeyBarInlineTrackDepth] ||
-        [key isEqual:SGRKeyHomeHideCustomShortcuts] ||
+        [key isEqual:SGKeyLaunchAnimationWaitForHome] || [key isEqual:SGRKeyHomeHideCustomShortcuts] ||
         [key isEqual:SGRKeyLibraryKeepFilter] || [key isEqual:SGRKeyLibrarySearchStays] ||
         [key isEqual:SGRKeyLibraryHideLikedSongs] || [key isEqual:SGRKeyLibraryHideYourEpisodes] ||
         [key isEqual:SGRKeyLibraryHideLocalFiles] ||

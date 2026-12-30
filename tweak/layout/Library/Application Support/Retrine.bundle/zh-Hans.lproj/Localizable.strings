@@ -3326,8 +3326,8 @@
 "settings.launch_animation.detail.spotify_default" = "经典 Spotify 绿色标志脉冲与淡出";
 "settings.launch_animation.detail.vinyl" = "带有上次播放封面的旋转黑胶唱片";
 "settings.launch_animation.detail.waves" = "同心半透明强调色波纹";
-"settings.launch_animation.footer" = "打开 Spotify 时播放一次。遵循“减弱动态效果”，无需重启即在下次启动时生效。";
-"settings.launch_animation.keywords" = "启动 动画 开屏 玻璃 黑胶 波纹 水滴 随机 splash startup intro animation launch glass vinyl waves drops shuffle";
+"settings.launch_animation.footer" = "下次启动 Spotify 时生效。开启“减弱动态效果”后将跳过动画。";
+"settings.launch_animation.keywords" = "启动 动画 开屏 玻璃 黑胶 波纹 水滴 随机 等待 首页 加载 封面 跳过 splash startup intro animation launch glass vinyl waves drops shuffle";
 "settings.launch_animation.preview" = "预览";
 "settings.launch_animation.preview_none" = "无启动动画";
 "settings.launch_animation.preview_row" = "预览动画";
@@ -3340,6 +3340,8 @@
 "settings.launch_animation.style.vinyl" = "黑胶";
 "settings.launch_animation.style.waves" = "波纹";
 "settings.launch_animation.title" = "启动动画";
+"settings.launch_animation.wait" = "等待首页加载完成";
+"settings.launch_animation.wait_detail" = "加载封面时循环播放动画。轻点屏幕任意位置即可跳过。";
 "settings.nowplayingbar.controls.like" = "播放与喜欢";
 "settings.nowplayingbar.controls.next" = "播放与下一首";
 "settings.nowplayingbar.controls.play" = "仅播放";

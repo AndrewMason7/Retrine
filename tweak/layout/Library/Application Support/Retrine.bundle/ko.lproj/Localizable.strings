@@ -3018,8 +3018,8 @@ Premium, 광고 및 개인정보 페이지에서 포팅된 기능: 광고 숨기
 "settings.launch_animation.detail.spotify_default" = "클래식 Spotify 초록 엠블럼 펄스 및 페이드";
 "settings.launch_animation.detail.vinyl" = "마지막으로 재생한 커버가 담긴 회전 바이닐 레코드";
 "settings.launch_animation.detail.waves" = "동심원으로 퍼지는 반투명 강조 색상 물결";
-"settings.launch_animation.footer" = "Spotify를 열 때 한 번 재생됩니다. 동작 줄이기를 따르며 재시작 없이 다음 실행부터 적용됩니다.";
-"settings.launch_animation.keywords" = "시작 애니메이션 스플래시 인트로 화면 유리 바이닐 물결 물방울 셔플 splash startup intro animation launch glass vinyl waves drops shuffle";
+"settings.launch_animation.footer" = "다음에 Spotify를 실행할 때부터 적용됩니다. 동작 줄이기가 켜져 있으면 재생하지 않습니다.";
+"settings.launch_animation.keywords" = "시작 애니메이션 스플래시 인트로 화면 유리 바이닐 물결 물방울 셔플 홈 로딩 커버 대기 건너뛰기 splash startup intro animation launch glass vinyl waves drops shuffle";
 "settings.launch_animation.preview" = "미리보기";
 "settings.launch_animation.preview_none" = "시작 애니메이션 없음";
 "settings.launch_animation.preview_row" = "애니메이션 미리보기";
@@ -3032,6 +3032,8 @@ Premium, 광고 및 개인정보 페이지에서 포팅된 기능: 광고 숨기
 "settings.launch_animation.style.vinyl" = "바이닐";
 "settings.launch_animation.style.waves" = "물결";
 "settings.launch_animation.title" = "시작 애니메이션";
+"settings.launch_animation.wait" = "홈이 로드될 때까지 대기";
+"settings.launch_animation.wait_detail" = "커버를 불러오는 동안 반복 재생합니다. 화면을 탭하면 건너뜁니다.";
 "settings.nowplayingbar.controls.like" = "재생 및 좋아요";
 "settings.nowplayingbar.controls.next" = "재생 및 다음 곡";
 "settings.nowplayingbar.controls.play" = "재생만";

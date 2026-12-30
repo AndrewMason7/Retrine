@@ -1508,6 +1508,7 @@ static void runChecks(UIWindowScene *scene) {
         [store removePersistentDomainForName:suite];
         NSDictionary *m4Valid = @{
             SGKeyLaunchAnimationStyle:@(SGLaunchAnimationStyleShuffle),
+            SGKeyLaunchAnimationWaitForHome:@YES,
             SGRKeyBarControls:@(SGRBarPreviousPlayNext),
             SGRKeyBarInlineControls:@(SGRBarPlayNext),
             SGRKeyBarInlineTrackDepth:@YES,
@@ -1536,7 +1537,7 @@ static void runChecks(UIWindowScene *scene) {
             HARNESS_CHECK(!exportSettings(bad).count && [[store persistentDomainForName:suite] isEqual:m4Valid]);
         }
         for (id invalid in @[@(-1), @2, @0.5, @"1", @[]]) {
-            NSDictionary *bad = @{SGRKeyBarInlineTrackDepth:invalid};
+            NSDictionary *bad = @{SGRKeyBarInlineTrackDepth:invalid, SGKeyLaunchAnimationWaitForHome:invalid};
             NSMutableDictionary *candidate = m4Valid.mutableCopy;
             [candidate addEntriesFromDictionary:bad];
             importSettings(candidate, store, m4Valid);

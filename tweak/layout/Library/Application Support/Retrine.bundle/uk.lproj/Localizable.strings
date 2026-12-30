@@ -3232,8 +3232,8 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.launch_animation.detail.spotify_default" = "Класична пульсація та згасання зеленого значка Spotify";
 "settings.launch_animation.detail.vinyl" = "Обертова вінілова платівка з останньою обкладинкою";
 "settings.launch_animation.detail.waves" = "Концентричні напівпрозорі хвилі кольору акценту";
-"settings.launch_animation.footer" = "Відтворюється один раз під час відкриття Spotify. Враховує «Зменшення руху» та застосовується під час наступного запуску без перезапуску.";
-"settings.launch_animation.keywords" = "запуск заставка анімація екран скло вініл хвилі краплі випадково splash startup intro animation launch glass vinyl waves drops shuffle";
+"settings.launch_animation.footer" = "Зміни діятимуть із наступного запуску Spotify. Якщо ввімкнено «Зменшення руху», анімація не відтворюється.";
+"settings.launch_animation.keywords" = "запуск заставка анімація екран скло вініл хвилі краплі випадково очікування головна завантаження обкладинки пропустити splash startup intro animation launch glass vinyl waves drops shuffle";
 "settings.launch_animation.preview" = "Перегляд";
 "settings.launch_animation.preview_none" = "Без анімації запуску";
 "settings.launch_animation.preview_row" = "Переглянути анімацію";
@@ -3246,6 +3246,8 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.launch_animation.style.vinyl" = "Вініл";
 "settings.launch_animation.style.waves" = "Хвилі";
 "settings.launch_animation.title" = "Анімація запуску";
+"settings.launch_animation.wait" = "Дочекатися завантаження головної сторінки";
+"settings.launch_animation.wait_detail" = "Анімація повторюється, поки завантажуються обкладинки. Торкніться екрана, щоб пропустити її.";
 "settings.nowplayingbar.controls.like" = "Відтворення та Вподобати";
 "settings.nowplayingbar.controls.next" = "Відтворення та Далі";
 "settings.nowplayingbar.controls.play" = "Лише відтворення";

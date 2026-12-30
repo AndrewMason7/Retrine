@@ -3328,8 +3328,8 @@
 "settings.launch_animation.detail.spotify_default" = "Классическая пульсация и затухание зелёного логотипа Spotify";
 "settings.launch_animation.detail.vinyl" = "Вращающаяся виниловая пластинка с последней обложкой";
 "settings.launch_animation.detail.waves" = "Концентрические полупрозрачные волны акцентного цвета";
-"settings.launch_animation.footer" = "Воспроизводится один раз при открытии Spotify. Учитывает «Уменьшение движения» и применяется при следующем запуске без перезапуска.";
-"settings.launch_animation.keywords" = "запуск заставка анимация экран стекло винил волны капли случайно splash startup intro animation launch glass vinyl waves drops shuffle";
+"settings.launch_animation.footer" = "Изменения вступят в силу при следующем запуске Spotify. Если включено «Уменьшение движения», анимация не воспроизводится.";
+"settings.launch_animation.keywords" = "запуск заставка анимация экран стекло винил волны капли случайно ожидание главная загрузка обложки пропустить splash startup intro animation launch glass vinyl waves drops shuffle";
 "settings.launch_animation.preview" = "Просмотр";
 "settings.launch_animation.preview_none" = "Без анимации запуска";
 "settings.launch_animation.preview_row" = "Предпросмотр анимации";
@@ -3342,6 +3342,8 @@
 "settings.launch_animation.style.vinyl" = "Винил";
 "settings.launch_animation.style.waves" = "Волны";
 "settings.launch_animation.title" = "Анимация запуска";
+"settings.launch_animation.wait" = "Дождаться загрузки главной страницы";
+"settings.launch_animation.wait_detail" = "Анимация повторяется, пока загружаются обложки. Коснитесь экрана, чтобы пропустить её.";
 "settings.nowplayingbar.controls.like" = "Воспроизведение и Нравится";
 "settings.nowplayingbar.controls.next" = "Воспроизведение и Далее";
 "settings.nowplayingbar.controls.play" = "Только воспроизведение";

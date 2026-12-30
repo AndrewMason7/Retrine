@@ -3248,8 +3248,8 @@
 "settings.launch_animation.detail.spotify_default" = "Nhịp đập và mờ dần cổ điển của biểu tượng Spotify xanh";
 "settings.launch_animation.detail.vinyl" = "Đĩa than xoay tròn với ảnh bìa phát gần nhất";
 "settings.launch_animation.detail.waves" = "Các vòng sóng màu nhấn trong mờ đồng tâm";
-"settings.launch_animation.footer" = "Phát một lần khi mở Spotify. Tuân thủ Giảm chuyển động và áp dụng ở lần mở tiếp theo mà không cần khởi động lại.";
-"settings.launch_animation.keywords" = "khởi động mở đầu hoạt ảnh màn hình kính đĩa than sóng giọt ngẫu nhiên splash startup intro animation launch glass vinyl waves drops shuffle";
+"settings.launch_animation.footer" = "Áp dụng từ lần mở Spotify tiếp theo. Hoạt ảnh sẽ được bỏ qua nếu bạn bật Giảm chuyển động.";
+"settings.launch_animation.keywords" = "khởi động mở đầu hoạt ảnh màn hình kính đĩa than sóng giọt ngẫu nhiên chờ trang chủ tải ảnh bìa bỏ qua splash startup intro animation launch glass vinyl waves drops shuffle";
 "settings.launch_animation.preview" = "Xem trước";
 "settings.launch_animation.preview_none" = "Không có hoạt ảnh khởi động";
 "settings.launch_animation.preview_row" = "Xem trước hoạt ảnh";
@@ -3262,6 +3262,8 @@
 "settings.launch_animation.style.vinyl" = "Đĩa than";
 "settings.launch_animation.style.waves" = "Sóng";
 "settings.launch_animation.title" = "Hoạt ảnh khởi động";
+"settings.launch_animation.wait" = "Chờ Trang chủ tải xong";
+"settings.launch_animation.wait_detail" = "Hoạt ảnh lặp lại trong khi tải ảnh bìa. Chạm vào vị trí bất kỳ để bỏ qua.";
 "settings.nowplayingbar.controls.like" = "Phát & Thích";
 "settings.nowplayingbar.controls.next" = "Phát & Tiếp";
 "settings.nowplayingbar.controls.play" = "Chỉ nút phát";

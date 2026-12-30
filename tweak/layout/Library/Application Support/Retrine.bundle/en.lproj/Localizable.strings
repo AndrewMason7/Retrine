@@ -2799,8 +2799,8 @@
 "settings.launch_animation.detail.spotify_default" = "Classic Spotify green emblem pulse and fade";
 "settings.launch_animation.detail.vinyl" = "Spinning vinyl record with your last-played cover";
 "settings.launch_animation.detail.waves" = "Concentric translucent accent waves";
-"settings.launch_animation.footer" = "Plays once when Spotify opens. Respects Reduce Motion and applies on the next launch without restarting.";
-"settings.launch_animation.keywords" = "splash startup intro animation launch screen glass vinyl waves drops shuffle";
+"settings.launch_animation.footer" = "Applies the next time Spotify starts. Skipped when Reduce Motion is on.";
+"settings.launch_animation.keywords" = "splash startup intro animation launch screen glass vinyl waves drops shuffle wait home loading covers skip";
 "settings.launch_animation.preview" = "Preview";
 "settings.launch_animation.preview_none" = "No launch animation";
 "settings.launch_animation.preview_row" = "Preview animation";
@@ -2813,6 +2813,8 @@
 "settings.launch_animation.style.vinyl" = "Vinyl";
 "settings.launch_animation.style.waves" = "Waves";
 "settings.launch_animation.title" = "Launch animation";
+"settings.launch_animation.wait" = "Wait for Home to load";
+"settings.launch_animation.wait_detail" = "Loop while covers load. Tap anywhere to skip.";
 
 "settings.layout.later" = "You can change this later in Retrine → App layout.";
 "settings.layout.reopen" = "Reopen Spotify after it closes to use this layout.";

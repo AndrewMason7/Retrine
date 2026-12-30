@@ -3528,8 +3528,8 @@
 "settings.launch_animation.detail.spotify_default" = "Impulso e dissolvenza classica del logo verde Spotify";
 "settings.launch_animation.detail.vinyl" = "Disco in vinile rotante con l'ultima copertina riprodotta";
 "settings.launch_animation.detail.waves" = "Onde concentriche traslucide nel colore di accento";
-"settings.launch_animation.footer" = "Viene riprodotta una volta all'apertura di Spotify. Rispetta Riduci movimento e si applica al prossimo avvio senza riavviare.";
-"settings.launch_animation.keywords" = "avvio animazione schermata vetro vinile onde gocce casuale splash startup intro animation launch glass vinyl waves drops shuffle";
+"settings.launch_animation.footer" = "Si applica al prossimo avvio di Spotify. Se è attiva l’opzione Riduci movimento, l’animazione viene saltata.";
+"settings.launch_animation.keywords" = "avvio animazione schermata vetro vinile onde gocce casuale attesa home caricamento copertine salta splash startup intro animation launch glass vinyl waves drops shuffle";
 "settings.launch_animation.preview" = "Anteprima";
 "settings.launch_animation.preview_none" = "Nessuna animazione di avvio";
 "settings.launch_animation.preview_row" = "Anteprima animazione";
@@ -3542,6 +3542,8 @@
 "settings.launch_animation.style.vinyl" = "Vinile";
 "settings.launch_animation.style.waves" = "Onde";
 "settings.launch_animation.title" = "Animazione di avvio";
+"settings.launch_animation.wait" = "Attendi il caricamento della Home";
+"settings.launch_animation.wait_detail" = "L’animazione si ripete mentre si caricano le copertine. Tocca un punto qualsiasi per saltarla.";
 "settings.nowplayingbar.controls.like" = "Riproduci e Mi piace";
 "settings.nowplayingbar.controls.next" = "Riproduci e Successivo";
 "settings.nowplayingbar.controls.play" = "Solo Riproduci";

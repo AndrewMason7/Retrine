@@ -2794,8 +2794,8 @@
 "settings.launch_animation.detail.spotify_default" = "Klassisches grünes Spotify-Emblem mit Puls und Ausblenden";
 "settings.launch_animation.detail.vinyl" = "Drehende Schallplatte mit deinem zuletzt gespielten Cover";
 "settings.launch_animation.detail.waves" = "Konzentrische durchscheinende Akzentwellen";
-"settings.launch_animation.footer" = "Spielt einmal beim Öffnen von Spotify. Berücksichtigt „Bewegung reduzieren“ und gilt beim nächsten Start ohne Neustart.";
-"settings.launch_animation.keywords" = "splash start intro animation startbildschirm glas vinyl wellen tropfen zufall";
+"settings.launch_animation.footer" = "Gilt ab dem nächsten Start von Spotify. Bei aktivierter Option „Bewegung reduzieren“ wird die Animation übersprungen.";
+"settings.launch_animation.keywords" = "splash start intro animation startbildschirm glas vinyl wellen tropfen zufall warten startseite laden cover überspringen";
 "settings.launch_animation.preview" = "Vorschau";
 "settings.launch_animation.preview_none" = "Keine Startanimation";
 "settings.launch_animation.preview_row" = "Animation ansehen";
@@ -2808,6 +2808,8 @@
 "settings.launch_animation.style.vinyl" = "Vinyl";
 "settings.launch_animation.style.waves" = "Wellen";
 "settings.launch_animation.title" = "Startanimation";
+"settings.launch_animation.wait" = "Warten, bis die Startseite geladen ist";
+"settings.launch_animation.wait_detail" = "Die Animation läuft, während die Cover laden. Tippe zum Überspringen auf den Bildschirm.";
 
 "settings.layout.later" = "Du kannst dies später unter Retrine → App-Layout ändern.";
 "settings.layout.reopen" = "Öffne Spotify nach dem Schließen erneut, um dieses Layout zu nutzen.";

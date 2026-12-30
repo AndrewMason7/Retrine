@@ -3271,8 +3271,8 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.launch_animation.detail.spotify_default" = "Klasický zelený znak Spotify, který pulzne a zmizí";
 "settings.launch_animation.detail.vinyl" = "Otáčející se vinyl s cover artem naposledy přehraného alba";
 "settings.launch_animation.detail.waves" = "Soustředné průsvitné vlny v barvě zvýraznění";
-"settings.launch_animation.footer" = "Přehraje se jednou při otevření Spotify. Respektuje omezení pohybu a projeví se při dalším spuštění, restart není potřeba.";
-"settings.launch_animation.keywords" = "spuštění úvodní animace obrazovka sklo vinyl vlny kapky náhodně splash startup intro animation launch glass vinyl waves drops shuffle";
+"settings.launch_animation.footer" = "Změna se projeví při příštím spuštění Spotify. Při zapnutém omezení pohybu se animace nepřehraje.";
+"settings.launch_animation.keywords" = "spuštění úvodní animace obrazovka sklo vinyl vlny kapky náhodně čekat domů načítání obaly přeskočit splash startup intro animation launch glass vinyl waves drops shuffle";
 "settings.launch_animation.preview" = "Náhled";
 "settings.launch_animation.preview_none" = "Bez úvodní animace";
 "settings.launch_animation.preview_row" = "Náhled animace";
@@ -3285,6 +3285,8 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.launch_animation.style.vinyl" = "Vinyl";
 "settings.launch_animation.style.waves" = "Vlny";
 "settings.launch_animation.title" = "Úvodní animace";
+"settings.launch_animation.wait" = "Počkat na načtení hlavní stránky";
+"settings.launch_animation.wait_detail" = "Během načítání obalů se animace opakuje. Klepnutím kamkoli ji přeskočíte.";
 "settings.nowplayingbar.controls.like" = "Přehrát a Líbí se mi";
 "settings.nowplayingbar.controls.next" = "Přehrát a Další";
 "settings.nowplayingbar.controls.play" = "Jen přehrát";
