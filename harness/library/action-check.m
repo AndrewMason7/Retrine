@@ -170,6 +170,10 @@ static void checkLikedArtwork(UICollectionViewCell *cell) {
     [list registerClass:UICollectionViewCell.class forCellWithReuseIdentifier:@"binder"];
     list.dataSource = binder;
     [list addSubview:cell];
+    list.itemIndex = 3;
+    HARNESS_CHECK([[SGRLibraryItem pageZoomURIIn:cell].absoluteString isEqual:@"spotify:playlist:0000000000000000000002"]);
+    list.itemIndex = 2;
+    HARNESS_CHECK([[SGRLibraryItem pageZoomURIIn:cell].absoluteString isEqual:@"spotify:playlist:0000000000000000000001"]);
     cell.accessibilityLabel = @"Liked Songs";
     UIView *pin = [[UIView alloc] initWithFrame:CGRectMake(128, 0, 12, 12)];
     pin.accessibilityIdentifier = @"Components.UI.PinIcon";
