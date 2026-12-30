@@ -2566,7 +2566,8 @@ static void placeText(UIView *page) {
 
 static SGRBarText *textAtPage(UIScrollView *pager, CGFloat pageX) {
     return (id)SGFirstView(pager, ^BOOL(UIView *view) {
-        return [view isKindOfClass:SGRBarText.class] && CGRectContainsPoint([view convertRect:view.bounds toView:pager],
+        // UICollectionView can keep a hidden reuse cell ahead of the live cell at the same frame.
+        return [view isKindOfClass:SGRBarText.class] && inSight(view, pager) && CGRectContainsPoint([view convertRect:view.bounds toView:pager],
             CGPointMake(pageX + pager.bounds.size.width / 2, CGRectGetMidY(pager.bounds)));
     });
 }

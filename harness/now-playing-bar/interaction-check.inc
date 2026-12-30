@@ -570,6 +570,12 @@ static void checkDepth(UIScrollView *pager, UIView *art, UIImageView *native, Ha
     puts("PASS full and minimized delayed and early arrivals, rapid skips and invisible return");
 
     HarnessPage *first = informationPage(pager, 0, @"current:spotify:track:current", @"Current", @"Artist", NO);
+    UICollectionViewCell *retired = [[UICollectionViewCell alloc] initWithFrame:first.page.frame];
+    retired.accessibilityIdentifier = kPageId;
+    [retired.contentView addSubview:makePage(@"Current", nil, NO, @"Artist").subviews.firstObject];
+    [first insertSubview:retired atIndex:0];
+    placeText(retired);
+    retired.hidden = YES;
     [first render:@"우린 그렇게 사랑해서" artist:@"강민경, CHOI JUNG HOON of JANNABI"];
     sg_state.track = next;
     [sg_swipe trackChanged:next visible:YES];
@@ -577,6 +583,7 @@ static void checkDepth(UIScrollView *pager, UIView *art, UIImageView *native, Ha
     native.image = green;
     fixtureTime += .35;
     HARNESS_AWAIT(art.layer.presentationLayer.opacity > 0 && pager.layer.presentationLayer.opacity == 0);
+    HARNESS_CHECK(![first indexPathForCell:retired] && retired.hidden && CGRectEqualToRect(retired.frame, first.page.frame));
     first.item = [HarnessInformation itemWithID:@"current:spotify:track:next" title:@"우린 그렇게 사랑해서"
                                       subtitle:@"강민경"];
     fixtureTime += .05;
@@ -594,7 +601,7 @@ static void checkDepth(UIScrollView *pager, UIView *art, UIImageView *native, Ha
     native.image = red;
     sg_state.track = start;
     [sg_swipe trackChanged:start visible:NO];
-    puts("PASS playlist first track appears when the snapshot binds after the last text layout");
+    puts("PASS playlist first track appears over a hidden reuse cell when the snapshot binds after layout");
 
     line.title.text = @"Current";
     line.artists.text = @"Artist";
