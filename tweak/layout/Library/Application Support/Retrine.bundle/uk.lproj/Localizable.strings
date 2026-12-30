@@ -1031,6 +1031,7 @@
 "settings.artist.disc.mixtape" = "Мікстейп";
 "settings.artist.disc.mixtapes" = "Мікстейпи";
 "settings.artist.disc.partial" = "Пошук виконано лише серед частини треків і спільних робіт.";
+"settings.artist.disc.reorder" = "Змінити порядок";
 "settings.artist.disc.reset" = "Скинути дані релізу";
 "settings.artist.disc.reset_order" = "Скинути порядок релізів виконавця";
 "settings.artist.disc.select_releases" = "Вибрати релізи";

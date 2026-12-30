@@ -135,9 +135,11 @@ static void openAlbum(NSArray<NSString *> *key) {
     SGShowPage(SGTopController(), [[SGLocalMusicPage alloc] initWithIndex:nil kind:@"album" key:key]);
 }
 
-@interface SGRArtistDiscography () <UICollectionViewDataSource, UICollectionViewDelegate, UITableViewDataSource, UITableViewDelegate, SGRArtistReleaseTitles>
+@interface SGRArtistDiscography () <UICollectionViewDataSource, UICollectionViewDelegate, UITableViewDataSource, UITableViewDelegate, SGRArtistReleaseTitles, UIGestureRecognizerDelegate>
 @property (nonatomic, strong) NSMutableSet<NSString *> *selection;
 @property (nonatomic, strong) NSMutableOrderedSet<NSString *> *songSelection;
+@property (nonatomic) BOOL reordering;
+- (BOOL)canReorderShelf:(NSInteger)tag;
 - (BOOL)currentArtist:(NSString **)name;
 - (void)selectHeld:(NSString *)uri;
 - (void)editRelease:(NSString *)uri inShelf:(NSInteger)tag;
@@ -223,6 +225,7 @@ static CGFloat songLineHeight(UIFont *font) {
 @end
 
 @interface SGRDiscCard : SGRReleaseCard
+@property (nonatomic, readonly) UIImageView *handle;
 - (void)show:(SGRDiscRecord *)record owner:(SGRArtistDiscography *)owner detail:(NSString *)detail;
 - (void)updateCheck;
 @end
@@ -239,6 +242,11 @@ static CGFloat songLineHeight(UIFont *font) {
     _check.backgroundColor = [UIColor.blackColor colorWithAlphaComponent:0.75];
     _check.layer.cornerRadius = 13;
     [self.contentView addSubview:_check];
+    _handle = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"line.3.horizontal"]];
+    _handle.contentMode = UIViewContentModeCenter;
+    _handle.layer.cornerRadius = SGRGrid;
+    _handle.hidden = YES;
+    [self.contentView addSubview:_handle];
     return self;
 }
 - (void)bindShelf:(NSInteger)tag owner:(SGRArtistDiscography *)owner {
@@ -247,7 +255,7 @@ static CGFloat songLineHeight(UIFont *font) {
     SGRArtistAddReleaseHold(self, ^NSString *(UICollectionViewCell *cell, NSString **artist, NSString **title, NSString **name) {
         SGRDiscCard *card = (id)cell;
         SGRArtistDiscography *owner = card->_owner;
-        if (owner.selection || owner.songSelection || ![owner currentArtist:name]) return nil;
+        if (owner.reordering || owner.selection || owner.songSelection || ![owner currentArtist:name]) return nil;
         *artist = owner.artist;
         if (title) *title = card->_record.title;
         return card->_record.uri;
@@ -263,6 +271,7 @@ static CGFloat songLineHeight(UIFont *font) {
 }
 - (void)prepareForReuse {
     [super prepareForReuse];
+    self.contentView.backgroundColor = nil;
     [_artRequest cancel];
     _artRequest = nil;
     _record = nil;
@@ -274,6 +283,11 @@ static CGFloat songLineHeight(UIFont *font) {
     _check.image = [UIImage systemImageNamed:selected ? @"checkmark.circle.fill" : @"circle"];
     _check.tintColor = selected ? SGRAccent() : SGRPrimary();
     self.accessibilityTraits = UIAccessibilityTraitButton | (selected ? UIAccessibilityTraitSelected : 0);
+    _handle.hidden = !_owner.reordering || ![_owner canReorderShelf:self.tag];
+    _handle.tintColor = self.listRow ? SGRPrimary() : UIColor.whiteColor;
+    _handle.backgroundColor = self.listRow ? UIColor.clearColor : [UIColor.blackColor colorWithAlphaComponent:0.75];
+    self.trailingInset = _handle.hidden || !self.listRow ? 0 : SGRGlassCircleSize + SGRGrid;
+    [self setNeedsLayout];
 }
 - (void)layoutSubviews {
     [super layoutSubviews];
@@ -281,6 +295,11 @@ static CGFloat songLineHeight(UIFont *font) {
     CGFloat x = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft ?
         CGRectGetMaxX(art) - SGRGrid - _check.bounds.size.width : CGRectGetMinX(art) + SGRGrid;
     _check.frame = CGRectMake(x, CGRectGetMinY(art) + SGRGrid, _check.bounds.size.width, _check.bounds.size.height);
+    if (_handle.hidden) return;
+    CGFloat side = SGRGlassCircleSize, margin = self.listRow ? SGRSideMargin : SGRGrid;
+    BOOL rtl = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+    _handle.frame = CGRectMake(rtl ? margin : self.bounds.size.width - margin - side,
+        self.listRow ? (self.bounds.size.height - side) / 2 : SGRGrid, side, side);
 }
 - (void)show:(SGRDiscRecord *)item owner:(SGRArtistDiscography *)owner detail:(NSString *)detail {
     // Each category has its own reuse pool so the held category survives reuse during an edit.
@@ -320,6 +339,28 @@ static UIButton *discButton(id owner, SEL action, UIColor *color) {
 static NSString *discModeTitle(BOOL selecting) {
     return selecting ? SGL(@"common.cancel", @"Cancel") : SGL(@"settings.pixie.library.select", @"Select");
 }
+
+static NSString *reorderTitle(void) {
+    return SGL(@"settings.artist.disc.reorder", @"Reorder");
+}
+
+static const CGFloat linkIconSide = 24;
+
+@interface SGRDiscLink : UIButton
+@end
+
+@implementation SGRDiscLink
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGFloat width = self.bounds.size.width, height = self.bounds.size.height;
+    CGFloat side = MIN(linkIconSide, MIN(width, height));
+    BOOL rtl = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+    self.imageView.frame = CGRectMake(rtl ? width - side : 0, (height - side) / 2, side, side);
+    CGFloat textWidth = self.currentTitle.length ? MAX(0, width - side - SGRGrid) : 0;
+    self.titleLabel.textAlignment = rtl ? NSTextAlignmentRight : NSTextAlignmentLeft;
+    self.titleLabel.frame = CGRectMake(rtl ? 0 : width - textWidth, 0, textWidth, height);
+}
+@end
 
 static void presentEditor(UIAlertController *sheet, UIView *anchor) {
     [sheet addAction:[UIAlertAction actionWithTitle:SGL(@"common.cancel", @"Cancel") style:UIAlertActionStyleCancel handler:nil]];
@@ -363,6 +404,12 @@ typedef NS_ENUM(NSUInteger, DiscAction) { DiscQueue, DiscPlaylist, DiscLike };
     dispatch_block_t _cancelAlbums;
     UILabel *_empty, *_count;
     UIButton *_link, *_mode, *_all, *_hide, *_showAll;
+    UIButton *_reorder, *_resetOrder;
+    UICollectionView *_movingList, *_committingList;
+    CGPoint _dragOffset;
+    UISelectionFeedbackGenerator *_feedback;
+    NSIndexPath *_dragTarget;
+    __weak SGRDiscCard *_lifted;
     UIButton *_songActions;
     NSArray<NSString *> *_selectableSongs;
     BOOL _filteredSelection;
@@ -427,6 +474,7 @@ NSNumber *SGRArtistReleaseFilter(UIView *chips) {
     _latestURI = latest;
     _filter = filter;
     if (!_fullList) return;
+    _reordering = NO;
     if (self.selection) [self endSelection];
     [self refresh];
     _fullList.contentOffset = CGPointZero;
@@ -642,6 +690,7 @@ static UIView *releaseChips(UIViewController *controller) {
     [self filterHidden:SGRArtistHiddenReleases()[_artist] ?: @{} latest:_latestURI];
 }
 - (void)colorsChanged:(NSNotification *)note {
+    [self cancelDrag];
     for (UIView *part in _bar.subviews) {
         if (![part isKindOfClass:UIButton.class]) continue;
         UIButton *button = (id)part;
@@ -652,7 +701,8 @@ static UIView *releaseChips(UIViewController *controller) {
     _songActions.tintColor = SGRPrimary();
     [_showAll setTitleColor:SGRPrimary() forState:UIControlStateNormal];
     _count.textColor = _empty.textColor = SGRSecondary();
-    [_fullList reloadData];
+    for (UICollectionView *list in self.subviews)
+        if ([list isKindOfClass:UICollectionView.class]) [list reloadData];
 }
 - (BOOL)compactRows {
     NSInteger layout = SGInt(SGRKeyReleaseLayout, SGRReleaseCompactSelecting);
@@ -681,13 +731,10 @@ static UIView *releaseChips(UIViewController *controller) {
     [_fullList registerClass:SGRDiscHeading.class forSupplementaryViewOfKind:UICollectionElementKindSectionHeader withReuseIdentifier:@"heading"];
     for (NSNumber *category in [self fullCategories])
         [_fullList registerClass:SGRDiscCard.class forCellWithReuseIdentifier:category.stringValue];
-    _fullList.dataSource = self;
-    _fullList.delegate = self;
+    [self configureList:_fullList];
     [self addSubview:_fullList];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(hiddenChanged:)
         name:SGRArtistHiddenReleasesDidChange object:nil];
-    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(colorsChanged:)
-        name:SGPageThemeDidChange object:nil];
 }
 - (NSArray<NSNumber *> *)fullCategories {
     return @[@(Latest), @(Albums), @(Singles), @(EPs), @(Compilations), @(Mixtapes), @(Appearances)];
@@ -722,6 +769,8 @@ static UIView *releaseChips(UIViewController *controller) {
     _loading = nil;
 }
 - (void)invalidate {
+    [self cancelDrag];
+    _reordering = NO;
     [self stopLoading];
     _invalidated = YES;
     [self cancelTrackAction];
@@ -864,6 +913,8 @@ static UIView *releaseChips(UIViewController *controller) {
                              @(Mixtapes):SGL(@"settings.artist.disc.mixtapes", @"Mixtapes"),
                              @(Appearances):SGL(@"settings.artist.hide.appears_on.title", @"Appears on")};
     [self projectReleases];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(colorsChanged:)
+        name:SGPageThemeDidChange object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(overridesChanged:)
         name:SGRReleasePresentationDidChange object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(overridesChanged:)
@@ -875,21 +926,22 @@ static UIView *releaseChips(UIViewController *controller) {
     if (SGRArtistReleaseOverrides(_artist)[@"local"]) [SGLocalMusicStore.sharedStore reload];
     if (!_fullList) [self buildSearchShelves];
     _mode = discButton(self, @selector(toggleMode), SGRPrimary());
-    UIButton *link = discButton(self, @selector(linkAlbums), SGRPrimary());
+    _reorder = discButton(self, @selector(beginReordering), SGRPrimary());
+    _reorder.accessibilityLabel = reorderTitle();
+    _resetOrder = discButton(self, @selector(resetOrder), SGRPrimary());
+    _resetOrder.accessibilityLabel = SGL(@"settings.artist.disc.reset_order", @"Reset artist’s release order");
+    [_resetOrder setImage:[UIImage systemImageNamed:@"arrow.counterclockwise"] forState:UIControlStateNormal];
+    _resetOrder.tintColor = _reorder.tintColor = SGRPrimary();
+    UIButton *link = _fullList ? [SGRDiscLink new] : discButton(self, @selector(linkAlbums), SGRPrimary());
+    _link = link;
     link.accessibilityLabel = SGL(@"settings.artist.disc.link", @"Link local albums");
-    UIImage *plus = [UIImage systemImageNamed:@"plus.circle"];
+    [link setImage:[UIImage systemImageNamed:@"plus.circle"] forState:UIControlStateNormal];
     link.tintColor = SGRPrimary();
     if (_fullList) {
-        UIButtonConfiguration *config = UIButtonConfiguration.plainButtonConfiguration;
-        config.image = plus;
-        config.contentInsets = NSDirectionalEdgeInsetsZero;
-        config.imagePadding = SGRGrid;
-        config.attributedTitle = [[NSAttributedString alloc] initWithString:link.accessibilityLabel
-            attributes:@{NSFontAttributeName:link.titleLabel.font}];
-        config.titleLineBreakMode = NSLineBreakByTruncatingTail;
-        link.configuration = config;
-        link.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeading;
-        _link = link;
+        [link addTarget:self action:@selector(linkAlbums) forControlEvents:UIControlEventTouchUpInside];
+        [link setTitleColor:SGRPrimary() forState:UIControlStateNormal];
+        link.titleLabel.font = _mode.titleLabel.font;
+        link.imageView.contentMode = UIViewContentModeScaleAspectFit;
         _mode.contentHorizontalAlignment = UIControlContentHorizontalAlignmentTrailing;
         _hiddenButton = [UIButton buttonWithType:UIButtonTypeSystem];
         _hiddenButton.accessibilityLabel = SGL(@"settings.artist.hidden_releases.title", @"Hidden releases");
@@ -897,15 +949,19 @@ static UIView *releaseChips(UIViewController *controller) {
         _hiddenButton.tintColor = SGRPrimary();
         _hiddenButton.showsMenuAsPrimaryAction = YES;
         _bar = [UIView new];
-        for (UIButton *button in @[link, _hiddenButton, _mode]) {
+        for (UIButton *button in @[link, _reorder, _resetOrder, _hiddenButton, _mode]) {
             button.clipsToBounds = YES;
             [_bar addSubview:button];
         }
     } else {
         [_mode setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
-        [link setImage:plus forState:UIControlStateNormal];
-        [link.widthAnchor constraintEqualToConstant:SGRReleaseHeadingHeight].active = YES;
-        UIStackView *bar = [[UIStackView alloc] initWithArrangedSubviews:@[_search, link, _mode]];
+        [_reorder setImage:[UIImage systemImageNamed:@"arrow.up.arrow.down"] forState:UIControlStateNormal];
+        for (UIButton *icon in @[link, _reorder, _resetOrder]) {
+            NSLayoutConstraint *size = [icon.widthAnchor constraintEqualToConstant:SGRGlassCircleSize];
+            size.priority = UILayoutPriorityDefaultHigh;
+            size.active = YES;
+        }
+        UIStackView *bar = [[UIStackView alloc] initWithArrangedSubviews:@[_search, link, _reorder, _resetOrder, _mode]];
         bar.spacing = SGRGrid;
         _bar = bar;
     }
@@ -960,8 +1016,7 @@ static UIView *releaseChips(UIViewController *controller) {
         shelf.showsHorizontalScrollIndicator = NO;
         shelf.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
         [shelf registerClass:SGRDiscCard.class forCellWithReuseIdentifier:@"release"];
-        shelf.dataSource = self;
-        shelf.delegate = self;
+        [self configureList:shelf];
         [self addSubview:shelf];
     }
     _search = [UISearchTextField new];
@@ -993,7 +1048,6 @@ static UIView *releaseChips(UIViewController *controller) {
     if (!_bar) [self buildShelves];
     _hidden = [hidden copy];
     if (_fullList) {
-        _hiddenButton.hidden = !hidden.count;
         NSMutableArray *actions = [NSMutableArray array];
         NSString *artist = _artist;
         for (NSString *uri in hidden) {
@@ -1117,6 +1171,7 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
     return uris;
 }
 - (void)refresh {
+    [self cancelDrag];
     CGFloat previous = self.height;
     BOOL hidLatest = self.hidesNativeLatest;
     NSMutableDictionary *sections = [NSMutableDictionary dictionary];
@@ -1248,7 +1303,7 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
         NSMutableArray *categories = [NSMutableArray array];
         for (NSNumber *category in [self fullCategories]) if (sections[category]) [categories addObject:category];
         _categories = categories;
-        [_fullList reloadData];
+        if (!_committingList) [_fullList reloadData];
     }
     for (UIView *part in self.subviews) {
         if (!part.tag) continue;
@@ -1256,7 +1311,7 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
         part.hidden = !sections[key];
         if (![part isKindOfClass:UICollectionView.class]) continue;
         UICollectionView *rail = (id)part;
-        if (![old[key] isEqual:sections[key]]) [rail reloadData];
+        if (rail != _committingList && ![old[key] isEqual:sections[key]]) [rail reloadData];
         if (!_tokens.count && _offsets[key] && !part.hidden) {
             [rail layoutIfNeeded];
             CGPoint point = _offsets[key].CGPointValue;
@@ -1313,6 +1368,7 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
 }
 - (void)didMoveToWindow {
     [super didMoveToWindow];
+    if (!self.window && _reordering) [self toggleMode];
     if (!self.window && _actionSelection) [self restoreTrackActions];
 }
 - (BOOL)trackActionPageActive {
@@ -1416,13 +1472,20 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
 }
 - (void)updateSelection {
     BOOL selecting = _selection || _songSelection;
+    BOOL available = NO;
+    for (NSNumber *key in _sections) if ([self canReorderShelf:key.integerValue]) { available = YES; break; }
+    if (!available) _reordering = NO;
+    _reorder.hidden = _reordering || !available;
+    _resetOrder.hidden = !_reordering || !SGRArtistReleaseOverrides(_artist)[@"order"];
+    _link.hidden = _reordering;
+    _hiddenButton.hidden = _reordering || !_hidden.count;
     if (_actionSelection && ![_actionSelection isEqual:_selection ?: (id)_songSelection]) [self cancelTrackAction];
     if (_fullList && _compact != [self compactRows])
         [_fullList setCollectionViewLayout:[self releaseLayout] animated:NO];
     _actions.hidden = !selecting;
     _mode.menu = !selecting && _selectableSongs.count ? [self selectionMenu] : nil;
     _mode.showsMenuAsPrimaryAction = _mode.menu != nil;
-    [_mode setTitle:discModeTitle(selecting) forState:UIControlStateNormal];
+    [_mode setTitle:_reordering ? SGL(@"common.done", @"Done") : discModeTitle(selecting) forState:UIControlStateNormal];
     _all.enabled = !_actionSelection && (_songSelection ? _selectableSongs.count > 0 : _matches.count > 0);
     BOOL all = _songSelection ? _songSelection.count == _selectableSongs.count :
         _selection && _matches.count && [_matches isSubsetOfSet:_selection];
@@ -1455,7 +1518,7 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
     if (_heightChanged) _heightChanged();
 }
 - (void)beginSelection:(BOOL)songs {
-    if (_selection || _songSelection || ![self currentArtist:NULL]) return;
+    if (_reordering || _selection || _songSelection || ![self currentArtist:NULL]) return;
     if (songs) {
         if (!_selectableSongs.count) return;
         _songSelection = [NSMutableOrderedSet orderedSet];
@@ -1473,11 +1536,15 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
     [self selectionModeChanged];
 }
 - (void)toggleMode {
-    if (_selection || _songSelection) [self endSelection];
+    if (_reordering) {
+        [self cancelDrag];
+        _reordering = NO;
+        [self updateSelection];
+    } else if (_selection || _songSelection) [self endSelection];
     else if (!_mode.menu) [self beginSelection:NO];
 }
 - (BOOL)canActOnRelease:(NSString *)uri {
-    return [_matches containsObject:uri] && [self currentArtist:NULL];
+    return !_reordering && [_matches containsObject:uri] && [self currentArtist:NULL];
 }
 - (void)selectHeld:(NSString *)uri {
     if (_actionSelection || ![self canActOnRelease:uri]) return;
@@ -1522,6 +1589,122 @@ static void editType(NSString *artist, SGRDiscRecord *item, UIView *anchor) {
     }
     presentEditor(sheet, anchor);
 }
+- (BOOL)canReorderShelf:(NSInteger)tag {
+    return !_invalidated && !_tokens.count && !_selection && !_songSelection && _sections[@(tag)].count >= 2;
+}
+- (void)beginReordering {
+    if (_reorder.hidden || ![self currentArtist:NULL]) return;
+    [_search resignFirstResponder];
+    _reordering = YES;
+    [self updateSelection];
+}
+- (void)resetOrder {
+    if (_reordering && [self currentArtist:NULL]) SGRArtistSetReleaseOrder(_artist, nil);
+}
+- (void)configureList:(UICollectionView *)list {
+    list.dataSource = self;
+    list.delegate = self;
+    UILongPressGestureRecognizer *drag = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(dragRelease:)];
+    drag.minimumPressDuration = 0;
+    drag.delegate = self;
+    [list addGestureRecognizer:drag];
+    [list.panGestureRecognizer requireGestureRecognizerToFail:drag];
+}
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gesture shouldReceiveTouch:(UITouch *)touch {
+    if (!_reordering || _movingList) return NO;
+    UICollectionView *list = (id)gesture.view;
+    NSIndexPath *path = [list indexPathForItemAtPoint:[touch locationInView:list]];
+    SGRDiscCard *card = path ? (id)[list cellForItemAtIndexPath:path] : nil;
+    return card && !card.handle.hidden && [card.handle pointInside:[touch locationInView:card.handle] withEvent:nil];
+}
+- (void)finishDrag:(BOOL)commit {
+    UICollectionView *list = _movingList;
+    _movingList = nil;
+    _lifted.contentView.backgroundColor = nil;
+    _lifted = nil;
+    _feedback = nil;
+    _dragTarget = nil;
+    if (commit) {
+        _committingList = list;
+        [list endInteractiveMovement];
+        _committingList = nil;
+    } else [list cancelInteractiveMovement];
+}
+- (void)cancelDrag {
+    if (_movingList) [self finishDrag:NO];
+}
+- (void)dragRelease:(UILongPressGestureRecognizer *)drag {
+    UICollectionView *list = (id)drag.view;
+    CGPoint point = [drag locationInView:list];
+    if (drag.state == UIGestureRecognizerStateBegan) {
+        NSIndexPath *path = [list indexPathForItemAtPoint:point];
+        if (!path || _movingList || ![self collectionView:list canMoveItemAtIndexPath:path]) return;
+        SGRDiscCard *card = (id)[list cellForItemAtIndexPath:path];
+        _dragOffset = CGPointMake(card.center.x - point.x, card.center.y - point.y);
+        card.contentView.backgroundColor = [SGRPrimary() colorWithAlphaComponent:0.16];
+        if (![list beginInteractiveMovementForItemAtIndexPath:path]) {
+            card.contentView.backgroundColor = nil;
+            return;
+        }
+        _lifted = card;
+        _movingList = list;
+        _dragTarget = path;
+        _feedback = [UISelectionFeedbackGenerator new];
+        [_feedback selectionChanged];
+    } else if (_movingList == list) {
+        if (drag.state == UIGestureRecognizerStateChanged) {
+            [list updateInteractiveMovementTargetPosition:CGPointMake(point.x + _dragOffset.x, point.y + _dragOffset.y)];
+        } else [self finishDrag:drag.state == UIGestureRecognizerStateEnded && [self currentArtist:NULL]];
+    }
+}
+- (BOOL)collectionView:(UICollectionView *)list canMoveItemAtIndexPath:(NSIndexPath *)path {
+    if (!_reordering || ![self currentArtist:NULL]) return NO;
+    return [self canReorderShelf:_fullList ? _categories[path.section].integerValue : list.tag];
+}
+- (NSIndexPath *)collectionView:(UICollectionView *)list targetIndexPathForMoveOfItemFromOriginalIndexPath:(NSIndexPath *)from
+             atCurrentIndexPath:(NSIndexPath *)current toProposedIndexPath:(NSIndexPath *)proposed {
+    NSInteger last = [self collectionView:list numberOfItemsInSection:from.section] - 1;
+    NSInteger item = proposed.section < from.section ? 0 : proposed.section > from.section ? last : MIN(proposed.item, last);
+    NSIndexPath *target = [NSIndexPath indexPathForItem:item inSection:from.section];
+    if (_movingList == list && ![_dragTarget isEqual:target]) {
+        _dragTarget = target;
+        [_feedback selectionChanged];
+    }
+    return target;
+}
+static void moveRelease(NSString *artist, NSArray<SGRDiscRecord *> *items, NSUInteger from, NSUInteger to) {
+    NSMutableArray *shelf = [[items valueForKey:@"uri"] mutableCopy];
+    [shelf removeObjectAtIndex:from];
+    [shelf insertObject:items[from].uri atIndex:to];
+    NSMutableDictionary *canonical = [NSMutableDictionary dictionary];
+    for (SGRDiscRecord *record in items) {
+        canonical[record.uri] = record.uri;
+        for (NSString *edition in record.editions) canonical[edition] = record.uri;
+    }
+    // Latest interleaves shelves. Refill only the slots belonging to this visible shelf.
+    NSMutableArray *order = [NSMutableArray array];
+    NSMutableSet *seen = [NSMutableSet set];
+    NSEnumerator *moved = shelf.objectEnumerator;
+    for (NSString *uri in SGRArtistReleaseOverrides(artist)[@"order"]) {
+        NSString *key = canonical[uri];
+        if (!key) [order addObject:uri];
+        else if (![seen containsObject:key]) {
+            [seen addObject:key];
+            [order addObject:moved.nextObject];
+        }
+    }
+    [order addObjectsFromArray:moved.allObjects];
+    SGRArtistSetReleaseOrder(artist, order);
+}
+- (void)collectionView:(UICollectionView *)list moveItemAtIndexPath:(NSIndexPath *)from toIndexPath:(NSIndexPath *)to {
+    if (from.section != to.section || from.item == to.item || ![self collectionView:list canMoveItemAtIndexPath:from]) return;
+    NSNumber *key = _fullList ? _categories[from.section] : @(list.tag);
+    NSArray *before = _sections[key];
+    moveRelease(_artist, before, from.item, to.item);
+    // The setter notifies synchronously. UIKit animates this list itself, but not a duplicate Latest section.
+    if (_committingList && ((_fullList && _showsLatest) || before == _sections[key]))
+        dispatch_async(dispatch_get_main_queue(), ^{ [list reloadData]; });
+}
 - (NSArray<SGRDiscRecord *> *)editableShelf:(NSInteger)tag {
     NSArray<SGRDiscRecord *> *items = _sections[@(tag)];
     if (tag != Latest && (_tokens.count || (!_fullList && _latestURI))) {
@@ -1535,7 +1718,7 @@ static void editType(NSString *artist, SGRDiscRecord *item, UIView *anchor) {
     }
     return items;
 }
-static void editRelease(NSString *artist, SGRDiscRecord *item, NSArray *items, UIView *anchor, SGRArtistDiscography *owner) {
+static void editRelease(NSString *artist, SGRDiscRecord *item, NSArray *items, UIView *anchor, SGRArtistDiscography *owner, NSInteger tag) {
     NSString *uri = item.uri;
     NSDictionary *page = SGRArtistReleaseOverrides(artist);
     UIAlertController *sheet = [UIAlertController alertControllerWithTitle:item.title message:item.year
@@ -1547,16 +1730,15 @@ static void editRelease(NSString *artist, SGRDiscRecord *item, NSArray *items, U
     };
     option(SGL(@"settings.artist.disc.date", @"Release date"), ^{ editDate(artist, item.editURI, anchor); });
     option(SGL(@"settings.artist.disc.type", @"Release type"), ^{ editType(artist, item, anchor); });
-    NSMutableArray *shelf = [[items valueForKey:@"uri"] mutableCopy];
-    NSUInteger index = [shelf indexOfObject:uri];
+    NSUInteger index = [items indexOfObjectIdenticalTo:item];
     void (^move)(NSUInteger) = ^(NSUInteger destination) {
-        [shelf exchangeObjectAtIndex:index withObjectAtIndex:destination];
-        NSArray *prefix = [shelf subarrayWithRange:NSMakeRange(0, MAX(index, destination) + 1)];
-        SGRArtistSetReleaseOrder(artist, [prefix arrayByAddingObjectsFromArray:page[@"order"] ?: @[]]);
+        moveRelease(artist, items, index, destination);
     };
     if (index != NSNotFound) {
+        if ([owner canReorderShelf:tag] && [owner->_sections[@(tag)] containsObject:item])
+            option(reorderTitle(), ^{ [owner beginReordering]; });
         if (index) option(SGL(@"settings.artist.disc.earlier", @"Move earlier"), ^{ move(index - 1); });
-        if (index + 1 < shelf.count) option(SGL(@"settings.artist.disc.later", @"Move later"), ^{ move(index + 1); });
+        if (index + 1 < items.count) option(SGL(@"settings.artist.disc.later", @"Move later"), ^{ move(index + 1); });
     }
     if (page[@"releases"][item.editURI]) option(SGL(@"settings.artist.disc.reset", @"Reset release details"), ^{
         SGRArtistSetRelease(artist, item.editURI, nil, nil);
@@ -1578,7 +1760,7 @@ static void editRelease(NSString *artist, SGRDiscRecord *item, NSArray *items, U
     for (SGRDiscRecord *item in items) {
         if (![item.uri isEqual:uri]) continue;
         if (_fullList && tag == Latest) items = [self editableShelf:item.shelf];
-        editRelease(_artist, item, items, _bar, self);
+        editRelease(_artist, item, items, _bar, self, tag);
         return;
     }
 }
@@ -1613,7 +1795,7 @@ static void editRelease(NSString *artist, SGRDiscRecord *item, NSArray *items, U
         record.editURI = uri;
         record.title = title;
     }
-    editRelease(artist, record, items, anchor, owner);
+    editRelease(artist, record, items, anchor, owner, record.shelf);
 }
 - (void)toggleAll {
     if (_songSelection) {
@@ -1707,17 +1889,37 @@ static void editRelease(NSString *artist, SGRDiscRecord *item, NSArray *items, U
     CGFloat width = _bar.bounds.size.width, height = _bar.bounds.size.height;
     BOOL rtl = _bar.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
     for (UIView *button in _bar.subviews) button.semanticContentAttribute = _bar.semanticContentAttribute;
-    CGFloat gap = MIN(SGRGrid, width / 5);
-    CGFloat eye = MIN(height, (width - 2 * gap) / 3);
-    // Budget for the visible eye and both titles even while the eye is hidden.
+    CGFloat gap = MIN(SGRGrid, width / 7);
+    CGFloat eye = MIN(height, (width - 3 * gap) / 3);
+    CGFloat icon = MIN(SGRGlassCircleSize, (width - 3 * gap - eye) / 3);
     NSDictionary *attributes = @{NSFontAttributeName:_mode.titleLabel.font};
     CGFloat select = [discModeTitle(NO) sizeWithAttributes:attributes].width;
     CGFloat cancel = [discModeTitle(YES) sizeWithAttributes:attributes].width;
-    CGFloat mode = MIN(MAX(height, ceil(MAX(select, cancel))), (width - eye - 2 * gap) / 2);
-    CGFloat link = width - mode - gap - (_hiddenButton.hidden ? 0 : eye + gap);
+    CGFloat title = _reordering ? _mode.intrinsicContentSize.width : ceil(MAX(select, cancel));
+    CGFloat mode = MIN(MAX(height, title), width - eye - 2 * icon - 3 * gap);
     _mode.frame = CGRectMake(rtl ? 0 : width - mode, 0, mode, height);
-    _hiddenButton.frame = _hiddenButton.hidden ? CGRectZero :
-        CGRectMake(rtl ? mode + gap : link + gap, 0, eye, height);
+    CGFloat end = mode + gap;
+    _hiddenButton.frame = _hiddenButton.hidden ? CGRectZero : CGRectMake(rtl ? end : width - end - eye, 0, eye, height);
+    if (!_hiddenButton.hidden) end += eye + gap;
+    _resetOrder.frame = _resetOrder.hidden ? CGRectZero : CGRectMake(rtl ? width - icon : 0, 0, icon, height);
+    if (_reordering) {
+        _link.frame = _reorder.frame = CGRectZero;
+        return;
+    }
+    CGFloat link = width - end;
+    NSString *label = _link.accessibilityLabel;
+    CGFloat needed = ceil([label sizeWithAttributes:attributes].width) + linkIconSide + SGRGrid;
+    if (!_reorder.hidden) {
+        CGFloat text = ceil([reorderTitle() sizeWithAttributes:attributes].width);
+        CGFloat space = MAX(icon, text);
+        BOOL compact = space + gap + needed > link;
+        if (compact) space = icon;
+        [_reorder setTitle:compact ? nil : reorderTitle() forState:UIControlStateNormal];
+        [_reorder setImage:compact ? [UIImage systemImageNamed:@"arrow.up.arrow.down"] : nil forState:UIControlStateNormal];
+        _reorder.frame = CGRectMake(rtl ? end : width - end - space, 0, space, height);
+        link -= space + gap;
+    } else _reorder.frame = CGRectZero;
+    [_link setTitle:needed <= link ? label : nil forState:UIControlStateNormal];
     _link.frame = CGRectMake(rtl ? width - link : 0, 0, link, height);
 }
 - (void)layoutSubviews {
@@ -1816,7 +2018,7 @@ static void editRelease(NSString *artist, SGRDiscRecord *item, NSArray *items, U
 }
 - (void)collectionView:(UICollectionView *)list didSelectItemAtIndexPath:(NSIndexPath *)path {
     [list deselectItemAtIndexPath:path animated:NO];
-    if (_actionSelection || _songSelection || ![self currentArtist:NULL]) return;
+    if (_reordering || _actionSelection || _songSelection || ![self currentArtist:NULL]) return;
     SGRDiscRecord *item = _sections[_fullList ? _categories[path.section] : @(list.tag)][path.item];
     NSString *uri = item.uri;
     if (!_selection && item.local) openAlbum(item.local.key);

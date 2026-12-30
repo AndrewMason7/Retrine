@@ -1129,6 +1129,7 @@
 "settings.artist.disc.mixtape" = "Mixtape";
 "settings.artist.disc.mixtapes" = "Mixtape";
 "settings.artist.disc.partial" = "Sono stati cercati solo alcuni brani e collaborazioni.";
+"settings.artist.disc.reorder" = "Riordina";
 "settings.artist.disc.reset" = "Ripristina dettagli uscita";
 "settings.artist.disc.reset_order" = "Ripristina ordine uscite artista";
 "settings.artist.disc.select_releases" = "Seleziona uscite";

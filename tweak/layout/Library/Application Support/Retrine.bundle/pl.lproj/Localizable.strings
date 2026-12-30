@@ -954,6 +954,7 @@
 "settings.artist.disc.mixtape" = "Mixtape";
 "settings.artist.disc.mixtapes" = "Mixtape’y";
 "settings.artist.disc.partial" = "Przeszukano tylko część utworów i współprac.";
+"settings.artist.disc.reorder" = "Zmień kolejność";
 "settings.artist.disc.reset" = "Resetuj szczegóły wydania";
 "settings.artist.disc.reset_order" = "Resetuj kolejność wydań wykonawcy";
 "settings.artist.disc.select_releases" = "Wybierz wydania";

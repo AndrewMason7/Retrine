@@ -1182,6 +1182,7 @@
 "settings.artist.disc.mixtape" = "믹스테이프";
 "settings.artist.disc.mixtapes" = "믹스테이프";
 "settings.artist.disc.partial" = "일부 곡과 협업 작품만 검색했어요.";
+"settings.artist.disc.reorder" = "순서 변경";
 "settings.artist.disc.reset" = "릴리스 정보 초기화";
 "settings.artist.disc.reset_order" = "아티스트 릴리스 순서 초기화";
 "settings.artist.disc.select_releases" = "릴리스 선택";

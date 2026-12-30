@@ -1035,6 +1035,7 @@
 "settings.artist.disc.mixtape" = "Mixtape";
 "settings.artist.disc.mixtapes" = "Mixtapy";
 "settings.artist.disc.partial" = "Prohledala se jen část skladeb a spoluprací.";
+"settings.artist.disc.reorder" = "Změnit pořadí";
 "settings.artist.disc.reset" = "Obnovit údaje o vydání";
 "settings.artist.disc.reset_order" = "Obnovit pořadí vydání interpreta";
 "settings.artist.disc.select_releases" = "Vybrat vydání";

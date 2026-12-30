@@ -1009,6 +1009,7 @@
 "settings.artist.disc.mixtape" = "混音帶";
 "settings.artist.disc.mixtapes" = "混音帶";
 "settings.artist.disc.partial" = "僅搜尋了部分歌曲和合作作品。";
+"settings.artist.disc.reorder" = "調整順序";
 "settings.artist.disc.reset" = "重設發行資訊";
 "settings.artist.disc.reset_order" = "重設該藝人的作品順序";
 "settings.artist.disc.select_releases" = "選擇發行作品";

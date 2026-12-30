@@ -1221,6 +1221,7 @@
 "settings.artist.disc.mixtape" = "Mixtape";
 "settings.artist.disc.mixtapes" = "Mixtapes";
 "settings.artist.disc.partial" = "Nur einige Songs und Kollaborationen wurden durchsucht.";
+"settings.artist.disc.reorder" = "Neu anordnen";
 "settings.artist.disc.reset" = "Veröffentlichungsdetails zurücksetzen";
 "settings.artist.disc.reset_order" = "Veröffentlichungsreihenfolge zurücksetzen";
 "settings.artist.disc.select_releases" = "Veröffentlichungen auswählen";
