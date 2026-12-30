@@ -2737,16 +2737,19 @@ static void verifyGuestCompilationPreview(dispatch_block_t done) {
         finished:^{ loaded = YES; }];
     HarnessWhen(@"featured compilations beyond the first twelve appearances", ^BOOL { return loaded; }, ^{
         guestCompilationsOnly = NO;
-        [preview filterHidden:SGRArtistHiddenReleases()[kHiddenArtist] latest:nil];
+        NSDictionary *guestsHidden = SGRArtistHiddenReleases()[kHiddenArtist];
+        [preview filterHidden:guestsHidden latest:nil];
         UICollectionView *albums = (id)preview.subviews[3];
         preview.frame = CGRectMake(0, 0, 390, preview.height);
         [preview layoutIfNeeded];
         [albums layoutIfNeeded];
         HARNESS_CHECK([[albums cellForItemAtIndexPath:discPath(0)].accessibilityValue hasSuffix:@" · Appears on"]);
-        [preview filterHidden:@{kAlbumShawn:@[@"Shawn"]} latest:nil];
+        NSMutableDictionary *ownHidden = [guestsHidden mutableCopy];
+        ownHidden[kAlbumShawn] = @[@"Shawn", @""];
+        [preview filterHidden:ownHidden latest:nil];
         [albums layoutIfNeeded];
         HARNESS_CHECK([[albums cellForItemAtIndexPath:discPath(0)].accessibilityValue isEqual:@"2022-02-03"]);
-        [preview filterHidden:@{} latest:nil];
+        [preview filterHidden:guestsHidden latest:nil];
         [albums layoutIfNeeded];
         HARNESS_CHECK([[albums cellForItemAtIndexPath:discPath(0)].accessibilityValue hasSuffix:@" · Appears on"]);
         HARNESS_CHECK([albums numberOfItemsInSection:0] == 10 && [preview.albums containsObject:kAlbumShawn] &&
