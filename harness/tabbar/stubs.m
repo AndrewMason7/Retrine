@@ -213,6 +213,7 @@ NSString *SGURIString(id uri) { return [uri description]; }
 @end
 @implementation SGStoredField
 + (NSString *)stringField:(NSString *)name on:(id)value { return nil; }
++ (id)barItemAt:(NSIndexPath *)path source:(id)source { return nil; }
 @end
 // The player the card's next button skips on (NowPlayingBar.x): none here, so a tap on it does nothing.
 id SGPlayer(void) { return nil; }

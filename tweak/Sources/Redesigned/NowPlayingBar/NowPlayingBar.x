@@ -2376,6 +2376,7 @@ static void layoutBarText(SGRBarText *text, CGRect frame) {
 
 @interface SGStoredField : NSObject
 + (NSString *)stringField:(NSString *)name on:(id)value;
++ (id)barItemAt:(NSIndexPath *)path source:(id)source;
 @end
 
 static BOOL matchesCredits(NSString *artists, NSString *primary) {
@@ -2384,24 +2385,23 @@ static BOOL matchesCredits(NSString *artists, NSString *primary) {
         [artists hasPrefix:[primary stringByAppendingString:@" & "]]);
 }
 
-static NSString *pageOwner(UIView *page, NSString *line, NSString *shown, BOOL currentOnly, BOOL *requiresOwner) {
+static id pageItem(UIView *page, BOOL *unbound) {
     if (![page isKindOfClass:UICollectionViewCell.class]) return nil;
     UIView *parent = page.superview;
     while (parent && ![parent isKindOfClass:UICollectionView.class]) parent = parent.superview;
     UICollectionView *pager = (id)parent;
     id source = pager.dataSource;
-    if (![source respondsToSelector:@selector(itemIdentifierForIndexPath:)]) return nil;
-    if (requiresOwner) *requiresOwner = YES;
-    if (!line.length) return nil;
     NSIndexPath *path = [pager indexPathForCell:(id)page];
-    id item = path ? [source itemIdentifierForIndexPath:path] : nil;
+    if (!path) {
+        if (unbound) *unbound = pager != nil;
+        return nil;
+    }
+    return [source respondsToSelector:@selector(itemIdentifierForIndexPath:)] ?
+        [source itemIdentifierForIndexPath:path] : [SGStoredField barItemAt:path source:source];
+}
+
+static NSString *pageOwner(id item, BOOL currentOnly) {
     if (!item) return nil;
-    NSString *title = [SGStoredField stringField:@"title" on:item];
-    if (!title.length || (![line isEqual:title] && ![line hasPrefix:[title stringByAppendingString:kBullet]])) return nil;
-    // Compare both native lines before translation, lead-only formatting or hiding artists.
-    NSString *artists = line.length > title.length ? [line substringFromIndex:title.length + kBullet.length] : shown;
-    NSString *subtitle = [SGStoredField stringField:@"subtitle" on:item];
-    if (!subtitle || (subtitle.length ? !matchesCredits(artists, subtitle) : artists.length != 0)) return nil;
     NSString *identifier = [SGStoredField stringField:@"id" on:item];
     if (currentOnly && ![identifier hasPrefix:@"current:"]) return nil;
     for (NSString *prefix in @[@"current:", @"next:", @"previous:"])
@@ -2410,8 +2410,24 @@ static NSString *pageOwner(UIView *page, NSString *line, NSString *shown, BOOL c
     return nil;
 }
 
+// Compare native lines before translation, lead-only formatting or hiding artists.
+static BOOL pageTextMatches(NSString *line, NSString *shown, NSString *title, NSString *subtitle, SPTPlayerTrack *arriving) {
+    if (!title.length || !subtitle || (![line isEqual:title] && ![line hasPrefix:[title stringByAppendingString:kBullet]])) return NO;
+    NSString *artists = line.length > title.length ? [line substringFromIndex:title.length + kBullet.length] : shown;
+    if (artists.length && subtitle.length) return matchesCredits(artists, subtitle);
+    if (!artists.length && !subtitle.length) return YES;
+    return matchesCredits(artists.length ? artists : subtitle, arriving.artistName);
+}
+
+static NSString *currentPageOwner(UIView *page, NSString *line, NSString *shown) {
+    id item = pageItem(page, NULL);
+    NSString *owner = pageOwner(item, YES);
+    return owner && pageTextMatches(line, shown, [SGStoredField stringField:@"title" on:item],
+                                   [SGStoredField stringField:@"subtitle" on:item], nil) ? owner : nil;
+}
+
 static BOOL pageMatchesTrack(UIView *page, SPTPlayerTrack *track) {
-    NSString *owner = pageOwner(page, track.trackTitle, track.artistName, YES, NULL);
+    NSString *owner = currentPageOwner(page, track.trackTitle, track.artistName);
     return [owner isEqual:SGURIString(track.URI)];
 }
 
@@ -2487,7 +2503,7 @@ static void placeText(UIView *page) {
     BOOL needsTrack = sg_showTitles || mode == SGRBarArtistsMain;
     SPTPlayerTrack *current = foreground && [page isKindOfClass:UICollectionViewCell.class] ? SGPlayerState().track : nil;
     BOOL pendingCredits = current && [line isEqual:current.trackTitle] && !matchesCredits(shown, current.artistName)
-        && !pageOwner(page, line, shown, YES, NULL);
+        && !currentPageOwner(page, line, shown);
     BOOL incomplete = current && (!line.length || pendingCredits) && pageMatchesTrack(page, current);
     NSString *known = !incomplete && foreground && line.length ? knownTitleOf(line, needsTrack ? shown : nil, needsTrack ? &track : NULL) : nil;
     if (incomplete) {
@@ -2613,9 +2629,17 @@ SGRBarLabels SGRBarTrackLabels(SPTPlayerTrack *track) {
 static BOOL showsTrack(SGRBarText *source, SPTPlayerTrack *track, BOOL allowMissingCredits) {
     if (!source.title.text.length) return NO;
     // A diffable snapshot can finish binding the cell after its last marquee layout.
-    BOOL requiresOwner = NO;
-    NSString *owner = pageOwner(source.page, source.nativeLine, source.nativeArtist, NO, &requiresOwner);
-    if (requiresOwner) return [owner isEqual:SGURIString(track.URI)];
+    BOOL unbound = NO;
+    id item = pageItem(source.page, &unbound);
+    if (unbound) return NO;
+    NSString *owner = pageOwner(item, NO);
+    if (owner) {
+        if (![owner isEqual:SGURIString(track.URI)]) return NO;
+        NSString *title = [SGStoredField stringField:@"title" on:item];
+        NSString *subtitle = [SGStoredField stringField:@"subtitle" on:item];
+        if (title.length && subtitle)
+            return pageTextMatches(source.nativeLine, source.nativeArtist, title, subtitle, allowMissingCredits ? track : nil);
+    }
     SGRBarLabels expected = SGRBarTrackLabels(track);
     if (![source.title.text isEqual:expected.title]) return NO;
     NSString *artists = source.artists.text;
