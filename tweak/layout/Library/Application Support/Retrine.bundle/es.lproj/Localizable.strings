@@ -3353,7 +3353,7 @@ Portado de él, en la página Premium, anuncios y privacidad: Ocultar anuncios (
 "settings.nowplayingbar.two_lines_info.title" = "Dos líneas de información de pista";
 "settings.nowplayingbar.video_miniplayer.title" = "Vídeo en el minirreproductor";
 
-"settings.onboarding.ads.note" = "Tres interruptores de Premium, anuncios y privacidad, aplicados al reiniciar; desactivado deja cada uno como está. Simular Premium no está probado y puede terminar en un cierre de sesión forzado; una cuenta Premium no gana nada con ello. El modo sin conexión, la calidad de audio y las sesiones dependen del servidor.";
+"settings.onboarding.ads.note" = "Si cambias esta opción, los tres interruptores de Premium, anuncios y privacidad se activarán o desactivarán al reiniciar. Simular Premium no está probado y puede terminar en un cierre de sesión forzado; una cuenta Premium no gana nada con ello. El modo sin conexión, la calidad de audio y las sesiones dependen del servidor.";
 "settings.onboarding.ads.title" = "Sin anuncios";
 "settings.onboarding.look.heading" = "Elige tu aspecto.";
 "settings.onboarding.look.native" = "Nativo";

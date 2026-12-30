@@ -41,7 +41,7 @@ Sestavení přes GitHub Actions má ve výchozím stavu ID `app.retrine.player` 
 
 ### Úvodní prohlídka a otevření Nastavení modu
 
-Krátce po prvním zobrazení domovské stránky se otevře **Úvodní prohlídka**. Na iOS 26 a novějším je předvybraný **Nový** vzhled, na starším iOS **Původní**. Volba **Bez reklam** zapne najednou Skrýt reklamy, Skrýt nabídky Premium a Předstírat Premium (SponsorBlock se zapíná zvlášť a ve výchozím stavu je vypnutý).
+Krátce po prvním zobrazení domovské stránky se otevře **Úvodní prohlídka**. Na iOS 26 a novějším je předvybraný **Nový** vzhled, na starším iOS **Původní**. Volba **Bez reklam** je ve výchozím stavu zapnutá. Když ji vypneš, po restartu se vypnou Skrýt reklamy, Skrýt nabídky Premium a Předstírat Premium. Když ji znovu zapneš, zapnou se všechny tři volby. Pokud ji nezměníš, jednotlivá nastavení zůstanou zachována. SponsorBlock se zapíná zvlášť a ve výchozím stavu je vypnutý.
 
 **Nastavení modu** (otevře hlavní obrazovku nastavení **Retrine**) najdeš třemi způsoby:
 
@@ -355,7 +355,7 @@ Zobrazuje živé údaje o přehrávání na zamykací obrazovce a v Dynamic Isla
 
 **Cesta:** `Nastavení modu → Premium, reklamy a soukromí` (oba vzhledy; většina přepínačů vyžaduje restart, `Čistit sdílené odkazy` platí hned)
 
-- **Reklamy a Premium:** `Skrýt reklamy` (vypnuto), `Skrýt nabídky Premium` (vypnuto) a `Předstírat Premium` (vypnuto). Pro blokování zvukových reklam mezi skladbami je potřeba `Předstírat Premium`. `Předstírat Premium` zpřístupní SongDNA, u alb `Přidat do fronty`, přehrávání a náhodné přehrávání na přání, náhodné přehrávání a opakování u rádií a prolínání/AutoMix. Neodemkne to, co hlídá server (DJ, přehrávání offline a kvalitu zvuku u bezplatných účtů), a hrozí při něm vynucené odhlášení (se skutečným účtem Premium ho nepotřebuješ).
+- **Reklamy a Premium:** `Skrýt reklamy` (zapnuto), `Skrýt nabídky Premium` (zapnuto) a `Předstírat Premium` (zapnuto). Pro blokování zvukových reklam mezi skladbami je potřeba `Předstírat Premium`. `Předstírat Premium` zpřístupní SongDNA, u alb `Přidat do fronty`, přehrávání a náhodné přehrávání na přání, náhodné přehrávání a opakování u rádií a prolínání/AutoMix. Neodemkne to, co hlídá server (DJ, přehrávání offline a kvalitu zvuku u bezplatných účtů), a hrozí při něm vynucené odhlášení (se skutečným účtem Premium ho nepotřebuješ).
 - **Soukromí:** `Blokovat telemetrii` (výchozí: **zapnuto**, restart) a `Čistit sdílené odkazy` (výchozí: **zapnuto**, hned; odebere `si`, `nd`, `context` a `utm_*` a nechá pozvánky ke spolupráci `pt`). Patří sem i podstránky `Příznaky reklam a nabídek Premium` a `Statistiky blokování`.
 - **SponsorBlock (jen podcasty, `Nastavení modu → Podcasty`):** `Přeskakovat části podcastů` (vypnuto). Sponzoři, Vlastní propagace a Výzvy k interakci mají výchozí hodnotu `Přeskočit automaticky`; ostatních 6 kategorií `Vypnuto`. Nastavíš nejkratší délku úseku (výchozí 1 s), respektování ručního posunu, vibraci při přeskočení, značky na ukazateli průběhu (vše zapnuto) a server HTTPS (`https://sponsor.ajay.app`). Odesílá jen prvních 5 šestnáctkových znaků otisku SHA-256 z ID epizody, nikdy ne celé ID ani údaje o účtu.
 

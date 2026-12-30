@@ -229,8 +229,8 @@ static NSMutableString *diagnosticMetadata(void) {
         [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"unknown",
         UIDevice.currentDevice.systemVersion, machine.machine];
     [text appendFormat:@"look %@, hide ads %d, hide upsells %d, spoof premium %d, EeveeSpotify %d\n\n",
-        SGRedesignedUIStored() ? @"redesign" : @"native", SGHidden(SGKeyHideAds), SGHidden(SGKeyHideUpsells),
-        SGHidden(SGKeyFakePremium), SGEeveeSpotifyInjected()];
+        SGRedesignedUIStored() ? @"redesign" : @"native", SGEnabled(SGKeyHideAds), SGEnabled(SGKeyHideUpsells),
+        SGEnabled(SGKeyFakePremium), SGEeveeSpotifyInjected()];
     [text appendString:@"== ads blocked (stopped of checked)\n"];
     for (NSString *label in SGAdBlockLabels()) {
         NSUInteger checked = SGAdBlockChecked(label);

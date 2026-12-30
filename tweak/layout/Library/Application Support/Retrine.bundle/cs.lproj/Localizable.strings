@@ -3298,7 +3298,7 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.nowplayingbar.two_lines_info.title" = "Dva řádky údajů o skladbě";
 "settings.nowplayingbar.video_miniplayer.title" = "Video v miniaturním přehrávači";
 
-"settings.onboarding.ads.note" = "Tři přepínače z části Premium, reklamy a soukromí, použijí se při restartu; vypnutím zůstane každý, jak je. Předstírat Premium není vyzkoušené a může skončit vynuceným odhlášením; účtu s Premium nic nepřinese. Offline poslech, kvalita zvuku a relace zůstávají na serveru.";
+"settings.onboarding.ads.note" = "Změnou této volby po restartu zapneš nebo vypneš všechny tři přepínače v části Premium, reklamy a soukromí. Předstírat Premium není vyzkoušené a může skončit vynuceným odhlášením; účtu s Premium nic nepřinese. Offline poslech, kvalita zvuku a relace zůstávají na serveru.";
 "settings.onboarding.ads.offers" = "Žádné reklamy, žádné nabídky Premium a předstírané Premium.";
 "settings.onboarding.ads.title" = "Bez reklam";
 "settings.onboarding.look.heading" = "Vyber si vzhled.";

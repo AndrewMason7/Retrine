@@ -3275,7 +3275,7 @@
 "settings.nowplayingbar.two_lines_info.title" = "Hai dòng thông tin bài hát";
 "settings.nowplayingbar.video_miniplayer.title" = "Video trong trình phát thu nhỏ";
 
-"settings.onboarding.ads.note" = "Ba công tắc của mục Premium, quảng cáo & quyền riêng tư, áp dụng khi khởi động lại; tắt để giữ nguyên từng mục. Giả lập Premium chưa được kiểm thử kỹ và có thể khiến bạn bị đăng xuất bắt buộc; tài khoản Premium không được hưởng lợi gì từ tính năng này. Ngoại tuyến, chất lượng âm thanh và phiên phát vẫn do máy chủ quyết định.";
+"settings.onboarding.ads.note" = "Nếu bạn thay đổi tùy chọn này, cả ba công tắc trong mục Premium, quảng cáo & quyền riêng tư sẽ cùng bật hoặc tắt sau khi khởi động lại. Giả lập Premium chưa được kiểm thử kỹ và có thể khiến bạn bị đăng xuất bắt buộc; tài khoản Premium không được hưởng lợi gì từ tính năng này. Ngoại tuyến, chất lượng âm thanh và phiên phát vẫn do máy chủ quyết định.";
 "settings.onboarding.ads.title" = "Không quảng cáo";
 "settings.onboarding.look.heading" = "Chọn giao diện của bạn.";
 "settings.onboarding.look.native" = "Gốc";

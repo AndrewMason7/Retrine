@@ -41,7 +41,7 @@ GitHub Actions builds default to `app.retrine.player`, which installs alongside 
 
 ### Welcome Tour & Opening Mod Settings
 
-Shortly after Home appears on first launch, the **Welcome tour** opens. It preselects **Redesigned** on iOS 26+ and **Native** below iOS 26. Turning **No ads** on enables Hide ads, Hide upsells, and Spoof Premium together (SponsorBlock is opted in separately and defaults off).
+Shortly after Home appears on first launch, the **Welcome tour** opens. It preselects **Redesigned** on iOS 26+ and **Native** below iOS 26. **No ads** starts on. Turning it off disables Hide ads, Hide upsells, and Spoof Premium after restart. Turning it back on enables all three. Leaving it unchanged preserves your individual settings. SponsorBlock is a separate opt-in and defaults off.
 
 Open **Mod Settings** (which opens the main **Retrine** settings screen) in any of three ways:
 
@@ -355,7 +355,7 @@ Displays live playback info on the Lock Screen and Dynamic Island (plus Apple Wa
 
 **Path:** `Mod Settings → Premium, ads & privacy` (both looks; most switches require a restart, `Clean shared links` applies immediately)
 
-- **Ads & Premium:** `Hide ads` (Off), `Hide upsells` (Off), and `Spoof Premium` (Off). Blocking audio ads between songs requires `Spoof Premium`. `Spoof Premium` enables SongDNA, album `Add to Queue`, on-demand play/shuffle, radio shuffle/repeat, and crossfade/AutoMix, but cannot unlock server-enforced DJ, offline playback, or audio quality on free accounts and carries a forced-logout risk (unnecessary on real Premium accounts).
+- **Ads & Premium:** `Hide ads` (On), `Hide upsells` (On), and `Spoof Premium` (On). Blocking audio ads between songs requires `Spoof Premium`. `Spoof Premium` enables SongDNA, album `Add to Queue`, on-demand play/shuffle, radio shuffle/repeat, and crossfade/AutoMix, but cannot unlock server-enforced DJ, offline playback, or audio quality on free accounts. Turn it off if you already have Premium to avoid the risk of a forced logout.
 - **Privacy:** `Block telemetry` (default **On**, restart) and `Clean shared links` (default **On**, immediate; strips `si`, `nd`, `context`, and `utm_*` while preserving collaborator invites `pt`). Includes `Ad and upsell flags` and `Blocked statistics` subpages.
 - **SponsorBlock (podcasts only):** `Skip podcast segments` (Off). Sponsors, Self-promotion, and Interaction reminders default to `Auto-skip`; the other 6 categories default `Off`. Configurable minimum duration (default 1 s), respect manual seeks, vibrate on skip, progress-bar markers (all On), and HTTPS server (`https://sponsor.ajay.app`). Sends only the first 5 hex characters of the episode ID’s SHA-256 hash—never the full ID or account info.
 

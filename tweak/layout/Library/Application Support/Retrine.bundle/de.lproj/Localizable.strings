@@ -3805,7 +3805,7 @@
 "settings.nowplayingbar.two_lines_info.title" = "Zweizeilige Titelinfo";
 "settings.nowplayingbar.video_miniplayer.title" = "Video im Mini-Player";
 
-"settings.onboarding.ads.note" = "Drei Schalter aus „Premium, Werbung & Datenschutz“, aktiv nach Neustart; aus lässt alles unverändert. „Premium vortäuschen“ ist ungetestet und kann zu einer Zwangsabmeldung führen; ein Premium-Konto hat davon keinen Vorteil. Offline, Audioqualität und Sitzungen bleiben serverseitig.";
+"settings.onboarding.ads.note" = "Wenn du diese Einstellung änderst, werden nach dem Neustart alle drei Schalter unter „Premium, Werbung & Datenschutz“ ein- oder ausgeschaltet. „Premium vortäuschen“ ist ungetestet und kann zu einer Zwangsabmeldung führen; ein Premium-Konto hat davon keinen Vorteil. Offline, Audioqualität und Sitzungen bleiben serverseitig.";
 "settings.onboarding.ads.offers" = "Keine Werbung, keine Premium-Angebote und Premium vorgetäuscht.";
 "settings.onboarding.ads.title" = "Keine Werbung";
 "settings.onboarding.look.heading" = "Wähle deinen Look.";

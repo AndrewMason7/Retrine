@@ -3353,7 +3353,7 @@
 "settings.nowplayingbar.two_lines_info.title" = "两行曲目信息";
 "settings.nowplayingbar.video_miniplayer.title" = "迷你播放器中的视频";
 
-"settings.onboarding.ads.note" = "“Premium、广告与隐私”里的三个开关，重启后生效；关闭则各自保持原样。伪装 Premium 未经测试，可能导致被强制登出；Premium 账户用它没有好处。离线、音质和会话仍由服务器决定。";
+"settings.onboarding.ads.note" = "更改此设置后，“Premium、广告与隐私”里的三个开关会在重启后同时开启或关闭。伪装 Premium 未经测试，可能导致被强制登出；Premium 账户用它没有好处。离线、音质和会话仍由服务器决定。";
 "settings.onboarding.ads.title" = "无广告";
 "settings.onboarding.look.heading" = "选择你喜欢的样子。";
 "settings.onboarding.look.native" = "原生";

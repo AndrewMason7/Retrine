@@ -3258,7 +3258,7 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.nowplayingbar.save_button.title" = "Кнопка збереження";
 "settings.nowplayingbar.two_lines_info.title" = "Два рядки даних треку";
 "settings.nowplayingbar.video_miniplayer.title" = "Відео в мініплеєрі";
-"settings.onboarding.ads.note" = "Три перемикачі з «Premium, реклама й приватність», застосовуються при перезапуску; якщо вимкнено — кожен залишається як є. «Підміна Premium» не перевірена й може закінчитися примусовим виходом; акаунт Premium нічого від неї не отримує. Офлайн, якість звуку та сесії залишаються на боці сервера.";
+"settings.onboarding.ads.note" = "Якщо змінити цей параметр, після перезапуску всі три перемикачі в розділі «Premium, реклама й приватність» увімкнуться або вимкнуться. «Підміна Premium» не перевірена й може закінчитися примусовим виходом; акаунт Premium нічого від неї не отримує. Офлайн, якість звуку та сесії залишаються на боці сервера.";
 "settings.onboarding.ads.offers" = "Без реклами, без пропозицій Premium та з імітацією Premium.";
 "settings.onboarding.ads.title" = "Без реклами";
 "settings.onboarding.look.heading" = "Виберіть вигляд.";

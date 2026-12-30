@@ -3178,7 +3178,7 @@ Przeniesione z niego na stronę Premium, reklamy i prywatność: Ukryj reklamy (
 "settings.nowplayingbar.save_button.title" = "Przycisk zapisywania";
 "settings.nowplayingbar.two_lines_info.title" = "Dwa wiersze informacji o utworze";
 "settings.nowplayingbar.video_miniplayer.title" = "Wideo w miniodtwarzaczu";
-"settings.onboarding.ads.note" = "Trzy przełączniki z Premium, reklamy i prywatność, stosowane po ponownym uruchomieniu; wyłączone pozostawiają wszystko bez zmian. Udawanie Premium jest nieprzetestowane i może skończyć się wymuszonym wylogowaniem; konto Premium nic na nim nie zyskuje. Tryb offline, jakość dźwięku i sesje pozostają po stronie serwera.";
+"settings.onboarding.ads.note" = "Jeśli zmienisz tę opcję, po ponownym uruchomieniu wszystkie trzy przełączniki w sekcji „Premium, reklamy i prywatność” zostaną włączone lub wyłączone. Udawanie Premium jest nieprzetestowane i może skończyć się wymuszonym wylogowaniem; konto Premium nic na nim nie zyskuje. Tryb offline, jakość dźwięku i sesje pozostają po stronie serwera.";
 "settings.onboarding.ads.offers" = "Bez reklam, bez ofert Premium i z udawanym Premium.";
 "settings.onboarding.ads.title" = "Bez reklam";
 "settings.onboarding.look.heading" = "Wybierz swój wygląd.";

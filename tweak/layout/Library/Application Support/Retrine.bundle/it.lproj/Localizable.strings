@@ -3555,7 +3555,7 @@
 "settings.nowplayingbar.two_lines_info.title" = "Due righe per le info del brano";
 "settings.nowplayingbar.video_miniplayer.title" = "Video nel mini lettore";
 
-"settings.onboarding.ads.note" = "Tre interruttori di Premium, pubblicità e privacy, applicati al riavvio; disattivo lascia tutto com'è. Simula Premium non è testato e può causare una disconnessione forzata; un account Premium non ne trae alcun vantaggio. Offline, qualità audio e sessioni restano gestiti dal server.";
+"settings.onboarding.ads.note" = "Se modifichi questa opzione, al riavvio si attiveranno o disattiveranno tutti e tre gli interruttori di Premium, pubblicità e privacy. Simula Premium non è testato e può causare una disconnessione forzata; un account Premium non ne trae alcun vantaggio. Offline, qualità audio e sessioni restano gestiti dal server.";
 "settings.onboarding.ads.offers" = "Nessuna pubblicità, nessuna offerta Premium e Premium simulato.";
 "settings.onboarding.ads.title" = "Niente pubblicità";
 "settings.onboarding.look.heading" = "Scegli il tuo stile.";

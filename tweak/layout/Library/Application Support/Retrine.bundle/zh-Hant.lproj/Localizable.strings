@@ -3500,7 +3500,7 @@
 "settings.nowplayingbar.two_lines_info.title" = "兩行曲目資訊";
 "settings.nowplayingbar.video_miniplayer.title" = "迷你播放器中的影片";
 
-"settings.onboarding.ads.note" = "「Premium、廣告和隱私權」中的三個開關，重新啟動後生效；關閉時保持原樣。偽裝 Premium 未經測試，可能導致強制登出；Premium 帳號不會從中獲益。離線、音質和工作階段仍由伺服器決定。";
+"settings.onboarding.ads.note" = "變更此設定後，「Premium、廣告和隱私權」中的三個開關會在重新啟動後一起開啟或關閉。偽裝 Premium 未經測試，可能導致強制登出；Premium 帳號不會從中獲益。離線、音質和工作階段仍由伺服器決定。";
 "settings.onboarding.ads.offers" = "無廣告、無 Premium 推銷，並偽裝 Premium。";
 "settings.onboarding.ads.title" = "無廣告";
 "settings.onboarding.look.heading" = "選擇外觀。";
