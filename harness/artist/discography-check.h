@@ -25,9 +25,11 @@ static void publishArchive(BOOL available) {
 static BOOL missingCover = YES, incompleteDetailsDelivered;
 static BOOL lateAlbumOmitted, albumsOnlyFixture;
 static BOOL prolific, batchActive, splitOversize, failedOptional;
+static BOOL hiddenPreview;
 static NSUInteger artistRequests;
-static NSUInteger searchAlbums, trackRequests, searchCancellations;
-static dispatch_block_t suspendedSearch;
+static NSUInteger searchAlbums, trackRequests, previewRequests;
+static dispatch_block_t suspendedSearch, cancelledSearch;
+static NSMutableSet *requestedTracks;
 static NSMutableArray<NSArray *> *albumRequests;
 static dispatch_block_t suspendedDetails;
 static NSMutableArray<dispatch_block_t> *heldAlbums;
@@ -143,8 +145,18 @@ dispatch_block_t SGSpotifyMetadataRequest(NSString *path, NSData *body, SGSpotif
         [fields addObject:fixtureMessage(6, @[fixtureMessage(1, @[wonder]), fixtureMessage(1, @[discID(200)])])];
         for (uint8_t i = 150; i < (prolific ? 180 : 151); i++)
             [fields addObject:fixtureMessage(8, @[fixtureMessage(1, @[discID(i)])])];
-        if (guestCompilationsOnly && featuredFixture) {
+        if (hiddenPreview) {
+            fields = [NSMutableArray arrayWithObject:artist];
+            for (uint8_t i = 1; i <= 72; i++) {
+                NSMutableArray *editions = [NSMutableArray arrayWithObject:fixtureMessage(1, @[discID(i)])];
+                if (i == 10) [editions addObject:fixtureMessage(1, @[discID(100)])];
+                [fields addObject:fixtureMessage(5 + (i - 1) / 24, editions)];
+            }
+            [fields addObject:fixtureMessage(8, @[fixtureMessage(1, @[discID(101)])])];
+        } else if (guestCompilationsOnly && featuredFixture) {
             fields = [@[artist, primaryAlbum] mutableCopy];
+            for (uint8_t i = 50; i < 98; i++)
+                [fields addObject:fixtureMessage(8, @[fixtureMessage(1, @[discID(i)])])];
             for (uint8_t i = 1; i <= 17; i++)
                 [fields addObject:fixtureMessage(8, @[fixtureMessage(1, @[discID(i)])])];
         }
@@ -156,18 +168,40 @@ dispatch_block_t SGSpotifyMetadataRequest(NSString *path, NSData *body, SGSpotif
                                       albumsOnlyFixture ? @[artist, primaryAlbum] : fields)];
     } else if (kind == 10) {
         HARNESS_CHECK(!batchActive && NSThread.isMainThread);
-        trackRequests++;
         NSArray *entries = SGPBParse(body);
         HARNESS_CHECK(entries.count && entries.count <= 30);
+        if (hiddenPreview) {
+            previewRequests++;
+            for (SGPBField *entry in entries)
+                [requestedTracks addObject:SGPBText(SGPBFirst(SGPBParse(entry.payload), 1))];
+        } else trackRequests++;
         if (prolific) {
-            suspendedSearch = ^{ done(nil, 503, nil); };
-            return ^{ searchCancellations++; };
+            HARNESS_CHECK(!suspendedSearch);
+            NSString *song = SGSpotifyEntityURI(@[discID(4)], @"track");
+            HARNESS_CHECK([entries indexOfObjectPassingTest:^BOOL(SGPBField *entry, NSUInteger index, BOOL *stop) {
+                return [SGPBText(SGPBFirst(SGPBParse(entry.payload), 1)) isEqual:song];
+            }] != NSNotFound);
+            [array addObject:fixtureEntity(song, @"type.googleapis.com/spotify.metadata.Track",
+                @[discID(4), SGPBString(2, @"2026 stale song"), fixtureMessage(4, @[artist, SGPBString(2, @"Shawn Mendes")])])];
+            NSData *late = SGPBSerialize(@[fixtureMessage(2, array)]);
+            dispatch_block_t reply = ^{ done(late, 200, nil); };
+            suspendedSearch = reply;
+            return ^{
+                HARNESS_CHECK(suspendedSearch == reply);
+                cancelledSearch = reply;
+                suspendedSearch = nil;
+            };
         }
-        if (trackRequests == 1) {
+        if (hiddenPreview && requestedTracks.count > 3) {
+            // Oversize the last, short batch to exercise the request limit after the track limit.
+            if (entries.count > 1 && entries.count < 30)
+                failure = [NSError errorWithDomain:@"Retrine.SpotifyMetadata" code:4 userInfo:nil];
+            else status = 503;
+        } else if (!hiddenPreview && trackRequests == 1) {
             HARNESS_CHECK(entries.count == 6);
             failure = [NSError errorWithDomain:@"Retrine.SpotifyMetadata" code:4 userInfo:nil];
         } else {
-            HARNESS_CHECK(entries.count == 3);
+            HARNESS_CHECK(hiddenPreview ? entries.count <= 2 : entries.count == 3);
             for (SGPBField *entry in entries) {
                 NSString *track = SGPBText(SGPBFirst(SGPBParse(entry.payload), 1));
                 NSUInteger n = [track componentsSeparatedByString:@":"].lastObject.integerValue;
@@ -238,7 +272,18 @@ dispatch_block_t SGSpotifyMetadataRequest(NSString *path, NSData *body, SGSpotif
                 NSString *hex = [[path.lastPathComponent componentsSeparatedByString:@"?"] firstObject];
                 unsigned int last = 0;
                 HARNESS_CHECK(hex.length == 32 && [[NSScanner scannerWithString:[hex substringFromIndex:30]] scanHexInt:&last]);
-                if (guestCompilationsOnly && featuredFixture) {
+                if (hiddenPreview && last == 101) {
+                    previewRequests++;
+                    fields = @[discID(101), SGPBString(2, @"Guest compilation"), SGPBVarint(4, 3), cover, fixtureDisc(5)];
+                } else if (hiddenPreview && last == 9) {
+                    NSMutableArray *box = [@[discID(9), SGPBString(2, @"Box set"), cover] mutableCopy];
+                    for (NSUInteger i = 1; i <= 250; i++) [box addObject:fixtureDisc(i)];
+                    fields = box;
+                } else if (hiddenPreview) {
+                    if (last == 23) status = 503;
+                    fields = @[discID(last), SGPBString(2, request), cover, fixtureDisc(last == 22 && !suspendNext ? 2 : 4),
+                        fixtureMessage(10, @[SGPBString(1, @"upc"), SGPBString(2, last == 1 || last == 11 ? @"shared" : request)])];
+                } else if (guestCompilationsOnly && featuredFixture) {
                     BOOL compilation = last == 1 || last > 13;
                     fields = @[discID(last), SGPBString(2, last == 13 ? @"Overflow" : @"Guest"),
                         SGPBVarint(4, compilation ? 3 : 1), cover, fixtureDisc(compilation ? 2 : 3),
@@ -1001,6 +1046,7 @@ static void verifyOnlyLatest(UICollectionView *music, SGRArtistDiscography *view
     NSIndexPath *path = discPath(1);
     UICollectionView *singles = (id)view.subviews[3];
     NSMutableDictionary *others = [NSMutableDictionary dictionary];
+    for (uint8_t i = 1; i <= 120; i++) others[SGSpotifyEntityURI(@[discID(i)], @"album")] = @"Other";
     for (NSString *uri in view.albums)
         if (![uri isEqual:kAlbumWonder] && ![uri isEqual:kWonderEdition]) others[uri] = @"Other";
     SGRArtistSetReleasesHidden(kHiddenArtist, others, @"Shawn Mendes", YES);
@@ -1054,6 +1100,94 @@ static void verifyOnlyLatest(UICollectionView *music, SGRArtistDiscography *view
                     });
                 });
             });
+        });
+    });
+}
+
+static void verifyHiddenPreview(dispatch_block_t done) {
+    hiddenPreview = YES;
+    requestedTracks = [NSMutableSet set];
+    NSString *(^album)(uint8_t) = ^NSString *(uint8_t i) { return SGSpotifyEntityURI(@[discID(i)], @"album"); };
+    NSMutableDictionary *hidden = [NSMutableDictionary dictionary];
+    for (uint8_t start = 1; start <= 49; start += 24)
+        for (uint8_t i = start; i < start + 10; i++) hidden[album(i == 10 ? 100 : i)] = @"Hidden";
+    SGRArtistSetReleasesHidden(kHiddenArtist, hidden, nil, YES);
+    __block BOOL loaded = NO;
+    SGRArtistDiscography *view = [[SGRArtistDiscography alloc] initWithArtist:kHiddenArtist rows:@[album(1), album(24)]
+        finished:^{ loaded = YES; }];
+    HarnessWhen(@"hidden newest releases leave three full shelves", ^BOOL { return loaded; }, ^{
+        NSDictionary *before = SGRArtistHiddenReleases()[kHiddenArtist];
+        [view filterHidden:before latest:nil];
+        for (NSUInteger i = 1; i <= 5; i += 2)
+            HARNESS_CHECK([(UICollectionView *)view.subviews[i] numberOfItemsInSection:0] == 12);
+        HARNESS_CHECK([view.albums containsObject:album(1)] && [view.albums containsObject:album(24)] &&
+            [view.albums containsObject:album(11)] && ![view.albums containsObject:album(10)]);
+        UICollectionView *rail = (id)view.subviews[1];
+        UISearchTextField *search = discSearch(view);
+        UITableView *songs = (id)SGFirstView(view, ^BOOL(UIView *part) { return [part isKindOfClass:UITableView.class]; });
+        discQuery(search, @"Orbit");
+        HarnessWhen(@"guest song found before Show all", ^BOOL {
+            return !songs.hidden && [songs numberOfRowsInSection:0] == 1;
+        }, ^{
+        discQuery(search, @"");
+        NSMutableDictionary *after = [before mutableCopy];
+        after[album(11)] = @[@"Visible twin", @""];
+        suspendNext = YES;
+        [view filterHidden:after latest:nil];
+        HARNESS_CHECK(suspendedDetails && [rail numberOfItemsInSection:0] == 11);
+        dispatch_block_t stale = suspendedDetails;
+        suspendedDetails = nil;
+        [view filterHidden:before latest:nil];
+        HARNESS_CHECK([rail numberOfItemsInSection:0] == 12);
+        discQuery(search, @"Orbit");
+        [view invalidate];
+        NSMutableDictionary *returned = [before mutableCopy];
+        returned[album(12)] = @[@"Second album", @""];
+        stale();
+        [view filterHidden:returned latest:nil];
+        HarnessWhen(@"guest song survives hide on Show all and return", ^BOOL {
+            return [view.albums containsObject:album(22)] && [search.text isEqual:@"Orbit"] &&
+                !songs.hidden && [songs numberOfRowsInSection:0] == 1;
+        }, ^{
+            HARNESS_CHECK([view.albums containsObject:album(11)] && ![view.albums containsObject:album(12)]);
+            discQuery(search, @"Dawn");
+            HarnessWhen(@"newly visible album's song is searchable", ^BOOL {
+                return !songs.hidden && [songs numberOfRowsInSection:0] == 1 && [rail numberOfItemsInSection:0] == 1;
+            }, ^{
+                discQuery(search, @"");
+                HARNESS_CHECK([rail numberOfItemsInSection:0] == 12);
+                NSSet *visible = view.albums;
+                [view invalidate];
+                returned[album(13)] = @[@"Third album", @""];
+                suspendNext = YES;
+                [view filterHidden:returned latest:nil];
+                HARNESS_CHECK(suspendedDetails);
+                suspendedDetails();
+                suspendedDetails = nil;
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    HARNESS_CHECK([view.albums isEqual:visible] && [rail numberOfItemsInSection:0] == 11);
+                    [view filterHidden:before latest:nil];
+                    HARNESS_CHECK([view.albums containsObject:album(11)] && ![view.albums containsObject:album(22)]);
+                    NSMutableDictionary *withBox = [before mutableCopy];
+                    [withBox removeObjectForKey:album(9)];
+                    [view filterHidden:withBox latest:nil];
+                    HarnessWhen(@"unhidden box set joined the shelf", ^BOOL {
+                        return [view.albums containsObject:album(9)];
+                    }, ^{
+                        discQuery(search, @"Orbit");
+                        HarnessWhen(@"search reports the truncated box set without losing the guest", ^BOOL {
+                            return !songs.hidden && labelTitled(view, @"Only some songs and collaborations were searched.");
+                        }, ^{
+                            HARNESS_CHECK(previewRequests == 24 && requestedTracks.count == 240);
+                            NSLog(@"[harness] PASS artist refill search: guest retained, replacement searchable, failed refill retained, 24 requests and 240 distinct tracks");
+                            hiddenPreview = NO;
+                            SGRArtistSetReleasesHidden(kHiddenArtist, hidden, nil, NO);
+                            done();
+                        });
+                    });
+                });
+            });
+        });
         });
     });
 }
@@ -1174,25 +1308,35 @@ static void verifyProlific(UICollectionView *list, SGRListSource *source, UIView
             return card && ![card.accessibilityLabel isEqual:@"Shawn"] && shelves().superview == host;
         }, ^{
             discQuery(discSearch(shelves()), @"2026");
+            __block dispatch_block_t detaching;
+            __block NSUInteger requestsAtDetach;
             HarnessWhen(@"appearance beyond the first shelf searchable before track credits", ^BOOL {
                 SGRArtistDiscography *current = shelves();
                 [current layoutIfNeeded];
                 UICollectionView *results = (id)current.subviews[1];
                 [results layoutIfNeeded];
-                return suspendedSearch && !results.hidden && [[results cellForItemAtIndexPath:discPath(0)].accessibilityLabel isEqual:@"Paradise"];
+                return cancelledSearch && suspendedSearch && !batchActive && !results.hidden &&
+                    [[results cellForItemAtIndexPath:discPath(0)].accessibilityLabel isEqual:@"Paradise"];
             }, ^{
-                HARNESS_CHECK(searchAlbums == 32 && trackRequests == 4);
-                UIView *title = [list cellForItemAtIndexPath:discPath(0)].contentView.subviews.firstObject;
-                title.accessibilityIdentifier = @"Fixture.Waiting";
-                fitFixture(list, 0);
+                HARNESS_CHECK(searchAlbums == 32);
+                detaching = suspendedSearch;
+                requestsAtDetach = trackRequests;
+                cancelledSearch();
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    UITableView *songs = (id)SGFirstView(view, ^BOOL(UIView *part) { return [part isKindOfClass:UITableView.class]; });
+                    HARNESS_CHECK(songs.hidden && suspendedSearch == detaching);
+                    UIView *title = [list cellForItemAtIndexPath:discPath(0)].contentView.subviews.firstObject;
+                    title.accessibilityIdentifier = @"Fixture.Waiting";
+                    fitFixture(list, 0);
+                });
             });
             HarnessWhen(@"native heading and slots restored", ^BOOL {
                 return !shelves() && [list layoutAttributesForItemAtIndexPath:discPath(0)].size.height == 36 &&
                     [list layoutAttributesForItemAtIndexPath:discPath(3)].size.height == 64;
             }, ^{
-                HARNESS_CHECK(searchCancellations == 1 && suspendedSearch);
-                suspendedSearch();
-                suspendedSearch = nil;
+                HARNESS_CHECK(!suspendedSearch && cancelledSearch == detaching);
+                cancelledSearch();
+                cancelledSearch = nil;
                 HARNESS_CHECK([list layoutAttributesForItemAtIndexPath:discPath(2)].size.height == 0);
                 SGRArtistSetReleaseHidden(kHiddenArtist, kAlbumShawn, nil, nil, NO);
                 HarnessWhen(@"unhidden host restored to ordinary height", ^BOOL {
@@ -1200,7 +1344,8 @@ static void verifyProlific(UICollectionView *list, SGRListSource *source, UIView
                     UICollectionViewCell *row = [list cellForItemAtIndexPath:discPath(2)];
                     return row.bounds.size.height == 64 && !row.contentView.hidden && holdEngages(row);
                 }, ^{
-                    HARNESS_CHECK(trackRequests == 4 && !shelves());
+                    HARNESS_CHECK(trackRequests == requestsAtDetach && !shelves());
+                    NSLog(@"[harness] PASS artist search cancellation: stale reply ignored, detached request cancelled");
                     [NSURLProtocol unregisterClass:DiscCoverProtocol.class];
                     NSLog(@"[harness] PASS artist discography: late identity/heading, latest coexistence, detached cancellation and recovery, bounded hydration, size split, native fallback, large covers, RTL, navigation, holds and reuse");
                     exit(0);
@@ -1312,7 +1457,7 @@ static void verifyNativeLatest(UICollectionView *music, SGRArtistDiscography *vi
                         HarnessWhen(@"matching search takes over Latest", ^BOOL {
                             [albums layoutIfNeeded];
                             UICollectionViewCell *first = [albums cellForItemAtIndexPath:discPath(0)];
-                            return [music layoutAttributesForItemAtIndexPath:path].size.height == 0 &&
+                            return suspendedSearch && [music layoutAttributesForItemAtIndexPath:path].size.height == 0 &&
                                 !albums.hidden && [first.accessibilityLabel isEqual:@"Wonder"] &&
                                 [first.accessibilityValue isEqual:@"2004 · Album"];
                         }, ^{
@@ -2584,12 +2729,15 @@ static void verifyPopularToggle(UICollectionView *music, BOOL nativeLatest, disp
 
 static void verifyGuestCompilationPreview(dispatch_block_t done) {
     guestCompilationsOnly = YES;
+    NSMutableDictionary *hidden = [NSMutableDictionary dictionary];
+    for (uint8_t i = 50; i < 98; i++) hidden[SGSpotifyEntityURI(@[discID(i)], @"album")] = @"Hidden guest";
+    SGRArtistSetReleasesHidden(kHiddenArtist, hidden, nil, YES);
     __block BOOL loaded = NO;
     SGRArtistDiscography *preview = [[SGRArtistDiscography alloc] initWithArtist:kHiddenArtist rows:@[kAlbumShawn]
         finished:^{ loaded = YES; }];
     HarnessWhen(@"featured compilations beyond the first twelve appearances", ^BOOL { return loaded; }, ^{
         guestCompilationsOnly = NO;
-        [preview filterHidden:@{} latest:nil];
+        [preview filterHidden:SGRArtistHiddenReleases()[kHiddenArtist] latest:nil];
         UICollectionView *albums = (id)preview.subviews[3];
         preview.frame = CGRectMake(0, 0, 390, preview.height);
         [preview layoutIfNeeded];
@@ -2611,6 +2759,7 @@ static void verifyGuestCompilationPreview(dispatch_block_t done) {
         SGRArtistSetReleaseOrder(kHiddenArtist, nil);
         discQuery(discSearch(preview), @"Overflow");
         HARNESS_CHECK(!albums.hidden && [albums numberOfItemsInSection:0] == 1);
+        SGRArtistSetReleasesHidden(kHiddenArtist, hidden, nil, NO);
         done();
     });
 }
@@ -2875,7 +3024,7 @@ static void verifyDiscography(UICollectionView *list, SGRListSource *source, UIV
                         [list layoutIfNeeded];
                         return view.height == 0 && [list layoutAttributesForItemAtIndexPath:discPath(0)].size.height == 0;
                     }, ^{
-                        for (NSString *uri in view.albums) SGRArtistSetReleaseHidden(kHiddenArtist, uri, nil, nil, NO);
+                        for (NSString *uri in SGRArtistHiddenReleases()[kHiddenArtist]) SGRArtistSetReleaseHidden(kHiddenArtist, uri, nil, nil, NO);
                     });
                     HarnessWhen(@"album shelf restored", ^BOOL { return shelves().bounds.size.height == full; }, ^{
                         verifyPopularToggle(list, YES, ^{
@@ -2888,7 +3037,7 @@ static void verifyDiscography(UICollectionView *list, SGRListSource *source, UIV
                         }, ^{
                             HARNESS_CHECK(!shelves() && list.visibleCells.count == 1);
                             HARNESS_CHECK(!list.visibleCells.firstObject.contentView.hidden);
-                            verifyProlific(list, source, header, more, shelves);
+                            verifyHiddenPreview(^{ verifyProlific(list, source, header, more, shelves); });
                         });
                         });
                         });

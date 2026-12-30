@@ -392,6 +392,7 @@ typedef NS_ENUM(NSUInteger, DiscAction) { DiscQueue, DiscPlaylist, DiscLike };
 
 @implementation SGRArtistDiscography {
     SGSpotifyReleaseLoad *_load;
+    NSArray *_profileRows;
     dispatch_block_t _cancel;
     NSArray<SGSpotifyRelease *> *_records;
     NSArray<SGRDiscRecord *> *_display;
@@ -419,7 +420,7 @@ typedef NS_ENUM(NSUInteger, DiscAction) { DiscQueue, DiscPlaylist, DiscLike };
     NSSet<NSString *> *_matches;
     NSMutableArray<NSArray *> *_pending;
     NSMutableDictionary<NSString *, SGSpotifyCredit *> *_tracks;
-    BOOL _partial, _invalidated;
+    BOOL _partial, _invalidated, _refilling, _searchingAlbums;
     NSUInteger _requests;
     UITableView *_songs;
     UIFont *_songTitleFont, *_songCreditsFont;
@@ -753,20 +754,39 @@ static UIView *releaseChips(UIViewController *controller) {
     _artist = [artist copy];
     _required = [NSSet setWithArray:rows];
     _includesFeatured = SGFlag(SGRKeyFeaturedReleases, NO);
-    _load = [SGSpotifyReleaseLoad new];
+    _profileRows = [rows copy];
+    _hidden = SGRArtistHiddenReleases()[artist] ?: @{};
+    [self loadProfile:finished];
+    return self;
+}
+- (void)loadProfile:(dispatch_block_t)finished {
+    if (!_load) _load = [SGSpotifyReleaseLoad new];
     __weak SGRArtistDiscography *weakSelf = self;
-    [_load profile:artist rows:rows includeFeatured:_includesFeatured finished:^(NSArray *records) {
+    [_load profile:_artist rows:_profileRows includeFeatured:_includesFeatured hidden:[NSSet setWithArray:_hidden.allKeys]
+          finished:^(NSArray *records) {
         SGRArtistDiscography *view = weakSelf;
         if (!view || view->_invalidated) return;
-        view->_albums = view->_load.albums;
-        view->_partial = view->_load.limited;
-        view->_load = nil;
-        view->_records = records;
-        SGLog(@"artist disc: result=%@ required=%lu available=%lu", records ? @"ready" : @"native",
-              (unsigned long)rows.count, (unsigned long)view->_albums.count);
-        finished();
+        view->_refilling = NO;
+        if (records || !view->_records) {
+            if (view->_pending && ![view->_records isEqualToArray:records]) {
+                if (view->_cancel) view->_cancel();
+                view->_cancel = nil;
+                view->_pending = nil;
+            }
+            view->_albums = view->_load.albums;
+            view->_partial |= view->_load.limited;
+            view->_records = records;
+        }
+        SGLog(@"artist disc: result=%@ required=%lu available=%lu", records ? @"ready" : view->_records ? @"retained" : @"native",
+              (unsigned long)view->_profileRows.count, (unsigned long)view->_albums.count);
+        if (finished) finished();
+        else {
+            [view loadSearch];
+            [view projectReleases];
+            [view refresh];
+            if (!view->_tokens.count) view->_offsets = nil;
+        }
     }];
-    return self;
 }
 - (void)cancelRowWait {
     [_rowWait invalidate];
@@ -783,7 +803,8 @@ static UIView *releaseChips(UIViewController *controller) {
     [self stopLoading];
     _invalidated = YES;
     [self cancelTrackAction];
-    _load = nil;
+    if (_profileRows && _records) [_load cancelTransfers];
+    else _load = nil;
     if (_cancel) _cancel();
     _cancel = nil;
 }
@@ -1055,7 +1076,8 @@ static UIView *releaseChips(UIViewController *controller) {
     [self addSubview:_showAll];
 }
 - (void)filterHidden:(NSDictionary *)hidden latest:(NSString *)latest {
-    if (!_records || (!_invalidated && [_hidden isEqual:hidden] && (_latestURI == latest || [_latestURI isEqual:latest]))) return;
+    BOOL changed = ![_hidden isEqual:hidden] || (_invalidated && _refilling);
+    if (!_records || (_bar && !_invalidated && !changed && (_latestURI == latest || [_latestURI isEqual:latest]))) return;
     _latestURI = latest;
     if (!_bar) [self buildShelves];
     _hidden = [hidden copy];
@@ -1071,14 +1093,19 @@ static UIView *releaseChips(UIViewController *controller) {
         }
         _hiddenButton.menu = [UIMenu menuWithTitle:SGL(@"settings.artist.hidden_releases.show", @"Show") children:actions];
     }
-    if (_invalidated) {
-        _invalidated = NO;
-        [self loadSearch];
-    }
+    _invalidated = NO;
+    if (_profileRows && changed) {
+        if (!_tokens.count && !_refilling) [self saveShelfOffsets];
+        _refilling = YES;
+        [self loadProfile:nil];
+        if (!_refilling) return;
+    } else [self loadSearch];
     [self refresh];
 }
 - (void)queueTracks {
-    _tracks = [NSMutableDictionary dictionary];
+    _searchingAlbums = NO;
+    if (!_tracks) _tracks = [NSMutableDictionary dictionary];
+    NSUInteger remaining = searchTrackLimit - _tracks.count;
     NSMutableOrderedSet *uris = [NSMutableOrderedSet orderedSet];
     NSUInteger longest = 0;
     for (SGSpotifyRelease *item in _records) {
@@ -1086,17 +1113,18 @@ static UIView *releaseChips(UIViewController *controller) {
         longest = MAX(longest, item.tracks.count);
     }
     // Give every release a turn before a large box set can consume the budget.
-    for (NSUInteger i = 0; i < longest && uris.count <= searchTrackLimit; i++) {
+    for (NSUInteger i = 0; i < longest && uris.count <= remaining; i++) {
         for (SGSpotifyRelease *item in _records)
-            if (i < item.tracks.count) [uris addObject:item.tracks[i]];
+            if (i < item.tracks.count && !_tracks[item.tracks[i]]) [uris addObject:item.tracks[i]];
     }
-    if (uris.count > searchTrackLimit) _partial = YES;
-    _pending = SGSpotifyReleaseBatches([uris.array subarrayWithRange:NSMakeRange(0, MIN(uris.count, searchTrackLimit))], trackBatchSize);
+    if (uris.count > remaining) _partial = YES;
+    _pending = SGSpotifyReleaseBatches([uris.array subarrayWithRange:NSMakeRange(0, MIN(uris.count, remaining))], trackBatchSize);
     [self projectReleases];
 }
 - (void)loadSearch {
     if (_invalidated || !_tokens.count || _cancel) return;
     if (!_pending) {
+        _searchingAlbums = YES;
         NSMutableArray *missing = [NSMutableArray array];
         for (SGSpotifyRelease *item in _records) {
             if (item.hydrated || (item.tracks.count && item.title.length && (!item.featured || item.date.length))) continue;
@@ -1106,7 +1134,7 @@ static UIView *releaseChips(UIViewController *controller) {
         _pending = SGSpotifyReleaseBatches(missing, SGSpotifyAlbumBatchSize);
         if (_pending.count) [self projectReleases];
     }
-    if (!_pending.count && !_tracks) [self queueTracks];
+    if (!_pending.count && _searchingAlbums) [self queueTracks];
     NSArray *batch = _pending.firstObject;
     if (!batch) return;
     if (_requests == searchRequestLimit) {
@@ -1115,7 +1143,7 @@ static UIView *releaseChips(UIViewController *controller) {
         return;
     }
     NSUInteger request = ++_requests;
-    BOOL songs = _tracks != nil;
+    BOOL songs = !_searchingAlbums;
     NSData *ask = SGSpotifyExtensionRequest(batch, @[@(songs ? SGSpotifyTrackV4 : SGSpotifyAlbumV4)]);
     __weak SGRArtistDiscography *weakSelf = self;
     _cancel = SGSpotifyMetadataRequest(SGSpotifyExtendedMetadataPath, ask, ^(NSData *data, NSInteger status, NSError *error) {
@@ -1155,18 +1183,19 @@ static UIView *releaseChips(UIViewController *controller) {
         });
     });
 }
+- (void)saveShelfOffsets {
+    _offsets = [NSMutableDictionary dictionary];
+    for (UICollectionView *rail in self.subviews)
+        if ([rail isKindOfClass:UICollectionView.class] && !rail.hidden)
+            _offsets[@(rail.tag)] = [NSValue valueWithCGPoint:rail.contentOffset];
+}
 - (void)searchChanged {
     if (_search.markedTextRange) return;
     NSMutableArray *tokens = [NSMutableArray array];
     for (NSString *part in [fold(_search.text) componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet])
         if (part.length) [tokens addObject:part];
     if ([_tokens isEqualToArray:tokens] || (!_tokens.count && !tokens.count)) return;
-    if (!_tokens.count && tokens.count) {
-        _offsets = [NSMutableDictionary dictionary];
-        for (UICollectionView *rail in self.subviews)
-            if ([rail isKindOfClass:UICollectionView.class] && !rail.hidden)
-                _offsets[@(rail.tag)] = [NSValue valueWithCGPoint:rail.contentOffset];
-    }
+    if (!_tokens.count && tokens.count) [self saveShelfOffsets];
     [self cancelTrackAction];
     _tokens = tokens;
     _songSelection = nil;
@@ -1189,7 +1218,7 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
     NSMutableDictionary *sections = [NSMutableDictionary dictionary];
     NSMutableArray *results = [NSMutableArray array];
     NSMutableDictionary *contexts = [NSMutableDictionary dictionary];
-    BOOL available = NO;
+    BOOL available = _refilling && (_tokens.count || _selection);
     BOOL showLatest = !_tokens.count && !_filter && !SGHidden(SGRKeyArtistHideLatest);
     SGRDiscRecord *nativeLatest = nil;
     SGRDiscRecord *own = nil, *guest = nil;

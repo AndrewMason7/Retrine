@@ -43,7 +43,9 @@ static inline BOOL SGSpotifyReleaseDayValid(NSUInteger year, NSUInteger month, N
 @interface SGSpotifyReleaseLoad : NSObject
 @property (nonatomic, readonly) BOOL limited;
 @property (nonatomic, readonly) NSSet<NSString *> *albums;
+- (void)cancelTransfers;
 - (void)profile:(NSString *)artist rows:(NSArray<NSString *> *)rows includeFeatured:(BOOL)include
+         hidden:(NSSet<NSString *> *)hidden
        finished:(void (^)(NSArray<SGSpotifyRelease *> *))finished;
 - (void)discography:(NSString *)artist rows:(NSArray<NSString *> *)rows
            finished:(void (^)(NSArray<SGSpotifyRelease *> *))finished;
