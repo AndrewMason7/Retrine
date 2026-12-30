@@ -343,6 +343,7 @@
 "home.welcome.back" = "欢迎回来";
 "home.welcome.evening" = "晚上好";
 "home.welcome.morning" = "早上好";
+"library.filter.singles" = "单曲";
 "library.pin.move_earlier" = "向前移动";
 "library.pin.move_later" = "向后移动";
 "menu.song_options" = "歌曲选项";
@@ -1022,6 +1023,9 @@
 "settings.album.hide.more_by_artist.title" = "该艺人的更多作品";
 "settings.album.hide.related_videos.title" = "相关音乐视频";
 "settings.album.hide.you_might_like.title" = "你可能也喜欢";
+"settings.album.recommendations" = "专辑推荐";
+"settings.album.recommendations.subtitle" = "用专辑和迷你专辑替代 Spotify 的推荐内容。";
+"album.recommendations.heading" = "你可能喜欢";
 "settings.album.hide_track_artists.title" = "重复的曲目艺人";
 "settings.album.neutral_playing_track.subtitle" = "突出显示正在播放的歌曲所在行，不使用强调色和播放指示条";
 "settings.album.neutral_playing_track.title" = "中性显示正在播放的歌曲";
@@ -6213,6 +6217,8 @@
 "settings.library.show_local_files.title" = "本地文件";
 "settings.library.show_your_episodes.subtitle" = "在音乐库中显示你的单集";
 "settings.library.show_your_episodes.title" = "你的单集";
+"settings.library.singles.subtitle" = "选择“已下载”后，在歌单和专辑旁添加单曲筛选标签";
+"settings.library.singles.title" = "已下载的单曲";
 "settings.library.under_name.creator" = "创作者";
 "settings.library.under_name.nothing" = "无";
 "settings.library.under_name.subtitle" = "选择每个项目标题下方显示的内容";

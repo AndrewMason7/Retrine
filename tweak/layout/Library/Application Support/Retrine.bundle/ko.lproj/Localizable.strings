@@ -82,6 +82,7 @@
 "home.welcome.back" = "다시 오신 것을 환영합니다";
 "home.welcome.evening" = "좋은 저녁입니다";
 "home.welcome.morning" = "좋은 아침입니다";
+"library.filter.singles" = "싱글";
 "library.pin.move_earlier" = "앞으로 이동";
 "library.pin.move_later" = "뒤로 이동";
 "menu.chapters" = "챕터";
@@ -1043,6 +1044,9 @@
 "settings.album.hide.more_by_artist.title" = "아티스트의 다른 작품";
 "settings.album.hide.related_videos.title" = "관련 뮤직비디오";
 "settings.album.hide.you_might_like.title" = "추천 음악";
+"settings.album.recommendations" = "앨범 추천";
+"settings.album.recommendations.subtitle" = "Spotify 추천 대신 앨범과 EP를 표시합니다.";
+"album.recommendations.heading" = "좋아할 만한 앨범";
 "settings.album.hide_track_artists.title" = "중복되는 트랙 아티스트";
 "settings.album.neutral_playing_track.subtitle" = "강조 색상과 재생 막대 없이 재생 중인 곡의 행을 은은하게 표시합니다";
 "settings.album.neutral_playing_track.title" = "재생 중인 곡 중립 표시";
@@ -6140,6 +6144,8 @@ Premium, 광고 및 개인정보 페이지에서 포팅된 기능: 광고 숨기
 "settings.library.show_local_files.title" = "로컬 파일";
 "settings.library.show_your_episodes.subtitle" = "내 라이브러리에 내 에피소드 표시";
 "settings.library.show_your_episodes.title" = "내 에피소드";
+"settings.library.singles.subtitle" = "다운로드됨을 선택하면 플레이리스트와 앨범 옆에 싱글 필터 추가";
+"settings.library.singles.title" = "다운로드한 싱글";
 "settings.library.under_name.creator" = "만든 사람";
 "settings.library.under_name.nothing" = "없음";
 "settings.library.under_name.subtitle" = "각 항목 제목 아래에 표시할 내용 선택";

@@ -343,6 +343,7 @@
 "home.welcome.back" = "С возвращением";
 "home.welcome.evening" = "Добрый вечер";
 "home.welcome.morning" = "Доброе утро";
+"library.filter.singles" = "Синглы";
 "library.pin.move_earlier" = "Переместить раньше";
 "library.pin.move_later" = "Переместить позже";
 "menu.song_options" = "Параметры трека";
@@ -1022,6 +1023,9 @@
 "settings.album.hide.more_by_artist.title" = "Другие релизы исполнителя";
 "settings.album.hide.related_videos.title" = "Похожие клипы";
 "settings.album.hide.you_might_like.title" = "Вам также может понравиться";
+"settings.album.recommendations" = "Рекомендуемые альбомы";
+"settings.album.recommendations.subtitle" = "Показывать альбомы и мини-альбомы вместо рекомендаций Spotify.";
+"album.recommendations.heading" = "Вам может понравиться";
 "settings.album.hide_track_artists.title" = "Повторяющиеся исполнители треков";
 "settings.album.neutral_playing_track.subtitle" = "Выделяет строку текущего трека без цвета акцента и индикатора воспроизведения";
 "settings.album.neutral_playing_track.title" = "Нейтральный текущий трек";
@@ -6218,6 +6222,8 @@
 "settings.library.show_local_files.title" = "Локальные файлы";
 "settings.library.show_your_episodes.subtitle" = "Показывать Ваши выпуски в Медиатеке";
 "settings.library.show_your_episodes.title" = "Ваши выпуски";
+"settings.library.singles.subtitle" = "Добавляет фильтр «Синглы» рядом с плейлистами и альбомами, когда выбран фильтр скачанного";
+"settings.library.singles.title" = "Скачанные синглы";
 "settings.library.under_name.creator" = "Автор";
 "settings.library.under_name.nothing" = "Ничего";
 "settings.library.under_name.subtitle" = "Выберите, что отображается под названием каждого элемента";

@@ -213,6 +213,7 @@ static void recordLayerAssociation(id owner, const void *key, id value, objc_Ass
 
 void SGRLibraryWatchFilterChanges(UIView *filters) {}
 void SGRLibraryResetSavedFilterRestore(UIView *page) {}
+void SGRLibrarySinglesPage(UIView *page, BOOL shown) {}
 static char kChipsKey, kFade, kBackingKey, kFoldedKey;
 #define NSNotificationCenter LayerCenter
 #define objc_setAssociatedObject recordLayerAssociation

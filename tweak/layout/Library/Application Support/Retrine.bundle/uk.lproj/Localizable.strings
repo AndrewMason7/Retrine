@@ -443,6 +443,7 @@
 "home.welcome.back" = "З поверненням";
 "home.welcome.evening" = "Добрий вечір";
 "home.welcome.morning" = "Добрий ранок";
+"library.filter.singles" = "Сингли";
 "library.pin.move_earlier" = "Перемістити раніше";
 "library.pin.move_later" = "Перемістити пізніше";
 "liked.added" = "Додано до улюблених пісень";
@@ -770,6 +771,9 @@
 "settings.album.hide.more_by_artist.title" = "Інше від виконавця";
 "settings.album.hide.related_videos.title" = "Схожі музичні відео";
 "settings.album.hide.you_might_like.title" = "Вам також може сподобатися";
+"settings.album.recommendations" = "Рекомендовані альбоми";
+"settings.album.recommendations.subtitle" = "Показувати альбоми й мініальбоми замість рекомендацій Spotify.";
+"album.recommendations.heading" = "Вам може сподобатися";
 "settings.album.hide_track_artists.title" = "Повторювані виконавці треків";
 "settings.album.neutral_playing_track.subtitle" = "Виділяє рядок пісні, що грає, без акцентного кольору та індикатора відтворення";
 "settings.album.neutral_playing_track.title" = "Нейтральний трек, що грає";
@@ -6184,6 +6188,8 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.library.show_local_files.title" = "Локальні файли";
 "settings.library.show_your_episodes.subtitle" = "Показувати Ваші епізоди в Бібліотеці";
 "settings.library.show_your_episodes.title" = "Ваші епізоди";
+"settings.library.singles.subtitle" = "Додає фільтр «Сингли» поруч із плейлистами й альбомами, коли вибрано фільтр завантаженого";
+"settings.library.singles.title" = "Завантажені сингли";
 "settings.library.under_name.creator" = "Автор";
 "settings.library.under_name.nothing" = "Нічого";
 "settings.library.under_name.subtitle" = "Оберіть, що показувати під назвою кожного елемента";

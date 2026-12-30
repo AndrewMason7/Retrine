@@ -29,6 +29,7 @@
 #import "Redesigned/Kit/SGRRefit.h"
 #import "Album.h"
 #import "AlbumNotes.h"
+#import "AlbumRecommendations.h"
 
 // Over the album's own line, and between it and the copyright: the spacers they sat between are gone.
 static const CGFloat kLead = 16;
@@ -109,6 +110,10 @@ void SGRAlbumNotesChanged(UIView *page) {
     });
 }
 
+static CGFloat footerHeight(UICollectionViewCell *cell, CGFloat width) {
+    return SGRAlbumNotesFooterHeight(cell, width) + SGRAlbumRecommendationsHeight(cell, width);
+}
+
 // The two the album says about itself, restyled as it is kept: Spotify draws both in white, and under a
 // track list they are a footnote, not a line to read. Respects the granular footer hide toggles.
 static BOOL isKept(UIView *content, UICollectionViewCell *cell, CGFloat width) {
@@ -119,8 +124,7 @@ static BOOL isKept(UIView *content, UICollectionViewCell *cell, CGFloat width) {
     if (copyright) {
         BOOL hideLabel = SGHidden(SGRKeyAlbumHideLabel);
         if (hideLabel) {
-            CGFloat notesHeight = cell ? SGRAlbumNotesFooterHeight(cell, width) : 0;
-            if (notesHeight <= 0) {
+            if (!cell || footerHeight(cell, width) <= 0) {
                 restoreFooterLabels(cell);
                 return NO;
             }
@@ -184,6 +188,7 @@ static void settle(UICollectionViewCell *cell, CGFloat natural, CGFloat lead, CG
     if (!cell.clipsToBounds) cell.clipsToBounds = YES;
     cell.accessibilityElementsHidden = dropped;
     SGRAlbumNotesLayoutFooter(cell);
+    SGRAlbumRecommendationsLayout(cell);
 }
 
 #pragma mark - the switches
@@ -490,6 +495,8 @@ static BOOL shown(UICollectionViewCell *cell, UIView *content, NSIndexPath *path
         if ([v isKindOfClass:UICollectionView.class]) list = (UICollectionView *)v;
     }
     if (!switched || !list || !path) return NO;
+    if (SGHidden(SGRKeyAlbumRecommendations) && !kept &&
+        [SGRAlbumFooterPlugin isRecommendation:path.section inList:list]) return NO;
     NSMutableDictionary *cells = objc_getAssociatedObject(list, &kFooterCellsKey);
     if (!cells) {
         cells = [NSMutableDictionary dictionary];
@@ -497,6 +504,8 @@ static BOOL shown(UICollectionViewCell *cell, UIView *content, NSIndexPath *path
     }
     [objc_getAssociatedObject(list, &kFooterRefitKey) removeObject:path];
     NSInteger kind = kept ? kBoundary : headingIn(content);
+    if (kind >= 0 && kind < kOther && [kSections[kind].key isEqual:SGRKeyAlbumHideYouMightLike] &&
+        SGHidden(SGRKeyAlbumRecommendations)) kind = kBoundary;
     BOOL previous = sectionVisible(cells, path);
     if (cells[path] && [cells[path] integerValue] == kind) return previous;
     cells[path] = @(kind);
@@ -515,6 +524,7 @@ static NSMutableSet<NSString *> *sg_loggedMessages;
     // Cells are reused across kinds, and one settled before can hold a track row now.
     if (!SGRAlbumFooterContent(content) || !SGRAlbumPageOf(cell)) {
         SGRAlbumNotesForgetFooter(cell);
+        SGRAlbumRecommendationsForget(cell);
         restoreFooterLabels(cell);
         if (objc_getAssociatedObject(cell, &kSettledKey)) SGRRestoreCell(cell, &kSettledKey);
         return %orig;
@@ -542,8 +552,8 @@ static NSMutableSet<NSString *> *sg_loggedMessages;
         BOOL stillKept = isKept(content, cell, attributes.size.width);
         BOOL visible = shown(cell, content, attributes.indexPath, stillKept);
         BOOL holds = kept == stillKept && !visible;
-        CGFloat notesHeight = SGRAlbumNotesFooterHeight(cell, attributes.size.width);
-        if (kept && fabs([settled[1] doubleValue] - (kLead + notesHeight)) > 0.5) holds = NO;
+        CGFloat extra = footerHeight(cell, attributes.size.width);
+        if (kept && fabs([settled[1] doubleValue] - (kLead + extra)) > 0.5) holds = NO;
         if (holds) {
             UICollectionViewLayoutAttributes *again = [attributes copy];
             again.size = CGSizeMake(attributes.size.width, settledHeight([settled[0] doubleValue], [settled[1] doubleValue]));
@@ -557,8 +567,7 @@ static NSMutableSet<NSString *> *sg_loggedMessages;
     CGFloat width = attributes.size.width;
     if (keptNow) {
         shown(cell, content, attributes.indexPath, YES);
-        CGFloat notesHeight = SGRAlbumNotesFooterHeight(cell, width);
-        CGFloat lead = kLead + notesHeight;
+        CGFloat lead = kLead + footerHeight(cell, width);
         BOOL copyrightHidden = SGHidden(SGRKeyAlbumHideLabel) && SGRFindByIdentifier(content, @"Album.Copyright", NULL) != nil;
         CGFloat bodyHeight = copyrightHidden ? 0 : natural;
         settle(cell, bodyHeight, lead, width, textSize, mask);
@@ -589,6 +598,7 @@ static NSMutableSet<NSString *> *sg_loggedMessages;
     restoreFooterLabels((UICollectionViewCell *)self);
     %orig;
     SGRAlbumNotesForgetFooter((UICollectionViewCell *)self);
+    SGRAlbumRecommendationsForget((UICollectionViewCell *)self);
     if (objc_getAssociatedObject(self, &kSettledKey)) SGRRestoreCell((UICollectionViewCell *)self, &kSettledKey);
 }
 %end

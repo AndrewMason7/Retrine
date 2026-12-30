@@ -435,6 +435,7 @@
 "home.welcome.back" = "Vítej zpátky";
 "home.welcome.evening" = "Dobrý večer";
 "home.welcome.morning" = "Dobré ráno";
+"library.filter.singles" = "Singly";
 "library.pin.move_earlier" = "Posunout dopředu";
 "library.pin.move_later" = "Posunout dozadu";
 "liked.added" = "Přidáno do Oblíbených skladeb";
@@ -771,6 +772,9 @@
 "settings.album.hide.more_by_artist.title" = "Více od interpreta";
 "settings.album.hide.related_videos.title" = "Související videoklipy";
 "settings.album.hide.you_might_like.title" = "Mohlo by se ti líbit";
+"settings.album.recommendations" = "Doporučená alba";
+"settings.album.recommendations.subtitle" = "Místo doporučení Spotify zobrazit alba a EP.";
+"album.recommendations.heading" = "Mohlo by se ti líbit";
 "settings.album.hide_track_artists.title" = "Opakovaní interpreti skladeb";
 "settings.album.neutral_playing_track.subtitle" = "Zvýrazní řádek hrající skladby bez barvy zvýraznění a ukazatele přehrávání";
 "settings.album.neutral_playing_track.title" = "Neutrální hrající skladba";
@@ -6275,6 +6279,8 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.library.show_local_files.title" = "Místní soubory";
 "settings.library.show_your_episodes.subtitle" = "Zobrazí Tvoje epizody v Tvojí knihovně";
 "settings.library.show_your_episodes.title" = "Tvoje epizody";
+"settings.library.singles.subtitle" = "Když je vybráno Stažené, přidá vedle Playlistů a Alb filtr Singly";
+"settings.library.singles.title" = "Stažené singly";
 "settings.library.under_name.creator" = "Tvůrce";
 "settings.library.under_name.nothing" = "Nic";
 "settings.library.under_name.subtitle" = "Vyber, co se zobrazí pod názvem každé položky";

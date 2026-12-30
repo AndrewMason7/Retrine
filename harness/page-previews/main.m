@@ -724,6 +724,7 @@ static void runChecks(void) {
     runReveal(@"home",^UIViewController *{ return SGRHomeSettingsPage(); }, ^{ SGSetEnabled(SGRKeyHomePreviews, YES); },
               @"Video and playlist previews");
     runReveal(@"album", ^UIViewController *{ return SGRAlbumSettingsPage(); }, ^{ SGSetEnabled(SGRKeyAlbumHideMerch, NO); }, @"Merch");
+    runReveal(@"album-recommendations", ^UIViewController *{ return SGRAlbumSettingsPage(); }, ^{ SGSetEnabled(SGRKeyAlbumRecommendations, YES); }, @"Album recommendations");
     runReveal(@"artist", ^UIViewController *{ return SGRArtistSettingsPage(); }, ^{ SGSetEnabled(SGRKeyArtistHideVideos, NO); }, @"Videos");
 
     runLooks(@"playlist", ^UIViewController *{ return SGRPlaylistSettingsPage(); });

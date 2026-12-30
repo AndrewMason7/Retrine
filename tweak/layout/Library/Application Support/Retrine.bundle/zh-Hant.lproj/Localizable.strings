@@ -368,6 +368,7 @@
 "home.welcome.evening" = "晚上好";
 "home.welcome.morning" = "早上好";
 
+"library.filter.singles" = "單曲";
 "library.pin.move_earlier" = "前移";
 "library.pin.move_later" = "後移";
 
@@ -818,6 +819,9 @@
 "settings.album.hide.more_by_artist.title" = "藝人的更多作品";
 "settings.album.hide.related_videos.title" = "相關音樂影片";
 "settings.album.hide.you_might_like.title" = "你可能還喜歡";
+"settings.album.recommendations" = "專輯推薦";
+"settings.album.recommendations.subtitle" = "以專輯和迷你專輯取代 Spotify 的推薦內容。";
+"album.recommendations.heading" = "你可能喜歡";
 "settings.album.hide_track_artists.title" = "重複曲目的藝人";
 "settings.album.logo_effect.subtitle" = "使用為藝人選擇的標誌效果。";
 "settings.album.logo_effect.title" = "專輯標誌效果";
@@ -6302,6 +6306,8 @@
 "settings.library.show_local_files.title" = "本機檔案";
 "settings.library.show_your_episodes.subtitle" = "在你的音樂庫中顯示你的單集";
 "settings.library.show_your_episodes.title" = "你的單集";
+"settings.library.singles.subtitle" = "選取「已下載」後，在播放清單和專輯旁加入單曲篩選標籤";
+"settings.library.singles.title" = "已下載的單曲";
 "settings.library.under_name.creator" = "創作者";
 "settings.library.under_name.nothing" = "無";
 "settings.library.under_name.subtitle" = "選擇每個項目標題下方顯示的內容";

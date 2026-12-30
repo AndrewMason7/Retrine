@@ -375,6 +375,7 @@
 "home.welcome.back" = "Witaj ponownie";
 "home.welcome.evening" = "Dobry wieczór";
 "home.welcome.morning" = "Dzień dobry";
+"library.filter.singles" = "Single";
 "library.pin.move_earlier" = "Przesuń wcześniej";
 "library.pin.move_later" = "Przesuń później";
 "liked.added" = "Dodano do Polubionych utworów";
@@ -694,6 +695,9 @@
 "settings.album.hide.more_by_artist.title" = "Więcej od wykonawcy";
 "settings.album.hide.related_videos.title" = "Powiązane teledyski";
 "settings.album.hide.you_might_like.title" = "To też może Ci się spodobać";
+"settings.album.recommendations" = "Polecane albumy";
+"settings.album.recommendations.subtitle" = "Pokazuj albumy i EP-ki zamiast propozycji Spotify.";
+"album.recommendations.heading" = "Może Ci się spodobać";
 "settings.album.hide_track_artists.title" = "Powtórzeni wykonawcy przy utworach";
 "settings.album.neutral_playing_track.subtitle" = "Wyróżnia wiersz odtwarzanego utworu bez koloru akcentu i pasków odtwarzania";
 "settings.album.neutral_playing_track.title" = "Neutralny odtwarzany utwór";
@@ -6048,6 +6052,8 @@ Przeniesione z niego na stronę Premium, reklamy i prywatność: Ukryj reklamy (
 "settings.library.show_local_files.title" = "Pliki lokalne";
 "settings.library.show_your_episodes.subtitle" = "Pokaż Twoje odcinki w Bibliotece";
 "settings.library.show_your_episodes.title" = "Twoje odcinki";
+"settings.library.singles.subtitle" = "Dodaje filtr Single obok Playlist i Albumów, gdy wybrano filtr pobranych";
+"settings.library.singles.title" = "Pobrane single";
 "settings.library.under_name.creator" = "Twórca";
 "settings.library.under_name.nothing" = "Nic";
 "settings.library.under_name.subtitle" = "Wybierz, co ma się pojawiać pod tytułem każdego elementu";

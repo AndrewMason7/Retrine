@@ -318,6 +318,7 @@
 "home.welcome.back" = "Chào mừng trở lại";
 "home.welcome.evening" = "Chào buổi tối";
 "home.welcome.morning" = "Chào buổi sáng";
+"library.filter.singles" = "Đĩa đơn";
 "library.pin.move_earlier" = "Chuyển lên trước";
 "library.pin.move_later" = "Chuyển ra sau";
 "menu.song_options" = "Tùy chọn bài hát";
@@ -944,6 +945,9 @@
 "settings.album.hide.more_by_artist.title" = "Thêm của nghệ sĩ";
 "settings.album.hide.related_videos.title" = "Video âm nhạc liên quan";
 "settings.album.hide.you_might_like.title" = "Có thể bạn cũng thích";
+"settings.album.recommendations" = "Album đề xuất";
+"settings.album.recommendations.subtitle" = "Hiển thị album và EP thay cho gợi ý của Spotify.";
+"album.recommendations.heading" = "Có thể bạn thích";
 "settings.album.hide_track_artists.title" = "Nghệ sĩ lặp lại của bài hát";
 "settings.album.neutral_playing_track.subtitle" = "Làm nổi bật hàng của bài hát đang phát mà không dùng màu nhấn hay thanh phát";
 "settings.album.neutral_playing_track.title" = "Bài hát đang phát trung tính";
@@ -6135,6 +6139,8 @@
 "settings.library.show_local_files.title" = "Tệp cục bộ";
 "settings.library.show_your_episodes.subtitle" = "Hiển thị Tập của bạn trong Thư viện";
 "settings.library.show_your_episodes.title" = "Tập của bạn";
+"settings.library.singles.subtitle" = "Thêm bộ lọc Đĩa đơn cạnh Playlist và Album khi chọn bộ lọc nội dung đã tải xuống";
+"settings.library.singles.title" = "Đĩa đơn đã tải xuống";
 "settings.library.under_name.creator" = "Người tạo";
 "settings.library.under_name.nothing" = "Không có";
 "settings.library.under_name.subtitle" = "Chọn nội dung hiển thị bên dưới tiêu đề mỗi mục";

@@ -343,6 +343,7 @@
 "home.welcome.back" = "Bienvenido de nuevo";
 "home.welcome.evening" = "Buenas noches";
 "home.welcome.morning" = "Buenos días";
+"library.filter.singles" = "Sencillos";
 "library.pin.move_earlier" = "Mover antes";
 "library.pin.move_later" = "Mover después";
 "menu.song_options" = "Opciones de la canción";
@@ -1022,6 +1023,9 @@
 "settings.album.hide.more_by_artist.title" = "Más del artista";
 "settings.album.hide.related_videos.title" = "Vídeos musicales relacionados";
 "settings.album.hide.you_might_like.title" = "También te puede gustar";
+"settings.album.recommendations" = "Álbumes recomendados";
+"settings.album.recommendations.subtitle" = "Mostrar álbumes y EP en lugar de las sugerencias de Spotify.";
+"album.recommendations.heading" = "Te puede gustar";
 "settings.album.hide_track_artists.title" = "Artistas repetidos en pistas";
 "settings.album.neutral_playing_track.subtitle" = "Resalta la fila de la canción en reproducción sin el color de énfasis ni las barras de reproducción";
 "settings.album.neutral_playing_track.title" = "Pista en reproducción neutra";
@@ -6213,6 +6217,8 @@ Portado de él, en la página Premium, anuncios y privacidad: Ocultar anuncios (
 "settings.library.show_local_files.title" = "Archivos locales";
 "settings.library.show_your_episodes.subtitle" = "Mostrar Tus episodios en Tu Biblioteca";
 "settings.library.show_your_episodes.title" = "Tus episodios";
+"settings.library.singles.subtitle" = "Añade un filtro de sencillos junto a Playlists y Álbumes al seleccionar el filtro de descargas";
+"settings.library.singles.title" = "Sencillos descargados";
 "settings.library.under_name.creator" = "Creador";
 "settings.library.under_name.nothing" = "Nada";
 "settings.library.under_name.subtitle" = "Elige qué aparece debajo del título de cada elemento";

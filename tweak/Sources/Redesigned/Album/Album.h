@@ -68,6 +68,7 @@ UIViewController *SGRAlbumSettingsPage(void);
 #define SGRKeyAlbumHideMerch @"spotifyglass.redesign.album.hide.merch"
 #define SGRKeyAlbumHideYouMightLike @"spotifyglass.redesign.album.hide.youMightLike"
 #define SGRKeyAlbumHideOther @"spotifyglass.redesign.album.hide.other"
+#define SGRKeyAlbumRecommendations @"spotifyglass.redesign.album.recommendations"
 // Granular album metadata show/hide toggles (all default shown / SGShownRow).
 #define SGRKeyAlbumHideType @"spotifyglass.redesign.album.hide.type"
 #define SGRKeyAlbumHideYear @"spotifyglass.redesign.album.hide.year"

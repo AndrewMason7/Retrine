@@ -388,6 +388,7 @@
 "home.welcome.evening" = "Guten Abend";
 "home.welcome.morning" = "Guten Morgen";
 
+"library.filter.singles" = "Singles";
 "library.pin.move_earlier" = "Nach vorne verschieben";
 "library.pin.move_later" = "Nach hinten verschieben";
 
@@ -1027,6 +1028,9 @@
 "settings.album.hide.year.subtitle" = "Erscheinungsjahr in der Kopfzeile";
 "settings.album.hide.year.title" = "Erscheinungsjahr";
 "settings.album.hide.you_might_like.title" = "Das könnte dir auch gefallen";
+"settings.album.recommendations" = "Albumempfehlungen";
+"settings.album.recommendations.subtitle" = "Alben und EPs statt der Vorschläge von Spotify anzeigen.";
+"album.recommendations.heading" = "Das könnte dir gefallen";
 "settings.album.hide_track_artists.title" = "Wiederholte Titelkünstler";
 "settings.album.logo_effect.subtitle" = "Verwendet den für Künstler gewählten Logo-Effekt.";
 "settings.album.logo_effect.title" = "Logo-Effekt auf Album-Logos";
@@ -2905,6 +2909,8 @@
 "settings.library.show_local_files.title" = "Lokale Dateien";
 "settings.library.show_your_episodes.subtitle" = "Deine Folgen in deiner Bibliothek anzeigen";
 "settings.library.show_your_episodes.title" = "Deine Folgen";
+"settings.library.singles.subtitle" = "Fügt neben Playlists und Alben einen Filter für Singles hinzu, wenn Heruntergeladen ausgewählt ist";
+"settings.library.singles.title" = "Heruntergeladene Singles";
 "settings.library.title" = "Bibliothek";
 "settings.library.under_name.creator" = "Ersteller";
 "settings.library.under_name.nothing" = "Nichts";
