@@ -34,7 +34,7 @@
 // Over the album's own line, and between it and the copyright: the spacers they sat between are gone.
 static const CGFloat kLead = 16;
 
-static char kSettledKey, kFooterMutationsKey;
+static char kSettledKey, kFooterMutationsKey, kCopyrightBaseKey;
 static NSHashTable<UICollectionView *> *sg_footerLists;
 
 static inline const void *footerOrigKey(void) { return sel_registerName("sgr_albumFooterOrigText"); }
@@ -92,11 +92,19 @@ static void refreshFooterLists(void) {
     }
 }
 
-static void refitOpeningCopyright(UICollectionView *list);
+static NSIndexPath *refitOpeningCopyright(UICollectionView *list, CGFloat (^shelfHeight)(CGFloat));
 
 void SGRAlbumNotesChanged(UIView *page) {
+    SGRAlbumFooterChanged(page, nil);
+}
+
+void SGRAlbumFooterChanged(UIView *page, CGFloat (^shelfHeight)(CGFloat)) {
+    NSMapTable *offscreen = shelfHeight ? [NSMapTable strongToStrongObjectsMapTable] : nil;
     SGForEachView(page, ^(UIView *view) {
-        if ([view isKindOfClass:UICollectionView.class]) refitOpeningCopyright((UICollectionView *)view);
+        if ([view isKindOfClass:UICollectionView.class]) {
+            NSIndexPath *path = refitOpeningCopyright((UICollectionView *)view, shelfHeight);
+            if (path) [offscreen setObject:path forKey:view];
+        }
         if (![view isKindOfClass:UICollectionViewCell.class] || !objc_getAssociatedObject(view, &kSettledKey)) return;
         UICollectionViewCell *cell = (UICollectionViewCell *)view;
         if (!SGRFindByIdentifier(cell.contentView, @"Album.Copyright", NULL)) return;
@@ -106,12 +114,18 @@ void SGRAlbumNotesChanged(UIView *page) {
         NSIndexPath *path = [list indexPathForCell:cell];
         if (!path) return;
         SGRRestoreCell(cell, &kSettledKey);
+        if ([path isEqual:[offscreen objectForKey:list]]) return;
         SGRRefitItems(list, @[path]);
     });
 }
 
-static CGFloat footerHeight(UICollectionViewCell *cell, CGFloat width) {
-    return SGRAlbumNotesFooterHeight(cell, width) + SGRAlbumRecommendationsHeight(cell, width);
+static CGFloat footerHeight(UICollectionViewCell *cell, CGFloat width, SGRPageRowSizes *copyrightRows, CGFloat body) {
+    CGFloat notes = SGRAlbumNotesFooterHeight(cell, width);
+    if (copyrightRows) {
+        CGFloat base = body || notes ? body + kLead + notes : 0;
+        objc_setAssociatedObject(copyrightRows, &kCopyrightBaseKey, @(base), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return notes + SGRAlbumRecommendationsHeight(cell, width);
 }
 
 // The two the album says about itself, restyled as it is kept: Spotify draws both in white, and under a
@@ -124,7 +138,7 @@ static BOOL isKept(UIView *content, UICollectionViewCell *cell, CGFloat width) {
     if (copyright) {
         BOOL hideLabel = SGHidden(SGRKeyAlbumHideLabel);
         if (hideLabel) {
-            if (!cell || footerHeight(cell, width) <= 0) {
+            if (!cell || footerHeight(cell, width, nil, 0) <= 0) {
                 restoreFooterLabels(cell);
                 return NO;
             }
@@ -264,6 +278,7 @@ static BOOL atOpening(UIScrollView *scroll) {
 @property (nonatomic) CGRect visible;
 @property (nonatomic, strong) NSIndexPath *path;
 @property (nonatomic, strong) NSIndexPath *refit;
+@property (nonatomic, strong) NSNumber *shelfFit;
 @property (nonatomic, strong) CADisplayLink *link;
 @property (nonatomic) BOOL pausedPrefetch;
 @end
@@ -296,6 +311,10 @@ static BOOL atOpening(UIScrollView *scroll) {
 
 @implementation SGRAlbumOpeningRows
 - (void)stop {
+    if (_shelfFit && _refit && _rows == SGRPageMeasurements(_list.collectionViewLayout) && _rows.sgr_pageRowHeights[_refit]) {
+        SGRFitHeight(_list.collectionViewLayout, _refit, _shelfFit.doubleValue);
+        _shelfFit = nil;
+    }
     [_link invalidate];
     _link = nil;
 }
@@ -325,6 +344,7 @@ static BOOL atOpening(UIScrollView *scroll) {
     BOOL refitting = _refit != nil;
     _path = _refit;
     _refit = nil;
+    _shelfFit = nil;
     if (refitting) SGRRefitItems(list, @[_path]);
     while (!_path && section < list.numberOfSections) {
         NSInteger count = [list numberOfItemsInSection:section];
@@ -390,19 +410,35 @@ void SGRAlbumFitOpeningRows(UICollectionView *list) {
     [work.link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
 }
 
-static void refitOpeningCopyright(UICollectionView *list) {
+static NSIndexPath *refitOpeningCopyright(UICollectionView *list, CGFloat (^shelfHeight)(CGFloat)) {
     SGRAlbumOpeningRows *work = objc_getAssociatedObject(list, &kOpeningRowsKey);
-    SGRPageRowSizes *rows = work.rows;
+    UICollectionViewLayout *layout = list.collectionViewLayout;
+    SGRPageRowSizes *rows = SGRPageMeasurements(layout);
     NSIndexPath *path = objc_getAssociatedObject(rows, &kCopyrightPathKey);
-    if (!path || !rows.sgr_pageRowHeights[path] || rows != SGRPageMeasurements(list.collectionViewLayout) ||
-        !atOpening(list) || (work.overlay && !atOpening(work.overlay)) ||
-        [list.indexPathsForVisibleItems containsObject:path]) return;
-    if (!work.link) {
+    if (shelfHeight && work.shelfFit) {
+        work.refit = nil;
+        work.shelfFit = nil;
+    }
+    if (!path || !rows.sgr_pageRowHeights[path] || [list.indexPathsForVisibleItems containsObject:path]) return nil;
+    NSNumber *base = objc_getAssociatedObject(rows, &kCopyrightBaseKey);
+    if (shelfHeight && (!base || rows.width != list.bounds.size.width)) return nil;
+    if (work.rows != rows || !atOpening(list) || (work.overlay && !atOpening(work.overlay))) work = nil;
+    else if (!work.link) {
         SGRAlbumCancelOpeningRows(list);
         SGRAlbumFitOpeningRows(list);
         work = objc_getAssociatedObject(list, &kOpeningRowsKey);
     }
     work.refit = path;
+    if (shelfHeight) {
+        // A fling can interrupt opening before the next sizing tick. Keep the measured
+        // footer and add only the shelf, including the leading gap on a collapsed row.
+        CGFloat shelf = shelfHeight(rows.width);
+        CGFloat fit = base.doubleValue + shelf;
+        if (shelf && !base.doubleValue) fit += kLead;
+        if (work) work.shelfFit = @(fit);
+        else SGRFitHeight(layout, path, fit);
+    }
+    return path;
 }
 
 void SGRAlbumCancelOpeningRows(UICollectionView *list) {
@@ -454,7 +490,24 @@ static BOOL sectionVisible(NSDictionary *cells, NSIndexPath *path) {
     return section != kNoHeading && (shownSections() & (1u << section));
 }
 
+static void forgetCopyright(UICollectionView *list, SGRPageRowSizes *rows) {
+    if (!objc_getAssociatedObject(rows, &kCopyrightBaseKey)) return;
+    objc_setAssociatedObject(rows, &kCopyrightPathKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(rows, &kCopyrightBaseKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    SGRAlbumOpeningRows *work = objc_getAssociatedObject(list, &kOpeningRowsKey);
+    work.refit = nil;
+    work.shelfFit = nil;
+}
+
 static void forgetFooterItems(UICollectionView *list, NSArray<NSIndexPath *> *paths, BOOL shifts) {
+    SGRPageRowSizes *rows = SGRPageMeasurements(list.collectionViewLayout);
+    NSIndexPath *copyright = objc_getAssociatedObject(rows, &kCopyrightPathKey);
+    if (copyright) for (NSIndexPath *first in paths) {
+        if (first.section == copyright.section && (shifts ? first.item <= copyright.item : first.item == copyright.item)) {
+            forgetCopyright(list, rows);
+            break;
+        }
+    }
     NSMutableDictionary *cells = objc_getAssociatedObject(list, &kFooterCellsKey);
     if (!cells) return;
     NSMutableSet *pending = objc_getAssociatedObject(list, &kFooterRefitKey);
@@ -477,6 +530,10 @@ static void forgetFooterItems(UICollectionView *list, NSArray<NSIndexPath *> *pa
 }
 
 static void forgetFooterSections(UICollectionView *list, NSIndexSet *sections, BOOL shifts) {
+    SGRPageRowSizes *rows = SGRPageMeasurements(list.collectionViewLayout);
+    NSIndexPath *copyright = objc_getAssociatedObject(rows, &kCopyrightPathKey);
+    if (copyright && (shifts ? sections.firstIndex <= copyright.section : [sections containsIndex:copyright.section]))
+        forgetCopyright(list, rows);
     NSMutableDictionary *cells = objc_getAssociatedObject(list, &kFooterCellsKey);
     if (!cells) return;
     NSMutableSet *pending = objc_getAssociatedObject(list, &kFooterRefitKey);
@@ -529,12 +586,15 @@ static NSMutableSet<NSString *> *sg_loggedMessages;
         if (objc_getAssociatedObject(cell, &kSettledKey)) SGRRestoreCell(cell, &kSettledKey);
         return %orig;
     }
+    SGRPageRowSizes *copyrightRows = nil;
     for (UIView *v = cell.superview; v; v = v.superview) {
         if ([v isKindOfClass:UICollectionView.class]) {
             [sg_footerLists addObject:(UICollectionView *)v];
             SGRPageRowSizes *rows = SGRPageMeasurements(((UICollectionView *)v).collectionViewLayout);
-            if (rows && SGRFindByIdentifier(content, @"Album.Copyright", NULL))
+            if (rows && SGRFindByIdentifier(content, @"Album.Copyright", NULL)) {
                 objc_setAssociatedObject(rows, &kCopyrightPathKey, attributes.indexPath, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                if (SGHidden(SGRKeyAlbumRecommendations)) copyrightRows = rows;
+            }
             break;
         }
     }
@@ -552,7 +612,7 @@ static NSMutableSet<NSString *> *sg_loggedMessages;
         BOOL stillKept = isKept(content, cell, attributes.size.width);
         BOOL visible = shown(cell, content, attributes.indexPath, stillKept);
         BOOL holds = kept == stillKept && !visible;
-        CGFloat extra = footerHeight(cell, attributes.size.width);
+        CGFloat extra = footerHeight(cell, attributes.size.width, copyrightRows, kept ? [settled[0] doubleValue] : 0);
         if (kept && fabs([settled[1] doubleValue] - (kLead + extra)) > 0.5) holds = NO;
         if (holds) {
             UICollectionViewLayoutAttributes *again = [attributes copy];
@@ -567,9 +627,9 @@ static NSMutableSet<NSString *> *sg_loggedMessages;
     CGFloat width = attributes.size.width;
     if (keptNow) {
         shown(cell, content, attributes.indexPath, YES);
-        CGFloat lead = kLead + footerHeight(cell, width);
         BOOL copyrightHidden = SGHidden(SGRKeyAlbumHideLabel) && SGRFindByIdentifier(content, @"Album.Copyright", NULL) != nil;
         CGFloat bodyHeight = copyrightHidden ? 0 : natural;
+        CGFloat lead = kLead + footerHeight(cell, width, copyrightRows, bodyHeight);
         settle(cell, bodyHeight, lead, width, textSize, mask);
         result.size = CGSizeMake(result.size.width, bodyHeight + lead);
         SGLogOnce(&sg_loggedMessages, @"the album's own line and its copyright kept under the tracks", kLogFormat);
@@ -577,6 +637,7 @@ static NSMutableSet<NSString *> *sg_loggedMessages;
         if (objc_getAssociatedObject(cell, &kSettledKey)) SGRRestoreCell(cell, &kSettledKey);
         SGLogOnce(&sg_loggedMessages, @"a section under the tracks shown, its switch off", kLogFormat);
     } else {
+        if (copyrightRows) objc_setAssociatedObject(copyrightRows, &kCopyrightBaseKey, @0, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         settle(cell, natural, 0, width, textSize, mask);
         result.size = CGSizeMake(result.size.width, 0);
         SGLogOnce(&sg_loggedMessages, @"the sections under the tracks dropped", kLogFormat);
@@ -666,7 +727,8 @@ static NSMutableSet<NSString *> *sg_loggedMessages;
 }
 - (void)moveSection:(NSInteger)from toSection:(NSInteger)to {
     BOOL notes = objc_getAssociatedObject(self, &SGRAlbumNotesCollectionOwnerKey) != nil;
-    if (notes || objc_getAssociatedObject(self, &kFooterCellsKey)) {
+    if (notes || objc_getAssociatedObject(self, &kFooterCellsKey) ||
+        objc_getAssociatedObject(SGRPageMeasurements(((UICollectionView *)self).collectionViewLayout), &kCopyrightBaseKey)) {
         NSIndexSet *sections = [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(MIN(from, to), MAX(from, to) - MIN(from, to) + 1)];
         forgetFooterSections((UICollectionView *)self, sections, NO);
         if (notes) SGRAlbumNotesWillChangeSections((UICollectionView *)self, sections, NO);

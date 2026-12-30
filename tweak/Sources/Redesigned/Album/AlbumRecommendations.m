@@ -1,12 +1,10 @@
 #import "AlbumRecommendations.h"
 #import "Album.h"
-#import "AlbumNotes.h"
 #import "AlbumRadio.h"
 #import "Core/SGCore.h"
 #import "Redesigned/Artist/ReleaseCard.h"
 #import "Redesigned/ContextMenu/PageURI.h"
 #import "Redesigned/Kit/SGRKit.h"
-#import "Redesigned/Kit/SGRRefit.h"
 #import "Shared/Account/SGAccountScope.h"
 #import "Shared/Navigation/Links.h"
 
@@ -72,8 +70,6 @@ static char pageKey, shelfKey;
 @property (nonatomic, copy) NSString *uri;
 @property (nonatomic, strong) SGRAlbumShelf *shelf;
 @property (nonatomic, strong) SGRAlbumRadio *radio;
-@property (nonatomic, weak) UICollectionView *list;
-@property (nonatomic, copy) NSIndexPath *copyrightPath;
 - (void)start;
 @end
 
@@ -95,13 +91,9 @@ static char pageKey, shelfKey;
             ![(SGRCreativeWorkURI(page) ?: SGRAlbumCoverURI(owner)) isEqual:owner.uri]) return;
         owner.shelf = [SGRAlbumShelf new];
         owner.shelf.items = items;
-        SGRAlbumNotesChanged(page);
-        // A hidden copyright can already be recycled, leaving its zero height in the page layout.
-        UICollectionView *list = owner.list;
-        NSIndexPath *path = owner.copyrightPath;
-        if (path && SGRPageMeasurements(list.collectionViewLayout).sgr_pageRowHeights[path] &&
-            path.section < list.numberOfSections && path.item < [list numberOfItemsInSection:path.section])
-            SGRRefitItems(list, @[path]);
+        SGRAlbumFooterChanged(page, ^CGFloat(CGFloat width) {
+            return [owner.shelf heightForWidth:width];
+        });
     }];
 }
 @end
@@ -122,19 +114,13 @@ void SGRAlbumRecommendationsUpdate(UIView *page, NSString *uri) {
         [page addSubview:owner];
         [owner start];
     }
-    if (hadShelf && !owner.shelf) SGRAlbumNotesChanged(page);
+    if (hadShelf && !owner.shelf) SGRAlbumFooterChanged(page, ^CGFloat(CGFloat width) { return 0; });
 }
 
 CGFloat SGRAlbumRecommendationsHeight(UICollectionViewCell *cell, CGFloat width) {
     SGRAlbumShelf *shelf = nil;
     if (SGHidden(SGRKeyAlbumRecommendations) && SGRFindByIdentifier(cell.contentView, @"Album.Copyright", NULL)) {
         SGRAlbumSuggestions *owner = objc_getAssociatedObject(SGRAlbumPageOf(cell), &pageKey);
-        if (owner.radio) {
-            UIView *parent = cell.superview;
-            while (parent && ![parent isKindOfClass:UICollectionView.class]) parent = parent.superview;
-            owner.list = (UICollectionView *)parent;
-            owner.copyrightPath = [owner.list indexPathForCell:cell];
-        }
         shelf = owner.shelf;
     }
     if (objc_getAssociatedObject(cell, &shelfKey) != shelf) {

@@ -6,6 +6,7 @@
 #import "Redesigned/Album/Album.h"
 #import "Redesigned/Album/AlbumRecommendations.h"
 #import "Redesigned/Album/AlbumRadio.h"
+#import "Redesigned/Kit/SGRRefit.h"
 #import "Shared/Account/SGAccountScope.h"
 #import "Shared/SpotifyMetadata/SGSpotifyDiscography.h"
 #import <objc/runtime.h>
@@ -99,6 +100,7 @@ UIView *SGRFindByIdentifier(UIView *view, NSString *identifier, const void *key)
 - (NSInteger)numberOfItemsInSection:(NSInteger)section { return [self.snapshotCounts[section] integerValue]; }
 - (void)layoutSubviews {}
 - (void)reloadData {}
+- (void)insertItemsAtIndexPaths:(NSArray<NSIndexPath *> *)paths {}
 - (void)reloadItemsAtIndexPaths:(NSArray<NSIndexPath *> *)paths {}
 - (void)reloadSections:(NSIndexSet *)sections {}
 - (void)performBatchUpdates:(void (NS_NOESCAPE ^)(void))updates completion:(void (^)(BOOL))completion {
@@ -510,11 +512,23 @@ static Class deviceClass(NSString *name, Class base) {
     return cls;
 }
 
+@implementation SGRPageRowSizes @end
+
 @interface FooterLayout : UICollectionViewCompositionalLayout
 @property (nonatomic, copy) NSArray<NSIndexPath *> *invalidated;
 @property (nonatomic) NSUInteger refits;
+@property (nonatomic, strong) UICollectionViewLayoutAttributes *copyrightRow;
 @end
 @implementation FooterLayout
+- (UICollectionViewLayoutAttributes *)layoutAttributesForItemAtIndexPath:(NSIndexPath *)path {
+    return [path isEqual:self.copyrightRow.indexPath] ? self.copyrightRow : nil;
+}
+- (BOOL)shouldInvalidateLayoutForPreferredLayoutAttributes:(UICollectionViewLayoutAttributes *)next
+                             withOriginalAttributes:(UICollectionViewLayoutAttributes *)old {
+    self.copyrightRow = next;
+    self.refits++;
+    return NO;
+}
 - (void)invalidateLayoutWithContext:(UICollectionViewLayoutInvalidationContext *)context {
     if (context.invalidatedItemIndexPaths.count) {
         self.invalidated = context.invalidatedItemIndexPaths;
@@ -692,7 +706,7 @@ static void checkRecommendations(void) {
     replyToBatch = nil;
     CatalogWait(^BOOL { return replyToBatch != nil; });
     NSMutableArray *albums = [NSMutableArray arrayWithObject:SGPBVarint(2, 9)];
-    for (int i = 2; i <= 6; i++) {
+    for (int i = 1; i <= 6; i++) {
         NSData *artist = SGPBSerialize(@[SGPBBytes(1, gid(i)), SGPBString(2, [@"Artist" stringByAppendingString:@(i).stringValue])]);
         NSData *image = SGPBSerialize(@[SGPBBytes(1, [NSMutableData dataWithLength:20])]);
         [albums addObject:ratingEntry(SGMetadataURI(@"album", gid(i)), 200, @"type.googleapis.com/spotify.metadata.Album",
@@ -734,6 +748,72 @@ static void checkRecommendations(void) {
     CHECK(layout.refits == 1);
     CHECK(stations == 2 && spotifyRequests == requests && footerHeight(cell) == 276);
     checkShelf(cell, 3, @"spotify:album:0000000000000000000003");
+
+    SGRAlbumRecommendationsUpdate(list, nil);
+    SGRPageRowSizes *rows = [SGRPageRowSizes new];
+    rows.width = 390;
+    rows.sgr_pageRowHeights = [NSMutableDictionary dictionary];
+    objc_setAssociatedObject(layout, @selector(sgr_pageRowHeights), rows, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    list.frame = CGRectMake(0, 0, 390, 640);
+    cell.trackPath = [NSIndexPath indexPathForItem:1 inSection:0];
+    layout.copyrightRow = [UICollectionViewLayoutAttributes layoutAttributesForCellWithIndexPath:cell.trackPath];
+    layout.copyrightRow.frame = CGRectMake(0, 900, 390, 0);
+    SGRAlbumRecommendationsUpdate(list, currentAlbum);
+    rows.sgr_pageRowHeights[cell.trackPath] = @(footerHeight(cell));
+    CHECK([rows.sgr_pageRowHeights[cell.trackPath] isEqual:@0]);
+    [cell removeFromSuperview];
+    layout.refits = 0;
+    CatalogWait(^BOOL { return layout.refits != 0; });
+    CHECK(list.contentOffset.y == 0 && layout.refits == 1);
+    CHECK(layout.copyrightRow.size.height == 276 && [rows.sgr_pageRowHeights[cell.trackPath] isEqual:@276]);
+    [list addSubview:cell];
+    CHECK(footerHeight(cell) == 276 && label.hidden);
+    puts("album notes: late shelf refitted the recycled zero-height copyright once at opening");
+    [cell removeFromSuperview];
+    currentAlbum = cleanURI;
+    SGRAlbumRecommendationsUpdate(list, currentAlbum);
+    CHECK(layout.copyrightRow.size.height == 0);
+    stationReply(station, 200);
+    CHECK(replyToBatch != nil);
+    replyToBatch(ratings(entries), 200, nil);
+    replyToBatch = nil;
+    CatalogWait(^BOOL { return replyToBatch != nil; });
+    replyToBatch(SGPBSerialize(@[SGPBBytes(2, SGPBSerialize(albums))]), 200, nil);
+    replyToBatch = nil;
+    CatalogWait(^BOOL { return layout.copyrightRow.size.height != 0; });
+    CHECK(layout.copyrightRow.size.height == 276);
+    SGRAlbumRecommendationsUpdate(list, nil);
+    CHECK([rows.sgr_pageRowHeights[cell.trackPath] isEqual:@0]);
+    currentAlbum = explicitURI;
+    SGRAlbumRecommendationsUpdate(list, currentAlbum);
+    CatalogWait(^BOOL { return layout.copyrightRow.size.height != 0; });
+    CHECK(layout.copyrightRow.size.height == 276);
+
+    list.frame = CGRectMake(0, 0, 320, 640);
+    rows.width = 320;
+    cell.frame = CGRectMake(0, 900, 320, 44);
+    CatalogFlags = @{SGRKeyAlbumRecommendations:@YES};
+    [list addSubview:cell];
+    rows.sgr_pageRowHeights[cell.trackPath] = @(footerHeight(cell));
+    CHECK([rows.sgr_pageRowHeights[cell.trackPath] isEqual:@320]);
+    [cell removeFromSuperview];
+    SGRAlbumRecommendationsUpdate(list, nil);
+    CHECK(layout.copyrightRow.size.height == 60);
+    puts("album notes: recycled album switches and width change kept only the current shelf");
+
+    SGRAlbumRecommendationsUpdate(list, currentAlbum);
+    UIView *pending = SGFirstView(list, ^BOOL(UIView *part) { return [part isKindOfClass:original]; });
+    [list insertItemsAtIndexPaths:@[[NSIndexPath indexPathForItem:0 inSection:0]]];
+    list.snapshotCounts = @[@3];
+    rows.sgr_pageRowHeights[cell.trackPath] = @64;
+    layout.copyrightRow.size = CGSizeMake(320, 64);
+    layout.refits = 0;
+    CatalogWait(^BOOL { return [pending valueForKey:@"shelf"] != nil; });
+    CHECK(layout.refits == 0 && [rows.sgr_pageRowHeights[cell.trackPath] isEqual:@64]);
+    cell.trackPath = [NSIndexPath indexPathForItem:2 inSection:0];
+    [list addSubview:cell];
+    CHECK(footerHeight(cell) == 320);
+    puts("album notes: insertion left the replacement track untouched until the moved copyright was measured");
 }
 
 static UIView *loadedTitleView(void) {
