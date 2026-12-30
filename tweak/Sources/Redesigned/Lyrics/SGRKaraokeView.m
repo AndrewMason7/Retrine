@@ -697,10 +697,10 @@ static char kTranslationCoverContext;
 // The host supplies the default. User positions stay inside its lyrics viewport.
 - (CGFloat)restingAnchor {
     if (!_plain && _anchor != SGRLyricsAnchorDefault) {
-        CGFloat height = self.bounds.size.height;
-        if (_anchor == SGRLyricsAnchorTop) return height * kEdgeFade;
+        CGFloat height = self.bounds.size.height - _anchorInset;
+        if (_anchor == SGRLyricsAnchorTop) return _anchorInset + height * kEdgeFade;
         CGFloat center = _anchor == SGRLyricsAnchorCenter ? 0.5 : 1.0 / 3;
-        return MAX(height * kEdgeFade, height * center - _font.lineHeight / 2);
+        return _anchorInset + MAX(height * kEdgeFade, height * center - _font.lineHeight / 2);
     }
     return _anchorTop > 0 ? _anchorTop : SGRKaraokeAnchorIn(self.bounds.size.height);
 }
@@ -716,6 +716,16 @@ static char kTranslationCoverContext;
 - (void)setAnchorTop:(CGFloat)anchorTop {
     if (_anchorTop == anchorTop) return;
     _anchorTop = anchorTop;
+    [self anchorChanged];
+}
+
+- (void)setAnchorInset:(CGFloat)anchorInset {
+    if (_anchorInset == anchorInset) return;
+    _anchorInset = anchorInset;
+    [self anchorChanged];
+}
+
+- (void)anchorChanged {
     _placedHeight = 0;
     if (!SGViewForegroundActive(self)) {
         _pendingLayout = YES;

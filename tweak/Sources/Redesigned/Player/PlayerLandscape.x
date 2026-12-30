@@ -2,7 +2,8 @@
 // app's is and in the shares of michaelmelita1's design (PR 199). By default the cover or clip fills the leading
 // side from edge to edge and fades into the field (PlayerLandscapeCover.m). The trailing side has the title and the
 // artist with the add button and the ⋯, then the progress bar, the controls and the volume, or the lyrics in their
-// place, and the lyrics, Connect and queue buttons along the bottom.
+// place, and the lyrics, Connect and queue buttons along the bottom. Open lyrics have that side to themselves: the
+// buttons go to the picture's, and in Cinema, where no cover stands there, the title too.
 //
 // It is a second face of the portrait player, which goes on under it: whether the lyrics are open is the portrait
 // player's to say (SGRPlayerLyricsOpen), and what only Spotify's buttons do, this screen's fire there. Once it is
@@ -79,6 +80,7 @@ static const NSTimeInterval kLandscapeRest = 4, kProgressTick = 0.5;
 static const double kJump = 15;   // seconds, an episode's two buttons
 static const CGFloat kSkipDrag = 56, kSkipSpeed = 500, kSkipSlide = 40;   // the title's swipe: what skips, and how far the text slides
 static const CGFloat kHeadOver = 16, kHeadUnder = 6;   // what the title and the artist take of a touch above and below them
+static const CGFloat kRowInset = (kButton - kFootSize) / 2;   // from the end of a row of buttons to its last glyph
 static const NSTimeInterval kSkipWait = 0.5;   // for the new song, before the text goes back
 // Same dispatch-to-sheet budget as the player's ⋯ menu in ContextMenu.x.
 static const NSTimeInterval kPlayerSheetWait = 3;
@@ -248,6 +250,7 @@ static id<SPTPlayer> player(void) {
     SGMarqueeLabel *_title, *_artist;
     SGRGlyphButton *_add, *_refuse;
     UIView *_controls;               // everything the lyrics take the place of
+    UIView *_footShade;              // under the buttons at the bottom while they stand on the picture
     UIView *_transport;
     SGRPlayerScrubber *_scrubber;
     SGRChorusButton *_chorus;
@@ -381,6 +384,10 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     _controls = [[UIView alloc] initWithFrame:view.bounds];
     _controls.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [view addSubview:_controls];
+    _footShade = [UIView new];
+    _footShade.layer.cornerRadius = kButton / 2;
+    _footShade.userInteractionEnabled = NO;
+    [view addSubview:_footShade];
 
     _title = [SGMarqueeLabel playerLabel];
     _title.textColor = UIColor.whiteColor;
@@ -593,7 +600,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
             [button setImage:[UIImage systemImageNamed:symbol withConfiguration:
                 [UIImageSymbolConfiguration configurationWithPointSize:18 weight:UIImageSymbolWeightBold]] forState:UIControlStateNormal];
         }
-        button.tintColor = on ? (button.tag == SGRLandscapeSave ? SGRAccent() : UIColor.systemGreenColor) : UIColor.whiteColor;
+        button.tintColor = on ? SGRPlayerLitColor() : UIColor.whiteColor;
         button.accessibilityTraits = on ? button.accessibilityTraits | UIAccessibilityTraitSelected :
                                          button.accessibilityTraits & ~UIAccessibilityTraitSelected;
     }
@@ -752,9 +759,16 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     CGFloat x = _right ? width - picture : 0;
     CGFloat side = picture * scale;
     CGRect slot = CGRectMake(x + (picture - side) / 2, (tall - side) / 2, side, side);
-    CGFloat actionHeight = _actions.count ? kButton : 0;
-    BOOL lyricsTransport = [self linesOverControls];
-    CGFloat barHeight = _scrubber.hidden ? 0 : kBarTouch;
+    BOOL lyricsTransport = [self linesOverControls], aside = lyricsTransport && !noArt, headAside = aside && _cinema;
+    BOOL artworkRight = !noArt && !_sides.two && _right && !_cinema;
+    CGFloat start = artworkRight ? right + kButton : self.view.safeAreaInsets.left;
+    CGFloat end = artworkRight ? width - self.view.safeAreaInsets.right : left - kButton;
+    CGFloat barLeft = aside ? start + kRowInset : left, barRight = aside ? end - kRowInset : right;
+    _scrubber.bounds = CGRectMake(0, 0, barRight - barLeft, kBarTouch);
+    [_scrubber layoutIfNeeded];
+    CGFloat timeY = CGRectGetMidY(_scrubber.played.frame);
+    [_chorus placeAt:CGPointMake(CGRectGetMidX(_scrubber.bounds), timeY) like:_scrubber.played];
+    CGFloat footTop = [self footerTop];
     if (noArt) {
         _cover.frame = CGRectZero;
     } else if (_sides.two) {
@@ -765,8 +779,8 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
         CGFloat wide = upright ? height : width;
         CGFloat outer = _right ? safe.right : safe.left;
         CGFloat inner = round(wide * kColumnLeft) - kButton / 2;
-        CGFloat upper = safe.top + kButton, lower = tall - safe.bottom - actionHeight;
-        if (lyricsTransport) lower -= barHeight + kButton;
+        CGFloat upper = safe.top + kButton;
+        CGFloat lower = aside ? tall - (height - footTop) - kButton : tall - safe.bottom - (_actions.count ? kButton : 0);
         side = MAX(0, MIN(inner - outer, lower - upper) - 2 * kCardGap) * scale;
         CGFloat leading = (outer + inner - side) / 2;
         slot = CGRectMake(_right ? wide - leading - side : leading, (upper + lower - side) / 2, side, side);
@@ -785,24 +799,22 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
         [_cd removeFromSuperview];
         _cd = nil;
     }
-    BOOL artworkRight = !noArt && !_sides.two && _right && !_cinema;
-    CGFloat start = artworkRight ? right + kButton : self.view.safeAreaInsets.left;
-    CGFloat end = artworkRight ? width - self.view.safeAreaInsets.right : left - kButton;
-    for (NSUInteger i = 0; i < _actions.count; i++)
+    for (NSUInteger i = 0; !aside && i < _actions.count; i++)
         put(_actions[i], noArt ? start + kButton / 2 : start + kButton * (i + 0.5),
             height - self.view.safeAreaInsets.bottom - kButton / 2 - (noArt ? kButton * i : 0));
     _laidOutSize = self.view.bounds.size;
     if (SGRActiveLyricsBackground() == SGRLyricsBackgroundAnimated) SGRPlayerMotionFieldLaidOut();
 
     // The glyphs stand on the column's two edges, the 44pt squares they are touched in past them.
-    CGFloat headMiddle = _sides.two ? coverFoot + SGRSideHead : _lines ? round(kLinesHeadRow * rows) : row(kHeadRow);
+    CGFloat headMiddle = _sides.two ? coverFoot + SGRSideHead : _lines ? [self linesHeadMiddle] : row(kHeadRow);
+    CGFloat headLeft = headAside ? barLeft : left, headRight = headAside ? barRight : right;
     CGFloat bar = _sides.two ? coverFoot + SGRSideBar : row(kBarRow);
     CGFloat titleHeight = ceil(_title.font.lineHeight), artistHeight = ceil(_artist.font.lineHeight);
     CGFloat sung = [SGRProgressLyricLine rowHeight];
     if (_line && !_line.hidden)
         headMiddle = MIN(headMiddle, floor(bar - sung - 2 * kLineGap - (titleHeight + artistHeight) / 2));
     CGFloat top = self.view.safeAreaInsets.top + kButton / 2;
-    if (!noArt && !_cover.framed) top = MAX(top, headMiddle);
+    if (!noArt && !_cover.framed) top = MAX(top, headAside ? round(kLinesHeadRow * rows) : headMiddle);
     if (noArt && !_clock.hidden)
         headMiddle = MAX(headMiddle, self.view.safeAreaInsets.top + kButton + (titleHeight + artistHeight) / 2);
     put(_close, start + kButton / 2, top);
@@ -818,14 +830,14 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
         if (shade) clockWidth = MIN(clockWidth, ceil(_clock.intrinsicContentSize.width) + 2 * kArtworkShadePadding);
         _clock.frame = CGRectMake(clockLeft, top - kButton / 2, clockWidth, kButton);
     }
-    put(_more, right - kMoreSize / 2, headMiddle);
-    put(_add, right - kMoreSize / 2 - kHeadGap, headMiddle);
+    put(_more, headRight - kMoreSize / 2, headMiddle);
+    put(_add, headRight - kMoreSize / 2 - kHeadGap, headMiddle);
     UIView *last = _add.hidden ? _more : _add;
     put(_refuse, last.center.x - kHeadGap, headMiddle);
-    CGFloat textWidth = CGRectGetMinX(_refuse.hidden ? last.frame : _refuse.frame) - left, textTop = round(headMiddle - (titleHeight + artistHeight) / 2);
+    CGFloat textWidth = CGRectGetMinX(_refuse.hidden ? last.frame : _refuse.frame) - headLeft, textTop = round(headMiddle - (titleHeight + artistHeight) / 2);
     // The two open different pages, so each gets more to touch than its line; less below, where the progress bar's touches begin.
     CGFloat over = kHeadOver;
-    _head.frame = CGRectMake(left, textTop - over, textWidth, over + titleHeight + artistHeight + kHeadUnder);
+    _head.frame = CGRectMake(headLeft, textTop - over, textWidth, over + titleHeight + artistHeight + kHeadUnder);
     // Not its frame: a swipe may have it slid.
     _text.bounds = _head.bounds;
     _text.center = CGPointMake(CGRectGetMidX(_head.bounds), CGRectGetMidY(_head.bounds));
@@ -833,23 +845,15 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     _artist.frame = CGRectMake(0, over + titleHeight, textWidth, artistHeight);
 
     CGFloat foot = _sides.two ? coverFoot + SGRSideFoot : [self footerCenterY];
-    BOOL sideBar = lyricsTransport && !noArt;
-    _scrubber.bounds = CGRectMake(0, 0, sideBar ? end - start : column, kBarTouch);
     _line.frame = CGRectMake(left, round((CGRectGetMaxY(_head.frame) - kHeadUnder + bar - sung) / 2), column, sung);
-    [_scrubber layoutIfNeeded];
-    CGFloat timeY = CGRectGetMidY(_scrubber.played.frame);
-    [_chorus placeAt:CGPointMake(CGRectGetMidX(_scrubber.bounds), timeY) like:_scrubber.played];
-    CGFloat barTop = lyricsTransport
-        ? (noArt ? [self footerTop] : height - self.view.safeAreaInsets.bottom - kBarTouch - actionHeight)
-        : bar - kBarTouch / 4;
-    _scrubber.frame = CGRectOffset(_scrubber.bounds, sideBar ? start : left, barTop);
+    _scrubber.frame = CGRectOffset(_scrubber.bounds, barLeft, lyricsTransport ? footTop : bar - kBarTouch / 4);
     _chorus.center = [_scrubber convertPoint:_chorus.center toView:_chorus.superview];
     CGFloat middle = left + column / 2, step = column / 4;
     CGFloat play;
     if (lyricsTransport) {
-        if (!noArt) middle = (start + end) / 2;
+        if (aside) middle = (start + end) / 2;
         step = kButton * 1.5;
-        play = noArt ? foot : height - self.view.safeAreaInsets.bottom - actionHeight - barHeight - kButton / 2;
+        play = aside ? footTop - kButton / 2 : foot;
     } else {
         play = _sides.two ? coverFoot + (_volume ? SGRSidePlay : SGRSidePlayAlone) : row(_volume ? kPlayRow : kPlayRowAlone);
         put(_shuffle, left + kModeSize / 2, play);
@@ -866,21 +870,37 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     CGFloat volume = _sides.two ? coverFoot + SGRSideVolume : row(kVolumeRow);
     _volume.frame = CGRectInset(CGRectMake(left, volume - kVolumeHeight / 2, column, kVolumeHeight), _sides.two ? -kVolumeInset : 0, 0);
 
-    CGFloat inset = (lyricsTransport ? SGRPlayerExtrasSide : kFootSize) / 2;
-    put(_lyricsButton, left + inset, foot);
-    put(_queue, right - inset, foot);
-    CGFloat nameLeft = left + kButton;
-    if (lyricsTransport && noArt) {
-        // Share the wide footer instead of taking a row from the lyrics.
-        put(_mixerButton, (CGRectGetMaxX(_lyricsButton.frame) + CGRectGetMinX(transport)) / 2, foot);
-        nameLeft = CGRectGetMaxX(transport);
-        put(_route, (nameLeft + right - kButton) / 2, foot);
-    } else if (_mixerButton && !_mixerButton.hidden) {
-        CGFloat span = (right - inset) - (left + inset);
-        put(_mixerButton, left + inset + span / 3.0, foot);
-        put(_route, left + inset + span * 2.0 / 3.0, foot);
-    } else put(_route, left + column / 2, foot);
-    _routeName.frame = CGRectMake(nameLeft, foot + kFootSize / 2 + 4, right - kButton - nameLeft, ceil(_routeName.font.lineHeight));
+    _footShade.layer.backgroundColor = aside && shade ? _scrim.backgroundColor.CGColor : NULL;
+    CGFloat nameTop = foot + kFootSize / 2 + 4, nameHeight = ceil(_routeName.font.lineHeight);
+    if (aside) {
+        // One row with the chosen buttons: a second one would take its height from a framed cover.
+        NSMutableArray<UIView *> *buttons = [_actions mutableCopy];
+        [buttons addObject:_lyricsButton];
+        if (_mixerButton) [buttons addObject:_mixerButton];
+        [buttons addObjectsFromArray:@[_route, _queue]];
+        CGFloat apart = (end - start - kButton) / (buttons.count - 1);
+        for (NSUInteger i = 0; i < buttons.count; i++) put(buttons[i], start + kButton / 2 + apart * i, foot);
+        // As wide as it can be in the middle under its button without reaching the lit lyrics button.
+        CGFloat half = MIN(_route.center.x - CGRectGetMaxX(_lyricsButton.frame), end - _route.center.x);
+        _routeName.frame = CGRectMake(_route.center.x - half, nameTop, 2 * half, nameHeight);
+        _footShade.frame = CGRectMake(start, foot - kButton / 2, end - start, nameTop + nameHeight - foot + kButton / 2);
+    } else {
+        CGFloat inset = (lyricsTransport ? SGRPlayerExtrasSide : kFootSize) / 2;
+        put(_lyricsButton, left + inset, foot);
+        put(_queue, right - inset, foot);
+        CGFloat nameLeft = left + kButton;
+        if (lyricsTransport) {
+            // Share the wide footer instead of taking a row from the lyrics.
+            put(_mixerButton, (CGRectGetMaxX(_lyricsButton.frame) + CGRectGetMinX(transport)) / 2, foot);
+            nameLeft = CGRectGetMaxX(transport);
+            put(_route, (nameLeft + right - kButton) / 2, foot);
+        } else if (_mixerButton && !_mixerButton.hidden) {
+            CGFloat span = (right - inset) - (left + inset);
+            put(_mixerButton, left + inset + span / 3.0, foot);
+            put(_route, left + inset + span * 2.0 / 3.0, foot);
+        } else put(_route, left + column / 2, foot);
+        _routeName.frame = CGRectMake(nameLeft, nameTop, right - kButton - nameLeft, nameHeight);
+    }
 
     [self placeStage];
 #if SG_CLOVER
@@ -905,13 +925,27 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
 
 - (CGFloat)footerTop {
     CGFloat top = [self footerCenterY] - kButton / 2;
-    if (![self noArtwork] || _scrubber.hidden) return top;
+    BOOL noArt = [self noArtwork], lines = [self linesOverControls];
+    if (_scrubber.hidden || !(noArt || lines)) return top;
     CGFloat depth = kBarTouch;
-    if ([self linesOverControls] && !_chorus.hidden) {
+    // Beside the picture the chorus button has its room kept while it is away, or it would move the rows over it.
+    if (lines && (!noArt || !_chorus.hidden)) {
         CGFloat touchBottom = CGRectGetMidY(_scrubber.played.frame) + CGRectGetHeight(_chorus.bounds) / 2 + _chorus.reach.bottom;
         depth = MAX(depth, ceil(touchBottom));
     }
     return top - depth;
+}
+
+- (CGFloat)headHeight {
+    return ceil(_title.font.lineHeight) + ceil(_artist.font.lineHeight);
+}
+
+// Over the controls in Cinema, else at the very top of the lines' column.
+- (CGFloat)linesHeadMiddle {
+    if ([self noArtwork]) return round(kLinesHeadRow * MIN(self.view.bounds.size.height, kTallest));
+    CGFloat half = [self headHeight] / 2;
+    if (_cinema) return floor([self footerTop] - kButton - kCardGap - kHeadUnder - half);
+    return floor(self.view.safeAreaInsets.top + kHeadOver + half);
 }
 
 - (void)placeMixer {
@@ -920,6 +954,8 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
         CGFloat foot = _sides.coverTop + _sides.cover + SGRSideFoot + kLyricsButtons;
         CGFloat top = self.view.safeAreaInsets.top + 8;
         _mixerHost.frame = CGRectMake(_sides.lines, top, _sides.linesWidth, MAX(120, foot - top - 8));
+    } else if ([self linesOverControls] && ![self noArtwork]) {
+        _mixerHost.frame = CGRectInset(_stage.frame, SGRPlayerSideMargin, 0);
     } else {
         CGFloat left = [self columnLeft], column = [self columnRight] - left;
         CGFloat mixerTop = MAX(CGRectGetMaxY(_artist.frame) + 10, self.view.safeAreaInsets.top + 8);
@@ -938,6 +974,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
         _stage.frame = CGRectMake(_sides.lines - SGRPlayerSideMargin, 0, _sides.linesWidth + 2 * SGRPlayerSideMargin, foot);
         _lyrics.frame = _stage.bounds;
         _lyrics.anchorTop = round(foot * kSidesAnchor);
+        _lyrics.anchorInset = 0;
         [_lyrics layoutIfNeeded];
         [self placeMixer];
         return;
@@ -947,12 +984,18 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     // The lines have a margin of their own inside their view, so their text starts at the column's edge. On their own
     // they take the screen's height, the sung line staying where it is.
     CGFloat top = round(kLinesTop * rows), bottom = round(height - (1 - kLinesBottom) * rows);
-    CGFloat stageTop = _alone && SGRLyricsHideMode() != SGRLyricsHideControls ? round(kAloneTop * height) : top;
-    CGFloat stageBottom = _alone ? MIN(round(kAloneBottom * height), height - self.view.safeAreaInsets.bottom - kFooterGap)
-                                 : [self footerTop] - kFooterGap;
+    UIEdgeInsets safe = self.view.safeAreaInsets;
+    BOOL noArt = [self noArtwork];
+    CGFloat clear = round(kAloneTop * height);
+    CGFloat shared = _cinema ? clear : noArt ? top : ceil(safe.top + kHeadOver + [self headHeight] + kHeadUnder);
+    CGFloat stageTop = _alone && SGRLyricsHideMode() != SGRLyricsHideControls ? clear : shared;
+    CGFloat stageBottom = noArt && !_alone ? [self footerTop] - kFooterGap
+                                           : MIN(round(kAloneBottom * height), height - safe.bottom - kFooterGap);
     _stage.frame = CGRectMake(left - SGRPlayerSideMargin, stageTop, column + 2 * SGRPlayerSideMargin, stageBottom - stageTop);
     _lyrics.frame = _stage.bounds;
     _lyrics.anchorTop = top + (bottom - top) * SGRKaraokeAnchor - stageTop;
+    // Without artwork the lines' foot moves too, so a chosen position is measured on each height as it is.
+    _lyrics.anchorInset = noArt ? 0 : shared - stageTop;
     [_lyrics layoutIfNeeded];
     [self placeMixer];
 }
@@ -1057,9 +1100,9 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
 
 - (void)playerStateDidChange:(SPTPlayerState *)state {
     _refuse.hidden = !state || !SGVitrineDJCanRefuse();
-    [self updateActions:state];
     [self syncActivity];
     if (!state) {
+        [self updateActions:nil];
         _uri = nil;
         [self syncArtworkAnimated:NO];
         return;
@@ -1101,7 +1144,6 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
 // Every report: a seek, repeat, and playback moved to another device, which the change above says nothing of.
 - (void)playerStateDidReport:(SPTPlayerState *)state {
     if (![self restHostActive]) return;
-    [self updateActions:state];
     [self showProgress];
     [self showModes];
     [self showRoute];
@@ -1116,6 +1158,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
 
 // Shuffle and repeat are there where Spotify's own are, and under the switches that hide those.
 - (void)showModes {
+    [self updateActions:SGPlayerState()];
     if ([self linesOverControls]) {
         _shuffle.hidden = _repeat.hidden = YES;
         return;
@@ -1491,7 +1534,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
 
 - (void)showButtons:(BOOL)shown {
     // Keeping the title (Player.h), the title and the artist stay over the lines.
-    NSMutableArray<UIView *> *fading = [@[_refuse, _add, _more, _lyricsButton, _route, _routeName, _queue, _close, _scrubber, _chorus] mutableCopy];
+    NSMutableArray<UIView *> *fading = [@[_refuse, _add, _more, _footShade, _lyricsButton, _route, _routeName, _queue, _close, _scrubber, _chorus] mutableCopy];
     if (_mixerButton) [fading addObject:_mixerButton];
     [fading addObjectsFromArray:_actions];
     _controls.alpha = shown && !_mixerOpen && ![self linesOverControls] ? 1 : 0;

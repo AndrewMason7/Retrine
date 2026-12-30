@@ -3440,34 +3440,44 @@ static UIViewController *landscapeScreen(void) {
     return nil;
 }
 
-// Whether the buttons are up or the lines are on their own, and that the sung line rests where it did.
+// Whether the buttons are up or the lines are on their own, and that the sung line rests where it did, with each Active
+// line position.
 static void logLandscape(NSString *step, BOOL wantAlone) {
-    static CGFloat rested;
+    static NSArray<NSNumber *> *rested;
     UIViewController *screen = landscapeScreen();
     BOOL alone = [[screen valueForKey:@"alone"] boolValue];
     UIView *stage = [screen valueForKey:@"stage"];
-    CGFloat buttons = [[screen valueForKey:@"queue"] alpha], sung = stage.frame.origin.y + [[[screen valueForKey:@"lyrics"] valueForKey:@"anchorTop"] doubleValue];
-    if (!rested) rested = sung;
-    BOOL ok = alone == wantAlone && buttons == (wantAlone ? 0 : 1) && fabs(sung - rested) < 0.5;
-    NSLog(@"[harness] landscape %@: alone %d, buttons %.0f, the sung line at %.1f -- want alone %d, at %.1f: %@", step, alone, buttons, sung, wantAlone, rested,
-          ok ? @"ok" : @"WRONG");
-    HARNESS_CHECK(ok);
     SGRKaraokeView *lyrics = [screen valueForKey:@"lyrics"];
+    CGFloat buttons = [[screen valueForKey:@"queue"] alpha];
+    NSMutableArray<NSNumber *> *sung = [NSMutableArray array];
+    id position = [lyrics valueForKey:@"_anchor"];
+    for (NSInteger other = SGRLyricsAnchorDefault; other <= SGRLyricsAnchorCenter; other++) {
+        [lyrics setValue:@(other) forKey:@"_anchor"];
+        [sung addObject:@(stage.frame.origin.y + [[lyrics valueForKey:@"restingAnchor"] doubleValue])];
+    }
+    [lyrics setValue:position forKey:@"_anchor"];
+    if (!rested) rested = sung;
+    BOOL ok = alone == wantAlone && buttons == (wantAlone ? 0 : 1);
+    for (NSUInteger i = 0; i < sung.count; i++) ok = ok && fabs(sung[i].doubleValue - rested[i].doubleValue) < 0.5;
+    NSLog(@"[harness] landscape %@: alone %d, buttons %.0f, the sung line at %@ -- want alone %d, at %@: %@", step, alone, buttons,
+          [sung componentsJoinedByString:@" "], wantAlone, [rested componentsJoinedByString:@" "], ok ? @"ok" : @"WRONG");
+    HARNESS_CHECK(ok);
     UIView *mic = [lyrics valueForKey:@"sing"], *extras = [lyrics valueForKey:@"extrasBox"];
-    UIView *queue = [screen valueForKey:@"queue"], *toggle = [screen valueForKey:@"lyricsButton"];
     UIScrollView *scroll = [lyrics valueForKey:@"scroll"];
     CAGradientLayer *mask = (id)scroll.layer.mask;
-    CGRect right = [mic convertRect:mic.bounds toView:screen.view];
-    HARNESS_CHECK(mic.window && !mic.hidden && CGRectContainsRect(screen.view.safeAreaLayoutGuide.layoutFrame, right));
-    HARNESS_CHECK(fabs(CGRectGetMidX(right) - queue.center.x) <= 1);
+    CGRect right = [mic convertRect:mic.bounds toView:screen.view], safe = screen.view.safeAreaLayoutGuide.layoutFrame;
+    HARNESS_CHECK(mic.window && !mic.hidden && CGRectContainsRect(safe, right));
+    // The lines' own two buttons stand on their column's edges, at the foot of the screen.
+    HARNESS_CHECK(fabs(CGRectGetMaxX(right) - [[screen valueForKey:@"columnRight"] doubleValue]) <= 1);
+    HARNESS_CHECK(CGRectGetMaxY(safe) - CGRectGetMaxY(right) <= 8);
     HARNESS_CHECK(mask.locations.count == 5 &&
                   mask.locations[3].doubleValue * lyrics.bounds.size.height <= CGRectGetMinY(mic.frame) - 7);
     if (!wantAlone) {
         CGRect left = [extras convertRect:extras.bounds toView:screen.view];
-        HARNESS_CHECK(extras.window && !extras.hidden && CGRectContainsRect(screen.view.safeAreaLayoutGuide.layoutFrame, left));
-        HARNESS_CHECK(fabs(CGRectGetMidX(left) - toggle.center.x) <= 1 && CGRectGetMidY(left) == CGRectGetMidY(right));
-        CGFloat gap = CGRectGetMinY(queue.frame) - CGRectGetMaxY(right);
-        HARNESS_CHECK(gap > 0 && gap <= 8);
+        HARNESS_CHECK(extras.window && !extras.hidden && CGRectContainsRect(safe, left));
+        HARNESS_CHECK(fabs(CGRectGetMinX(left) - [[screen valueForKey:@"columnLeft"] doubleValue]) <= 1 && CGRectGetMidY(left) == CGRectGetMidY(right));
+        for (NSString *key in @[@"head", @"add", @"more", @"lyricsButton", @"route", @"queue"])
+            HARNESS_CHECK(!CGRectIntersectsRect([[screen valueForKey:key] frame], stage.frame));
     }
 }
 
@@ -8100,10 +8110,14 @@ static BOOL trackImagesHidden(UISlider *slider, BOOL hidden) {
     UIView *row = [NSClassFromString(@"SGRVolumeRow") new];
     UIView *host = self.window.rootViewController.view;
     row.frame = CGRectMake(16, CGRectGetMaxY(host.bounds) - 160, host.bounds.size.width - 32, 34);
+    // Unseen as it comes into its window, as under the landscape player's lyrics: the colors below are what showing it draws.
+    row.alpha = 0;
     [host addSubview:row];
     [row layoutIfNeeded];
     UISlider *remote = [row valueForKey:@"remote"];
     MPVolumeView *volume = [row valueForKey:@"volume"];
+    [self expect:![remote minimumTrackImageForState:UIControlStateNormal] step:@"a faded volume row draws no bar" detail:@""];
+    row.alpha = 1;
     [remote layoutIfNeeded];
 
     CGFloat barTrack = [bar trackRectForBounds:bar.bounds].size.height, volumeTrack = [remote trackRectForBounds:remote.bounds].size.height;

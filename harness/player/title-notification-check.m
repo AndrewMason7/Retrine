@@ -318,7 +318,10 @@ static void checkLayout(CGSize size, UIEdgeInsets insets, BOOL cinema, BOOL righ
     }
     NSMutableArray *views = [@[@"title", @"artist", @"close"] mutableCopy];
     if (details) [views addObjectsFromArray:@[@"clock", @"scrubber"]];
-    if (!bare) HARNESS_CHECK(CGRectGetMinY(stage.frame) >= CGRectGetMaxY([field(@"artist") convertRect:[field(@"artist") bounds] toView:view]));
+    if (!bare) {
+        CGRect artistRect = [field(@"artist") convertRect:[field(@"artist") bounds] toView:view];
+        HARNESS_CHECK(cinema ? CGRectGetMinX(stage.frame) >= CGRectGetMaxX(artistRect) : CGRectGetMinY(stage.frame) >= CGRectGetMaxY(artistRect));
+    }
     if (cinema) {
         SGRArtworkField *background = field(@"field");
         HARNESS_CHECK(background.backdropCovered && !field(@"cd") &&
