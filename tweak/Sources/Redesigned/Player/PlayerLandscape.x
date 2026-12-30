@@ -11,8 +11,8 @@
 // Over the lyrics the buttons fade after a few seconds without a touch, by the portrait player's rules: a tap or a
 // scroll back brings them, a tap on a timed line seeks. "Exit Full Screen" at the top of the ⋯ menu turns the screen
 // back to portrait, as VoiceOver's escape does, for a phone held flat or on its side; the screen stays shut then until
-// the phone has stood upright again. Anything Spotify presents turns it back too, since Spotify lays its screens out
-// upright.
+// the phone has stood upright again. Queue and Add to playlist can appear over this screen; other presentations
+// in Spotify's upright window turn it back.
 //
 // Spotify's iPhone Info.plist allows portrait only, and UIKit asks the app delegate's
 // -application:supportedInterfaceOrientationsForWindow: in its place where there is one. So the delegate
@@ -47,6 +47,7 @@
 #import "Redesigned/Kit/SGRSideways.h"
 #import "Redesigned/Kit/SGRRefinements.h"
 #import "Shared/SpotifyControls/SGControlActivation.h"
+#import "Shared/ContextMenu/SGMenuPageURI.h"
 #import "Shared/Navigation/Links.h"
 #import "Shared/Navigation/TabItems.h"
 #import "Shared/TrackColors/TrackColors.h"
@@ -79,6 +80,8 @@ static const double kJump = 15;   // seconds, an episode's two buttons
 static const CGFloat kSkipDrag = 56, kSkipSpeed = 500, kSkipSlide = 40;   // the title's swipe: what skips, and how far the text slides
 static const CGFloat kHeadOver = 16, kHeadUnder = 6;   // what the title and the artist take of a touch above and below them
 static const NSTimeInterval kSkipWait = 0.5;   // for the new song, before the text goes back
+// Same dispatch-to-sheet budget as the player's ⋯ menu in ContextMenu.x.
+static const NSTimeInterval kPlayerSheetWait = 3;
 static char kAddKey, kShuffleKey, kRepeatKey, kCloseKey, kQueueKey, kTitleKey, kArtistKey;
 
 static UIWindow *sg_window;
@@ -245,6 +248,7 @@ static id<SPTPlayer> player(void) {
 #pragma mark - the screen
 
 @interface SGRLandscapeLyricsController : UIViewController <SGPlayerStateObserver, UIGestureRecognizerDelegate>
+@property (nonatomic) CFTimeInterval sheetDeadline;
 - (SGRArtworkField *)lyricsField;
 - (BOOL)coverUsesClip;
 @end
@@ -341,6 +345,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     __weak SGRLandscapeLyricsController *weakSelf = self;
     button.onTap = ^{
         SGRLandscapeLyricsController *screen = weakSelf;
+        screen.sheetDeadline = 0;
         if (screen) tap(screen);
     };
     [host addSubview:button];
@@ -411,7 +416,9 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     _artist.partner = _title;
     [self makeHead];
     _add = [self button:addSymbol(NO) size:kAddSize label:SGL(@"settings.player.hide.add_to_playlist.title", @"Add to playlist") in:view tap:^(SGRLandscapeLyricsController *screen) {
-        SGRActivate(addControl());
+        UIControl *add = addControl();
+        screen.sheetDeadline = CACurrentMediaTime() + kPlayerSheetWait;
+        if (!SGRActivate(add)) screen.sheetDeadline = 0;
         [screen readButtonsLater];
     }];
     _refuse = [self button:@"xmark" size:kAddSize label:SGL(@"settings.dj.retrine.refuse", @"Not this song") in:view tap:^(SGRLandscapeLyricsController *screen) {
@@ -485,8 +492,10 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     [view addSubview:_routeName];
     _queue = [self button:@"list.bullet" size:kFootSize label:SGL(@"settings.player.ipad.queue", @"Queue") in:view tap:^(SGRLandscapeLyricsController *screen) {
         UIControl *queue = spotifyControl(@"QueueButtonNowPlaying", &kQueueKey);
-        if (queue) SGRActivate(queue);
-        else SGOpenSpotifyURI([NSURL URLWithString:@"spotify:now-playing:queue"]);   // the AI DJ's player has no button of Spotify's
+        screen.sheetDeadline = CACurrentMediaTime() + kPlayerSheetWait;
+        // The AI DJ's player has no button of Spotify's.
+        BOOL sent = queue ? SGRActivate(queue) : SGOpenSpotifyURI([NSURL URLWithString:@"spotify:now-playing:queue"]);
+        if (!sent) screen.sheetDeadline = 0;
     }];
     _queue.glyph.tintColor = SGRSecondary();
     SGRPlayerFooterGlyph(_queue, @"queue");
@@ -1345,16 +1354,13 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
 
 - (void)performAction:(UIButton *)button {
     [self restartRest];
+    self.sheetDeadline = 0;
     switch ((SGRLandscapeAction)button.tag) {
         case SGRLandscapeQueue: SGRPlayerShowQueue(button, NO); break;
         case SGRLandscapeSave: {
             UIControl *save = SGRPlayerSaveControl();
             if (!save.enabled) return;
-            // A saved song opens Spotify's playlist picker in the player's portrait window.
-            if (save.selected) {
-                [self turnBack];
-                [save.window makeKeyWindow];
-            }
+            self.sheetDeadline = CACurrentMediaTime() + kPlayerSheetWait;
             SGRFireControl(save);
             if (!_closing) [self updateActions:SGPlayerState()];
             break;
@@ -1636,6 +1642,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     if (event.type != UIEventTypeTouches || self != sg_window) return;
     BOOL touching = NO;
     for (UITouch *touch in [event touchesForWindow:self]) {
+        if (touch.phase == UITouchPhaseBegan) ((SGRLandscapeLyricsController *)self.rootViewController).sheetDeadline = 0;
         if (touch.phase != UITouchPhaseEnded && touch.phase != UITouchPhaseCancelled) touching = YES;
     }
     [(SGRLandscapeLyricsController *)self.rootViewController touching:touching];
@@ -1884,9 +1891,41 @@ static void syncOrientationWatch(void) {
     }
 }
 
-// Something of Spotify's came up in a window under the screen: a device picker, the queue, an alert.
+// A sheet's page can have its URI before Spotify has loaded the content controller.
+static BOOL queueOrPlaylist(UIViewController *page, BOOL requested) {
+    if ([page isKindOfClass:NSClassFromString(@"Queue_ViewImpl.QueueViewController")] ||
+        [page isKindOfClass:NSClassFromString(@"PlaylistCuration_AddToPlaylistImpl.ATPContainerViewController")]) return YES;
+    NSString *uri = SGRPageURI(page, @"spt_pageURI") ?: SGRPageURI(page, @"URI");
+    NSString *route = [uri componentsSeparatedByString:@"?"].firstObject;
+    if ([route isEqual:@"spotify:now-playing:queue"] || [route isEqual:@"spotify:add-to-playlist"] ||
+        [route hasPrefix:@"spotify:add-to-playlist:"]) return YES;
+    for (UIViewController *child in page.childViewControllers) {
+        BOOL loading = SGClassNamed(child.class, @"MusicAppPageHostingViewController") ||
+                       SGClassNamed(child.class, @"LoadableTemplateViewController");
+        if (queueOrPlaylist(child, requested && !uri && loading)) return YES;
+    }
+    return requested && !uri && !page.childViewControllers.count;
+}
+
 %hook UIViewController
 - (void)presentViewController:(UIViewController *)presented animated:(BOOL)animated completion:(void (^)(void))completion {
+    SGRLandscapeLyricsController *screen = shownScreen();
+    if (screen && !spotifyTurns() && !screen.presentedViewController &&
+        [presented isKindOfClass:NSClassFromString(@"NavigationUI_SheetImpl.ContainerViewController")]) {
+        UIViewController *source = self;
+        while (!source.viewIfLoaded.window && source.parentViewController) source = source.parentViewController;
+        UIWindow *from = source.viewIfLoaded.window;
+        if (from.windowScene == sg_window.windowScene && (from == sg_window || from.windowLevel == UIWindowLevelNormal)) {
+            // Spotify may not install the page until its presentation completion. Only the next
+            // empty wrapper or loading host after a Queue or Save tap can stand in for a known page.
+            BOOL requested = screen.sheetDeadline > CACurrentMediaTime();
+            screen.sheetDeadline = 0;
+            if (from != sg_window && queueOrPlaylist(presented, requested)) {
+                [screen presentViewController:presented animated:animated completion:completion];
+                return;
+            }
+        }
+    }
     %orig;
     if (!sg_window || SGRSystemMenuHolds(presented)) return;
     // Where it came up, not where it was asked for: the ⋯ menu takes Spotify's sheet into an unseen window of its own.

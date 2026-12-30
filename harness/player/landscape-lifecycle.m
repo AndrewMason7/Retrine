@@ -88,7 +88,93 @@ static UIWindow *landscape(UIWindowScene *scene) {
 
 __weak UIWindow *queueWindow;
 static UIControl *nativeSave;
-static BOOL picker;
+__attribute__((objc_runtime_name("NavigationUI_SheetImpl.ContainerViewController")))
+@interface PlayerSheet : UIViewController @end
+@implementation PlayerSheet @end
+__attribute__((objc_runtime_name("PlaylistCuration_AddToPlaylistImpl.ATPContainerViewController")))
+@interface PlaylistPicker : UIViewController @end
+@implementation PlaylistPicker @end
+@interface QueuePage : UIViewController @end
+@implementation QueuePage
+- (NSURL *)URI { return [NSURL URLWithString:@"spotify:now-playing:queue"]; }
+@end
+
+static PlayerSheet *presentSheet(UIWindow *window, UIViewController *content, BOOL deferred) {
+    PlayerSheet *sheet = [PlayerSheet new];
+    // Catalyst bridges page sheets to a separate Mac window; model the phone's in-window presentation.
+    sheet.modalPresentationStyle = UIModalPresentationOverFullScreen;
+    dispatch_block_t load = ^{
+        [sheet addChildViewController:content];
+        [content didMoveToParentViewController:sheet];
+    };
+    if (!deferred) load();
+    [window.rootViewController presentViewController:sheet animated:NO completion:deferred ? load : NULL];
+    return sheet;
+}
+
+static void checkSheet(UIWindow *shown, Class content, dispatch_block_t next) {
+    UIViewController *screen = shown.rootViewController;
+    HarnessWhen(@"landscape sheet content", ^BOOL {
+        UIViewController *sheet = screen.presentedViewController;
+        return sheet.childViewControllers.count && !sheet.isBeingPresented;
+    }, ^{
+        UIViewController *sheet = screen.presentedViewController;
+        HARNESS_CHECK([sheet.childViewControllers.firstObject isKindOfClass:content]);
+        HARNESS_CHECK(shown.isKeyWindow);
+        HARNESS_CHECK(sheet.view.window == shown);
+        HARNESS_CHECK(screen.supportedInterfaceOrientations == UIInterfaceOrientationMaskLandscape);
+        [sheet dismissViewControllerAnimated:NO completion:^{
+            HARNESS_CHECK(!screen.presentedViewController);
+            HARNESS_CHECK(shown.isKeyWindow);
+            HARNESS_CHECK(landscape(shown.windowScene) == shown);
+            next();
+        }];
+    });
+}
+
+static BOOL pickerOnSave;
+
+static void installSave(UIWindow *window) {
+    pickerOnSave = NO;
+    nativeSave = [UIControl new];
+    nativeSave.accessibilityIdentifier = @"Components.UI.AddToButton";
+    [nativeSave addAction:[UIAction actionWithHandler:^(UIAction *action) {
+        BOOL picker = nativeSave.selected || pickerOnSave;
+        nativeSave.selected = YES;
+        if (picker) presentSheet(window, [PlaylistPicker new], YES);
+    }] forControlEvents:UIControlEventPrimaryActionTriggered];
+    [window addSubview:nativeSave];
+}
+
+static void checkNativeButtons(UIWindow *window, dispatch_block_t next) {
+    UIWindow *shown = landscape(window.windowScene);
+    UIControl *queue = [UIControl new];
+    queue.accessibilityIdentifier = @"QueueButtonNowPlaying";
+    [queue addAction:[UIAction actionWithHandler:^(UIAction *action) {
+        dispatch_async(dispatch_get_main_queue(), ^{ presentSheet(window, [QueuePage new], YES); });
+    }] forControlEvents:UIControlEventPrimaryActionTriggered];
+    [window addSubview:queue];
+    installSave(window);
+    SGRGlyphButton *add = [shown.rootViewController valueForKey:@"_add"];
+    pickerOnSave = YES;
+    add.onTap();
+    HARNESS_CHECK(nativeSave.selected);
+    checkSheet(shown, PlaylistPicker.class, ^{
+        pickerOnSave = NO;
+        add.onTap();
+        checkSheet(shown, PlaylistPicker.class, ^{
+            SGRGlyphButton *footer = [shown.rootViewController valueForKey:@"_queue"];
+            footer.onTap();
+            checkSheet(shown, QueuePage.class, ^{
+                [queue removeFromSuperview];
+                [nativeSave removeFromSuperview];
+                nativeSave = nil;
+                next();
+            });
+        });
+    });
+}
+
 void SGRPlayerShowQueue(UIView *from, BOOL fromBar) {
     HARNESS_CHECK(!fromBar);
     queueWindow = from.window;
@@ -96,8 +182,8 @@ void SGRPlayerShowQueue(UIView *from, BOOL fromBar) {
 UIControl *SGRPlayerSaveControl(void) { return nativeSave; }
 NSString *SGRFireControl(UIControl *control) {
     HARNESS_CHECK(control == nativeSave);
-    if (control.selected) picker = control.window.isKeyWindow && !landscape(control.window.windowScene);
-    else control.selected = YES;
+    if (control.selected) presentSheet(control.window, [PlaylistPicker new], NO);
+    else [control sendActionsForControlEvents:UIControlEventPrimaryActionTriggered];
     return @"primary action";
 }
 
@@ -131,7 +217,32 @@ static void checkRepeat(SGRLandscapeLyricsController *screen, UIButton *repeat, 
     }
 }
 
-static void checkManual(UIWindow *window) {
+static void checkUnrelatedSheet(UIWindow *window, dispatch_block_t next) {
+    UIWindowScene *scene = window.windowScene;
+    UIWindow *shown = landscape(scene);
+    installSave(window);
+    SGRGlyphButton *add = [shown.rootViewController valueForKey:@"_add"];
+    add.onTap();
+    HARNESS_CHECK(nativeSave.selected && shown.isKeyWindow && !shown.rootViewController.presentedViewController);
+    SGRGlyphButton *devices = [shown.rootViewController valueForKey:@"_route"];
+    devices.onTap();
+    PlayerSheet *other = presentSheet(window, [UIViewController new], YES);
+    HarnessWhen(@"unrequested sheet returns to Spotify's window", ^BOOL {
+        return other.childViewControllers.count && window.isKeyWindow;
+    }, ^{
+        HARNESS_CHECK(!landscape(scene));
+        HARNESS_CHECK(other.view.window == window);
+        [other dismissViewControllerAnimated:NO completion:^{
+            [nativeSave removeFromSuperview];
+            nativeSave = nil;
+            settings(NO, NO);
+            puts("PASS manual entry, escape, queue, landscape picker and unrelated sheet handoff");
+            next();
+        }];
+    });
+}
+
+static void checkManual(UIWindow *window, dispatch_block_t next) {
     UIWindowScene *scene = window.windowScene;
     LandscapeDevice *device = LandscapeDevice.currentDevice;
     SGRPlayerRotateLyrics();
@@ -187,9 +298,7 @@ static void checkManual(UIWindow *window) {
     puts("PASS repeat 0-1-2-0, 0-1-0, 0-2-0 and disabled");
     HARNESS_CHECK(!timer.valid && [[screen valueForKey:@"_rest"] isValid] && SGPlayerState().options.shufflingContext &&
                   [shuffle.tintColor isEqual:UIColor.systemGreenColor]);
-    nativeSave = [UIControl new];
-    nativeSave.accessibilityIdentifier = @"Components.UI.AddToButton";
-    [window addSubview:nativeSave];
+    installSave(window);
     SGRGlyphButton *add = [screen valueForKey:@"_add"];
     nativeSave.selected = YES;
     [screen playerStateDidChange:SGPlayerState()];
@@ -209,18 +318,22 @@ static void checkManual(UIWindow *window) {
     SGTitleHarnessState(@"spotify:track:C", @"Next", @"Artist", NO);
     HARNESS_CHECK([add.glyph.symbol isEqual:@"plus"]);
     HARNESS_CHECK([save.tintColor isEqual:UIColor.whiteColor]);
-    nativeSave.selected = YES;
-    [screen playerStateDidReport:SGPlayerState()];
+    pickerOnSave = YES;
     [save sendActionsForControlEvents:UIControlEventTouchUpInside];
-    HARNESS_CHECK(picker && subscriptions == 1);
-    [nativeSave removeFromSuperview];
-    nativeSave = nil;
-    SGRPlayerRotateLyrics();
-    NSArray<UIButton *> *reopened = [landscape(scene).rootViewController valueForKey:@"_actions"];
-    HARNESS_CHECK(reopened.count == 1 && !reopened.firstObject.enabled);
-    [landscape(scene).rootViewController accessibilityPerformEscape];
-    settings(NO, NO);
-    puts("PASS manual entry, alignment, escape, live action slots, queue window and native picker handoff");
+    HARNESS_CHECK(nativeSave.selected);
+    checkSheet(screen.view.window, PlaylistPicker.class, ^{
+        [screen playerStateDidReport:SGPlayerState()];
+        [save sendActionsForControlEvents:UIControlEventTouchUpInside];
+        checkSheet(screen.view.window, PlaylistPicker.class, ^{
+            HARNESS_CHECK(subscriptions == 2 && [screen accessibilityPerformEscape] && subscriptions == 1);
+            [nativeSave removeFromSuperview];
+            nativeSave = nil;
+            SGRPlayerRotateLyrics();
+            NSArray<UIButton *> *reopened = [landscape(scene).rootViewController valueForKey:@"_actions"];
+            HARNESS_CHECK(reopened.count == 1 && !reopened.firstObject.enabled);
+            checkUnrelatedSheet(window, next);
+        });
+    });
 }
 
 static void options(BOOL enabled) {
@@ -889,24 +1002,28 @@ static void checkTogether(UIWindow *window, TestPlayer *player) {
     UIWindow *shown = landscape(scene);
     HARNESS_CHECK(shown && answer(shown) == UIInterfaceOrientationMaskAllButUpsideDown);
     HARNESS_CHECK(shown.rootViewController.supportedInterfaceOrientations == UIInterfaceOrientationMaskLandscape);
-    [[shown.rootViewController valueForKey:@"close"] sendActionsForControlEvents:UIControlEventTouchUpInside];
-    post(UIDeviceOrientationDidChangeNotification);
-    HARNESS_CHECK(!landscape(scene) && root.supportedInterfaceOrientations == UIInterfaceOrientationMaskPortrait);
-    SGRPlayerRotateLyrics();
-    HARNESS_CHECK(landscape(scene));
-    [root viewWillTransitionToSize:CGSizeMake(390, 844) withTransitionCoordinator:nil];
-    list.contentOffset = CGPointZero;
-    playerOpen = NO;
-    post(SGPlayerTransitionNotification);
-    post(SGPlayerTransitionEndedNotification);
-    HarnessWhen(@"sideways close restores the page", ^BOOL {
-        return !landscape(scene) && window.isKeyWindow && list.contentOffset.y == 345;
-    }, ^{
-        HARNESS_CHECK(root.supportedInterfaceOrientations == UIInterfaceOrientationMaskAllButUpsideDown);
-        puts("PASS app and player share orientation and restore the page");
-        exit(0);
+    checkNativeButtons(window, ^{
+        [[shown.rootViewController valueForKey:@"close"] sendActionsForControlEvents:UIControlEventTouchUpInside];
+        post(UIDeviceOrientationDidChangeNotification);
+        HARNESS_CHECK(!landscape(scene) && root.supportedInterfaceOrientations == UIInterfaceOrientationMaskPortrait);
+        SGRPlayerRotateLyrics();
+        HARNESS_CHECK(landscape(scene));
+        [root viewWillTransitionToSize:CGSizeMake(390, 844) withTransitionCoordinator:nil];
+        list.contentOffset = CGPointZero;
+        playerOpen = NO;
+        post(SGPlayerTransitionNotification);
+        post(SGPlayerTransitionEndedNotification);
+        HarnessWhen(@"sideways close restores the page", ^BOOL {
+            return !landscape(scene) && window.isKeyWindow && list.contentOffset.y == 345;
+        }, ^{
+            HARNESS_CHECK(root.supportedInterfaceOrientations == UIInterfaceOrientationMaskAllButUpsideDown);
+            puts("PASS app and player share orientation and restore the page");
+            exit(0);
+        });
     });
 }
+
+static void checkPhone(UIWindow *window, TestPlayer *player);
 
 void checkLandscapeLifecycle(UIWindowScene *scene) {
     static UIWindow *window;
@@ -972,6 +1089,12 @@ void checkLandscapeLifecycle(UIWindowScene *scene) {
     HARNESS_CHECK(answer(landscape(scene)) == UIInterfaceOrientationMaskLandscape);
     HARNESS_CHECK(answer(window) == UIInterfaceOrientationMaskPortrait);
     puts("PASS player-only orientation leaves the app upright");
+    checkNativeButtons(window, ^{ checkPhone(window, player); });
+}
+
+static void checkPhone(UIWindow *window, TestPlayer *player) {
+    UIWindowScene *scene = window.windowScene;
+    LandscapeDevice *device = LandscapeDevice.currentDevice;
     settings(YES, YES);
     settings(NO, YES);
     checkDetails(scene);
@@ -1035,7 +1158,6 @@ void checkLandscapeLifecycle(UIWindowScene *scene) {
         device.orientation = UIDeviceOrientationPortrait;
         post(UIApplicationDidBecomeActiveNotification);
         HARNESS_CHECK(!landscape(scene) && subscriptions == 1);
-        checkManual(window);
-        checkGeometry(window, player);
+        checkManual(window, ^{ checkGeometry(window, player); });
     });
 }
