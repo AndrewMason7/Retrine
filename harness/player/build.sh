@@ -128,7 +128,7 @@ compile -target $(uname -m)-apple-ios17.0-simulator -fobjc-arc -g -O0 -DSG_DRIVE
     "$SRC"/Shared/Player/SGPlayingArtwork.m \
     "$SRC"/Redesigned/Player/PlayerTrackMotion.m \
     "$SRC"/Redesigned/Player/PlayerChorus.m "$SRC"/Redesigned/Player/PlayerDeviceName.m "$SRC"/Redesigned/Player/PlayerReplay.m \
-    "$SRC"/Shared/Player/Autoplay.m "$SRC"/Shared/Player/SGQueueEdit.m "$SRC"/Shared/SpotifyMetadata/SGShowCover.m "$SRC"/Shared/Player/SGReplay.m "$SRC"/Core/SGAppMark.m \
+    "$SRC"/Shared/Player/Autoplay.m "$SRC"/Shared/Player/SGQueueEdit.m "$SRC"/Shared/Player/SGQueueHistory.m "$SRC"/Shared/SpotifyMetadata/SGShowCover.m "$SRC"/Shared/Player/SGReplay.m "$SRC"/Core/SGAppMark.m \
     "$SRC"/Redesigned/Theme/SkinPictures.m "$SRC"/Redesigned/Theme/SkinArt.m "$SRC"/Redesigned/Theme/SkinRetro.m "$SRC"/Redesigned/Theme/SkinVis.m \
     "$SRC"/Redesigned/Theme/SkinView.m "$SRC"/Redesigned/Theme/SkinControls.m "$SRC"/Redesigned/Theme/SkinTextures.m \
     "$SRC"/Redesigned/Theme/SkinPrint.m "$SRC"/Redesigned/Theme/SkinRecord.m "$SRC"/Redesigned/Theme/SkinHandheld.m "$SRC"/Redesigned/Theme/SkinWater.m \
