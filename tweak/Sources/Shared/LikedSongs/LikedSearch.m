@@ -146,7 +146,7 @@ static const CGFloat minimumFieldHeight = 36;
             SGTrackSearchResults *panel = weak;
             panel.order = i;
             panel.sort.accessibilityValue = sender.title;
-            [panel displayResults:panel.query.length || i != SGDiscOrder];
+            [panel displayResults:panel.query.length || i != SGDiscOrder editing:NO];
         }];
         action.state = i == SGDiscOrder ? UIMenuElementStateOn : UIMenuElementStateOff;
         [actions addObject:action];
@@ -302,7 +302,7 @@ static const CGFloat minimumFieldHeight = 36;
     self.uris = remaining;
     [self.index removeObjectsForKeys:uris];
     [self.metadata removeObjectsForKeys:uris];
-    [self filter];
+    [self filterWithMetadata:nil];
 }
 
 - (BOOL)textFieldShouldReturn:(UITextField *)field {
@@ -315,10 +315,10 @@ static const CGFloat minimumFieldHeight = 36;
     NSString *query = SGLikedNormalized(self.field.text);
     if (![self.query isEqual:query]) self.albumMenuRequest = nil;
     self.query = query;
-    [self displayResults:self.query.length != 0];
+    [self displayResults:self.query.length != 0 editing:YES];
 }
 
-- (void)displayResults:(BOOL)show {
+- (void)displayResults:(BOOL)show editing:(BOOL)editing {
     self.fieldTop.constant = fieldPadding;
     if (!show) {
         self.albumMenuRequest = nil;
@@ -332,6 +332,8 @@ static const CGFloat minimumFieldHeight = 36;
         self.expanded.active = NO;
         self.collapsed.active = YES;
         [self.field becomeFirstResponder];
+    } else if (editing && self.playAlbumTrack && self.expanded.active) {
+        [self matchOrderedTracks:YES metadata:nil];
     } else {
         self.collapsed.active = NO;
         self.expanded.active = YES;
@@ -346,10 +348,10 @@ static const CGFloat minimumFieldHeight = 36;
 
 - (void)search {
     if (self.missing.count && !self.cancelRequest) [self loadFrom:0];
-    [self filter];
+    [self filterWithMetadata:nil];
 }
 
-- (void)filter {
+- (void)filterWithMetadata:(NSDictionary *)loaded {
     if (!self.expanded.active) return;
     NSArray *ordered = self.uris;
     if (self.order != SGDiscOrder) {
@@ -361,6 +363,23 @@ static const CGFloat minimumFieldHeight = 36;
         }];
     }
     self.ordered = ordered;
+    [self matchOrderedTracks:NO metadata:loaded];
+}
+
+- (void)configureLabels:(UITableViewCell *)cell uri:(NSString *)uri {
+    NSArray *parts = self.metadata[uri];
+    cell.textLabel.text = parts[0] ?: uri;
+    cell.detailTextLabel.text = !self.playAlbumTrack && [parts[2] length] ? [NSString stringWithFormat:@"%@ · %@", parts[1], parts[2]] : parts[1];
+}
+
+static NSArray<NSIndexPath *> *changedRows(NSArray<NSOrderedCollectionChange *> *changes) {
+    NSMutableArray *rows = [NSMutableArray array];
+    for (NSOrderedCollectionChange *change in changes) [rows addObject:[NSIndexPath indexPathForRow:change.index inSection:0]];
+    return rows;
+}
+
+- (void)matchOrderedTracks:(BOOL)editing metadata:(NSDictionary *)loaded {
+    NSArray *ordered = self.ordered;
     NSMutableArray *matches = [NSMutableArray array];
     NSMutableArray *positions = self.playAlbumTrack ? [NSMutableArray array] : nil;
     for (NSUInteger i = 0; i < ordered.count; i++) {
@@ -369,10 +388,32 @@ static const CGFloat minimumFieldHeight = 36;
         [matches addObject:uri];
         if (positions) [positions addObject:@(i)];
     }
+    NSArray *previous = self.matches;
+    if (editing && [previous isEqualToArray:matches]) return;
+    BOOL keepRows = self.playAlbumTrack && (editing || loaded) && previous.count && matches.count;
+    if (keepRows) [self.results layoutIfNeeded];
     self.matchPositions = positions;
     self.matches = matches;
-    self.select.enabled = matches.count > 0;
-    [self.results reloadData];
+    if (self.select.enabled != (matches.count > 0)) self.select.enabled = matches.count > 0;
+    if (keepRows) {
+        // Metadata can shift sorted positions even when the surviving tracks keep their order.
+        NSOrderedCollectionDifference *difference = [matches differenceFromArray:previous];
+        [UIView performWithoutAnimation:^{
+            if (loaded) {
+                for (NSUInteger row = 0; row < previous.count; row++) {
+                    NSString *uri = previous[row];
+                    if (!loaded[uri]) continue;
+                    UITableViewCell *cell = [self.results cellForRowAtIndexPath:[NSIndexPath indexPathForRow:row inSection:0]];
+                    if (cell) [self configureLabels:cell uri:uri];
+                }
+                [self.results footerViewForSection:0].textLabel.text = [self tableView:self.results titleForFooterInSection:0];
+            }
+            [self.results performBatchUpdates:^{
+                [self.results deleteRowsAtIndexPaths:changedRows(difference.removals) withRowAnimation:UITableViewRowAnimationNone];
+                [self.results insertRowsAtIndexPaths:changedRows(difference.insertions) withRowAnimation:UITableViewRowAnimationNone];
+            } completion:nil];
+        }];
+    } else [self.results reloadData];
     [self.selection matchesChanged];
 }
 
@@ -420,7 +461,7 @@ static const CGFloat minimumFieldHeight = 36;
             if ((!includesAlbum || (!error && status == 200)) && NSMaxRange(range) < live.missing.count)
                 [live loadFrom:NSMaxRange(range)];
             else live.missing = nil;
-            [live filter];
+            [live filterWithMetadata:loaded];
         });
     });
 }
@@ -430,7 +471,6 @@ static const CGFloat minimumFieldHeight = 36;
     UITableViewCell *cell = [table dequeueReusableCellWithIdentifier:@"song"] ?:
         [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"song"];
     NSString *uri = self.matches[path.row];
-    NSArray *parts = self.metadata[uri];
     UIButton *more = nil;
     if (!self.selection.selecting && self.albumMenu) {
         __weak typeof(self) weak = self;
@@ -457,8 +497,7 @@ static const CGFloat minimumFieldHeight = 36;
     cell.backgroundColor = UIColor.clearColor;
     cell.textLabel.adjustsFontForContentSizeCategory = cell.detailTextLabel.adjustsFontForContentSizeCategory = YES;
     cell.textLabel.numberOfLines = cell.detailTextLabel.numberOfLines = 0;
-    cell.textLabel.text = parts[0] ?: uri;
-    cell.detailTextLabel.text = !self.playAlbumTrack && [parts[2] length] ? [NSString stringWithFormat:@"%@ · %@", parts[1], parts[2]] : parts[1];
+    [self configureLabels:cell uri:uri];
     return cell;
 }
 - (void)tableView:(UITableView *)table willDisplayCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)path {
