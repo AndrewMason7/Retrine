@@ -943,6 +943,7 @@ static NSURL *fixtureURL(SPTPlayerTrack *track) {
     return key ? [NSURL URLWithString:[key stringByReplacingOccurrencesOfString:@"spotify:image:" withString:@"https://i.scdn.co/image/"]] : nil;
 }
 static UIView *firstOfClass(UIView *root, NSString *name);
+static UIView *lyricsOverlay(UIView *host);
 static UIView *box(UIView *parent, Class cls, CGRect frame, NSString *identifier);
 static void (^nextMixDelivery)(UIImageView *);
 void SGRHarnessObserveNextMixDelivery(void (^observe)(UIImageView *)) { nextMixDelivery = [observe copy]; }
@@ -1540,6 +1541,13 @@ static void checkPreviewFade(UIView *host, UIView *tilt, UIImageView *bitmap) {
     }
     UIViewController *root = self.window.rootViewController;
     CGFloat W = root.view.bounds.size.width, H = root.view.bounds.size.height;
+    BOOL compactLyrics = [scenario() hasPrefix:@"lyrics-compact"];
+    if (compactLyrics) {
+        HARNESS_CHECK(SGBelowiOS26() == [scenario() hasSuffix:@"-legacy"]);
+        W = 375;
+        H = 667;
+        self.window.traitOverrides.displayScale = 2;
+    }
     BOOL stripPreview = [scenario() isEqual:@"cover-strip-preview"];
     BOOL placeholder = [scenario() hasPrefix:@"lyrics-placeholder"];
     BOOL progressLine = [scenario() isEqual:@"lyric-line-progress"];
@@ -1561,7 +1569,7 @@ static void checkPreviewFade(UIView *host, UIView *tilt, UIImageView *bitmap) {
     }
     // The player's own numbers are the tree's 402x874; the simulator's screen is whatever it is, so the
     // rows are placed as shares of it, the way Spotify's layout puts them.
-    CGFloat headerTop = 62, headerHeight = 48;
+    CGFloat headerTop = compactLyrics ? 20 : 62, headerHeight = 48;
     CGFloat bandTop = headerTop + headerHeight;
     const char *volumeEnv = getenv("HARNESS_VOLUME");
     BOOL hasVolume = !(volumeEnv && volumeEnv[0] == '0');
@@ -1671,6 +1679,14 @@ static void checkPreviewFade(UIView *host, UIView *tilt, UIImageView *bitmap) {
             ((_TtC28NowPlaying_ContentLayersImpl16CoverArtCellImpl *)cell).coverArtView = coverElement;
     } else if (!mix) [coverElement addSubview:cover];
     UIView *previewShell = mix ? inner.subviews.lastObject : box(inner, _TtC22Lyrics_NPVContainerKit19LyricsContainerView.class, CGRectMake(0, inner.bounds.size.height, coverSide, 0), nil);
+    if (compactLyrics) {
+        CGFloat previewHeight = 64, gap = 8;
+        CGFloat side = inner.bounds.size.height - previewHeight - gap;
+        tilt.frame = CGRectMake((inner.bounds.size.width - side) / 2, 0, side, side);
+        coverElement.frame = tilt.bounds;
+        previewShell.frame = CGRectMake(0, side + gap, inner.bounds.size.width, previewHeight);
+        ((UILabel *)box(previewShell, UILabel.class, previewShell.bounds, nil)).text = @"Preview";
+    }
     if (placeholder) {
         previewShell.frame = CGRectMake(0, inner.bounds.size.height - 26, coverSide, 52);
         UILabel *preview = (id)box(previewShell, UILabel.class, previewShell.bounds, nil);
@@ -1718,7 +1734,7 @@ static void checkPreviewFade(UIView *host, UIView *tilt, UIImageView *bitmap) {
     UIView *bottom = box(host, UIStackView.class, CGRectMake(0, bottomTop, W, bottomHeight), @"npv.bottomStackView");
     // Spotify 9.2.0's plain view over the strip under the bottom stack, after it in the player, which takes a touch there
     // (the phone's tree: UIView {{0, 785}, {390, 59}} after npv.bottomStackView). The footer scenario's.
-    if ([scenario() isEqualToString:@"look"])
+    if ([scenario() isEqualToString:@"look"] || compactLyrics)
         box(host, UIView.class, CGRectMake(0, CGRectGetMaxY(bottom.frame), W, H - CGRectGetMaxY(bottom.frame)), nil);
 
     UIView *floatingView = box(bottom, UIView.class, CGRectMake(0, 0, W, 32), nil);
@@ -1936,6 +1952,39 @@ static void checkPreviewFade(UIView *host, UIView *tilt, UIImageView *bitmap) {
     unitSpace(!ownerChip);
     if (emptyLine) SGKaraokeKeepLines(SGKaraokePlayingTrack(), nil);
     [self layOut];
+    if (compactLyrics) {
+        HarnessWhen(@"compact player with lyrics", ^BOOL {
+            return host.window.windowScene && UIApplication.sharedApplication.applicationState == UIApplicationStateActive &&
+                   SGRPlayerLyricsAvailable();
+        }, ^{
+            [self.window layoutIfNeeded];
+            [self layOut];
+            SGRGlyphButton *button = SGRPlayerLyricsGlyphInWindow(self.window);
+            HARNESS_CHECK(button.enabled && button.onTap);
+            __block NSUInteger actions = 0;
+            dispatch_block_t activate = button.onTap;
+            button.onTap = ^{ actions++; activate(); };
+            void (^tap)(void) = ^{
+                CGPoint center = CGPointMake(CGRectGetMidX(button.bounds), CGRectGetMidY(button.bounds));
+                SGHarnessTap(self.window, [button convertPoint:center toView:self.window]);
+            };
+            tap();
+            HarnessWhen(@"compact lyrics visible", ^BOOL {
+                return SGRPlayerLyricsOpen() && !HarnessLyricsMoving() && lyricsOverlay(host).window;
+            }, ^{
+                HARNESS_CHECK(actions == 1);
+                tap();
+                HarnessWhen(@"compact lyrics closed", ^BOOL {
+                    return !SGRPlayerLyricsOpen() && !HarnessLyricsMoving() && !lyricsOverlay(host).window;
+                }, ^{
+                    HARNESS_CHECK(actions == 2);
+                    NSLog(@"[harness] %@ checks: 1 of 1 right -- PASS", scenario());
+                    exit(0);
+                });
+            });
+        });
+        return YES;
+    }
     if (placeholder) {
         HarnessWhen(@"active player with synced lyrics", ^BOOL{
             return host.window && UIApplication.sharedApplication.applicationState == UIApplicationStateActive && SGRPlayerLyricsAvailable();
