@@ -115,7 +115,7 @@ Features that work identically under both Native and Redesigned UI (plus top-lev
 | `Sing/` | Karaoke and Stage share the on-device model loader and `SGSingEngine`. `SGSingSeparator` runs Best quality (Mel-Band RoFormer), Light, Instruments (SCNet) or Combined (Best quality, then SCNet lazily on the residual only while an instrument level or stage/page needs it). Saved songs with cached separation skip loading a model while resting. `SingParts` follows timed lyrics for duets, backing vocals and long breaks. `SGSingStage` places and reverberates each part and limits peaks unless the player's output limiter is active. |
 | `SongDNA/` | Shared SongDNA feature enablement hook. |
 | `SponsorBlock/` | Podcast hash-prefix lookup, per-category skip/Ask/Undo state machine and progress markers. Optional **Submit and vote** opens a segment editor from both player menus and adds voting to skip banners. |
-| `SpotifyMetadata/` | Account-scoped Spotify metadata/album/track fetch helpers (`SGScopedHeaders`). |
+| `SpotifyMetadata/` | Account-scoped Spotify metadata/album/track fetch helpers (`SGScopedHeaders`). `SGReleaseScan` reads AlbumV4 and TrackV4 in bounded passes to compare releases and find compilation-only songs. |
 | `SpotifyPrefs/` | Capture and read/write bridge for Spotify's internal playback preferences object. |
 | `WebRemote/` | Opt-in foreground HTTP remote (port 8492). Binds only to private Wi-Fi/Ethernet IPv4; use only on a trusted LAN because HTTP is unencrypted. A device-only Keychain passcode is required by default. The serial socket server serves `Retrine.bundle/WebRemote` and sends state, upcoming tracks and timed lyrics over SSE; player reads and controls run on main. |
 | `WireGuard/` | Optional app-local WireGuard/proxy C ABI bridge, admission/loader policy, credentials/Keychain, transport hooks, and settings UI. |
@@ -154,7 +154,7 @@ Liquid Glass UI redesign (iOS 26+), active only when Redesigned UI is ON:
 |---|---|
 | `Album/` | Redesigned album header, tracklist layout, glass actions, and field styling. Albums and Playlists independently choose Classic, Round or Beside. Classic → CD cover (off by default) shows a square sleeve and a tappable disc. Animated artwork can play on the disc instead of filling the header. Local Files on the same template uses a drawn cover and playlist-style rows. Podcast shows get a square cover, publisher, segmented tabs and episode play buttons with duration. The header asks Spotify for the largest show cover (metadata kind 11, then `i.scdn.co`), keeping the thumbnail until it arrives. |
 | `Album/AlbumNotes.m`, `ArtworkStudio/` | Album notes use the edition-matched Apple Music summary or the start of the full note when there is no summary. The genre switch remains independent. Hold an album title or its logo to open Cover & Logo Studio. A new album logo is isolated when possible, trimmed and previewed before saving; the White effect keeps its transparency. |
-| `Artist/` | Redesigned artist page layout, decluttering, and header controls. |
+| `Artist/` | Redesigned artist page layout, decluttering, and header controls. `ArtistReleaseReview` presents duplicate and compilation results from the full discography and sends confirmed selections to `ArtistHiddenReleases`. |
 | `ArtworkStudio/` | Redesigned artwork manager UI and cover-binding flows (`SGRArtworkManager`, `SGRArtworkBinding`). |
 | `BulkTranslation/` | Batch album/playlist lyric translation session manager and progress UI. |
 | `ContextMenu/` | System-style `UIMenu` replacement for Spotify's `⋯` sheets. |

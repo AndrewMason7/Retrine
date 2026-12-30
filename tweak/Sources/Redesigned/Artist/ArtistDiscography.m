@@ -14,6 +14,7 @@
 #import "ArtistReleasesPass.h"
 #import "ArtistHiddenReleases.h"
 #import "ArtistReleaseOverrides.h"
+#import "ArtistReleaseReview.h"
 #import "ReleaseCard.h"
 
 static const NSUInteger searchTrackLimit = 240, trackBatchSize = 30, searchRequestLimit = 24;
@@ -49,7 +50,7 @@ static NSString *originArtist(UIView *page, NSString **name) {
 @interface SGRDiscRecord : SGSpotifyRelease
 @property (nonatomic, strong) SGSpotifyRelease *source;
 @property (nonatomic, strong) SGLocalMusicGroup *local;
-@property (nonatomic, copy) NSString *year, *searchText, *editURI;
+@property (nonatomic, copy) NSString *year, *searchText, *editURI, *typeName;
 @property (nonatomic) ReleaseKind shelf;
 @property (nonatomic) NSUInteger dateRank;
 @end
@@ -442,7 +443,8 @@ typedef NS_ENUM(NSUInteger, DiscAction) { DiscQueue, DiscPlaylist, DiscLike };
     BOOL _snapshotChanged;
     NSString *_latestURI;
     ReleaseKind _filter;
-    UIButton *_hiddenButton;
+    UIButton *_hiddenButton, *_reviewButton;
+    __weak SGRArtistReleaseReview *_review;
 }
 // A recognized strip with no selection means Show all, not an unknown filter.
 NSNumber *SGRArtistReleaseFilter(UIView *chips) {
@@ -798,6 +800,7 @@ static UIView *releaseChips(UIViewController *controller) {
     _loading = nil;
 }
 - (void)invalidate {
+    [_review close];
     [self cancelDrag];
     _reordering = NO;
     [self stopLoading];
@@ -831,6 +834,44 @@ static UIView *releaseChips(UIViewController *controller) {
     SGRLocalAlbumPicker *picker = [[SGRLocalAlbumPicker alloc] initWithStyle:UITableViewStyleInsetGrouped];
     picker.artist = _artist;
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:picker];
+    SGPresentDark(nav);
+    [SGTopController() presentViewController:nav animated:YES completion:nil];
+}
+- (BOOL)isCompilation:(SGRDiscRecord *)item {
+    return item.shelf == Compilations || (item.shelf == Appearances &&
+        (item.kind == SGCompilations || [_compilationRows intersectsSet:item.editions]));
+}
+- (void)reviewReleases {
+    NSString *name;
+    if (![self currentArtist:&name]) return;
+    NSString *artist = _artist;
+    NSMutableArray *items = [NSMutableArray array];
+    NSMutableDictionary *types = [NSMutableDictionary dictionary];
+    NSString *compilation = SGRReleaseTypeLabels()[@"compilation"];
+    for (SGRDiscRecord *row in _display) {
+        if (row.local) continue;
+        SGSpotifyRelease *item = [SGSpotifyRelease new];
+        item.uri = row.uri;
+        item.title = row.title;
+        item.date = row.date;
+        item.image = row.image;
+        item.editions = row.editions;
+        item.featured = row.shelf == Appearances;
+        item.kind = [self isCompilation:row] ? SGCompilations : SGAlbums;
+        NSString *type = item.kind == SGCompilations ? compilation : row.typeName;
+        if (item.featured && type) type = [NSString stringWithFormat:@"%@ · %@", _titles[@(Appearances)], type];
+        types[item.uri] = type ?: _titles[@(row.shelf)];
+        if (!name.length) name = row.source.artist;
+        [items addObject:item];
+    }
+    __weak typeof(self) weakSelf = self;
+    SGRArtistReleaseReview *review = [[SGRArtistReleaseReview alloc] initWithArtist:artist name:name releases:items
+        types:types current:^BOOL{
+            SGRArtistDiscography *page = weakSelf;
+            return page.superview && [page.artist isEqual:artist] && [page currentArtist:NULL];
+        }];
+    _review = review;
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:review];
     SGPresentDark(nav);
     [SGTopController() presentViewController:nav animated:YES completion:nil];
 }
@@ -885,6 +926,7 @@ static UIView *releaseChips(UIViewController *controller) {
             _fullList && source.ep ? EPs : (ReleaseKind)kind;
         NSString *term = type ?: natural[@(kind)];
         NSString *label = !type && !source.kind ? nil : labels[!type && source.ep ? @"ep" : term];
+        item.typeName = label;
         NSMutableArray *parts = [NSMutableArray array];
         BOOL concise = details == SGRReleaseTypeAndYear || (redesignedDefault && !item.local && !edit && !item.featured);
         if (concise) {
@@ -981,8 +1023,12 @@ static UIView *releaseChips(UIViewController *controller) {
         [_hiddenButton setImage:[UIImage systemImageNamed:@"eye.slash"] forState:UIControlStateNormal];
         _hiddenButton.tintColor = SGRPrimary();
         _hiddenButton.showsMenuAsPrimaryAction = YES;
+        _reviewButton = discButton(self, @selector(reviewReleases), SGRPrimary());
+        _reviewButton.accessibilityLabel = SGL(@"settings.artist.review.title", @"Review duplicates and compilations");
+        [_reviewButton setImage:[UIImage systemImageNamed:@"rectangle.on.rectangle"] forState:UIControlStateNormal];
+        _reviewButton.tintColor = SGRPrimary();
         _bar = [UIView new];
-        for (UIButton *button in @[link, _reorder, _resetOrder, _hiddenButton, _mode]) {
+        for (UIButton *button in @[link, _reorder, _resetOrder, _hiddenButton, _reviewButton, _mode]) {
             button.clipsToBounds = YES;
             [_bar addSubview:button];
         }
@@ -1227,8 +1273,7 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
     for (SGRDiscRecord *item in _display) {
         if ([item hiddenBy:hidden]) continue;
         ReleaseKind shelf = item.shelf;
-        if (_filter == Compilations && shelf == Appearances &&
-            (item.kind == SGCompilations || [_compilationRows intersectsSet:item.editions])) shelf = Compilations;
+        if (_filter == Compilations && [self isCompilation:item]) shelf = Compilations;
         if (_filter && shelf != _filter && !(_filter == Singles && shelf == EPs)) continue;
         BOOL displayed = item.local || [_albums containsObject:item.uri];
         if (!displayed && !_tokens.count) continue;
@@ -1522,6 +1567,7 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
     _resetOrder.hidden = !_reordering || !SGRArtistReleaseOverrides(_artist)[@"order"];
     _link.hidden = _reordering;
     _hiddenButton.hidden = _reordering || !_hidden.count;
+    _reviewButton.hidden = _reordering || selecting;
     if (_actionSelection && ![_actionSelection isEqual:_selection ?: (id)_songSelection]) [self cancelTrackAction];
     if (_fullList && _compact != [self compactRows])
         [_fullList setCollectionViewLayout:[self releaseLayout] animated:NO];
@@ -1931,18 +1977,20 @@ static void editRelease(NSString *artist, SGRDiscRecord *item, NSArray *items, U
     CGFloat width = _bar.bounds.size.width, height = _bar.bounds.size.height;
     BOOL rtl = _bar.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
     for (UIView *button in _bar.subviews) button.semanticContentAttribute = _bar.semanticContentAttribute;
-    CGFloat gap = MIN(SGRGrid, width / 7);
-    CGFloat eye = MIN(height, (width - 3 * gap) / 3);
-    CGFloat icon = MIN(SGRGlassCircleSize, (width - 3 * gap - eye) / 3);
+    CGFloat gap = MIN(SGRGrid, width / 9);
+    CGFloat eye = MIN(height, (width - 4 * gap) / 3);
+    CGFloat icon = MIN(SGRGlassCircleSize, floor((width - 4 * gap - 2 * eye) / 3));
     NSDictionary *attributes = @{NSFontAttributeName:_mode.titleLabel.font};
     CGFloat select = [discModeTitle(NO) sizeWithAttributes:attributes].width;
     CGFloat cancel = [discModeTitle(YES) sizeWithAttributes:attributes].width;
     CGFloat title = _reordering ? _mode.intrinsicContentSize.width : ceil(MAX(select, cancel));
-    CGFloat mode = MIN(MAX(height, title), width - eye - 2 * icon - 3 * gap);
+    CGFloat mode = MIN(MAX(height, title), width - eye - 3 * icon - 4 * gap);
     _mode.frame = CGRectMake(rtl ? 0 : width - mode, 0, mode, height);
     CGFloat end = mode + gap;
     _hiddenButton.frame = _hiddenButton.hidden ? CGRectZero : CGRectMake(rtl ? end : width - end - eye, 0, eye, height);
     if (!_hiddenButton.hidden) end += eye + gap;
+    _reviewButton.frame = _reviewButton.hidden ? CGRectZero : CGRectMake(rtl ? end : width - end - icon, 0, icon, height);
+    if (!_reviewButton.hidden) end += icon + gap;
     _resetOrder.frame = _resetOrder.hidden ? CGRectZero : CGRectMake(rtl ? width - icon : 0, 0, icon, height);
     if (_reordering) {
         _link.frame = _reorder.frame = CGRectZero;
