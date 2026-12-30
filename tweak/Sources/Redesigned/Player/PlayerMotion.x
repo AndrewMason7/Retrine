@@ -122,8 +122,7 @@ static const size_t kFootSamples = 4;
 static const CGFloat kCanvasAspect = 1.5;
 // A clip no taller than this is square and plays inside the cover; anything taller plays behind the player.
 static const CGFloat kSquareAspect = 1.05;
-// The blur starts at the seam, or this share of the screen down where that is higher, so it is under the
-// controls whatever the clip's shape; it is whole kBlurRamp points below its start.
+// A full-height clip goes soft over the title, reaching full blur by the controls.
 static const CGFloat kBlurByControls = 0.6, kBlurRamp = 96;
 // Seconds a clip may be on screen in front without drawing a frame before it is given up.
 static const NSTimeInterval kGiveUp = 5;
@@ -219,9 +218,6 @@ enum { kVeilColumns = 32, kVeilRows = 48, kVeilSamples = 16 };
 // glide with the clip, as the Music app's lower part moves with its cover.
 static const NSTimeInterval kLiveEvery = 1.0 / 5;
 static const float kLiveFollow = 0.725375f; // 1 - (1 - 0.35)^3 preserves the 15 Hz easing.
-// The material blur under the controls tints the bottom of the player gray, which the Music app's player does not
-// have: its colors run on to the bottom untouched. NO leaves the blur's view in place with no effect on it.
-static const BOOL kSeamBlur = NO;
 // Under a cover shorter than the screen the Music app does not cut from the sharp cover to its colors at one line: the
 // cover goes soft from well above its bottom edge (over the title), more the further down, and goes on below its edge
 // as itself blurred and mirrored. Replicate the blurred surface rather than attaching another video layer per mirror.

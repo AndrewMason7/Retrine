@@ -105,6 +105,7 @@ extern void SGRHarnessLookupFailed(void);
 #import "Redesigned/Lyrics/MeaningSheet.h"
 #import "Redesigned/Lyrics/SGRKaraokeView.h"
 #import "Core/SGPrefs.h"
+#import "Core/SGPowerMode.h"
 #import "Core/SGViewTree.h"
 #import "Redesigned/Kit/SGRFluid.h"
 #import "Settings/SGModPage.h"
@@ -546,7 +547,7 @@ static NSString *colorName(UIImage *image) {
     CGContextRef context = CGBitmapContextCreate(px, 1, 1, 8, 4, space, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
     CGColorSpaceRelease(space);
     CGFloat w = CGImageGetWidth(image.CGImage), h = CGImageGetHeight(image.CGImage);
-    CGContextDrawImage(context, CGRectMake(-w / 2, -h / 2, w, h), image.CGImage);
+    CGContextDrawImage(context, CGRectMake(-floor(w / 2), -floor(h / 2), w, h), image.CGImage);
     CGContextRelease(context);
     int r = px[0] > 128, g = px[1] > 128, b = px[2] > 128;
     NSArray *names = @[@"black", @"blue", @"green", @"cyan", @"red", @"magenta", @"yellow", @"white"];
@@ -3723,6 +3724,34 @@ static void logLandscape(NSString *step, BOOL wantAlone) {
 // Issue #58: after a switch to another album the field kept the last one's picture until the next track.
 - (void)runArtworkChecks {
     harnessMotion = allowMotion;
+    @autoreleasepool {
+        SGRPlayerMotionView *canvas = [[SGRPlayerMotionView alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+        canvas.traitOverrides.displayScale = 3;
+        UIGraphicsImageRendererFormat *format = UIGraphicsImageRendererFormat.defaultFormat;
+        format.scale = 1;
+        UIImage *poster = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(90, 160) format:format]
+            imageWithActions:^(UIGraphicsImageRendererContext *context) {
+                [UIColor.whiteColor setFill];
+                UIRectFill(CGRectMake(0, 0, 90, 160));
+                [UIColor.cyanColor setFill];
+                UIRectFill(CGRectMake(56, 0, 34, 160));
+                UIRectFill(CGRectMake(0, 100, 40, 60));
+            }];
+        [canvas stagePoster:poster];
+        [canvas layoutIfNeeded];
+        AVPlayerLayer *sharp = [canvas valueForKey:@"clip"];
+        CAReplicatorLayer *soft = [canvas valueForKey:@"soft"];
+        CAGradientLayer *mask = (CAGradientLayer *)soft.mask;
+        CALayer *copy = [canvas valueForKey:@"softPicture"];
+        [self expect:CGRectEqualToRect(sharp.frame, canvas.bounds) && copy.contents == (__bridge id)poster.CGImage &&
+                     CGRectEqualToRect(copy.bounds, sharp.frame) && !soft.hidden && soft.filters.count && soft.instanceCount == 1 &&
+                     CGRectContainsRect(soft.frame, canvas.bounds) && CGRectEqualToRect(mask.frame, soft.bounds) &&
+                     [mask.type isEqual:kCAGradientLayerAxial] && mask.locations.count == 2 &&
+                     mask.locations.firstObject.doubleValue > 0.4 && mask.locations.lastObject.doubleValue < 0.62
+                step:@"full-height Canvas stays sharp above and blurred across both edges behind controls"
+              detail:[NSString stringWithFormat:@"video %@, blur %@, ramp %@", NSStringFromCGRect(sharp.frame),
+                      NSStringFromCGRect(soft.frame), mask.locations]];
+    }
     extern void SGRHarnessSetMediaTime(CFTimeInterval time);
     __block NSArray *restingArt, *restingTitle;
     __block UIView *leaving, *neighbor;
@@ -4396,7 +4425,10 @@ static BOOL motionDeepensDown(NSURL *file, NSString **detail) {
             [video.player seekToTime:CMTimeMake(736, 1000) toleranceBefore:kCMTimeZero toleranceAfter:kCMTimeZero];
             return;
         }
-        UIVisualEffectView *seam = [motion valueForKey:@"_seamBlur"];
+        UIVisualEffectView *seam = (id)firstOfClass(motion, @"UIVisualEffectView");
+        AVPlayerLayer *blurred = [motion valueForKey:@"softClip"];
+        [self expect:blurred.player && blurred.player == ((AVPlayerLayer *)clip).player && CGRectEqualToRect(blurred.frame, clip.frame)
+                step:@"the soft cover follows the same video and crop" detail:NSStringFromCGRect(blurred.frame)];
         UIView *slot = self->_cover.superview.superview.superview;
         checkCoverPixel(slot.layer, CGPointMake(.018*slot.bounds.size.width,CGRectGetMidY(slot.bounds)), 255,0,0, @"Canvas releases the ordinary crop");
         // The lyrics' blur is a filter on the clip, there only while the lyrics are up.
@@ -4429,8 +4461,7 @@ static BOOL motionDeepensDown(NSURL *file, NSString **detail) {
                       NSStringFromCGRect(still.frame), NSStringFromCGRect(clip.frame), still.mask ? @"on the poster" : @"missing",
                       SGRPlayerField().motionHeld ? @"held" : @"moving", fieldCovered() ? @"its Fluid copies hidden" : @"its Fluid copies drawn"]];
         [self expect:!seam.effect && !lyricsBlurred step:@"no gray blur under the controls"
-              detail:[NSString stringWithFormat:@"seam blur %@, from %@ of the height, lyrics blur %@", seam.effect ? @"on" : @"off",
-                      [[seam.maskView.layer.sublayers.firstObject valueForKey:@"locations"] componentsJoinedByString:@" to "], lyricsBlurred ? @"on" : @"off"]];
+              detail:[NSString stringWithFormat:@"seam blur %@, lyrics blur %@", seam.effect ? @"on" : @"off", lyricsBlurred ? @"on" : @"off"]];
         // Dimmed by its brightness: HARNESS_DIM is what the clip in HARNESS_CANVAS_FILE should get (0.54 for white,
         // 0.10 for black), which the clip's own dim eases to 0.7 of (kDimSoften in PlayerMotion.x); the rule itself is checked at its ends.
         CAGradientLayer *dim = [motion valueForKey:@"_dim"];
@@ -4745,6 +4776,7 @@ static NSString *stillName(void) {
     };
     __block UIView *first = nil;
     __block BOOL lowPower = NO, powerHandled = NO;
+    id priorOptimization = [store objectForKey:SGKeyOptimizeLowPower];
     __block NSUInteger ticketsStarted = 0, ticketsBefore = 0;
     __block SGRHarnessPicture *lateB, *lateC, *lateE;
     UIImage *green = solidPixels(UIColor.greenColor, 600), *blue = solidPixels(UIColor.blueColor, 600),
@@ -4784,14 +4816,14 @@ static NSString *stillName(void) {
                   detail:[NSString stringWithFormat:@"%@, want %@", scrimShown() ?: @"none", want]];
             first = still;
         }],
-        @[PLAYER_GATE(stillView() && fieldCovered() && !((UIVisualEffectView *)[stillView() valueForKey:@"_seamBlur"]).effect), ^{
+        @[PLAYER_GATE(stillView() && fieldCovered()), ^{
             UIView *slot = self->_cover.superview.superview.superview;
             checkCoverPixel(slot.layer, CGPointMake(.018 * slot.bounds.size.width,CGRectGetMidY(slot.bounds)), 255,0,0, @"ordinary crop yields to full-screen motion");
             CGPoint sample = [self.window convertPoint:CGPointMake(CGRectGetMidX(slot.bounds),CGRectGetMidY(slot.bounds)) fromView:slot];
             NSArray *rgba = [pixelAtPoint(self.window,sample) componentsSeparatedByString:@","];
             [self expect:[rgba[0] intValue] < 10 && [rgba[1] intValue] > 64 && [rgba[2] intValue] > 64
                   step:@"full-screen cyan still is visible at the ordinary cover" detail:[rgba componentsJoinedByString:@","]];
-            UIVisualEffectView *seam = [stillView() valueForKey:@"_seamBlur"];
+            UIVisualEffectView *seam = (id)firstOfClass(stillView(), @"UIVisualEffectView");
             [self expect:stillView() && fieldCovered() && !seam.effect step:@"faded in" detail:[NSString stringWithFormat:@"field %@, seam blur %@",
                   fieldCovered() ? @"covered" : @"drawn", seam.effect ? @"on" : @"off"]];
             HARNESS_CHECK(SGRPlayerCoverHidden());
@@ -4913,8 +4945,8 @@ static NSString *stillName(void) {
         }],
         @[PLAYER_GATE([stillName() isEqualToString:@"cyan 600 px"]), ^{
             [self expect:[stillName() isEqualToString:@"cyan 600 px"] step:@"back from the Visualizer" detail:stillName()];
-            // Low Power Mode, which the process is made to report (Reduce Motion and serious heat take the same path,
-            // motionAllowed): video clips are held off, while the static full-screen still stays shown.
+            // Isolate the system video hold from the optional optimization that also suppresses stills.
+            SGSetEnabled(SGKeyOptimizeLowPower, NO);
             Class info = object_getClass(NSProcessInfo.processInfo);
             for (NSString *name in @[@"isLowPowerModeEnabled", @"lowPowerModeEnabled"]) {
                 Method method = class_getInstanceMethod(info, NSSelectorFromString(name));
@@ -4973,6 +5005,8 @@ static NSString *stillName(void) {
                   detail:[NSString stringWithFormat:@"%@, scrim %@", ordinary() ? @"the ordinary cover" : stillName(), scrimShown() ?: @"none"]];
             unsetenv("HARNESS_CANVAS");
             lowPower = NO;
+            [store setObject:priorOptimization forKey:SGKeyOptimizeLowPower];
+            SGPrefsChanged();
             [NSNotificationCenter.defaultCenter postNotificationName:NSProcessInfoPowerStateDidChangeNotification object:nil];
             // Square 1:1 clip plays full-screen (>= 4:3, cover hidden, no scrim) when still switch is on,
             // and moves cleanly back to inCover when toggled off.
