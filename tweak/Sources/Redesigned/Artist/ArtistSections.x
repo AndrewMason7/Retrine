@@ -3,7 +3,7 @@
 //
 // Tree (trees/clean/artist/05.txt, the Music list top to bottom): Popular, Artist pick, Popular releases and
 // its Show all, Featuring, Release Countdown, Music videos, Watch more from…, About, Artist playlists, Fans
-// also like, Appears on. Every section is three Element_List cells in a row -- a 16pt spacer, a heading
+// also like, Appears on. Most sections are three Element_List cells in a row -- a spacer, a heading
 // (Components.UI.SectionHeadingHome) and what the section holds -- and every kind of content carries an
 // identifier of its own, in any language: Components.UI.RetrievalRowElementUI (tracks), PinnedItemUI (the
 // pick), HomeCard (a carousel), UpcomingReleaseRow, CreatorBiographyCard (About),
@@ -453,6 +453,7 @@ typedef NS_ENUM(NSInteger, SGRArtistCell) {
     SGRArtistCellLatest,
     SGRArtistCellNavigation,
     SGRArtistCellLiked,
+    SGRArtistCellShelf,
     // The sections with a switch, from here on: dropped with their heading and spacer while it is on.
     SGRArtistCellVideos,
     SGRArtistCellPick,
@@ -461,7 +462,13 @@ typedef NS_ENUM(NSInteger, SGRArtistCell) {
     SGRArtistCellHiddenHeading,
 };
 static BOOL hidden[SGRArtistCellHiddenHeading + 1];   // by kind, read at launch
-static __unsafe_unretained NSString *const dropped[] = {nil, nil, nil, nil, nil, nil, @"the videos", @"the Artist pick", @"the Release Countdown", @"About", @"a hidden section"};
+static __unsafe_unretained NSString *const dropped[SGRArtistCellHiddenHeading + 1] = {
+    [SGRArtistCellVideos] = @"the videos",
+    [SGRArtistCellPick] = @"the Artist pick",
+    [SGRArtistCellCountdown] = @"the Release Countdown",
+    [SGRArtistCellAbout] = @"About",
+    [SGRArtistCellHiddenHeading] = @"a hidden section",
+};
 
 static BOOL sectionHeadingHidden(SGRArtistSectionKind kind) {
     switch (kind) {
@@ -525,11 +532,24 @@ static NSString *const loadedRowID = @"Components.UI.RetrievalRowElementUI_Loade
 static NSString *const navigationID = @"Components.UI.NavigationButtonHome";
 static BOOL latestElement(UIView *view);
 
-static SGRArtistCell kindOf(UIView *content, CGFloat height) {
+static SGRArtistCell kindOf(UIView *content, CGFloat height, UIView *__strong *headingView) {
     __block SGRArtistCell kind = SGRArtistCellOther;
     __block BOOL empty = YES;
     itemView(content, ^BOOL(UIView *v) {
         NSString *identifier = v.accessibilityIdentifier;
+        if (!identifier.length && [v isKindOfClass:UICollectionView.class]) {
+            // The carousel dequeues its own heading during layout. Reused shelves can retain a hidden one.
+            [v layoutIfNeeded];
+            for (UIView *child in v.subviews) {
+                if (child.hidden || ![child isKindOfClass:UICollectionReusableView.class] ||
+                    [child isKindOfClass:UICollectionViewCell.class]) continue;
+                UIView *heading = itemIdentifier(child, headingID);
+                if (!heading || !SGShownUnder(heading, v)) continue;
+                *headingView = heading;
+                kind = SGRArtistCellShelf;
+                return YES;
+            }
+        }
         if (!identifier.length) return NO;
         empty = NO;
         if ([identifier isEqualToString:@"Components.UI.MusicVideoShelfHeader"] ||
@@ -539,7 +559,10 @@ static SGRArtistCell kindOf(UIView *content, CGFloat height) {
         else if ([identifier isEqualToString:countdownID]) kind = SGRArtistCellCountdown;
         else if ([identifier hasPrefix:@"Components.UI.CreatorBiographyCard"]) kind = SGRArtistCellAbout;
         else if ([identifier isEqualToString:likedRowID]) kind = SGRArtistCellLiked;
-        else if ([identifier isEqualToString:headingID]) kind = SGRArtistCellHeading;
+        else if ([identifier isEqualToString:headingID]) {
+            *headingView = v;
+            kind = SGRArtistCellHeading;
+        }
         else if (latestElement(v)) kind = SGRArtistCellLatest;
         else if (v == content && [identifier isEqual:navigationID]) kind = SGRArtistCellNavigation;
         return kind != SGRArtistCellOther;
@@ -1712,7 +1735,8 @@ static UICollectionViewLayoutAttributes *dropCell(UICollectionViewCell *cell, UI
     if (row) measureRelease(list, cell, row, result);
     UIView *content = cell.contentView.subviews.firstObject ?: cell.contentView;
     if (content == objc_getAssociatedObject(cell, &kLikedTapKey)) content = cell.contentView;
-    SGRArtistCell kind = kindOf(content, result.size.height);
+    UIView *heading = nil;
+    SGRArtistCell kind = kindOf(content, result.size.height, &heading);
     if (kind == SGRArtistCellAbout && owner) {
         NSMutableArray<NSString *> *lines = [NSMutableArray array];
         SGForEachView(content, ^(UIView *part) {
@@ -1730,17 +1754,18 @@ static UICollectionViewLayoutAttributes *dropCell(UICollectionViewCell *cell, UI
     } else if (objc_getAssociatedObject(cell, &kLikedCardKey)) {
         removeLikedRow(cell);
     }
-    if (kind == SGRArtistCellHeading) {
-        NSString *title = SGRFirstLabelText(content);
-        SGRArtistSectionKind secKind = SGRArtistClassifyHeading(title);
+    if (heading) {
+        NSString *title = SGRFirstLabelText(heading);
+        SGRArtistSectionKind secKind = kind == SGRArtistCellShelf ? SGRArtistSectionUnknown : SGRArtistClassifyHeading(title);
         if (secKind == SGRArtistSectionUnknown) {
             NSString *name = nil;
             SGRArtistPageArtist(owner, &name);
             [sectionLists addObject:list];
-            if (SGRArtistIsFeaturingHeading(title ?: itemIdentifier(content, headingID).accessibilityLabel, name))
+            if (SGRArtistIsFeaturingHeading(title ?: heading.accessibilityLabel, name))
                 secKind = SGRArtistSectionFeaturing;
         }
-        if (secKind != SGRArtistSectionUnknown) headingKindsOf(list)[path] = @(secKind);
+        // An embedded heading owns only this cell, never subsequent rows.
+        if (kind == SGRArtistCellHeading && secKind != SGRArtistSectionUnknown) headingKindsOf(list)[path] = @(secKind);
         else [objc_getAssociatedObject(list, &kHeadingKindKey) removeObjectForKey:path];
         if (secKind != SGRArtistSectionUnknown && sectionHeadingHidden(secKind) &&
             !(discographyCategory(secKind) && [sizes.nativeHeading isEqual:path])) {
@@ -1749,7 +1774,7 @@ static UICollectionViewLayoutAttributes *dropCell(UICollectionViewCell *cell, UI
     } else [objc_getAssociatedObject(list, &kHeadingKindKey) removeObjectForKey:path];
     BOOL hideLikedRow = kind == SGRArtistCellLiked && SGRArtistShouldHideLikedListRow(SGHidden(SGRKeyArtistHideLikedPill), SGRArtistLikedStyleNow());
     BOOL hideLatestRow = kind == SGRArtistCellLatest && SGHidden(SGRKeyArtistHideLatest);
-    BOOL hideUnderHeading = kind != SGRArtistCellHeading && kind != SGRArtistCellSpacer && kind != SGRArtistCellHiddenHeading &&
+    BOOL hideUnderHeading = !heading && kind != SGRArtistCellSpacer &&
         sectionHeadingHidden(sectionAbove(list, path, kind, sizes.nativeHeading));
     BOOL hide = (kind >= SGRArtistCellVideos && (kind == SGRArtistCellHiddenHeading || hidden[kind])) || hideLikedRow || hideLatestRow || hideUnderHeading;
     if (kind >= SGRArtistCellVideos && !hide) kind = SGRArtistCellOther;
@@ -1893,7 +1918,8 @@ static UICollectionViewLayoutAttributes *dropCell(UICollectionViewCell *cell, UI
                 NSDictionary *headings = objc_getAssociatedObject(list, &kHeadingKindKey);
                 NSMutableArray *paths = [NSMutableArray array];
                 for (NSIndexPath *path in kinds) {
-                    if (([kinds[path] integerValue] == SGRArtistCellHeading && !headings[path]) ||
+                    SGRArtistCell kind = [kinds[path] integerValue];
+                    if (((kind == SGRArtistCellHeading || kind == SGRArtistCellShelf || kind == SGRArtistCellHiddenHeading) && !headings[path]) ||
                         [headings[path] integerValue] == SGRArtistSectionFeaturing)
                         [paths addObject:path];
                 }

@@ -214,6 +214,25 @@ static BOOL deferFirstCarousel;
 }
 @end
 
+@interface FeaturingShelfSource : SGRListSource @end
+@implementation FeaturingShelfSource
+- (UICollectionViewCell *)collectionView:(UICollectionView *)list cellForItemAtIndexPath:(NSIndexPath *)path {
+    UICollectionViewCell *cell = [super collectionView:list cellForItemAtIndexPath:path];
+    NSArray *item = self.items[path.item];
+    if (item.count < 3) return cell;
+    UIView *content = cell.contentView.subviews.firstObject;
+    UICollectionView *carousel = [[UICollectionView alloc] initWithFrame:content.bounds collectionViewLayout:[UICollectionViewFlowLayout new]];
+    [content addSubview:carousel];
+    UIView *cards = box(carousel, UIScrollView.class, CGRectMake(16, 39, 288, 188), nil);
+    label(cards, cards.bounds, @"The Weeknd, Ariana Grande, Madonna", 13, UIColor.whiteColor, @"Encore.Label-internal");
+    UIView *supplement = box(carousel, UICollectionReusableView.class, CGRectMake(16, 0, 288, 23), nil);
+    supplement.hidden = [item[2] boolValue];
+    UIView *heading = box(supplement, UIView.class, supplement.bounds, @"Components.UI.SectionHeadingHome");
+    label(heading, heading.bounds, @"The Weeknd 피처링", 19, UIColor.whiteColor, @"Encore.Label-internal");
+    return cell;
+}
+@end
+
 static void verifyFeaturing(UIView *page, UIView *header, UILabel *barName) {
     UILabel *title = (id)SGRFindByIdentifier(header, @"Encore.AdaptiveTitle-internal", NULL);
     HARNESS_CHECK([title isKindOfClass:UILabel.class]);
@@ -291,6 +310,29 @@ static void verifyFeaturing(UIView *page, UIView *header, UILabel *barName) {
     [NSNotificationCenter.defaultCenter postNotificationName:SGRArtistLookDidChange object:nil];
     HARNESS_AWAIT(list.contentSize.height == 624);
     scrollExpect(list, 0, shown, YES);
+    [list removeFromSuperview];
+
+    title.text = barName.text = @"The Weeknd";
+    __attribute__((objc_precise_lifetime)) FeaturingShelfSource *shelves = [FeaturingShelfSource new];
+    shelves.items = @[@[@"", @48], @[@"", @12], @[@"", @227, @NO], @[@"", @16], @[@"", @202, @YES]];
+    NSArray *allShelves = @[@48, @12, @227, @16, @202];
+    NSArray *withoutFeaturing = @[@48, @0, @0, @16, @202];
+    for (NSNumber *initiallyHidden in @[@NO, @YES]) {
+        SGSetEnabled(SGRKeyArtistHideFeaturing, initiallyHidden.boolValue);
+        list = scrollList(host, 40);
+        list.frame = host.bounds;
+        list.dataSource = shelves;
+        [list layoutIfNeeded];
+        HARNESS_AWAIT(list.contentSize.height == (initiallyHidden.boolValue ? 266 : 505));
+        scrollExpect(list, 0, initiallyHidden.boolValue ? withoutFeaturing : allShelves, YES);
+        SGSetEnabled(SGRKeyArtistHideFeaturing, !initiallyHidden.boolValue);
+        [NSNotificationCenter.defaultCenter postNotificationName:SGRArtistLookDidChange object:nil];
+        HARNESS_AWAIT(list.contentSize.height == (initiallyHidden.boolValue ? 505 : 266));
+        scrollExpect(list, 0, initiallyHidden.boolValue ? allShelves : withoutFeaturing, YES);
+        [list removeFromSuperview];
+    }
+    title.text = originalTitle;
+    barName.text = originalBar;
     [host removeFromSuperview];
     [prefs setObject:saved forKey:SGRKeyArtistHideFeaturing];
     SGPrefsChanged();
