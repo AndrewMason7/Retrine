@@ -1027,10 +1027,13 @@
 "settings.album.title" = "Альбомы";
 "settings.album.track_numbers" = "Номера треков";
 "album.search" = "Название трека или исполнитель";
+"album.search.downloaded" = "Скачано";
 "album.search.like" = "Добавить в любимые треки";
 "album.search.menu_failed" = "Не удалось открыть меню трека. Нажмите ⋯ рядом с треком в альбоме.";
 "album.search.order" = "Порядок треков";
+"album.search.saved" = "Сохранено в медиатеке";
 "settings.album.search" = "Потяните вниз для поиска треков";
+"settings.album.search_badges" = "Отмечать скачанные и сохранённые треки в поиске";
 "settings.album.search_button" = "Показывать кнопку поиска";
 "settings.album.search_hint" = "Потяните вниз в начале альбома или мини-альбома, чтобы найти трек по названию или имени исполнителя, в том числе приглашённого.";
 "settings.album.tracks.header" = "Треки";

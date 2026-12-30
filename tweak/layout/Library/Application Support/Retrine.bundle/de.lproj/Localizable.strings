@@ -19,9 +19,11 @@
 "album.queue.unconfirmed" = "Spotify hat nicht bestätigt, dass das Album eingereiht wurde. Prüfe die Warteschlange, bevor du es erneut versuchst.";
 
 "album.search" = "Titel oder Künstler";
+"album.search.downloaded" = "Heruntergeladen";
 "album.search.like" = "Zu Lieblingssongs hinzufügen";
 "album.search.menu_failed" = "Titeloptionen können nicht geöffnet werden. Versuch es über ⋯ neben dem Titel im Album.";
 "album.search.order" = "Titelreihenfolge";
+"album.search.saved" = "In deiner Bibliothek gespeichert";
 
 "artist.ai.badge" = "KI";
 "artist.ai.mark" = "Als KI-Künstler markieren";
@@ -1023,6 +1025,7 @@
 "settings.album.resting_covers.subtitle" = "Eins nach dem anderen, wenn du nicht mehr scrollst oder tippst, nur im WLAN";
 "settings.album.resting_covers.title" = "Animierte Cover auf Startseite und Suche";
 "settings.album.search" = "Zum Suchen von Titeln nach unten ziehen";
+"settings.album.search_badges" = "Downloads und gespeicherte Titel in der Suche markieren";
 "settings.album.search_button" = "Suchbutton anzeigen";
 "settings.album.search_hint" = "Ziehe oben auf einem Album oder einer EP nach unten, um nach Titel oder Künstler (inkl. Gastkünstlern) zu suchen.";
 "settings.album.title" = "Alben";

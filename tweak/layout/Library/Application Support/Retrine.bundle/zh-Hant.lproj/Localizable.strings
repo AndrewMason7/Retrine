@@ -18,9 +18,11 @@
 "album.queue.unconfirmed" = "Spotify 未確認專輯已加入播放佇列。請先檢視播放佇列再重試。";
 
 "album.search" = "歌曲名或藝人";
+"album.search.downloaded" = "已下載";
 "album.search.like" = "新增至已按讚的歌曲";
 "album.search.menu_failed" = "無法開啟歌曲選項。請在專輯中輕點歌曲旁的 ⋯。";
 "album.search.order" = "曲目順序";
+"album.search.saved" = "已儲存至音樂庫";
 
 "bulk.all_saved" = "所有歌曲都已儲存該語言的譯文。";
 
@@ -814,6 +816,7 @@
 "settings.album.resting_covers.subtitle" = "停止捲動或輸入後逐個播放，僅限 Wi-Fi";
 "settings.album.resting_covers.title" = "首頁和搜尋中的動態封面";
 "settings.album.search" = "下拉搜尋歌曲";
+"settings.album.search_badges" = "在搜尋結果中顯示下載和收藏標記";
 "settings.album.search_button" = "顯示搜尋按鈕";
 "settings.album.search_hint" = "在專輯或 EP 頂部下拉，即可按歌曲名或藝人名搜尋，也能搜到合作藝人。";
 "settings.album.title" = "專輯";

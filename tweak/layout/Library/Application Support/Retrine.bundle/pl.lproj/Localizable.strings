@@ -15,9 +15,11 @@
 "album.queue.timeout" = "Wczytywanie albumu w Spotify trwało zbyt długo. Spróbuj ponownie.";
 "album.queue.unconfirmed" = "Spotify nie potwierdził dodania albumu do kolejki. Sprawdź kolejkę przed ponowną próbą.";
 "album.search" = "Tytuł utworu lub wykonawca";
+"album.search.downloaded" = "Pobrano";
 "album.search.like" = "Dodaj do Polubionych utworów";
 "album.search.menu_failed" = "Nie można otworzyć opcji utworu. Spróbuj użyć ⋯ obok utworu na albumie.";
 "album.search.order" = "Kolejność utworów";
+"album.search.saved" = "Zapisano w bibliotece";
 "bulk.all_saved" = "Wszystkie utwory mają już zapisane tłumaczenie w tym języku.";
 "bulk.auth" = "Tłumacz odmówił dostępu. Sprawdź klucz API lub konto.";
 "bulk.busy" = "Usługa jest nadal zajęta. Spróbuj ponownie później.";
@@ -689,6 +691,7 @@
 "settings.album.resting_covers.subtitle" = "Po jednej po zatrzymaniu przewijania lub pisania, tylko przez Wi-Fi";
 "settings.album.resting_covers.title" = "Animowane okładki na ekranie Głównym i w Szukaniu";
 "settings.album.search" = "Pociągnij w dół, aby wyszukać utwory";
+"settings.album.search_badges" = "Oznacz pobrane i zapisane utwory w wynikach wyszukiwania";
 "settings.album.search_button" = "Pokaż przycisk wyszukiwania";
 "settings.album.search_hint" = "Pociągnij w dół na górze albumu lub EP, aby wyszukać po tytule utworu lub wykonawcy, w tym wykonawcach gościnnych.";
 "settings.album.title" = "Albumy";

@@ -1027,10 +1027,13 @@
 "settings.album.title" = "Álbumes";
 "settings.album.track_numbers" = "Números de pista";
 "album.search" = "Título de la canción o artista";
+"album.search.downloaded" = "Descargada";
 "album.search.like" = "Añadir a Canciones que te gustan";
 "album.search.menu_failed" = "No se pueden abrir las opciones. Pulsa ⋯ junto a la canción en el álbum.";
 "album.search.order" = "Orden de las pistas";
+"album.search.saved" = "Guardada en Tu biblioteca";
 "settings.album.search" = "Desliza hacia abajo para buscar canciones";
+"settings.album.search_badges" = "Marcar canciones descargadas y guardadas en la búsqueda";
 "settings.album.search_button" = "Mostrar botón de búsqueda";
 "settings.album.search_hint" = "Desliza hacia abajo al inicio de un álbum o EP para buscar por título o artista, incluidos los artistas invitados.";
 "settings.album.tracks.header" = "Pistas";

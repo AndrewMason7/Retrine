@@ -18,9 +18,11 @@
 "album.queue.unconfirmed" = "Spotify non ha confermato l'aggiunta dell'album alla coda. Controlla la coda prima di riprovare.";
 
 "album.search" = "Titolo del brano o artista";
+"album.search.downloaded" = "Scaricato";
 "album.search.like" = "Aggiungi ai Brani che ti piacciono";
 "album.search.menu_failed" = "Impossibile aprire le opzioni del brano. Prova ⋯ accanto al brano nell'album.";
 "album.search.order" = "Ordine dei brani";
+"album.search.saved" = "Salvato nella tua libreria";
 
 "bulk.all_saved" = "Tutti i brani hanno già una traduzione salvata in questa lingua.";
 
@@ -859,6 +861,7 @@
 "settings.album.resting_covers.subtitle" = "Una alla volta quando smetti di scorrere o digitare, solo sotto Wi-Fi";
 "settings.album.resting_covers.title" = "Copertine animate in Home e Cerca";
 "settings.album.search" = "Trascina verso il basso per cercare brani";
+"settings.album.search_badges" = "Indica i brani scaricati e salvati nella ricerca";
 "settings.album.search_button" = "Mostra pulsante di ricerca";
 "settings.album.search_hint" = "Trascina verso il basso in cima a un album o EP per cercare per titolo del brano o artista, inclusi gli artisti ospiti.";
 "settings.album.title" = "Album";

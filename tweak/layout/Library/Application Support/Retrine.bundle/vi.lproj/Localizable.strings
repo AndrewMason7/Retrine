@@ -949,10 +949,13 @@
 "settings.album.title" = "Album";
 "settings.album.track_numbers" = "Số thứ tự bài hát";
 "album.search" = "Tên bài hát hoặc nghệ sĩ";
+"album.search.downloaded" = "Đã tải xuống";
 "album.search.like" = "Thêm vào Bài hát đã thích";
 "album.search.menu_failed" = "Không thể mở tùy chọn bài hát. Hãy nhấn ⋯ bên cạnh bài hát trong album.";
 "album.search.order" = "Thứ tự bài hát";
+"album.search.saved" = "Đã lưu vào Thư viện";
 "settings.album.search" = "Kéo xuống để tìm bài hát";
+"settings.album.search_badges" = "Đánh dấu bài hát đã tải và đã lưu trong kết quả tìm kiếm";
 "settings.album.search_button" = "Hiện nút tìm kiếm";
 "settings.album.search_hint" = "Kéo xuống ở đầu album hoặc EP để tìm theo tên bài hát hoặc tên nghệ sĩ, kể cả nghệ sĩ góp giọng.";
 "settings.album.tracks.header" = "Bài hát";

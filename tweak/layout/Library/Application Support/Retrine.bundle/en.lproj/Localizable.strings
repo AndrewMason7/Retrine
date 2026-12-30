@@ -19,9 +19,11 @@
 "album.queue.unconfirmed" = "Spotify did not confirm the album was queued. Check the queue before trying again.";
 
 "album.search" = "Track title or artist";
+"album.search.downloaded" = "Downloaded";
 "album.search.like" = "Add to Liked Songs";
 "album.search.menu_failed" = "Can’t open track options. Try ⋯ next to the track on the album.";
 "album.search.order" = "Track order";
+"album.search.saved" = "Saved to Your Library";
 
 "artist.ai.badge" = "AI";
 "artist.ai.mark" = "Mark as AI artist";
@@ -1023,6 +1025,7 @@
 "settings.album.resting_covers.subtitle" = "One at a time when you stop scrolling or typing, only on Wi-Fi";
 "settings.album.resting_covers.title" = "Animated covers on Home and Search";
 "settings.album.search" = "Pull down to search tracks";
+"settings.album.search_badges" = "Show downloaded and saved badges in search";
 "settings.album.search_button" = "Show search button";
 "settings.album.search_hint" = "Pull down at the top of an album or EP to search by track title or artist, including featured artists.";
 "settings.album.title" = "Albums";

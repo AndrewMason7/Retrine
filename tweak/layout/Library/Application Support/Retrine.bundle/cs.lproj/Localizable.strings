@@ -18,9 +18,11 @@
 "album.queue.unconfirmed" = "Spotify nepotvrdilo, že je album ve frontě. Než to zkusíš znovu, zkontroluj frontu.";
 
 "album.search" = "Název skladby nebo interpret";
+"album.search.downloaded" = "Staženo";
 "album.search.like" = "Přidat do Oblíbených skladeb";
 "album.search.menu_failed" = "Možnosti skladby se nepodařilo otevřít. Zkus ⋯ vedle skladby v albu.";
 "album.search.order" = "Pořadí skladeb";
+"album.search.saved" = "Uloženo v knihovně";
 
 "bulk.all_saved" = "Všechny skladby už mají v tomto jazyce uložený překlad.";
 
@@ -766,6 +768,7 @@
 "settings.album.resting_covers.subtitle" = "Po jednom, když přestaneš posouvat nebo psát, jen přes Wi-Fi";
 "settings.album.resting_covers.title" = "Animované cover arty v Domů a Hledat";
 "settings.album.search" = "Hledat ve skladbách potažením dolů";
+"settings.album.search_badges" = "Ve vyhledávání označit stažené a uložené skladby";
 "settings.album.search_button" = "Zobrazit tlačítko vyhledávání";
 "settings.album.search_hint" = "Potáhni dolů nahoře na stránce alba nebo EP a hledej podle názvu skladby nebo interpreta, včetně hostů.";
 "settings.album.title" = "Alba";

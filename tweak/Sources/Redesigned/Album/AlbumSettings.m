@@ -234,6 +234,7 @@ UIViewController *SGRAlbumSettingsPage(void) {
         SGNotedSection(SGL(@"settings.album.tracks.header", @"Tracks"), @[
             SGAppliesAtOnce(SGAlbumSearchRow()),
             SGAppliesAtOnce(SGAlbumSearchButtonRow()),
+            SGAppliesAtOnce(SGAlbumSearchBadgesRow()),
             drawn(SGOptionRow(SGL(@"settings.album.track_numbers", @"Track numbers"), nil, SGRKeyAlbumTrackNumbers), SGRMiniatureTrackNumbers),
             drawn(SGAppliesAtOnce(plays), SGRMiniaturePlayCounts), SGAppliesAtOnce(source), trackArtists],
                        SGL(@"settings.album.play_counts.sources_note", @"Your plays uses Listening stats on this phone, matched by album and track names. Spotify plays uses Spotify's track metadata and may be unavailable.")),
