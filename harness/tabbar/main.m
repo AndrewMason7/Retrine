@@ -2264,6 +2264,22 @@ static void runSystemTabs(UIWindow *window) {
 }
 #endif
 
+@interface HarnessCardLayer : CALayer
+@property(nonatomic) BOOL clearedWhileTransparent;
+@end
+@implementation HarnessCardLayer
+- (void)setBackgroundColor:(CGColorRef)color {
+    if (!color && !self.backgroundColor) self.clearedWhileTransparent = YES;
+    [super setBackgroundColor:color];
+}
+@end
+
+@interface HarnessCardInset : UIView
+@end
+@implementation HarnessCardInset
++ (Class)layerClass { return HarnessCardLayer.class; }
+@end
+
 @interface SGHarnessScene : UIResponder <UIWindowSceneDelegate>
 @property (nonatomic, strong) UIWindow *window;
 @end
@@ -2287,6 +2303,16 @@ static BOOL hasSpring(CALayer *layer) {
         if ([[layer animationForKey:key] isKindOfClass:CASpringAnimation.class]) return YES;
     for (CALayer *sub in layer.sublayers) if (hasSpring(sub)) return YES;
     return NO;
+}
+
+void SGHarnessAnimateBar(UITabBar *bar, BOOL minimized) {
+    __auto_type previous = harnessMotion;
+    harnessMotion = allowMotion;
+    SGRSetTabBarMinimized(minimized, YES);
+    HARNESS_AWAIT(SGRTabBarMinimized() == minimized);
+    HARNESS_CHECK(hasSpring(bar.layer));
+    HARNESS_AWAIT(!hasSpring(bar.layer));
+    harnessMotion = previous;
 }
 
 static void settled(SGHarnessChrome *chrome, dispatch_block_t then) {
@@ -2403,6 +2429,11 @@ static void checkHomeScroll(SGHarnessChrome *chrome) {
     drainOffsets();
     HARNESS_CHECK(!SGRTabBarMinimized() && [SGHarnessVisibleTabs(bar) isEqual:expected]);
     attachment.hidden = YES;
+    HarnessCardInset *inset = [[HarnessCardInset alloc] initWithFrame:CGRectMake(0, 0, 32, 12)];
+    [card addSubview:inset];
+    HarnessCardLayer *paint = (id)inset.layer;
+    paint.backgroundColor = UIColor.redColor.CGColor;
+    paint.clearedWhileTransparent = NO;
     feed.flinging = YES;
     HarnessFeedScroll *shelf = [[HarnessFeedScroll alloc] initWithFrame:CGRectMake(0, 80, 300, 80)];
     shelf.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
@@ -2416,11 +2447,15 @@ static void checkHomeScroll(SGHarnessChrome *chrome) {
     }
     HARNESS_AWAIT(!hasSpring(chrome.tabs.bar.layer));
     expectEdges(chrome, @"Home fling with hidden attachment");
+    HARNESS_CHECK(!paint.backgroundColor && !paint.clearedWhileTransparent);
     [attachment removeFromSuperview];
     shelf.flinging = YES;
     feed.contentOffset = CGPointMake(0, 360);
     shelf.contentOffset = CGPointMake(440, 0);
     HARNESS_AWAIT(!SGRTabBarMinimized() && !hasSpring(chrome.tabs.bar.layer));
+    expectEdges(chrome, @"Home reverse fling");
+    HARNESS_CHECK(!paint.backgroundColor && !paint.clearedWhileTransparent);
+    [inset removeFromSuperview];
     feed.flinging = NO;
     feed.contentOffset = CGPointMake(0, 400);
     drainOffsets();

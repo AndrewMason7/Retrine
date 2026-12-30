@@ -313,13 +313,11 @@ static BOOL inStrip(UIView *view, UIView *root) {
     return NO;
 }
 
-static UIView *stripIn(UIView *root) {
-    return SGFirstView(root, ^BOOL(UIView *v) {
-        if (!SGBarJamStrip(v) || !v.window || v.bounds.size.height < 1) return NO;
-        for (UIView *up = v; up && up != root; up = up.superview)
-            if (up.hidden || up.alpha < 0.01) return NO;
-        return YES;
-    });
+static BOOL visibleStrip(UIView *v, UIView *root) {
+    if (!SGBarJamStrip(v) || !v.window || v.bounds.size.height < 1) return NO;
+    for (UIView *up = v; up && up != root; up = up.superview)
+        if (up.hidden || up.alpha < 0.01) return NO;
+    return YES;
 }
 
 static BOOL eachOutsideStrip(UIView *view, UIView *root, BOOL (^visit)(UIView *)) {
@@ -1165,8 +1163,8 @@ static BOOL geometryAnimating(CALayer *layer) {
 }
 
 // The full-height inline glass is taller than Spotify's card, whose clip and its content's would cut the line off the
-// glass's bottom edge. The clips stay off until no change of the glass's height is in flight: the screen shows it taller
-// than its frame while it shrinks. Meanwhile the outermost of those views is held to the glass's outline, which text
+// glass's bottom edge. The clips stay off until both the glass and the line have come back inside the card.
+// Meanwhile the outermost of those views is held to the glass's outline, which text
 // sliding in or out with a track would leave.
 static NSHashTable<UIView *> *sg_unclipped;
 static __weak UIView *sg_outlined;
@@ -1211,24 +1209,39 @@ static BOOL heightAnimating(CALayer *layer) {
     return NO;
 }
 
+static BOOL lineMovingVertically(CALayer *layer) {
+    if (heightAnimating(layer)) return YES;
+    for (NSString *key in layer.animationKeys) {
+        if (![key hasPrefix:@"position"]) continue;
+        CABasicAnimation *move = (CABasicAnimation *)[layer animationForKey:key];
+        if (![move isKindOfClass:CABasicAnimation.class] || ![move.keyPath isEqual:@"position"] ||
+            [move.fromValue CGPointValue].y != [move.toValue CGPointValue].y) return YES;
+    }
+    return NO;
+}
+
+static void finishLineMove(void);
+
 // `line` is the progress line's own view, or the slot it is drawn in; nil while it is hidden.
 static void moveGlass(UIView *glass, CGRect frame, UIView *card, UIView *line) {
     static NSUInteger moves;
     if (![line isDescendantOfView:glass.superview]) line = nil;
     sg_lineOverhangs = line && sg_inline && frame.size.height > card.bounds.size.height;
     if (line && (sg_lineOverhangs || sg_unclipped.count)) unclipLine(line, glass.superview);
-    if (!sg_unclipped.count) {
-        glass.frame = frame;
-        return;
+    BOOL holding = sg_unclipped.count != 0;
+    if (holding) {
+        moves++;
+        [CATransaction begin];
+        // Removing the glass's animations need not stop the bare line's spring.
+        [CATransaction setCompletionBlock:^{ if (!--moves) finishLineMove(); }];
     }
-    moves++;
-    [CATransaction begin];
-    // Runs when the last animation added here has ended or been removed.
-    [CATransaction setCompletionBlock:^{ if (!--moves) restoreClips(); }];
+    UIView *bare = line == sg_progress ? line : nil;
+    if (bare) placeUnnamedProgress(bare, glass.superview, frame);
     glass.frame = frame;
+    if (!holding) return;
     [CATransaction commit];
     // With nothing animated the completion still waits for the main queue's next turn.
-    if (!heightAnimating(glass.layer)) restoreClips();
+    if (!heightAnimating(glass.layer) && !lineMovingVertically(bare.layer)) finishLineMove();
     UIView *outlined = sg_outlined;
     if (!outlined) return;
     BOOL made = !outlined.maskView;
@@ -1363,6 +1376,14 @@ static void moveGlass(UIView *glass, CGRect frame, UIView *card, UIView *line) {
 @end
 
 static SGRDurationFollower *sg_durationFollower;
+
+static void finishLineMove(void) {
+    if (sg_lineOverhangs || !sg_unclipped.count) return;
+    // The follower may still be displaying the last frame before a canceled glass spring.
+    if (sg_durationFollower.link && [sg_durationFollower.duration isDescendantOfView:sg_outlined])
+        [sg_durationFollower place:NO];
+    restoreClips();
+}
 
 static void followDuration(UIView *duration, UIView *glass) {
     if (!sg_durationFollower) sg_durationFollower = [SGRDurationFollower new];
@@ -2685,7 +2706,7 @@ CGFloat SGRNowPlayingInlineHeight(UIWindow *window) {
     else if (!bar || bar.superview != view) reason = @"card not attached";
     else if (sg_capsule) reason = @"regular width capsule";
     else if (!barIsActiveForView(view)) reason = @"inactive app or scene";
-    else if (stripIn(bar)) reason = @"visible attachment";
+    else if (SGFirstView(bar, ^BOOL(UIView *v) { return visibleStrip(v, bar); })) reason = @"visible attachment";
     else if (!bar.translatesAutoresizingMaskIntoConstraints &&
              (view.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft || !spotifyEdges(bar, &left, &right)))
         reason = @"card edges unavailable";
@@ -2714,11 +2735,13 @@ CGFloat SGRNowPlayingCompactHeight(UIWindow *window, CGFloat available) {
 
 @implementation SGRBarBinding
 - (void)bind:(UIView *)bar {
+    __block UIView *strip = nil;
     SGForEachView(bar, ^(UIView *v) {
-        if (!SGKeepsColor(v) && SGIsVisibleColor(v.layer.backgroundColor) && !SGIsGlassPane(v)) [sgr_nowPlayingPainted addObject:v];
+        if (!strip && visibleStrip(v, bar)) strip = v;
+        if (SGIsVisibleColor(v.layer.backgroundColor) && !SGKeepsColor(v) && !SGIsGlassPane(v)) [sgr_nowPlayingPainted addObject:v];
     });
     UIView *marker = trackMarker(bar);
-    self.strip = stripIn(bar);
+    self.strip = strip;
     if (!_card || !isGoodCard(_card, bar, marker) || [_strip isDescendantOfView:_card])
         self.card = chooseCard(bar, marker, _strip);
     self.duration = SGBarDuration(bar);
@@ -2806,11 +2829,18 @@ void SGRNowPlayingBarFollowTabBar(void) {
     if (bar && !SGBarInSheet(container.view)) {
         binding.syncingBar = bar;
         positionBar(container, bar);
+        // Edge changes invalidate Auto Layout themselves. Style the final size once, inside
+        // the same spring, even when a preference change didn't invalidate any constraints.
+        [container.view layoutIfNeeded];
+        if (bar == container.childViewControllers.firstObject.viewIfLoaded) {
+            styleNowPlayingBar(container);
+            placeTexts(bar);
+        }
+        binding.syncingBar = nil;
+    } else {
+        [container.view setNeedsLayout];
+        [container.view layoutIfNeeded];
     }
-    [container.view setNeedsLayout];
-    [container.view layoutIfNeeded];
-    if (binding.syncingBar && bar == container.childViewControllers.firstObject.viewIfLoaded) placeTexts(bar);
-    binding.syncingBar = nil;
     SGPlayerBarMoved();
 }
 
@@ -2931,7 +2961,6 @@ static void styleNowPlayingBar(UIViewController *container) {
         UIView *previous = sg_cardArtwork;
         restyleCardContent(card, frame.size.height);
         if (previous && previous != sg_cardArtwork) SGRBarMotionStop();
-        if (!duration && line && !line.hidden) placeUnnamedProgress(line, container.view, frame);
     }
     [sg_swipe followPager:binding.pager artwork:sg_cardArtwork];
 
@@ -2969,6 +2998,7 @@ static void styleNowPlayingBar(UIViewController *container) {
 - (void)viewDidLayoutSubviews {
     %orig;
     UIViewController *container = (UIViewController *)self, *child = container.childViewControllers.firstObject;
+    if (child.viewIfLoaded && bindingFor(container).syncingBar == child.viewIfLoaded) return;
     if (!barIsActiveForView(container.viewIfLoaded)) {
         styleNowPlayingBar(container);
         return;
@@ -3055,8 +3085,9 @@ static void styleNowPlayingBar(UIViewController *container) {
 - (void)viewDidLayoutSubviews {
     %orig;
     UIViewController *parent = ((UIViewController *)self).parentViewController;
-    if ([NSStringFromClass(parent.class) containsString:@"NowPlayingBarContainer"]) styleNowPlayingBar(parent);
-    else {
+    if ([NSStringFromClass(parent.class) containsString:@"NowPlayingBarContainer"]) {
+        if (bindingFor(parent).syncingBar != ((UIViewController *)self).viewIfLoaded) styleNowPlayingBar(parent);
+    } else {
         UIView *bar = ((UIViewController *)self).view;
         if (SGBarInSheet(bar)) restoreSheetProgress(bar);
         SGRBarPlaceConnect(bar);

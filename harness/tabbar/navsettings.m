@@ -276,6 +276,8 @@ void SGHarnessInstallRail(void) {
     HARNESS_AWAIT(!SGShaderPortLibraryLoading());
 }
 
+extern void SGHarnessAnimateBar(UITabBar *bar, BOOL minimized);
+
 static void adjustBackdrop(UITableView *table, UIView *preview, UIView *root, UINavigationController *nav) {
     UIView *live = backdrop(root), *sample = backdrop(preview);
     CGFloat liveHeight = live.bounds.size.height, sampleHeight = sample.bounds.size.height;
@@ -300,9 +302,21 @@ static void adjustBackdrop(UITableView *table, UIView *preview, UIView *root, UI
     ambientHost = plateIn(root,SGPlateBehind);
     HARNESS_CHECK(ambientHost && ambientHost.superview == live && !ambientHost.userInteractionEnabled);
     SGHarnessCheckRail(root,NO);
-    SGRSetTabBarMinimized(YES,NO);
+    UITabBar *main = barIn(root);
+    SGHarnessAnimateBar(main, YES);
     SGHarnessCheckRail(root,YES);
-    SGRSetTabBarMinimized(NO,NO);
+    UIView *circle = SGFirstView(main.superview, ^BOOL(UIView *view) {
+        return view != main && [view isKindOfClass:UITabBar.class] && !view.hidden;
+    });
+    UIView *secondary = SGFirstView(live, ^BOOL(UIView *view) {
+        return view != ambientHost && [view conformsToProtocol:@protocol(SGPortRailHost)]
+            && [(id<SGPortRailHost>)view plate] == SGPlateBehind;
+    });
+    HARNESS_CHECK(circle && secondary.superview == live);
+    SGHarnessAnimateBar(main, NO);
+    // A zero-length hold hides the circle at launch; handoff returns its touches at settlement.
+    HARNESS_AWAIT(circle.hidden && circle.userInteractionEnabled);
+    HARNESS_CHECK(!secondary.superview && ambientHost.superview == live);
     SGHarnessCheckRail(root,NO);
     checkTints(table, preview, root, nav);
     NSArray *keys = @[SGRKeyNavbarBlur, SGRKeyNavbarStrength, SGRKeyNavbarRange];
