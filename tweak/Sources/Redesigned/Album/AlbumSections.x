@@ -24,6 +24,7 @@
 // pass, which is what held the main thread where dropped sections scrolled in on Home (2026-09-17). The two
 // kept cells are given the gap the spacers used to draw and their content is pinned under it.
 #import "Core/SGCore.h"
+#import "Redesigned/ContextMenu/PageURI.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Kit/SGRRefit.h"
 #import "Album.h"
@@ -90,8 +91,11 @@ static void refreshFooterLists(void) {
     }
 }
 
+static void refitOpeningCopyright(UICollectionView *list);
+
 void SGRAlbumNotesChanged(UIView *page) {
     SGForEachView(page, ^(UIView *view) {
+        if ([view isKindOfClass:UICollectionView.class]) refitOpeningCopyright((UICollectionView *)view);
         if (![view isKindOfClass:UICollectionViewCell.class] || !objc_getAssociatedObject(view, &kSettledKey)) return;
         UICollectionViewCell *cell = (UICollectionViewCell *)view;
         if (!SGRFindByIdentifier(cell.contentView, @"Album.Copyright", NULL)) return;
@@ -241,7 +245,167 @@ static NSInteger headingIn(UIView *content) {
     return kOther;
 }
 
-static char kFooterCellsKey, kFooterRefitKey;
+static char kFooterCellsKey, kFooterRefitKey, kOpeningRowsKey, kSizingPathKey, kCopyrightPathKey;
+
+static BOOL atOpening(UIScrollView *scroll) {
+    return !scroll.tracking && !scroll.dragging && !scroll.decelerating && scroll.contentOffset.y == 0;
+}
+
+@interface SGRAlbumOpeningRows : NSObject
+@property (nonatomic, weak) UICollectionView *list;
+@property (nonatomic, weak) UIScrollView *overlay;
+@property (nonatomic, weak) SGRPageRowSizes *rows;
+@property (nonatomic, weak) UIViewController *owner;
+@property (nonatomic) CGRect visible;
+@property (nonatomic, strong) NSIndexPath *path;
+@property (nonatomic, strong) NSIndexPath *refit;
+@property (nonatomic, strong) CADisplayLink *link;
+@property (nonatomic) BOOL pausedPrefetch;
+@end
+
+// Let UIKit self-size the requested cell without materializing the intervening
+// records a second time on every pass. The visible rows retain their real frames.
+%hook UICollectionViewCompositionalLayout
+- (NSArray *)layoutAttributesForElementsInRect:(CGRect)rect {
+    SGRAlbumOpeningRows *work = objc_getAssociatedObject(self, &kSizingPathKey);
+    if (!work || !CGRectEqualToRect(rect, work.visible)) return %orig;
+    NSArray *visible = %orig;
+    UICollectionViewLayoutAttributes *attr = [(UICollectionViewLayout *)self layoutAttributesForItemAtIndexPath:work.path];
+    if (!attr || CGRectIntersectsRect(work.visible, attr.frame)) return visible;
+    UICollectionViewLayoutAttributes *copy = [attr copy];
+    CGRect box = copy.frame;
+    // UIKit only prepares intersecting cells. Expose one transparent pixel for this sizing pass.
+    CGFloat pixel = 1 / work.list.traitCollection.displayScale;
+    box.origin.y = CGRectGetMaxY(rect) - pixel;
+    // Only an unfitted, previously collapsed row needs a seed. Replacing a fitted
+    // zero with one pixel would invalidate the same hidden row on every pass.
+    if (box.size.height == 0) {
+        if (work.rows.sgr_pageRowHeights[work.path]) return visible;
+        box.size.height = pixel;
+    }
+    copy.frame = box;
+    copy.alpha = 0;
+    return [visible arrayByAddingObject:copy];
+}
+%end
+
+@implementation SGRAlbumOpeningRows
+- (void)stop {
+    [_link invalidate];
+    _link = nil;
+}
+- (void)tick:(CADisplayLink *)link {
+    UICollectionView *list = _list;
+    UICollectionViewLayout *layout = list.collectionViewLayout;
+    SGRPageRowSizes *rows = SGRPageMeasurements(layout);
+    UIViewController *owner = _owner;
+    if (!list.window || !owner ||
+        !atOpening(list) || (_overlay && !atOpening(_overlay)) || !rows || rows != _rows ||
+        !CGRectEqualToRect(list.bounds, _visible) || ![rows.category isEqual:list.traitCollection.preferredContentSizeCategory]) {
+        [self stop];
+        return;
+    }
+    for (UIViewController *page = owner; page; page = page.parentViewController) {
+        UIViewController *parent = page.parentViewController;
+        if (page.transitionCoordinator || parent.transitionCoordinator) return;
+        if (page.isMovingFromParentViewController || page.isBeingDismissed || page.presentedViewController ||
+            ([parent isKindOfClass:UINavigationController.class] && ((UINavigationController *)parent).visibleViewController != page)) {
+            [self stop];
+            return;
+        }
+    }
+    if (layout.collectionViewContentSize.height <= _visible.size.height) { [self stop]; return; }
+    // Element_List invalidates measurements from the first changed row onward.
+    NSInteger section = _path.section, item = _path ? _path.item + 1 : 0;
+    BOOL refitting = _refit != nil;
+    _path = _refit;
+    _refit = nil;
+    if (refitting) SGRRefitItems(list, @[_path]);
+    while (!_path && section < list.numberOfSections) {
+        NSInteger count = [list numberOfItemsInSection:section];
+        while (item < count) {
+            NSIndexPath *candidate = [NSIndexPath indexPathForItem:item++ inSection:section];
+            if (!rows.sgr_pageRowHeights[candidate]) { _path = candidate; break; }
+        }
+        if (_path) break;
+        section++;
+        item = 0;
+    }
+    if (!_path) {
+        // All rows have already been prepared. Re-prefetching them in UIKit's
+        // scroll idle phase competes with the next display deadline.
+        if (list.prefetchingEnabled) {
+            self.pausedPrefetch = YES;
+            list.prefetchingEnabled = NO;
+        }
+        [self stop];
+        return;
+    }
+    UICollectionViewLayoutAttributes *attr = [layout layoutAttributesForItemAtIndexPath:_path];
+    if (!attr || CGRectGetMinY(attr.frame) < CGRectGetMaxY(_visible)) { [self stop]; return; }
+    CGRect ahead = CGRectMake(0, CGRectGetMinY(attr.frame), _visible.size.width, _visible.size.height);
+    NSMutableArray *next = [NSMutableArray array];
+    for (UICollectionViewLayoutAttributes *a in [layout layoutAttributesForElementsInRect:ahead])
+        if (a.representedElementCategory == UICollectionElementCategoryCell && [a.indexPath compare:_path] != NSOrderedAscending)
+            [next addObject:a.indexPath];
+    if (next.count) [list.prefetchDataSource collectionView:list prefetchItemsAtIndexPaths:next];
+    if (!_link || SGRPageMeasurements(layout) != rows) { [self stop]; return; }
+    [UIView performWithoutAnimation:^{
+        objc_setAssociatedObject(layout, &kSizingPathKey, self, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        UICollectionViewLayoutInvalidationContext *context = [[[layout.class invalidationContextClass] alloc] init];
+        [layout invalidateLayoutWithContext:context];
+        [list layoutIfNeeded];
+        objc_setAssociatedObject(layout, &kSizingPathKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [layout invalidateLayoutWithContext:[[[layout.class invalidationContextClass] alloc] init]];
+        [list layoutIfNeeded];
+    }];
+    if (!rows.sgr_pageRowHeights[_path]) [self stop];
+    if (refitting) _path = nil;
+}
+@end
+
+void SGRAlbumFitOpeningRows(UICollectionView *list) {
+    if (shownSections() || objc_getAssociatedObject(list.collectionViewLayout, &kSizingPathKey)) return;
+    SGRPageRowSizes *rows = SGRPageMeasurements(list.collectionViewLayout);
+    SGRAlbumOpeningRows *previous = objc_getAssociatedObject(list, &kOpeningRowsKey);
+    if (previous && previous.rows == rows && CGSizeEqualToSize(previous.visible.size, list.bounds.size)) return;
+    if (previous) SGRAlbumCancelOpeningRows(list);
+    if (!rows || !list.window || !atOpening(list) || CGRectIsEmpty(list.bounds)) return;
+    UIView *page = SGRAlbumPageOf(list);
+    if (![SGRCreativeWorkURI(page) hasPrefix:@"spotify:album:"]) return;
+    SGRAlbumOpeningRows *work = [SGRAlbumOpeningRows new];
+    work.list = list;
+    work.rows = rows;
+    for (UIResponder *r = page.nextResponder; r; r = r.nextResponder)
+        if ([r isKindOfClass:UIViewController.class]) { work.owner = (id)r; break; }
+    work.visible = list.bounds;
+    work.overlay = (id)SGRFindByIdentifier(page, @"PCFFTabLayoutViewController.overlayScrollView", NULL);
+    objc_setAssociatedObject(list, &kOpeningRowsKey, work, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    work.link = [CADisplayLink displayLinkWithTarget:work selector:@selector(tick:)];
+    [work.link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+}
+
+static void refitOpeningCopyright(UICollectionView *list) {
+    SGRAlbumOpeningRows *work = objc_getAssociatedObject(list, &kOpeningRowsKey);
+    SGRPageRowSizes *rows = work.rows;
+    NSIndexPath *path = objc_getAssociatedObject(rows, &kCopyrightPathKey);
+    if (!path || !rows.sgr_pageRowHeights[path] || rows != SGRPageMeasurements(list.collectionViewLayout) ||
+        !atOpening(list) || (work.overlay && !atOpening(work.overlay)) ||
+        [list.indexPathsForVisibleItems containsObject:path]) return;
+    if (!work.link) {
+        SGRAlbumCancelOpeningRows(list);
+        SGRAlbumFitOpeningRows(list);
+        work = objc_getAssociatedObject(list, &kOpeningRowsKey);
+    }
+    work.refit = path;
+}
+
+void SGRAlbumCancelOpeningRows(UICollectionView *list) {
+    SGRAlbumOpeningRows *work = objc_getAssociatedObject(list, &kOpeningRowsKey);
+    [work stop];
+    objc_setAssociatedObject(list, &kOpeningRowsKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (work.pausedPrefetch) list.prefetchingEnabled = YES;
+}
 
 // The nearest heading at or above `path`, or kNoHeading under the album's own line, before anything above it
 // is known, or with no list.
@@ -358,6 +522,9 @@ static NSMutableSet<NSString *> *sg_loggedMessages;
     for (UIView *v = cell.superview; v; v = v.superview) {
         if ([v isKindOfClass:UICollectionView.class]) {
             [sg_footerLists addObject:(UICollectionView *)v];
+            SGRPageRowSizes *rows = SGRPageMeasurements(((UICollectionView *)v).collectionViewLayout);
+            if (rows && SGRFindByIdentifier(content, @"Album.Copyright", NULL))
+                objc_setAssociatedObject(rows, &kCopyrightPathKey, attributes.indexPath, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             break;
         }
     }
@@ -428,11 +595,8 @@ static NSMutableSet<NSString *> *sg_loggedMessages;
 
 %hook UICollectionView
 - (void)layoutSubviews {
-    if (!objc_getAssociatedObject(self, &SGRAlbumNotesCollectionOwnerKey)) {
-        %orig;
-        return;
-    }
-    SGRAlbumNotesObserveSnapshot((UICollectionView *)self);
+    if (objc_getAssociatedObject(self, &SGRAlbumNotesCollectionOwnerKey))
+        SGRAlbumNotesObserveSnapshot((UICollectionView *)self);
     %orig;
 }
 - (void)reloadData {
@@ -467,8 +631,7 @@ static NSMutableSet<NSString *> *sg_loggedMessages;
     %orig;
 }
 - (void)moveItemAtIndexPath:(NSIndexPath *)from toIndexPath:(NSIndexPath *)to {
-    if (objc_getAssociatedObject(self, &kFooterCellsKey))
-        forgetFooterItems((UICollectionView *)self, @[from, to], YES);
+    forgetFooterItems((UICollectionView *)self, @[from, to], YES);
     if (objc_getAssociatedObject(self, &SGRAlbumNotesCollectionOwnerKey))
         SGRAlbumNotesWillChangeItems((UICollectionView *)self, @[from, to]);
     %orig;

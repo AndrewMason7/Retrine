@@ -153,6 +153,8 @@ extern NSNotificationName const SGRAlbumPlayCountsDidChangeNotification;
 // The album page `view` is on, or nil: the CreativeWorkTemplateView that carries the header, the list and
 // the two floating controls (trees/clean/album/01.txt:22).
 UIView *SGRAlbumPageOf(UIView *view);
+void SGRAlbumFitOpeningRows(UICollectionView *list);
+void SGRAlbumCancelOpeningRows(UICollectionView *list);
 void SGRAlbumMove(UIView *view, CGFloat x, CGFloat y);
 CGFloat SGRAlbumPlaceLocalRow(UIView *row, UIView *title, UIView *artists);
 void SGRRowPlaceMore(UIView *row, UIView *title);
