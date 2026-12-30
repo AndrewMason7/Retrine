@@ -49,7 +49,7 @@
 #import "Shared/SpotifyControls/SGControlActivation.h"
 #import "Shared/ContextMenu/SGMenuPageURI.h"
 #import "Shared/Navigation/Links.h"
-#import "Shared/Navigation/TabItems.h"
+#import "PlayerTap.h"
 #import "Shared/TrackColors/TrackColors.h"
 #import "Settings/SGModPage.h"
 #import "Redesigned/Lyrics/SGRSingButton.h"
@@ -213,33 +213,6 @@ static UIControl *shuffleControl(void) { return spotifyControl(@"Components.UI.S
 static UIControl *closeControl(void) { return spotifyControl(@"now-playing-minimize-button", &kCloseKey); }
 static UIControl *repeatControl(void) { return spotifyControl(@"Nowplaying-RepeatButton", &kRepeatKey); }
 
-static BOOL fireTapRecognizers(UIView *view) {
-    Ivar targetsIvar = class_getInstanceVariable(UIGestureRecognizer.class, "_targets");
-    if (!targetsIvar || *ivar_getTypeEncoding(targetsIvar) != '@') return NO;
-    for (UITapGestureRecognizer *recognizer in view.gestureRecognizers) {
-        if (![recognizer isKindOfClass:UITapGestureRecognizer.class] || !recognizer.enabled ||
-            recognizer.numberOfTapsRequired != 1 || recognizer.numberOfTouchesRequired != 1) continue;
-        id pairs = object_getIvar(recognizer, targetsIvar);
-        if (![pairs isKindOfClass:NSArray.class]) continue;
-        for (id pair in pairs) {
-            Ivar targetIvar = class_getInstanceVariable([pair class], "_target");
-            Ivar actionIvar = class_getInstanceVariable([pair class], "_action");
-            if (!targetIvar || !actionIvar || *ivar_getTypeEncoding(targetIvar) != '@' ||
-                strcmp(ivar_getTypeEncoding(actionIvar), @encode(SEL)) || !SGIvarFitsWord(pair, actionIvar)) continue;
-            id target = object_getIvar(pair, targetIvar);
-            SEL action;
-            memcpy(&action, (char *)(__bridge void *)pair + ivar_getOffset(actionIvar), sizeof(action));
-            if (!target || !action || ![target respondsToSelector:action]) continue;
-            NSMethodSignature *signature = [target methodSignatureForSelector:action];
-            if (signature.numberOfArguments == 2) ((void (*)(id, SEL))objc_msgSend)(target, action);
-            else if (signature.numberOfArguments == 3 && *[signature getArgumentTypeAtIndex:2] == '@')
-                ((void (*)(id, SEL, id))objc_msgSend)(target, action, recognizer);
-            else continue;
-            return YES;
-        }
-    }
-    return NO;
-}
 static id<SPTPlayer> player(void) {
     id player = SGKaraokePlayer();
     return [player respondsToSelector:@selector(pause:)] ? player : nil;
