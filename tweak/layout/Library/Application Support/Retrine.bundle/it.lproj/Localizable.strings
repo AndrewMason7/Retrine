@@ -1157,6 +1157,7 @@
 "settings.artist.disc.hide_local" = "Le uscite di Spotify verranno nascoste in questa pagina. Gli album locali verranno scollegati senza eliminare i file.";
 "settings.artist.disc.later" = "Sposta dopo";
 "settings.artist.disc.link" = "Collega album locali";
+"settings.artist.disc.link_button" = "Pulsante «Collega album locali»";
 "settings.artist.disc.loading" = "Ricerca brani e collaborazioni…";
 "settings.artist.disc.missing" = "File non disponibili";
 "settings.artist.disc.mixtape" = "Mixtape";

@@ -1250,6 +1250,7 @@
 "settings.artist.disc.hide_local" = "Spotify-Veröffentlichungen werden auf dieser Seite ausgeblendet. Lokale Alben werden getrennt, ohne Dateien zu löschen.";
 "settings.artist.disc.later" = "Nach hinten verschieben";
 "settings.artist.disc.link" = "Lokale Alben verknüpfen";
+"settings.artist.disc.link_button" = "Schaltfläche „Lokale Alben verknüpfen“";
 "settings.artist.disc.loading" = "Suche Songs und Kollaborationen…";
 "settings.artist.disc.missing" = "Dateien nicht verfügbar";
 "settings.artist.disc.mixtape" = "Mixtape";

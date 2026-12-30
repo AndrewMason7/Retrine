@@ -1565,7 +1565,17 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
     if (!available) _reordering = NO;
     _reorder.hidden = _reordering || !available;
     _resetOrder.hidden = !_reordering || !SGRArtistReleaseOverrides(_artist)[@"order"];
-    _link.hidden = _reordering;
+    BOOL hideLink = _reordering || SGHidden(SGRKeyArtistHideLinkAlbums);
+    if (_link.hidden != hideLink) {
+        _link.hidden = hideLink;
+        if (hideLink) {
+            if (!_fullList) [_link removeFromSuperview];
+            _link.frame = CGRectZero;
+        } else if (!_fullList) {
+            _link.tintColor = SGRPrimary();
+            [(UIStackView *)_bar insertArrangedSubview:_link atIndex:1];
+        }
+    }
     _hiddenButton.hidden = _reordering || !_hidden.count;
     _reviewButton.hidden = _reordering || selecting;
     if (_actionSelection && ![_actionSelection isEqual:_selection ?: (id)_songSelection]) [self cancelTrackAction];
@@ -2002,13 +2012,14 @@ static void editRelease(NSString *artist, SGRDiscRecord *item, NSArray *items, U
     if (!_reorder.hidden) {
         CGFloat text = ceil([reorderTitle() sizeWithAttributes:attributes].width);
         CGFloat space = MAX(icon, text);
-        BOOL compact = space + gap + needed > link;
+        BOOL compact = space + (_link.hidden ? 0 : gap + needed) > link;
         if (compact) space = icon;
         [_reorder setTitle:compact ? nil : reorderTitle() forState:UIControlStateNormal];
         [_reorder setImage:compact ? [UIImage systemImageNamed:@"arrow.up.arrow.down"] : nil forState:UIControlStateNormal];
         _reorder.frame = CGRectMake(rtl ? end : width - end - space, 0, space, height);
         link -= space + gap;
     } else _reorder.frame = CGRectZero;
+    if (_link.hidden) return;
     [_link setTitle:needed <= link ? label : nil forState:UIControlStateNormal];
     _link.frame = CGRectMake(rtl ? width - link : 0, 0, link, height);
 }

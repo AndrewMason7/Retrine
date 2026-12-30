@@ -1168,6 +1168,7 @@
 "settings.artist.disc.hide_local" = "Các bản phát hành trên Spotify sẽ bị ẩn trên trang này. Các album trên thiết bị sẽ được hủy liên kết mà không xóa tệp.";
 "settings.artist.disc.later" = "Chuyển ra sau";
 "settings.artist.disc.link" = "Liên kết album trên thiết bị";
+"settings.artist.disc.link_button" = "Nút “Liên kết album trên thiết bị”";
 "settings.artist.disc.loading" = "Đang tìm bài hát và các bản hợp tác…";
 "settings.artist.disc.missing" = "Tệp không khả dụng";
 "settings.artist.disc.mixtape" = "Mixtape";

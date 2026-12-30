@@ -1038,6 +1038,7 @@
 "settings.artist.disc.hide_local" = "Spotify 發行作品將在此頁面隱藏。本機專輯將取消連結，不會刪除檔案。";
 "settings.artist.disc.later" = "後移";
 "settings.artist.disc.link" = "連結本機專輯";
+"settings.artist.disc.link_button" = "「連結本機專輯」按鈕";
 "settings.artist.disc.loading" = "正在搜尋歌曲和合作作品…";
 "settings.artist.disc.missing" = "檔案無法使用";
 "settings.artist.disc.mixtape" = "混音帶";

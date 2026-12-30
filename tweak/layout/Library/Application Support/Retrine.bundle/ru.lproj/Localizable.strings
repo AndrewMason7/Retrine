@@ -1246,6 +1246,7 @@
 "settings.artist.disc.hide_local" = "Релизы Spotify будут скрыты на этой странице. Локальные альбомы будут отвязаны без удаления файлов.";
 "settings.artist.disc.later" = "Переместить ближе к концу";
 "settings.artist.disc.link" = "Привязать локальные альбомы";
+"settings.artist.disc.link_button" = "Кнопка «Привязать локальные альбомы»";
 "settings.artist.disc.loading" = "Поиск треков и совместных работ…";
 "settings.artist.disc.missing" = "Файлы недоступны";
 "settings.artist.disc.mixtape" = "Микстейп";

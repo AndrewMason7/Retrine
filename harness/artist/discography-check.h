@@ -836,7 +836,56 @@ static void dragAlbum(UICollectionView *list, NSInteger from, NSInteger to, NSAr
     });
 }
 
+static void verifyLinkVisibility(SGRArtistDiscography *view, UISearchTextField *search) {
+    [view layoutIfNeeded];
+    UIButton *link = orderControl(view, @"Link local albums");
+    UIView *bar = link.superview;
+    UIButton *reorder = orderControl(bar, @"Reorder");
+    UIButton *review = orderControl(bar, @"Review duplicates and compilations");
+    UIButton *eye = orderControl(bar, @"Hidden releases");
+    CGFloat initialWidth = search.bounds.size.width;
+    HARNESS_CHECK(link.window && !link.hidden && !CGRectIsEmpty(link.frame));
+    void (^checkBar)(void) = ^{
+        [view layoutIfNeeded];
+        HARNESS_CHECK(reorder.window && !reorder.hidden && orderControl(bar, @"Select").window);
+        if (search) HARNESS_CHECK(search.window && !search.hidden && search.bounds.size.width > initialWidth);
+        else HARNESS_CHECK(review.window && !review.hidden && eye.window && !eye.hidden);
+        for (UIView *control in bar.subviews) {
+            if (control.hidden) continue;
+            HARNESS_CHECK(!CGRectIsEmpty(control.frame) && CGRectContainsRect(bar.bounds, control.frame));
+            for (UIView *other in bar.subviews) if (other != control && !other.hidden)
+                HARNESS_CHECK(!CGRectIntersectsRect(control.frame, other.frame));
+        }
+    };
+    void (^reorderCycle)(void) = ^{
+        pressOrderControl(view, @"Reorder");
+        HARNESS_CHECK(link.hidden && CGRectEqualToRect(link.frame, CGRectZero));
+        discPress(view, @"Done");
+        [view layoutIfNeeded];
+    };
+    releasePreference(SGRKeyArtistHideLinkAlbums, YES, ^{
+        checkBar();
+        HARNESS_CHECK(link.hidden && CGRectEqualToRect(link.frame, CGRectZero));
+        reorderCycle();
+        HARNESS_CHECK(link.hidden && CGRectEqualToRect(link.frame, CGRectZero));
+    });
+    [view layoutIfNeeded];
+    HARNESS_CHECK(link.window && !link.hidden && !CGRectIsEmpty(link.frame) && search.bounds.size.width == initialWidth);
+    reorderCycle();
+    HARNESS_CHECK(link.window && !link.hidden && !CGRectIsEmpty(link.frame));
+}
+
 static void verifyInlineOrder(SGRArtistDiscography *view, UICollectionView *albums, dispatch_block_t done) {
+    UISemanticContentAttribute original = view.semanticContentAttribute;
+    view.traitOverrides.displayScale = 3;
+    for (NSUInteger rtl = 0; rtl < 2; rtl++) {
+        view.semanticContentAttribute = rtl ? UISemanticContentAttributeForceRightToLeft : UISemanticContentAttributeForceLeftToRight;
+        [view setNeedsLayout];
+        verifyLinkVisibility(view, discSearch(view));
+    }
+    [view.traitOverrides removeTrait:[UITraitDisplayScale class]];
+    view.semanticContentAttribute = original;
+    [view setNeedsLayout];
     pressOrderControl(view, @"Reorder");
     dragAlbum(albums, 0, 1, @[kAlbumWonder, kAlbumShawn], @[@"Wonder", @"Shawn"], ^{
         UISearchTextField *search = discSearch(view);
@@ -1641,6 +1690,7 @@ static void verifyReleaseControls(SGRArtistDiscography *view, UICollectionView *
             CGRect select = checkReleaseEdges(view);
             CGFloat expanded = link.bounds.size.width;
             SGRArtistSetReleaseHidden(kHiddenArtist, kAlbumHandwritten, @"Handwritten", nil, YES);
+            if (width.integerValue == 320) verifyLinkVisibility(view, nil);
             view.traitOverrides.preferredContentSizeCategory = UIContentSizeCategoryAccessibilityExtraLarge;
             for (NSString *action in @[@"Select", @"Cancel"]) {
                 HARNESS_CHECK(CGRectEqualToRect(checkReleaseEdges(view), select));

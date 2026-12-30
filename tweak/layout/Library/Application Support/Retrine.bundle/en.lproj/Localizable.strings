@@ -1256,6 +1256,7 @@
 "settings.artist.disc.hide_local" = "Spotify releases will be hidden on this page. Local albums will be unlinked without deleting files.";
 "settings.artist.disc.later" = "Move later";
 "settings.artist.disc.link" = "Link local albums";
+"settings.artist.disc.link_button" = "“Link local albums” button";
 "settings.artist.disc.loading" = "Searching songs and collaborations…";
 "settings.artist.disc.missing" = "Files unavailable";
 "settings.artist.disc.mixtape" = "Mixtape";

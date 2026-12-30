@@ -982,6 +982,7 @@
 "settings.artist.disc.hide_local" = "Wydania Spotify zostaną ukryte na tej stronie. Lokalne albumy zostaną odłączone bez usuwania plików.";
 "settings.artist.disc.later" = "Przesuń bliżej końca";
 "settings.artist.disc.link" = "Połącz lokalne albumy";
+"settings.artist.disc.link_button" = "Przycisk „Połącz lokalne albumy”";
 "settings.artist.disc.loading" = "Wyszukiwanie utworów i współprac…";
 "settings.artist.disc.missing" = "Pliki niedostępne";
 "settings.artist.disc.mixtape" = "Mixtape";

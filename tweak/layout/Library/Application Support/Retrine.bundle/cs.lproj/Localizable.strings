@@ -1063,6 +1063,7 @@
 "settings.artist.disc.hide_local" = "Vydání ze Spotify se na této stránce skryjí. Místní alba se odpojí bez smazání souborů.";
 "settings.artist.disc.later" = "Posunout ke konci";
 "settings.artist.disc.link" = "Propojit místní alba";
+"settings.artist.disc.link_button" = "Tlačítko „Propojit místní alba“";
 "settings.artist.disc.loading" = "Vyhledávají se skladby a spolupráce…";
 "settings.artist.disc.missing" = "Soubory nejsou dostupné";
 "settings.artist.disc.mixtape" = "Mixtape";

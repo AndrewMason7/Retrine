@@ -1246,6 +1246,7 @@
 "settings.artist.disc.hide_local" = "Se ocultarán los lanzamientos de Spotify en esta página. Se desvincularán los álbumes locales sin eliminar los archivos.";
 "settings.artist.disc.later" = "Mover hacia atrás";
 "settings.artist.disc.link" = "Vincular álbumes locales";
+"settings.artist.disc.link_button" = "Botón «Vincular álbumes locales»";
 "settings.artist.disc.loading" = "Buscando canciones y colaboraciones…";
 "settings.artist.disc.missing" = "Archivos no disponibles";
 "settings.artist.disc.mixtape" = "Mixtape";
