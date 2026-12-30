@@ -485,6 +485,9 @@ static void exerciseActions(UITableView *table, UISearchTextField *field) {
     checkBadges(table, YES, NO, @"Downloaded");
     reportOffline(guestTrack, 5);
     checkBadges(table, NO, NO, nil);
+    // The panel fades in with interaction suspended; its model opacity reaches 1 before UIKit accepts taps.
+    CALayer *panel = table.superview.layer;
+    await(^BOOL{ return panel.presentationLayer.opacity == 1 && ![panel animationForKey:@"opacity"]; }, @"album search panel fully presented");
     UIButton *button = trackOptions(table);
     NSDictionary *items = menuItems(button);
     HARNESS_CHECK(items[@"More options"]);

@@ -1996,12 +1996,15 @@ static void checkIndexJump(void) {
     expect([list.indexPathsForVisibleItems containsObject:row(1100)] && [list.indexPathsForVisibleItems containsObject:recommendation] &&
            !index.hidden, @"recommendations alongside indexed songs keep the index usable");
     list.frame = CGRectMake(0, 0, 390, 50);
-    [list scrollToItemAtIndexPath:recommendation atScrollPosition:UICollectionViewScrollPositionTop animated:NO];
+    // scrollToItem:Top would put the row below the 450-point artwork inset, outside this one-row viewport.
+    list.contentOffset = [list layoutAttributesForItemAtIndexPath:recommendation].frame.origin;
     [list layoutIfNeeded];
+    expect([list.indexPathsForVisibleItems isEqual:@[recommendation]], @"only a recommendation is visible");
     [index visibleRowsChanged];
     waitFor(^BOOL { return index.hidden; }, @"recommendations alone hide the index");
-    [list scrollToItemAtIndexPath:row(1100) atScrollPosition:UICollectionViewScrollPositionTop animated:NO];
+    list.contentOffset = [list layoutAttributesForItemAtIndexPath:row(1100)].frame.origin;
     [list layoutIfNeeded];
+    expect([list.indexPathsForVisibleItems isEqual:@[row(1100)]], @"only the last song is visible");
     [index willDisplay:row(1100)];
     waitFor(^BOOL { return !index.hidden; }, @"the last indexed song restores the index");
     [index detach];
