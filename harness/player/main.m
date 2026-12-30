@@ -1240,7 +1240,7 @@ static void loadLyrics(void) {
         @"Now everybody wanna say they knew",
     ];
     NSMutableArray<SGKaraokeLine *> *lines = [NSMutableArray array];
-    if ([scenario() hasPrefix:@"lyrics-wake"]) {
+    if ([scenario() hasPrefix:@"lyrics-wake"] || [scenario() isEqual:@"landscape"]) {
         // Leave verses below the viewport even after the forward flick and its seek.
         NSMutableArray<NSString *> *verses = [NSMutableArray array];
         for (NSUInteger i = 1; i <= 80; i++) [verses addObject:[NSString stringWithFormat:@"Verse %lu", (unsigned long)i]];
@@ -3521,6 +3521,15 @@ static void logLandscape(NSString *step, BOOL wantAlone) {
     HARNESS_CHECK(CGRectGetMaxY(safe) - CGRectGetMaxY(right) <= 8);
     HARNESS_CHECK(mask.locations.count == 5 &&
                   mask.locations[3].doubleValue * lyrics.bounds.size.height <= CGRectGetMinY(mic.frame) - 7);
+    CGFloat top = mask.locations[1].doubleValue * lyrics.bounds.size.height;
+    CGFloat bottom = mask.locations[2].doubleValue * lyrics.bounds.size.height;
+    NSDictionary *rows = [lyrics valueForKey:@"shown"];
+    UIView *active = rows[[lyrics valueForKey:@"focus"]];
+    HARNESS_CHECK(active && CGRectGetMinY(active.frame) >= top && CGRectGetMaxY(active.frame) <= bottom);
+    NSUInteger visible = 0;
+    for (UIView *row in rows.allValues)
+        if (row.alpha && CGRectGetMinY(row.frame) >= top && CGRectGetMaxY(row.frame) <= bottom) visible++;
+    HARNESS_CHECK(visible >= 4 && active.bounds.size.height >= 26 && active.bounds.size.height <= 31);
     if (!wantAlone) {
         CGRect left = [extras convertRect:extras.bounds toView:screen.view];
         HARNESS_CHECK(extras.window && !extras.hidden && CGRectContainsRect(safe, left));

@@ -488,6 +488,9 @@ static void checkChorusTarget(SGRLandscapeLyricsController *screen) {
     SGRChorusRead();
 }
 
+static NSArray<NSNumber *> *sungLines(SGRLandscapeLyricsController *screen);
+static void checkSungLines(SGRLandscapeLyricsController *screen, NSString *name, NSArray<NSNumber *> *before);
+
 static void checkLyricsTransport(SGRLandscapeLyricsController *screen) {
     struct {
         SGRLandscapeArtworkStyle style;
@@ -498,7 +501,9 @@ static void checkLyricsTransport(SGRLandscapeLyricsController *screen) {
         {SGRLandscapeArtworkFill, NO, YES, 844, 390, 47},
         {SGRLandscapeArtworkCentred, NO, NO, 932, 430, 64},
         {SGRLandscapeArtworkCentred, NO, YES, 667, 375, 0},
+        {SGRLandscapeArtworkNone, NO, NO, 667, 375, 0},
         {SGRLandscapeArtworkNone, NO, NO, 844, 390, 47},
+        {SGRLandscapeArtworkNone, NO, NO, 926, 428, 47},
         {SGRLandscapeArtworkFill, YES, NO, 932, 430, 64},
     };
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -515,7 +520,21 @@ static void checkLyricsTransport(SGRLandscapeLyricsController *screen) {
         [screen.view setNeedsLayout];
         HARNESS_CHECK([[screen valueForKey:@"_actions"] count] == 2 && ![[screen valueForKey:@"_scrubber"] isHidden]);
         checkLyricsRow(screen);
-        if (cases[i].style == SGRLandscapeArtworkNone) checkChorusTarget(screen);
+        if (cases[i].style == SGRLandscapeArtworkNone) {
+            checkChorusTarget(screen);
+            [screen.view layoutIfNeeded];
+            UIView *stage = [screen valueForKey:@"_stage"];
+            HARNESS_CHECK(CGRectGetMinY(stage.frame) >= CGRectGetMaxY([[screen valueForKey:@"_head"] frame]));
+            NSArray *sung = sungLines(screen);
+            [screen rest];
+            [screen.view layoutIfNeeded];
+            HARNESS_CHECK([[screen valueForKey:@"alone"] boolValue]);
+            HARNESS_CHECK(!CGRectIntersectsRect(stage.frame, [[screen valueForKey:@"_clock"] frame]));
+            checkSungLines(screen, @"No artwork resting", sung);
+            [screen wake];
+            [screen.view layoutIfNeeded];
+            checkSungLines(screen, @"No artwork awake", sung);
+        }
     }
     [screen setMixerOpen:YES];
     checkLyricsRow(screen);
@@ -543,6 +562,7 @@ static void checkLyricsTransport(SGRLandscapeLyricsController *screen) {
 // Where the sung line rests on the screen with each Active line position.
 static NSArray<NSNumber *> *sungLines(SGRLandscapeLyricsController *screen) {
     SGRKaraokeView *lyrics = [screen valueForKey:@"_lyrics"];
+    HARNESS_CHECK(lyrics.landscapePlayerColumn && lyrics.sizePlace == SGRLyricsPlaceFullScreen);
     [lyrics setValue:[UIFont systemFontOfSize:30] forKey:@"_font"];
     NSMutableArray<NSNumber *> *places = [NSMutableArray array];
     for (NSInteger position = SGRLyricsAnchorDefault; position <= SGRLyricsAnchorCenter; position++) {

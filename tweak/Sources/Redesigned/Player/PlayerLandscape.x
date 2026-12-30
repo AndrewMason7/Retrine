@@ -974,7 +974,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
         _stage.frame = CGRectMake(_sides.lines - SGRPlayerSideMargin, 0, _sides.linesWidth + 2 * SGRPlayerSideMargin, foot);
         _lyrics.frame = _stage.bounds;
         _lyrics.anchorTop = round(foot * kSidesAnchor);
-        _lyrics.anchorInset = 0;
+        _lyrics.anchorInsets = UIEdgeInsetsZero;
         [_lyrics layoutIfNeeded];
         [self placeMixer];
         return;
@@ -987,15 +987,19 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     UIEdgeInsets safe = self.view.safeAreaInsets;
     BOOL noArt = [self noArtwork];
     CGFloat clear = round(kAloneTop * height);
-    CGFloat shared = _cinema ? clear : noArt ? top : ceil(safe.top + kHeadOver + [self headHeight] + kHeadUnder);
+    CGFloat shared = _cinema ? clear : ceil(safe.top + kHeadOver + [self headHeight] + kHeadUnder);
+    if (noArt) {
+        shared = MAX(top, CGRectGetMaxY(_head.frame));
+        if (!_clock.hidden) clear = MAX(clear, CGRectGetMaxY(_clock.frame));
+    }
     CGFloat stageTop = _alone && SGRLyricsHideMode() != SGRLyricsHideControls ? clear : shared;
-    CGFloat stageBottom = noArt && !_alone ? [self footerTop] - kFooterGap
-                                           : MIN(round(kAloneBottom * height), height - safe.bottom - kFooterGap);
+    CGFloat fullBottom = MIN(round(kAloneBottom * height), height - safe.bottom - kFooterGap);
+    CGFloat sharedBottom = noArt ? [self footerTop] - kFooterGap : fullBottom;
+    CGFloat stageBottom = _alone ? fullBottom : sharedBottom;
     _stage.frame = CGRectMake(left - SGRPlayerSideMargin, stageTop, column + 2 * SGRPlayerSideMargin, stageBottom - stageTop);
     _lyrics.frame = _stage.bounds;
     _lyrics.anchorTop = top + (bottom - top) * SGRKaraokeAnchor - stageTop;
-    // Without artwork the lines' foot moves too, so a chosen position is measured on each height as it is.
-    _lyrics.anchorInset = noArt ? 0 : shared - stageTop;
+    _lyrics.anchorInsets = UIEdgeInsetsMake(shared - stageTop, 0, stageBottom - sharedBottom, 0);
     [_lyrics layoutIfNeeded];
     [self placeMixer];
 }
