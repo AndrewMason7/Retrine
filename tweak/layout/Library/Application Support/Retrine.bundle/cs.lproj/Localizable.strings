@@ -999,6 +999,7 @@
 "settings.appicon.choice.default" = "Výchozí";
 "settings.appicon.edit" = "Upravit";
 "settings.appicon.error.alert.title" = "Ikona se nezměnila";
+"settings.appicon.error.mismatch.message" = "Spotify je nainstalované jako %@, ale podepsané s App ID %@. iOS nepovolí změnu ikony, dokud Spotify znovu nepodepíšeš s odpovídajícím ID balíčku a znovu nenainstaluješ.";
 "settings.appicon.find" = "Hledat ikony";
 "settings.appicon.group.anniversary" = "20. výročí";
 "settings.appicon.group.art" = "Ilustrace";
@@ -4655,7 +4656,7 @@ Copyright (c) GD Studio (README neuvádí rok)
 
 "settings.signing.action.copy_bundle_id" = "Kopírovat ID balíčku";
 "settings.signing.action.read_more" = "Číst dál";
-"settings.signing.fix.alert.message" = "Podepiš Spotify znovu s ID balíčku nastaveným na\n\n%@\n\nVe Feather je to pole Identifier; ochranu PPQ nech vypnutou, přidává náhodný řetězec a zase to rozbije.\n\nProč: toto sestavení je nainstalované jako %@, ale podepsané pod App ID %@. iOS otevírá kartu přehrávání podle App ID, takže hledá aplikaci, která tu není. Nic jiného v modu to neovlivňuje.";
+"settings.signing.fix.alert.message" = "Podepiš Spotify znovu s ID balíčku nastaveným na\n\n%@\n\nVe Feather je to pole Identifier. Ochranu PPQ nech vypnutou, jinak se přidá náhodný řetězec a problém se vrátí.\n\nProč: toto sestavení je nainstalované jako %@, ale podepsané s App ID %@. iOS otevírá kartu přehrávání podle App ID, takže hledá aplikaci, která tu není. Dokud se ID liší, iOS nepovolí ani změnu ikony aplikace.";
 "settings.signing.mismatch.alert.title" = "Zamykací obrazovka neumí otevřít Spotify";
 "settings.signing.mismatch.subtitle" = "Klepnutím zobrazíš řešení";
 "settings.signing.mismatch.title" = "Zamykací obrazovka nemůže otevřít Spotify";

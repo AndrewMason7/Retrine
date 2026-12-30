@@ -974,6 +974,7 @@
 "settings.appicon.edit" = "編輯";
 "settings.appicon.error.alert.message" = "iOS 未允許 Spotify 更改圖示。請從主畫面開啟 Spotify，然後再試一次。";
 "settings.appicon.error.alert.title" = "圖示未更改";
+"settings.appicon.error.mismatch.message" = "Spotify 安裝時使用的 Bundle ID 是 %@，但簽署時使用的 App ID 是 %@。兩個 ID 不一致時，iOS 不允許更改圖示。請使用與 App ID 相符的 Bundle ID 重新簽署並重新安裝 Spotify。";
 "settings.appicon.find" = "搜尋圖示";
 "settings.appicon.group.anniversary" = "20 週年";
 "settings.appicon.group.art" = "插畫";
@@ -4917,7 +4918,7 @@
 
 "settings.signing.action.copy_bundle_id" = "複製 Bundle ID";
 "settings.signing.action.read_more" = "了解更多";
-"settings.signing.fix.alert.message" = "請將 Bundle ID 設為以下內容，重新為 Spotify 簽名：\n\n%@\n\n在 Feather 中，它對應「Identifier」欄位；請保持 PPQ 保護關閉，否則它會附加隨機字串，再次導致此問題。\n\n原因：此版本安裝為 %@，但簽名所用的 App ID 是 %@。iOS 依 App ID 開啟「正在播放」卡片，因此會要求一個不存在的 App。模組的其他功能不受影響。";
+"settings.signing.fix.alert.message" = "請將 Bundle ID 設為以下內容，重新簽署 Spotify：\n\n%@\n\n在 Feather 中，請填寫「Identifier」欄位並關閉 PPQ 保護，否則系統會附加隨機字串，導致問題再次發生。\n\n原因：此版本安裝時使用的 Bundle ID 是 %@，但簽署時使用的 App ID 是 %@。iOS 從「正在播放」卡片開啟 App 時會依 App ID 查找，因此找不到已安裝的 App。兩個 ID 不一致時，iOS 也不允許更改 App 圖示。";
 "settings.signing.mismatch.alert.title" = "鎖定畫面無法開啟 Spotify";
 "settings.signing.mismatch.subtitle" = "輕點檢視修復方法";
 "settings.signing.mismatch.title" = "鎖定畫面無法開啟 Spotify";

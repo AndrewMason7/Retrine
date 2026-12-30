@@ -1093,6 +1093,7 @@
 "settings.appicon.choice.default" = "Predefinita";
 "settings.appicon.edit" = "Modifica";
 "settings.appicon.error.alert.title" = "L'icona non è cambiata";
+"settings.appicon.error.mismatch.message" = "Spotify è stato installato come %@, ma è stato firmato con l'App ID %@. iOS non consentirà di cambiare l'icona finché non firmerai di nuovo Spotify con l'ID bundle corrispondente e lo reinstallerai.";
 "settings.appicon.find" = "Cerca icone";
 "settings.appicon.group.anniversary" = "20º anniversario";
 "settings.appicon.group.art" = "Illustrazioni";
@@ -4913,7 +4914,7 @@
 
 "settings.signing.action.copy_bundle_id" = "Copia l'ID bundle";
 "settings.signing.action.read_more" = "Scopri di più";
-"settings.signing.fix.alert.message" = "Firma di nuovo Spotify con l'ID bundle impostato su\n\n%@\n\nIn Feather è il campo Identifier; lascia disattivata la protezione PPQ, perché aggiunge una stringa casuale e rompe di nuovo tutto.\n\nPerché: questa build è installata come %@ ma firmata con l'App ID %@. iOS apre la scheda In riproduzione tramite l'App ID, quindi cerca un'app che non c'è. Tutto il resto della mod funziona normalmente.";
+"settings.signing.fix.alert.message" = "Firma di nuovo Spotify con l'ID bundle impostato su\n\n%@\n\nIn Feather, inseriscilo nel campo Identifier. Lascia disattivata la protezione PPQ: aggiunge una stringa casuale e il problema si ripresenta.\n\nMotivo: questa build è installata come %@ ma firmata con l'App ID %@. iOS apre la scheda In riproduzione tramite l'App ID, quindi cerca un'app che non c'è. Finché gli ID non coincidono, iOS impedisce anche di cambiare l'icona dell'app.";
 "settings.signing.mismatch.alert.title" = "La schermata di blocco non può aprire Spotify";
 "settings.signing.mismatch.subtitle" = "Tocca per risolvere";
 "settings.signing.mismatch.title" = "La schermata di blocco non può aprire Spotify";

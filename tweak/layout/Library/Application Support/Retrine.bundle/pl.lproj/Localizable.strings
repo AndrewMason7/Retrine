@@ -919,6 +919,7 @@
 "settings.appicon.choice.default" = "Domyślne";
 "settings.appicon.edit" = "Edytuj";
 "settings.appicon.error.alert.title" = "Ikona się nie zmieniła";
+"settings.appicon.error.mismatch.message" = "Spotify zainstalowano jako %@, ale podpisano przy użyciu App ID %@. Aby iOS pozwolił zmienić ikonę, podpisz Spotify ponownie z pasującym identyfikatorem pakietu i zainstaluj aplikację jeszcze raz.";
 "settings.appicon.find" = "Szukaj ikon";
 "settings.appicon.group.anniversary" = "20. rocznica";
 "settings.appicon.group.art" = "Ilustracje";
@@ -4523,7 +4524,7 @@ Przeniesione z niego na stronę Premium, reklamy i prywatność: Ukryj reklamy (
 "settings.search_tab.top_card.title" = "Kafelek najlepszego wyniku";
 "settings.signing.action.copy_bundle_id" = "Skopiuj identyfikator pakietu";
 "settings.signing.action.read_more" = "Czytaj więcej";
-"settings.signing.fix.alert.message" = "Podpisz Spotify ponownie z identyfikatorem pakietu ustawionym na\n\n%@\n\nW Feather jest to pole Identifier; nie włączaj ochrony PPQ, bo dopisuje losowy ciąg i znów to psuje.\n\nDlaczego: tę kompilację zainstalowano jako %@, ale podpisano pod identyfikatorem App ID %@. iOS otwiera kafelek odtwarzania według App ID, więc szuka aplikacji, której nie ma. Nie wpływa to na nic innego w modzie.";
+"settings.signing.fix.alert.message" = "Podpisz Spotify ponownie z identyfikatorem pakietu ustawionym na\n\n%@\n\nW Feather wpisz go w polu Identifier. Nie włączaj ochrony PPQ, bo dopisuje losowy ciąg znaków i problem powraca.\n\nDlaczego: tę wersję zainstalowano jako %@, ale podpisano przy użyciu App ID %@. iOS otwiera kafelek odtwarzania według App ID, więc szuka aplikacji, której nie ma. Dopóki identyfikatory się różnią, iOS nie pozwala też zmienić ikony aplikacji.";
 "settings.signing.mismatch.alert.title" = "Ekran blokady nie może otworzyć Spotify";
 "settings.signing.mismatch.subtitle" = "Dotknij, aby zobaczyć rozwiązanie";
 "settings.signing.mismatch.title" = "Ekran blokady nie może otworzyć Spotify";

@@ -1182,6 +1182,7 @@
 "settings.appicon.choice.default" = "Predeterminado";
 "settings.appicon.edit" = "Editar";
 "settings.appicon.error.alert.title" = "El icono no cambió";
+"settings.appicon.error.mismatch.message" = "Spotify se instaló como %@, pero se firmó con el App ID %@. iOS no permitirá cambiar el icono hasta que vuelvas a firmar Spotify con el ID de paquete correspondiente y lo reinstales.";
 "settings.appicon.find" = "Buscar iconos";
 "settings.appicon.group.anniversary" = "20.º aniversario";
 "settings.appicon.group.art" = "Ilustraciones";
@@ -4673,7 +4674,7 @@ Portado de él, en la página Premium, anuncios y privacidad: Ocultar anuncios (
 
 "settings.signing.action.copy_bundle_id" = "Copiar ID del paquete";
 "settings.signing.action.read_more" = "Leer más";
-"settings.signing.fix.alert.message" = "Firma Spotify de nuevo con el ID del paquete establecido en\n\n%@\n\nEn Feather es el campo Identifier; deja desactivada la protección PPQ, ya que añade una cadena aleatoria y vuelve a romperlo.\n\nPor qué: esta compilación está instalada como %@ pero firmada bajo el App ID %@. iOS abre la tarjeta en reproducción mediante el App ID, así que pide una app que no está ahí. Nada más del mod se ve afectado.";
+"settings.signing.fix.alert.message" = "Vuelve a firmar Spotify con este ID de paquete:\n\n%@\n\nEn Feather, introdúcelo en el campo Identifier. Deja desactivada la protección PPQ, ya que añade una cadena aleatoria y el problema vuelve a aparecer.\n\nMotivo: esta versión se instaló como %@, pero se firmó con el App ID %@. iOS usa el App ID para abrir la app desde la tarjeta de reproducción, por lo que busca una app que no está instalada. Mientras los identificadores no coincidan, iOS tampoco permitirá cambiar el icono de la app.";
 "settings.signing.mismatch.alert.title" = "La pantalla de bloqueo no puede abrir Spotify";
 "settings.signing.mismatch.subtitle" = "Toca para ver la solución";
 "settings.signing.mismatch.title" = "La pantalla de bloqueo no puede abrir Spotify";

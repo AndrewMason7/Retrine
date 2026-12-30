@@ -1188,6 +1188,7 @@
 "settings.appicon.edit" = "Edit";
 "settings.appicon.error.alert.message" = "iOS did not let Spotify change the icon. Open Spotify from the Home Screen, then try again.";
 "settings.appicon.error.alert.title" = "The Icon Did Not Change";
+"settings.appicon.error.mismatch.message" = "Spotify is installed as %@ but signed with the App ID %@. iOS blocks icon changes until you sign Spotify again with a matching Bundle ID and reinstall it.";
 "settings.appicon.find" = "Search icons";
 "settings.appicon.group.anniversary" = "20th Anniversary";
 "settings.appicon.group.art" = "Illustrations";
@@ -5304,7 +5305,7 @@
 
 "settings.signing.action.copy_bundle_id" = "Copy the Bundle ID";
 "settings.signing.action.read_more" = "Read More";
-"settings.signing.fix.alert.message" = "Sign Spotify again with the bundle id set to\n\n%@\n\nIn Feather that is the Identifier field; leave PPQ protection off, it appends a random string and breaks this again.\n\nWhy: this build is installed as %@ but signed under the App ID %@. iOS opens the now playing card by the App ID, so it asks for an app that is not there. Nothing else in the mod is affected.";
+"settings.signing.fix.alert.message" = "Sign Spotify again with the bundle id set to\n\n%@\n\nIn Feather that is the Identifier field; leave PPQ protection off, it appends a random string and breaks this again.\n\nWhy: this build is installed as %@ but signed under the App ID %@. iOS opens the now playing card by the App ID, so it asks for an app that is not there. iOS also blocks app icon changes while the IDs differ.";
 "settings.signing.mismatch.alert.title" = "The Lock Screen Cannot Open Spotify";
 "settings.signing.mismatch.subtitle" = "Tap for the fix";
 "settings.signing.mismatch.title" = "The lock screen cannot open Spotify";

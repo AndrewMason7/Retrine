@@ -1104,6 +1104,7 @@
 "settings.appicon.choice.default" = "Mặc định";
 "settings.appicon.edit" = "Sửa";
 "settings.appicon.error.alert.title" = "Biểu tượng không thay đổi";
+"settings.appicon.error.mismatch.message" = "Spotify được cài đặt với Bundle ID %@ nhưng được ký bằng App ID %@. Để iOS cho phép đổi biểu tượng, hãy ký lại Spotify với Bundle ID trùng với App ID rồi cài đặt lại ứng dụng.";
 "settings.appicon.find" = "Tìm biểu tượng";
 "settings.appicon.group.anniversary" = "Kỷ niệm 20 năm";
 "settings.appicon.group.art" = "Minh họa";
@@ -4595,7 +4596,7 @@
 
 "settings.signing.action.copy_bundle_id" = "Sao chép bundle id";
 "settings.signing.action.read_more" = "Đọc thêm";
-"settings.signing.fix.alert.message" = "Hãy ký lại Spotify với bundle id được đặt thành\n\n%@\n\nTrong Feather, đó là trường Identifier; hãy tắt bảo vệ PPQ vì nó thêm chuỗi ngẫu nhiên và lại làm lỗi tính năng này.\n\nLý do: bản dựng này được cài đặt dưới dạng %@ nhưng lại ký theo App ID %@. iOS mở thẻ đang phát bằng App ID, nên hệ thống sẽ tìm một ứng dụng không tồn tại. Không có phần nào khác trong mod bị ảnh hưởng.";
+"settings.signing.fix.alert.message" = "Hãy ký lại Spotify với Bundle ID sau:\n\n%@\n\nTrong Feather, hãy nhập ID này vào trường Identifier. Hãy tắt tính năng bảo vệ PPQ vì tính năng này thêm một chuỗi ngẫu nhiên khiến lỗi tái diễn.\n\nLý do: bản dựng này được cài đặt với Bundle ID %@ nhưng được ký bằng App ID %@. iOS dùng App ID để mở thẻ Đang phát nên sẽ tìm một ứng dụng không tồn tại. Khi hai ID không khớp, iOS cũng không cho phép đổi biểu tượng ứng dụng.";
 "settings.signing.mismatch.alert.title" = "Màn hình khóa không thể mở Spotify";
 "settings.signing.mismatch.subtitle" = "Chạm để xem cách sửa";
 "settings.signing.mismatch.title" = "Màn hình khóa không thể mở Spotify";

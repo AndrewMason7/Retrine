@@ -1148,6 +1148,7 @@
 "settings.appicon.choice.default" = "기본";
 "settings.appicon.edit" = "편집";
 "settings.appicon.error.alert.title" = "아이콘이 변경되지 않음";
+"settings.appicon.error.mismatch.message" = "Spotify의 설치된 번들 ID는 %@이지만 서명에 사용된 App ID는 %@입니다. 두 ID가 다르면 iOS에서 아이콘을 변경할 수 없습니다. 번들 ID를 App ID와 일치시켜 Spotify를 다시 서명한 후 재설치하세요.";
 "settings.appicon.find" = "아이콘 검색";
 "settings.appicon.group.anniversary" = "20주년";
 "settings.appicon.group.art" = "일러스트";
@@ -4306,7 +4307,7 @@ Premium, 광고 및 개인정보 페이지에서 포팅된 기능: 광고 숨기
 
 "settings.signing.action.copy_bundle_id" = "번들 ID 복사";
 "settings.signing.action.read_more" = "자세히 알아보기";
-"settings.signing.fix.alert.message" = "번들 ID를 다음으로 설정하여 Spotify를 다시 서명하세요.\n\n%@\n\nFeather에서는 Identifier 필드에 해당합니다. PPQ 보호는 끄세요. 임의의 문자열이 추가되어 이 기능이 다시 손상됩니다.\n\n원인: 현재 빌드는 %@(으)로 설치되었지만 App ID %@(으)로 서명되었습니다. iOS는 App ID를 통해 지금 재생 중 카드를 열기 때문에 존재하지 않는 앱을 요청하게 됩니다. 모드의 다른 기능에는 영향이 없습니다.";
+"settings.signing.fix.alert.message" = "번들 ID를 다음과 같이 설정하고 Spotify를 다시 서명하세요.\n\n%@\n\nFeather에서는 Identifier 필드에 입력하세요. PPQ 보호를 켜면 임의의 문자열이 추가되어 같은 문제가 다시 발생하므로 꺼 두세요.\n\n원인: 설치된 번들 ID는 %@이지만 서명에 사용된 App ID는 %@입니다. iOS는 ‘지금 재생 중’ 카드에서 App ID로 앱을 열기 때문에 설치되지 않은 앱을 찾게 됩니다. 두 ID가 다르면 앱 아이콘도 변경할 수 없습니다.";
 "settings.signing.mismatch.alert.title" = "잠금 화면에서 Spotify를 열 수 없음";
 "settings.signing.mismatch.subtitle" = "탭하여 해결 방법 확인";
 "settings.signing.mismatch.title" = "잠금 화면에서 Spotify를 열 수 없음";

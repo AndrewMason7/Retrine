@@ -1182,6 +1182,7 @@
 "settings.appicon.choice.default" = "По умолчанию";
 "settings.appicon.edit" = "Изменить";
 "settings.appicon.error.alert.title" = "Не удалось сменить иконку";
+"settings.appicon.error.mismatch.message" = "Spotify установлен с идентификатором %@, но подписан с App ID %@. Чтобы iOS разрешила сменить иконку, заново подпишите Spotify с соответствующим Bundle ID и переустановите приложение.";
 "settings.appicon.find" = "Поиск иконок";
 "settings.appicon.group.anniversary" = "20-летие";
 "settings.appicon.group.art" = "Иллюстрации";
@@ -4677,7 +4678,7 @@
 
 "settings.signing.action.copy_bundle_id" = "Скопировать Bundle ID";
 "settings.signing.action.read_more" = "Подробнее";
-"settings.signing.fix.alert.message" = "Переподпишите Spotify, указав Bundle ID\n\n%@\n\nВ Feather это поле Identifier; отключите защиту PPQ — она добавляет случайную строку и снова ломает это.\n\nПочему: сборка установлена как %@, но подписана с App ID %@. iOS открывает карточку «Сейчас играет» по App ID, поэтому ищет отсутствующее приложение. На остальные функции мода это не влияет.";
+"settings.signing.fix.alert.message" = "Переподпишите Spotify, указав Bundle ID\n\n%@\n\nВ Feather это поле Identifier. Отключите защиту PPQ: она добавляет случайную строку, и проблема возникает снова.\n\nПричина: сборка установлена как %@, но подписана с App ID %@. iOS открывает карточку «Сейчас играет» по App ID, поэтому ищет отсутствующее приложение. Пока идентификаторы не совпадают, iOS также не позволяет сменить иконку приложения.";
 "settings.signing.mismatch.alert.title" = "Экран блокировки не может открыть Spotify";
 "settings.signing.mismatch.subtitle" = "Нажмите, чтобы исправить";
 "settings.signing.mismatch.title" = "Экран блокировки не может открыть Spotify";

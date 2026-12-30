@@ -995,6 +995,7 @@
 "settings.appicon.choice.default" = "Типова";
 "settings.appicon.edit" = "Змінити";
 "settings.appicon.error.alert.title" = "Іконку не змінено";
+"settings.appicon.error.mismatch.message" = "Spotify встановлено з ідентифікатором %@, але підписано з App ID %@. Щоб iOS дозволила змінити іконку, підпишіть Spotify ще раз із відповідним Bundle ID та перевстановіть застосунок.";
 "settings.appicon.find" = "Пошук іконок";
 "settings.appicon.group.anniversary" = "20-річчя";
 "settings.appicon.group.art" = "Ілюстрації";
@@ -4605,7 +4606,7 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.search_tab.title" = "Пошук";
 "settings.signing.action.copy_bundle_id" = "Копіювати bundle id";
 "settings.signing.action.read_more" = "Дізнатися більше";
-"settings.signing.fix.alert.message" = "Підпишіть Spotify знову з bundle id, встановленим на\n%@\nУ Feather це поле Identifier; залиште захист PPQ вимкненим — він додає випадковий рядок і знову це ламає.\nЧому: ця збірка встановлена як %@, але підписана під App ID %@. iOS відкриває картку «Зараз грає» за App ID, тож питає застосунок, якого немає. Решту мода це не зачіпає.";
+"settings.signing.fix.alert.message" = "Підпишіть Spotify ще раз, указавши такий Bundle ID:\n\n%@\n\nУ Feather введіть його в поле Identifier. Не вмикайте захист PPQ: він додає випадковий рядок, і проблема виникає знову.\n\nПричина: цю збірку встановлено як %@, але підписано з App ID %@. iOS відкриває картку «Зараз грає» за App ID, тож шукає застосунок, якого немає. Поки ідентифікатори не збігаються, iOS також не дозволяє змінити іконку застосунку.";
 "settings.signing.mismatch.alert.title" = "Екран блокування не може відкрити Spotify";
 "settings.signing.mismatch.subtitle" = "Торкніться, щоб дізнатися виправлення";
 "settings.signing.mismatch.title" = "Екран блокування не може відкрити Spotify";
