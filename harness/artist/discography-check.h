@@ -1746,8 +1746,8 @@ static void verifyKeeperPromotion(UIViewController *root, dispatch_block_t done)
         item.uri = uri;
         item.title = @[@"A", @"B", @"C"][items.count];
         item.date = @[@"2000", @"2001", @"2002"][items.count];
-        item.kind = SGAlbums;
-        types[uri] = @"Album";
+        item.kind = items.count ? SGCompilations : SGAlbums;
+        types[uri] = items.count ? @"Compilation" : @"Album";
         [items addObject:item];
     }
     SGRArtistReleaseReview *page = [[SGRArtistReleaseReview alloc] initWithArtist:kHiddenArtist name:@"Artist"
@@ -1756,17 +1756,26 @@ static void verifyKeeperPromotion(UIViewController *root, dispatch_block_t done)
     [root presentViewController:nav animated:NO completion:^{
         UITableView *list = (id)SGFirstView(page.view, ^BOOL(UIView *part) { return [part isKindOfClass:UITableView.class]; });
         HarnessWhen(@"similar pair before retry", ^BOOL { return list.numberOfSections == 1; }, ^{
+            HARNESS_CHECK([page.title isEqual:@"0 releases selected"]);
             discPress(page.view, @"Select All");
             HARNESS_CHECK([page.title isEqual:@"1 release selected"]);
             retryReview = YES;
             discPress(page.view, @"Retry");
             HarnessWhen(@"B becomes keeper of C", ^BOOL { return list.numberOfSections == 2; }, ^{
-                [list layoutIfNeeded];
-                UITableViewCell *b = [list cellForRowAtIndexPath:discPath(0)];
-                UITableViewCell *c = [list cellForRowAtIndexPath:discPath(1)];
-                HARNESS_CHECK(labelTitled(b, @"B") && !(b.accessibilityTraits & UIAccessibilityTraitSelected));
-                HARNESS_CHECK(labelTitled(c, @"C") && (c.accessibilityTraits & UIAccessibilityTraitSelected));
-                HARNESS_CHECK([page.title isEqual:@"1 release selected"]);
+                UISegmentedControl *tabs = (id)SGFirstView(page.view, ^BOOL(UIView *part) {
+                    return [part isKindOfClass:UISegmentedControl.class];
+                });
+                HARNESS_CHECK(tabs.numberOfSegments == 2);
+                for (NSInteger tab = 0; tab < 2; tab++) {
+                    tabs.selectedSegmentIndex = tab;
+                    [tabs sendActionsForControlEvents:UIControlEventValueChanged];
+                    [page.view layoutIfNeeded];
+                    UITableViewCell *b = [list cellForRowAtIndexPath:discPath(0)];
+                    UITableViewCell *c = [list cellForRowAtIndexPath:discPath(1)];
+                    HARNESS_CHECK(labelTitled(b, @"B") && !(b.accessibilityTraits & UIAccessibilityTraitSelected));
+                    HARNESS_CHECK(labelTitled(c, @"C") && (c.accessibilityTraits & UIAccessibilityTraitSelected));
+                    HARNESS_CHECK([page.title isEqual:@"1 release selected"]);
+                }
                 reviewing = NO;
                 [root dismissViewControllerAnimated:NO completion:done];
             });

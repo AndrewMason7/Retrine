@@ -219,7 +219,7 @@ static NSSet *hiddenReleases(NSString *artist) {
             [unlisted removeObject:item.uri];
             if (item == group.members.firstObject) continue;
             [_candidates addObject:item.uri];
-            if (!group.similar && item.kind != SGCompilations && ![_edited containsObject:item.uri])
+            if (!group.similar && ![_edited containsObject:item.uri])
                 [_selection addObject:item.uri];
         }
     }
