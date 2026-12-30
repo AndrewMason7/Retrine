@@ -1326,6 +1326,8 @@
 "settings.artist.releases.compact" = "紧凑";
 "settings.artist.releases.details" = "发行信息";
 "settings.artist.releases.both" = "日期和类型";
+"settings.artist.releases.scope" = "仅适用于完整唱片目录和“出现在”列表。艺人主页预览仍显示发行日期。";
+"settings.artist.releases.type_year" = "类型 • 年份";
 "settings.artist.releases.latest" = "最新发行";
 "settings.artist.share_in_header.title" = "页头中的分享按钮";
 "settings.artist.spotify_own.header" = "Spotify 自带";

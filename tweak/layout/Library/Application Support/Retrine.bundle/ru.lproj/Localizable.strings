@@ -1326,6 +1326,8 @@
 "settings.artist.releases.compact" = "Компактный";
 "settings.artist.releases.details" = "Сведения о релизе";
 "settings.artist.releases.both" = "Дата и тип";
+"settings.artist.releases.scope" = "Только для полной дискографии и раздела «Участвует в». В профиле исполнителя по-прежнему видна дата релиза.";
+"settings.artist.releases.type_year" = "Тип • Год";
 "settings.artist.releases.latest" = "Новые релизы";
 "settings.artist.share_in_header.title" = "Кнопка «Поделиться» в шапке";
 "settings.artist.spotify_own.header" = "Из Spotify";

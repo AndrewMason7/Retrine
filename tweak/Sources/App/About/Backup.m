@@ -583,7 +583,7 @@ static BOOL importable(NSString *key, id value, NSDictionary *registered, NSDict
     if ([key isEqual:SGRKeyPlaylistDisc]) return SGBackgroundValidNumber(value, SGRPlaylistVinyl);
     if ([key isEqual:SGRKeyArtistPhotoStyle]) return SGBackgroundValidNumber(value, SGRArtistPhotoStyleCount - 1);
     if ([key isEqual:SGRKeyReleaseLayout]) return SGBackgroundValidNumber(value, SGRReleaseCompact);
-    if ([key isEqual:SGRKeyReleaseDetails]) return SGBackgroundValidNumber(value, SGRReleaseDateAndType);
+    if ([key isEqual:SGRKeyReleaseDetails]) return SGBackgroundValidNumber(value, SGRReleaseTypeAndYear);
     if ([key isEqual:SGRKeyArtistLogoEffect]) return SGBackgroundValidNumber(value, SGRLogoEffectCount - 1);
     if ([key isEqual:SGKeyLaunchAnimationStyle]) return SGBackgroundValidNumber(value, SGLaunchAnimationStyleCount - 1);
     if ([key isEqual:SGRKeyBarControls] || [key isEqual:SGRKeyBarInlineControls])

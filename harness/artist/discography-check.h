@@ -143,8 +143,13 @@ dispatch_block_t SGSpotifyMetadataRequest(NSString *path, NSData *body, SGSpotif
         [fields addObject:fixtureMessage(6, @[fixtureMessage(1, @[wonder]), fixtureMessage(1, @[discID(200)])])];
         for (uint8_t i = 150; i < (prolific ? 180 : 151); i++)
             [fields addObject:fixtureMessage(8, @[fixtureMessage(1, @[discID(i)])])];
+        if (guestCompilationsOnly && featuredFixture) {
+            fields = [@[artist, primaryAlbum] mutableCopy];
+            for (uint8_t i = 1; i <= 17; i++)
+                [fields addObject:fixtureMessage(8, @[fixtureMessage(1, @[discID(i)])])];
+        }
         [array addObject:fixtureEntity(uri, @"type.googleapis.com/spotify.metadata.Artist",
-                                      guestCompilationsOnly ? @[artist, primaryAlbum,
+                                      guestCompilationsOnly && !featuredFixture ? @[artist, primaryAlbum,
                                           fixtureMessage(8, @[fixtureMessage(1, @[discID(150)])]),
                                           fixtureMessage(8, @[fixtureMessage(1, @[discID(151), SGPBString(2, @"Soundtrack"),
                                               SGPBVarint(4, 3), cover, fixtureMessage(6, @[SGPBVarint(1, 4040)])])])] :
@@ -233,7 +238,12 @@ dispatch_block_t SGSpotifyMetadataRequest(NSString *path, NSData *body, SGSpotif
                 NSString *hex = [[path.lastPathComponent componentsSeparatedByString:@"?"] firstObject];
                 unsigned int last = 0;
                 HARNESS_CHECK(hex.length == 32 && [[NSScanner scannerWithString:[hex substringFromIndex:30]] scanHexInt:&last]);
-                if (heldAlbums) {
+                if (guestCompilationsOnly && featuredFixture) {
+                    BOOL compilation = last == 1 || last > 13;
+                    fields = @[discID(last), SGPBString(2, last == 13 ? @"Overflow" : @"Guest"),
+                        SGPBVarint(4, compilation ? 3 : 1), cover, fixtureDisc(compilation ? 2 : 3),
+                        fixtureMessage(6, @[SGPBVarint(1, 4044), SGPBVarint(2, 4), SGPBVarint(3, 6)])];
+                } else if (heldAlbums) {
                     fields = @[discID(last), SGPBString(2, request), SGPBVarint(4, 1), cover];
                 } else if (last >= 150) {
                     searchAlbums++;
@@ -696,7 +706,7 @@ static void verifyOverrides(SGRArtistDiscography *view, dispatch_block_t done) {
         HARNESS_CHECK([[mix cellForItemAtIndexPath:discPath(0)].accessibilityValue isEqual:@"2020-02-29 · Mixtape"]);
         releasePreference(SGRKeyReleaseDetails, SGRReleaseType, ^{
             [mix layoutIfNeeded];
-            HARNESS_CHECK([[mix cellForItemAtIndexPath:discPath(0)].accessibilityValue isEqual:@"Mixtape"]);
+            HARNESS_CHECK([[mix cellForItemAtIndexPath:discPath(0)].accessibilityValue isEqual:@"2020-02-29 · Mixtape"]);
             discQuery(search, @"wonder 2020-02-29 mixtape");
             HARNESS_CHECK(!mix.hidden && singles.hidden);
         });
@@ -1551,6 +1561,9 @@ static void verifyFullLocal(SGRArtistDiscography *view, UICollectionView *list, 
                 HARNESS_CHECK([fullRelease(list, 0, 1).accessibilityValue isEqual:@"Album · Local files"]);
             });
             SGRArtistSetRelease(kHiddenArtist, localArchive, @"2029", @"mixtape");
+            releasePreference(SGRKeyReleaseDetails, SGRReleaseTypeAndYear, ^{
+                HARNESS_CHECK([fullRelease(list, 3, 0).accessibilityValue isEqual:@"Mixtape • 2029 • Local files"]);
+            });
             UICollectionViewCell *album = fullRelease(list, 3, 0);
             HARNESS_CHECK([album.accessibilityLabel isEqual:@"Archives"] && [album.accessibilityValue isEqual:@"2029 · Mixtape · Local files"]);
             [list.delegate collectionView:list didSelectItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:3]];
@@ -1584,6 +1597,9 @@ static void verifyFullEditor(SGRArtistDiscography *view, UICollectionView *list,
     releasePreference(SGRKeyReleaseDetails, SGRReleaseDateAndType, ^{
         HARNESS_CHECK([fullRelease(list, 2, 0).accessibilityValue isEqual:@"2020 · EP"]);
     });
+    releasePreference(SGRKeyReleaseDetails, SGRReleaseTypeAndYear, ^{
+        HARNESS_CHECK([fullRelease(list, 2, 0).accessibilityValue isEqual:@"EP • 2020"]);
+    });
     HARNESS_CHECK([fullRelease(list, 2, 0).accessibilityLabel isEqual:@"Wonder"] && labelTitled(list, @"EPs"));
     SGRArtistSetRelease(kHiddenArtist, kAlbumWonder, nil, @"single");
     HARNESS_CHECK([list numberOfItemsInSection:1] == 2 && [fullRelease(list, 1, 0).accessibilityLabel isEqual:@"Wonder"]);
@@ -1592,6 +1608,10 @@ static void verifyFullEditor(SGRArtistDiscography *view, UICollectionView *list,
     calendar.dateFormat = @"yyyy-MM-dd";
     NSString *tomorrow = [calendar stringFromDate:[calendar.calendar dateByAddingUnit:NSCalendarUnitDay value:1 toDate:NSDate.date options:0]];
     SGRArtistSetRelease(kHiddenArtist, kAlbumWonder, tomorrow, @"album");
+    releasePreference(SGRKeyReleaseDetails, SGRReleaseTypeAndYear, ^{
+        NSString *countdown = [@"D-1 · Album • " stringByAppendingString:[tomorrow substringToIndex:4]];
+        HARNESS_CHECK([fullRelease(list, 0, 0).accessibilityValue isEqual:countdown]);
+    });
     releasePreference(SGRKeyAlbumCountdown, NO, ^{
         HARNESS_CHECK([fullRelease(list, 0, 0).accessibilityValue isEqual:[tomorrow stringByAppendingString:@" · Album"]]);
     });
@@ -1784,10 +1804,16 @@ static void verifyGuestCompilations(UINavigationController *navigation, BOOL lat
         HARNESS_CHECK(list.numberOfSections == 1 && [list numberOfItemsInSection:0] == 2 &&
             [fullRelease(list, 0, 0).accessibilityLabel isEqual:@"Soundtrack"] &&
             [fullRelease(list, 0, 1).accessibilityLabel isEqual:@"Guest Compilation"] && labelTitled(list, @"Compilations"));
+        releasePreference(SGRKeyReleaseDetails, SGRReleaseTypeAndYear, ^{
+            HARNESS_CHECK([fullRelease(list, 0, 0).accessibilityValue isEqual:@"Compilation • 2020"]);
+        });
         chip.accessibilityTraits = UIAccessibilityTraitButton;
         [chip setNeedsLayout];
         [chip layoutIfNeeded];
         HARNESS_CHECK(list.numberOfSections == 2 && [fullRelease(list, 0, 0).accessibilityLabel isEqual:@"Shawn"]);
+        releasePreference(SGRKeyReleaseDetails, SGRReleaseTypeAndYear, ^{
+            HARNESS_CHECK([fullRelease(list, 1, 0).accessibilityValue isEqual:@"Compilation • 2020"]);
+        });
         releaseSnapshot(page, native, catalog);
         chip.accessibilityTraits = UIAccessibilityTraitSelected;
         [chip setNeedsLayout];
@@ -1907,7 +1933,7 @@ static void verifyReleaseFilters(UINavigationController *navigation, dispatch_bl
         releaseSnapshot(page, native, @[@"Featured on", guest]);
         checkReleaseEdges((id)list.superview);
         HARNESS_CHECK(native.hidden && list.numberOfSections == 1 && [fullRelease(list, 0, 0).accessibilityLabel isEqual:@"Guest Compilation"]);
-        HARNESS_CHECK([fullRelease(list, 0, 0).accessibilityValue containsString:@"Appears on"]);
+        HARNESS_CHECK(![fullRelease(list, 0, 0).accessibilityValue containsString:@"Appears on"]);
         releaseSnapshot(page, native, catalog);
         verifyMixedChips(page, pills, list);
         SGRArtistResetReleases(kHiddenArtist);
@@ -2313,6 +2339,26 @@ static void verifyPopularToggle(UICollectionView *music, BOOL nativeLatest, disp
     });
 }
 
+static void verifyGuestCompilationPreview(dispatch_block_t done) {
+    guestCompilationsOnly = YES;
+    __block BOOL loaded = NO;
+    SGRArtistDiscography *preview = [[SGRArtistDiscography alloc] initWithArtist:kHiddenArtist rows:@[kAlbumShawn]
+        finished:^{ loaded = YES; }];
+    HarnessWhen(@"featured compilations beyond the first twelve appearances", ^BOOL { return loaded; }, ^{
+        guestCompilationsOnly = NO;
+        [preview filterHidden:@{} latest:nil];
+        UICollectionView *albums = (id)preview.subviews[3];
+        HARNESS_CHECK([albums numberOfItemsInSection:0] == 12 && [preview.albums containsObject:kAlbumShawn] &&
+            ![preview.albums containsObject:@"spotify:album:000000000000000000000d"]);
+        UICollectionView *rail = (id)preview.subviews[7];
+        HARNESS_CHECK([preview.subviews[6].accessibilityLabel isEqual:@"Compilations"] && !rail.hidden &&
+            [rail numberOfItemsInSection:0] == 5);
+        discQuery(discSearch(preview), @"Overflow");
+        HARNESS_CHECK(!albums.hidden && [albums numberOfItemsInSection:0] == 1);
+        done();
+    });
+}
+
 static void verifyDiscography(UICollectionView *list, SGRListSource *source, UIView *header) {
     extern NSURL *artistHarnessRoute;
     installDiscCovers();
@@ -2374,10 +2420,10 @@ static void verifyDiscography(UICollectionView *list, SGRListSource *source, UIV
             checkDiscFit(view, NO);
             HARNESS_CHECK([rail numberOfItemsInSection:0] == 3 && [first().accessibilityValue isEqual:@"2024-06-02 · Appears on"]);
             releasePreference(SGRKeyReleaseDetails, SGRReleaseType, ^{
-                HARNESS_CHECK([first().accessibilityValue isEqual:@"Single · Appears on"]);
+                HARNESS_CHECK([first().accessibilityValue isEqual:@"2024-06-02 · Appears on"]);
             });
-            releasePreference(SGRKeyReleaseDetails, SGRReleaseDateAndType, ^{
-                HARNESS_CHECK([first().accessibilityValue isEqual:@"2024-06-02 · Single · Appears on"]);
+            releasePreference(SGRKeyReleaseDetails, SGRReleaseTypeAndYear, ^{
+                HARNESS_CHECK([first().accessibilityValue isEqual:@"2024-06-02 · Appears on"]);
             });
             HARNESS_CHECK(holdEngages(first()) && (first().accessibilityTraits & UIAccessibilityTraitButton));
             [rail.delegate collectionView:rail didSelectItemAtIndexPath:discPath(0)];
@@ -2397,9 +2443,11 @@ static void verifyDiscography(UICollectionView *list, SGRListSource *source, UIV
                             ![list cellForItemAtIndexPath:discPath(1)].contentView.hidden && currentRail.hidden;
                     }, ^{
                         SGRArtistSetReleaseHidden(kHiddenArtist, guest, nil, nil, NO);
-                        [NSURLProtocol unregisterClass:DiscCoverProtocol.class];
-                        NSLog(@"[harness] PASS artist discography featured: dates, alternate editions, tap, Latest order reload/reset, overrides and native fallback");
-                        exit(0);
+                        verifyGuestCompilationPreview(^{
+                            [NSURLProtocol unregisterClass:DiscCoverProtocol.class];
+                            NSLog(@"[harness] PASS artist discography featured: dates, alternate editions, tap, Latest order reload/reset, overrides and native fallback");
+                            exit(0);
+                        });
                     });
                 });
             };
@@ -2531,7 +2579,7 @@ static void verifyDiscography(UICollectionView *list, SGRListSource *source, UIV
         releasePreference(SGRKeyReleaseDetails, SGRReleaseDateAndType, ^{
             UICollectionView *eps = (id)view.subviews[3];
             [eps layoutIfNeeded];
-            HARNESS_CHECK([[eps cellForItemAtIndexPath:discPath(0)].accessibilityValue isEqual:@"2020 · EP"]);
+            HARNESS_CHECK([[eps cellForItemAtIndexPath:discPath(0)].accessibilityValue isEqual:@"2020"]);
         });
         CGFloat full = view.bounds.size.height;
         verifyVisibleSelection(view);

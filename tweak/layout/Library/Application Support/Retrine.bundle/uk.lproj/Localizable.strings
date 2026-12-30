@@ -1150,6 +1150,8 @@
 "settings.artist.releases.compact" = "Компактний";
 "settings.artist.releases.details" = "Відомості про реліз";
 "settings.artist.releases.both" = "Дата й тип";
+"settings.artist.releases.scope" = "Лише для повної дискографії та розділу «З'являється в». У профілі виконавця й надалі видно дату релізу.";
+"settings.artist.releases.type_year" = "Тип • Рік";
 "settings.artist.releases.latest" = "Нові релізи";
 "settings.artist.share_in_header.title" = "Кнопка поширення в заголовку";
 "settings.artist.spotify_own.header" = "Власне від Spotify";

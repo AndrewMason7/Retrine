@@ -1073,6 +1073,8 @@
 "settings.artist.releases.compact" = "Kompaktowy";
 "settings.artist.releases.details" = "Szczegóły wydania";
 "settings.artist.releases.both" = "Data i typ";
+"settings.artist.releases.scope" = "Tylko w pełnej dyskografii i sekcji „Na albumie”. Podgląd na profilu wykonawcy nadal pokazuje datę wydania.";
+"settings.artist.releases.type_year" = "Typ • Rok";
 "settings.artist.releases.latest" = "Najnowsze wydania";
 "settings.artist.share_in_header.title" = "Przycisk udostępniania w nagłówku";
 "settings.artist.spotify_own.header" = "Elementy Spotify";

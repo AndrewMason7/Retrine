@@ -1256,6 +1256,8 @@
 "settings.artist.releases.compact" = "항상 작게";
 "settings.artist.releases.details" = "릴리스 아래 표시할 정보";
 "settings.artist.releases.both" = "발매일과 유형";
+"settings.artist.releases.scope" = "전체 디스코그래피와 수록 앨범 목록에만 적용돼요. 아티스트 프로필 미리보기에는 발매일이 그대로 표시돼요.";
+"settings.artist.releases.type_year" = "유형 • 발매 연도";
 "settings.artist.releases.latest" = "최신 릴리스";
 "settings.artist.logo.choose" = "로고 선택";
 "settings.artist.logo.edit" = "로고 편집";

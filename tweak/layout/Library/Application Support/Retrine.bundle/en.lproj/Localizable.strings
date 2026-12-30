@@ -1357,7 +1357,9 @@
 "settings.artist.releases.layout" = "Releases list layout";
 "settings.artist.releases.only.subtitle" = "Skip podcasts, promotions, compilations and releases hidden on artist pages.";
 "settings.artist.releases.only.title" = "Hide non-releases in Following";
+"settings.artist.releases.scope" = "Full discography and Appears on only. Artist previews keep the release date.";
 "settings.artist.releases.selecting" = "Compact when selecting";
+"settings.artist.releases.type_year" = "Type • Year";
 "settings.artist.share_in_header.title" = "Share button in the header";
 "settings.artist.spotify_own.header" = "Spotify's own";
 "settings.artist.title" = "Artists";

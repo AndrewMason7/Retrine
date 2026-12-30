@@ -1248,6 +1248,8 @@
 "settings.artist.releases.compact" = "Compatto";
 "settings.artist.releases.details" = "Dettagli dell’uscita";
 "settings.artist.releases.both" = "Data e tipo";
+"settings.artist.releases.scope" = "Solo per la discografia completa e «Appare in». L’anteprima sul profilo dell’artista mantiene la data di uscita.";
+"settings.artist.releases.type_year" = "Tipo • Anno";
 "settings.artist.releases.latest" = "Ultime uscite";
 "settings.artist.share_in_header.title" = "Pulsante Condividi nell'intestazione";
 "settings.artist.spotify_own.header" = "Di Spotify";

@@ -1131,7 +1131,9 @@
 "settings.artist.releases.header" = "發行作品";
 "settings.artist.releases.latest" = "最新發行";
 "settings.artist.releases.layout" = "發行作品清單版面配置";
+"settings.artist.releases.scope" = "僅套用於完整唱片目錄和「參與作品」清單。藝人頁面的預覽仍會顯示發行日期。";
 "settings.artist.releases.selecting" = "僅在選擇時使用緊湊版面配置";
+"settings.artist.releases.type_year" = "類型 • 年份";
 "settings.artist.share_in_header.title" = "標題列中的分享按鈕";
 "settings.artist.spotify_own.header" = "Spotify 內建";
 "settings.artist.title" = "藝人";

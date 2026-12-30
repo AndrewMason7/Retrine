@@ -223,7 +223,7 @@ static CGFloat songLineHeight(UIFont *font) {
 @end
 
 @interface SGRDiscCard : SGRReleaseCard
-- (void)show:(SGRDiscRecord *)record owner:(SGRArtistDiscography *)owner;
+- (void)show:(SGRDiscRecord *)record owner:(SGRArtistDiscography *)owner detail:(NSString *)detail;
 - (void)updateCheck;
 @end
 
@@ -282,13 +282,13 @@ static CGFloat songLineHeight(UIFont *font) {
         CGRectGetMaxX(art) - SGRGrid - _check.bounds.size.width : CGRectGetMinX(art) + SGRGrid;
     _check.frame = CGRectMake(x, CGRectGetMinY(art) + SGRGrid, _check.bounds.size.width, _check.bounds.size.height);
 }
-- (void)show:(SGRDiscRecord *)item owner:(SGRArtistDiscography *)owner {
+- (void)show:(SGRDiscRecord *)item owner:(SGRArtistDiscography *)owner detail:(NSString *)detail {
     // Each category has its own reuse pool so the held category survives reuse during an edit.
     if (!_owner) [self bindShelf:self.tag owner:owner];
     _record = item;
     [_artRequest cancel];
     _artRequest = nil;
-    [self display:item detail:item.year];
+    [self display:item detail:detail];
     if (!item.local.artwork) return;
     __weak SGRDiscCard *weakSelf = self;
     _artRequest = [SGLocalMusicArtworkCache.sharedCache load:item.local.artwork
@@ -388,6 +388,7 @@ typedef NS_ENUM(NSUInteger, DiscAction) { DiscQueue, DiscPlaylist, DiscLike };
     NSArray<NSNumber *> *_categories;
     NSSet<NSString *> *_unfilteredRows;
     NSSet<NSString *> *_compilationRows;
+    NSIndexSet *_primaryShelves;
     BOOL _snapshotChanged;
     NSString *_latestURI;
     ReleaseKind _filter;
@@ -757,8 +758,8 @@ static UIView *releaseChips(UIViewController *controller) {
 - (void)projectReleases {
     NSDictionary *page = SGRArtistReleaseOverrides(_artist);
     NSDictionary *labels = SGRReleaseTypeLabels();
-    BOOL redesignedList = _fullList && SGRedesignedUI();
-    NSInteger details = SGInt(SGRKeyReleaseDetails, -1);
+    NSInteger details = _fullList ? SGInt(SGRKeyReleaseDetails, -1) : SGRReleaseDate;
+    BOOL redesignedDefault = details == -1 && SGRedesignedUI();
     NSDictionary *kinds = @{@"album":@(Albums), @"single":@(Singles), @"ep":@(_fullList ? EPs : Singles),
                             @"compilation":@(Compilations), @"mixtape":@(Mixtapes)};
     NSDictionary *natural = @{@(Albums):@"album", @(Singles):@"single", @(Compilations):@"compilation"};
@@ -783,14 +784,14 @@ static UIView *releaseChips(UIViewController *controller) {
         }
     }
     for (SGSpotifyRelease *source in sources) {
-        // Guest appearances outside the shelves are unbounded and only used by search.
-        if (!_pending && source.featured && ![_albums containsObject:source.uri]) continue;
         if (!source.title.length) continue;
+        BOOL local = [source isKindOfClass:SGRDiscRecord.class];
+        if (!_pending && !local && ![_albums containsObject:source.uri]) continue;
         NSString *editURI = SGRReleaseEditKey(source, page[@"releases"]);
         NSDictionary *edit = page[@"releases"][editURI];
         NSString *type = edit[@"type"];
         NSString *date = edit[@"date"] ?: source.date;
-        SGRDiscRecord *item = [source isKindOfClass:SGRDiscRecord.class] ? (SGRDiscRecord *)source : [SGRDiscRecord new];
+        SGRDiscRecord *item = local ? (SGRDiscRecord *)source : [SGRDiscRecord new];
         item.uri = source.uri;
         item.editURI = editURI;
         item.title = source.title;
@@ -803,12 +804,11 @@ static UIView *releaseChips(UIViewController *controller) {
         item.kind = source.kind;
         item.shelf = type ? [kinds[type] unsignedIntegerValue] : _fullList && source.featured ? Appearances :
             _fullList && source.ep ? EPs : (ReleaseKind)kind;
-        if (!_fullList && !_includesFeatured && !edit[@"date"] && date.length > 4) date = [date substringToIndex:4];
         NSString *term = type ?: natural[@(kind)];
-        NSString *label = labels[!type && source.ep ? @"ep" : term];
+        NSString *label = !type && !source.kind ? nil : labels[!type && source.ep ? @"ep" : term];
         NSMutableArray *parts = [NSMutableArray array];
-        BOOL nativeSubtitle = redesignedList && !item.local && !edit && !item.featured && details == -1;
-        if (nativeSubtitle) {
+        BOOL concise = details == SGRReleaseTypeAndYear || (redesignedDefault && !item.local && !edit && !item.featured);
+        if (concise) {
             if (label) [parts addObject:label];
             if (date.length) [parts addObject:date.length > 4 ? [date substringToIndex:4] : date];
         } else {
@@ -816,8 +816,7 @@ static UIView *releaseChips(UIViewController *controller) {
             if ((details == SGRReleaseType || details == SGRReleaseDateAndType || type) && label) [parts addObject:label];
         }
         if (item.local) [parts addObject:SGL(@"settings.localfiles.title", @"Local files")];
-        if (item.featured && (_includesFeatured || _fullList)) [parts addObject:SGL(@"settings.artist.hide.appears_on.title", @"Appears on")];
-        item.year = [parts componentsJoinedByString:nativeSubtitle ? @" • " : @" · "];
+        item.year = [parts componentsJoinedByString:concise ? @" • " : @" · "];
         NSString *category = _titles[@(item.shelf)];
         if ([type isEqual:@"single"]) category = SGL(@"settings.pixie.category.singles", @"Singles");
         else if ([type isEqual:@"ep"]) category = SGL(@"settings.pixie.category.eps", @"EPs");
@@ -1035,7 +1034,7 @@ static UIView *releaseChips(UIViewController *controller) {
         NSMutableArray *missing = [NSMutableArray array];
         for (SGSpotifyRelease *item in _records) {
             if (item.hydrated || (item.tracks.count && item.title.length && (!item.featured || item.date.length))) continue;
-            if (missing.count == 4 * SGReleaseShelfLimit) { _partial = YES; break; }
+            if (missing.count == SGReleaseAlbumLookupLimit) { _partial = YES; break; }
             [missing addObject:item.uri];
         }
         _pending = SGSpotifyReleaseBatches(missing, SGSpotifyAlbumBatchSize);
@@ -1126,6 +1125,7 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
     BOOL available = NO, featured = NO;
     SGRDiscRecord *nativeLatest = nil;
     NSMutableArray *latest = [NSMutableArray array];
+    NSMutableIndexSet *primaryShelves = [NSMutableIndexSet indexSet];
     NSSet *hidden = [NSSet setWithArray:_hidden.allKeys];
     for (SGRDiscRecord *item in _display) {
         if ([item hiddenBy:hidden]) continue;
@@ -1162,6 +1162,7 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
         // ArtistV4 establishes album membership; track credits only qualify individual songs.
         if (!match) match = containsTokens(item.searchText, _tokens);
         if (!match) continue;
+        if (!item.featured) [primaryShelves addIndex:shelf];
         if (_includesFeatured && !_tokens.count) {
             [latest addObject:item];
             featured |= item.featured;
@@ -1215,6 +1216,7 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
     [_selection intersectSet:_matches];
     NSDictionary *old = _sections;
     _sections = sections;
+    _primaryShelves = primaryShelves;
     _bar.hidden = !_fullList && !available && !SGRArtistReleaseOverrides(_artist)[@"local"];
     _search.enabled = _mode.enabled = available;
     _results = results;
@@ -1799,7 +1801,14 @@ static void editRelease(NSString *artist, SGRDiscRecord *item, NSArray *items, U
     SGRDiscCard *cell = [list dequeueReusableCellWithReuseIdentifier:_fullList ? key.stringValue : @"release" forIndexPath:path];
     cell.tag = key.integerValue;
     cell.listRow = _fullList != nil;
-    [cell show:_sections[key][path.item] owner:self];
+    SGRDiscRecord *item = _sections[key][path.item];
+    NSString *detail = item.year;
+    if (item.featured && (_includesFeatured || _fullList) &&
+        (cell.tag == Latest || [_primaryShelves containsIndex:cell.tag])) {
+        NSString *credit = _titles[@(Appearances)];
+        detail = detail.length ? [detail stringByAppendingFormat:@" · %@", credit] : credit;
+    }
+    [cell show:item owner:self detail:detail];
     return cell;
 }
 - (void)collectionView:(UICollectionView *)list willDisplayCell:(UICollectionViewCell *)cell forItemAtIndexPath:(NSIndexPath *)path {

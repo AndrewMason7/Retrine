@@ -1154,6 +1154,8 @@
 "settings.artist.releases.compact" = "Kompaktní";
 "settings.artist.releases.details" = "Podrobnosti o vydání";
 "settings.artist.releases.both" = "Datum a typ";
+"settings.artist.releases.scope" = "Jen pro úplnou diskografii a sekci Objevuje se na. V náhledu na profilu interpreta zůstane datum vydání.";
+"settings.artist.releases.type_year" = "Typ • Rok";
 "settings.artist.releases.latest" = "Nejnovější vydání";
 "settings.artist.share_in_header.title" = "Tlačítko sdílení v záhlaví";
 "settings.artist.spotify_own.header" = "Funkce samotného Spotify";

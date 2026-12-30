@@ -1326,6 +1326,8 @@
 "settings.artist.releases.compact" = "Compacto";
 "settings.artist.releases.details" = "Detalles del lanzamiento";
 "settings.artist.releases.both" = "Fecha y tipo";
+"settings.artist.releases.scope" = "Solo para la discografía completa y «Aparece en». La vista previa del perfil del artista conserva la fecha de lanzamiento.";
+"settings.artist.releases.type_year" = "Tipo • Año";
 "settings.artist.releases.latest" = "Últimos lanzamientos";
 "settings.artist.share_in_header.title" = "Botón Compartir en el encabezado";
 "settings.artist.spotify_own.header" = "Propio de Spotify";

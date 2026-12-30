@@ -1357,7 +1357,9 @@
 "settings.artist.releases.layout" = "Layout der Veröffentlichungsliste";
 "settings.artist.releases.only.subtitle" = "Podcasts, Werbung, Compilations und auf Künstlerseiten ausgeblendete Veröffentlichungen überspringen.";
 "settings.artist.releases.only.title" = "Nicht-Veröffentlichungen in „Folge ich“ ausblenden";
+"settings.artist.releases.scope" = "Nur für die vollständige Diskografie und „Erscheint auf“. In der Vorschau im Künstlerprofil bleibt das Veröffentlichungsdatum sichtbar.";
 "settings.artist.releases.selecting" = "Kompakt bei Auswahl";
+"settings.artist.releases.type_year" = "Typ • Jahr";
 "settings.artist.share_in_header.title" = "Teilen-Button in der Kopfzeile";
 "settings.artist.spotify_own.header" = "Spotifys eigene";
 "settings.artist.title" = "Künstler";

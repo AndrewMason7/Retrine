@@ -1248,6 +1248,8 @@
 "settings.artist.releases.compact" = "Thu gọn";
 "settings.artist.releases.details" = "Thông tin bản phát hành";
 "settings.artist.releases.both" = "Ngày và loại";
+"settings.artist.releases.scope" = "Chỉ áp dụng cho toàn bộ đĩa nhạc và mục Xuất hiện trong. Bản xem trước trên hồ sơ nghệ sĩ vẫn hiển thị ngày phát hành.";
+"settings.artist.releases.type_year" = "Loại • Năm";
 "settings.artist.releases.latest" = "Bản phát hành mới nhất";
 "settings.artist.share_in_header.title" = "Nút Chia sẻ ở phần đầu";
 "settings.artist.spotify_own.header" = "Mặc định của Spotify";
