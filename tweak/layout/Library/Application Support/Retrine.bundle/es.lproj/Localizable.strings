@@ -604,6 +604,8 @@
 "settings.stats.recent.off_note" = "El registro está desactivado. Para añadir nuevas reproducciones, activa Registrar reproducciones en Estadísticas de escucha.";
 "settings.stats.recent.title" = "Reproducido recientemente";
 "settings.tabbar.combined" = "Barra de pestañas y minirreproductor";
+"settings.tabbar.translucent.title" = "Barra de pestañas translúcida";
+"settings.tabbar.translucent.subtitle" = "Mantén el efecto translúcido de Liquid Glass al usar un tema";
 "settings.tabbar.old_mini" = "Barra de reproducción actual";
 "settings.tabbar.reset.alert.title" = "Usar pestañas de Spotify";
 "settings.tabbar.system.labels" = "Los nombres se muestran cuando la barra de pestañas está en la parte inferior de la pantalla.";

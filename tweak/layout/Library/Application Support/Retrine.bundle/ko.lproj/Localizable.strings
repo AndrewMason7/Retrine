@@ -517,6 +517,8 @@
 "settings.stats.recent.off_note" = "기록이 꺼져 있습니다. 새 재생 기록을 추가하려면 감상 통계에서 재생 기록을 켜세요.";
 "settings.stats.recent.title" = "최근 재생";
 "settings.tabbar.combined" = "탭 막대 및 미니 플레이어";
+"settings.tabbar.translucent.title" = "반투명 탭 막대";
+"settings.tabbar.translucent.subtitle" = "테마를 적용해도 Liquid Glass의 반투명 효과를 유지합니다";
 "settings.tabbar.old_mini" = "지금 재생 중 막대";
 "settings.tabbar.reset.alert.title" = "Spotify 탭 사용";
 "settings.tabbar.system.labels" = "탭 막대가 화면 하단에 있을 때 이름이 표시됩니다.";

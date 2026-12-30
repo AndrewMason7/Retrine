@@ -21,6 +21,7 @@
 #import "Redesigned/Search/SearchKeyboard.h"
 #import "Redesigned/Kit/SGRRepaint.h"
 #import "Redesigned/Navbar/TabBarLegacy.h"
+#import "Redesigned/Navbar/BarTint.h"
 #import "Redesigned/Radio/RadioBrowser.h"
 #import "Redesigned/Radio/RadioPlayer.h"
 #import "Shared/Navigation/TabIcons.h"

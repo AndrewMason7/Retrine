@@ -4723,6 +4723,8 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.sponsorblock.saved" = "Ušetřený čas";
 "settings.sponsorblock.shortest" = "Nejkratší úsek k přeskočení";
 "settings.tabbar.combined" = "Lišta panelů a miniaturní přehrávač";
+"settings.tabbar.translucent.title" = "Průsvitná lišta panelů";
+"settings.tabbar.translucent.subtitle" = "Zachovat průsvitnost Liquid Glass i při použití motivu";
 "settings.tabbar.old_mini" = "Lišta přehrávání";
 "settings.tabbar.system.labels" = "Názvy se zobrazují, když je lišta panelů dole na obrazovce.";
 "settings.trim_silence.section" = "Podcasty";

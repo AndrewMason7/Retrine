@@ -37,6 +37,7 @@ void SGDSPReloadTrackPresets(void) {}
 #import "Redesigned/Kit/SGRField.h"
 #import "Redesigned/Kit/SGRPlayingColour.h"
 #import "Redesigned/Navbar/BarTint.h"
+#import "../tabbar/tint-pixel.h"
 #import "Redesigned/Navbar/TabBarLegacy.h"
 #import "Redesigned/Player/PlayerTheme.h"
 #import <objc/message.h>
@@ -526,6 +527,42 @@ static void checkSkinnedBars(void) {
     HARNESS_CHECK(!glass.effect && plate.alpha == 0);
     SGRShowGlass(glass, YES);
     HARNESS_CHECK([glass.effect isKindOfClass:UIBlurEffect.class] && plate.alpha == 1);
+}
+
+static void checkTranslucentTabs(void) {
+    HARNESS_CHECK(SGRThemeSelect(@"light"));
+    UITabBar *bar = [[UITabBar alloc] initWithFrame:CGRectMake(0,0,240,60)];
+    UIView *pane = [[UIView alloc] initWithFrame:bar.bounds];
+    bar.traitOverrides.displayScale = pane.traitOverrides.displayScale = 2;
+    SGRTintTabPane(pane, YES);
+    HARNESS_CHECK(barPixel(pane.subviews.firstObject).a == 245);
+    SGSetEnabled(SGRKeyTabTintTranslucent, YES);
+    SGRStyleTabBar(bar);
+    SGRTintTabPane(pane, YES);
+    BarPixel light = barPixel(pane.subviews.firstObject);
+    HARNESS_CHECK(light.a == 56 && light.b > light.r && light.r > 48);
+    HARNESS_CHECK(bar.overrideUserInterfaceStyle == UIUserInterfaceStyleLight &&
+                  [bar.tintColor isEqual:UIColor.blackColor] && [bar.unselectedItemTintColor isEqual:UIColor.blackColor]);
+    SGSetInt(SGRKeyTabTint, 0xFF0000);
+    bar.items = @[[[UITabBarItem alloc] initWithTitle:@"Home" image:[UIImage systemImageNamed:@"house"] tag:0]];
+    bar.selectedItem = bar.items.firstObject;
+    SGRLegacyPlatterView *legacy = [SGRLegacyPlatterView new];
+    [bar addSubview:legacy];
+    SGRStyleTabBar(bar);
+    [legacy layoutForBar:bar];
+    UIVisualEffectView *blur = (id)legacy.subviews.firstObject;
+    HARNESS_CHECK(blur.effect && (!blur.contentView.backgroundColor || CGColorGetAlpha(blur.contentView.backgroundColor.CGColor) == 0));
+    BarPixel red = barPixel(blur.contentView.subviews.lastObject);
+    HARNESS_CHECK(red.a == 56 && red.r == 56 && !red.g && !red.b && [bar.tintColor isEqual:UIColor.blackColor]);
+    solid = YES;
+    SGRTintTabPane(pane, YES);
+    HARNESS_CHECK(barPixel(pane.subviews.firstObject).a == 255);
+    solid = NO;
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyTabTint];
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyTabTintTranslucent];
+    SGPrefsChanged();
+    [legacy layoutForBar:bar];
+    HARNESS_CHECK(CGColorGetAlpha(blur.contentView.backgroundColor.CGColor) == .96);
 }
 
 static void checkAutomaticBars(UIView *page) {
@@ -3454,6 +3491,7 @@ static void checkLive(UIView *home, UICollectionView *search) {
     checkPlayerLyricsPanel(home.window);
     checkQueueAccent(home.window);
     checkPlayerControls(home.window);
+    checkTranslucentTabs();
     checkAutomaticBars(home);
     checkPlayerBackgroundInk(home.window);
     UILabel *title = [UILabel new];
@@ -3537,11 +3575,13 @@ static void checkLive(UIView *home, UICollectionView *search) {
     puts("theme: stock AMOLED, Light, live views, settings, accessibility and custom presets passed");
 }
 
-static void artwork(NSArray<UIColor *> *samples, NSUInteger index, NSInteger empty, NSString *key) {
+static void artwork(NSArray<UIColor *> *samples, NSUInteger index, NSInteger empty, NSString *key, UIView *pane) {
     __block NSInteger changes = 0;
     id observer = [NSNotificationCenter.defaultCenter addObserverForName:SGPageThemeDidChange object:nil queue:nil
         usingBlock:^(NSNotification *note) { changes++; }];
     if (index == samples.count) {
+        [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyTabTintTranslucent];
+        SGPrefsChanged();
         playing = @"coverless";
         for (id<SGPlayerStateObserver> observer in followers.allObjects) [observer playerStateDidChange:SGPlayerState()];
         HARNESS_CHECK(changes == 1 && rgb(SGRNeutralField()) == empty);
@@ -3595,7 +3635,19 @@ static void artwork(NSArray<UIColor *> *samples, NSUInteger index, NSInteger emp
                 HARNESS_CHECK(r > b && r > g);
             }
         }
-        artwork(samples, index+1, empty, key);
+        if (index == 2 || index == 3) {
+            UITabBar *bar = [UITabBar new];
+            SGRStyleTabBar(bar);
+            HARNESS_CHECK(bar.overrideUserInterfaceStyle == UIUserInterfaceStyleDark &&
+                          [bar.tintColor isEqual:UIColor.whiteColor] && [bar.unselectedItemTintColor isEqual:UIColor.whiteColor]);
+            SGRTintTabPane(pane, YES);
+            BarPixel pixel = barPixel(pane.subviews.firstObject);
+            HARNESS_CHECK(pixel.a == 56 && (index == 2 ? pixel.r > pixel.b : pixel.b > pixel.r));
+            CGFloat r, b;
+            [palette.glass getRed:&r green:NULL blue:&b alpha:NULL];
+            HARNESS_CHECK(fabs(pixel.r - r*56) <= 1 && fabs(pixel.b - b*56) <= 1);
+        }
+        artwork(samples, index+1, empty, key, pane);
     }];
 }
 
@@ -3926,7 +3978,10 @@ static void checkVisualPlayer(UIWindow *window) {
                 NSString *key = SGRThemeDuplicate(@"artwork", @"Live cover");
                 HARNESS_CHECK(key);
                 checkContrast(SGRThemeForPage(nil));
-                artwork(@[UIColor.whiteColor, UIColor.blackColor, UIColor.redColor, UIColor.blueColor], 0, rgb(SGRNeutralField()), key);
+                SGSetEnabled(SGRKeyTabTintTranslucent, YES);
+                UIView *pane = [[UIView alloc] initWithFrame:CGRectMake(0,0,240,60)];
+                pane.traitOverrides.displayScale = 2;
+                artwork(@[UIColor.whiteColor, UIColor.blackColor, UIColor.redColor, UIColor.blueColor], 0, rgb(SGRNeutralField()), key, pane);
             });
         });
     });

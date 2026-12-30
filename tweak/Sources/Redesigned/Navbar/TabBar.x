@@ -1138,7 +1138,7 @@ static void remeasureBar(SGRSystemTabBar *bar, NSUInteger generation) {
 // items handed over bare kept the width of the title alone, which the glyph then took 21 pt of (iPad Pro 11-inch,
 // iOS 26.5: "홈" 4 pt wide for 10.5, "만들기" 19.5 for 31.5, cut to "만…").
 static BOOL fillBar(SGRSystemTabBar *bar, NSArray<UIView *> *sources, BOOL hideLabels, NSUInteger generation, SGRTabItemPass *pass) {
-    bar.tintColor = SGRBarSelectedInk();
+    SGRStyleTabBar(bar);
     // Drawing a glyph can lay Spotify's row out and start a newer syncBar pass.
     NSArray<UITabBarItem *> *barItems = bar.items;
     if (generation != sg_syncGeneration) return NO;

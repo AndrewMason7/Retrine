@@ -5257,6 +5257,8 @@
 "settings.tabbar.add_tab.title" = "新增分頁";
 "settings.tabbar.blur" = "背景模糊強度";
 "settings.tabbar.combined" = "分頁列和迷你播放器";
+"settings.tabbar.translucent.title" = "半透明分頁列";
+"settings.tabbar.translucent.subtitle" = "使用主題時保留 Liquid Glass 的半透明效果";
 "settings.tabbar.custom.title" = "自訂導覽列";
 "settings.tabbar.custom_bar.subtitle" = "你的順序、已隱藏的分頁和你新增的分頁";
 "settings.tabbar.custom_bar.title" = "自訂分頁列";

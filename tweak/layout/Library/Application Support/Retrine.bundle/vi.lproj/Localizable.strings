@@ -579,6 +579,8 @@
 "settings.stats.recent.off_note" = "Tính năng ghi đang tắt. Để thêm lượt phát mới, hãy bật Ghi lại lượt phát trong Thống kê nghe.";
 "settings.stats.recent.title" = "Phát gần đây";
 "settings.tabbar.combined" = "Thanh tab & trình phát thu gọn";
+"settings.tabbar.translucent.title" = "Thanh tab trong mờ";
+"settings.tabbar.translucent.subtitle" = "Giữ hiệu ứng trong mờ của Liquid Glass khi dùng chủ đề";
 "settings.tabbar.old_mini" = "Thanh Đang phát";
 "settings.tabbar.reset.alert.title" = "Dùng tab của Spotify";
 "settings.tabbar.system.labels" = "Tên hiển thị khi thanh tab nằm ở cuối màn hình.";

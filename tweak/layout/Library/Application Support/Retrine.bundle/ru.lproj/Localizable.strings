@@ -604,6 +604,8 @@
 "settings.stats.recent.off_note" = "Запись выключена. Чтобы добавлять новые прослушивания, включите «Записывать прослушивания» в статистике прослушивания.";
 "settings.stats.recent.title" = "Недавно прослушанные";
 "settings.tabbar.combined" = "Панель вкладок и мини-плеер";
+"settings.tabbar.translucent.title" = "Полупрозрачная панель вкладок";
+"settings.tabbar.translucent.subtitle" = "Сохранять полупрозрачность Liquid Glass при использовании темы";
 "settings.tabbar.old_mini" = "Панель «Сейчас играет»";
 "settings.tabbar.reset.alert.title" = "Использовать вкладки Spotify";
 "settings.tabbar.system.labels" = "Названия отображаются, когда панель вкладок находится внизу экрана.";

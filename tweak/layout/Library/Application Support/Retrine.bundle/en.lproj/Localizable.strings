@@ -5744,6 +5744,8 @@
 "settings.tabbar.tab.search" = "Search";
 "settings.tabbar.tab.your_episodes" = "Your Episodes";
 "settings.tabbar.tabs.header" = "Tabs";
+"settings.tabbar.translucent.subtitle" = "Keep Liquid Glass translucent when using a theme";
+"settings.tabbar.translucent.title" = "Translucent tab bar";
 "settings.tabbar.use_spotify_tabs.title" = "Use Spotify's tabs";
 
 "settings.taps.action.search" = "Search with keyboard";

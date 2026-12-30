@@ -4817,6 +4817,8 @@ Przeniesione z niego na stronę Premium, reklamy i prywatność: Ukryj reklamy (
 "settings.tabbar.add_tab.title" = "Dodaj kartę";
 "settings.tabbar.blur" = "Rozmycie tła";
 "settings.tabbar.combined" = "Pasek kart i miniodtwarzacz";
+"settings.tabbar.translucent.title" = "Półprzezroczysty pasek kart";
+"settings.tabbar.translucent.subtitle" = "Zachowaj półprzezroczystość Liquid Glass po zastosowaniu motywu";
 "settings.tabbar.custom.title" = "Własny pasek nawigacji";
 "settings.tabbar.custom_bar.subtitle" = "Twoja kolejność, ukryte karty i karty dodane przez Ciebie";
 "settings.tabbar.custom_bar.title" = "Własny pasek kart";

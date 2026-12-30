@@ -5243,6 +5243,8 @@
 "settings.tabbar.add_tab.title" = "Aggiungi una scheda";
 "settings.tabbar.blur" = "Sfocatura sfondo";
 "settings.tabbar.combined" = "Barra schede e mini lettore";
+"settings.tabbar.translucent.title" = "Barra schede traslucida";
+"settings.tabbar.translucent.subtitle" = "Mantieni l’effetto traslucido di Liquid Glass quando usi un tema";
 "settings.tabbar.custom.title" = "Barra di navigazione personalizzata";
 "settings.tabbar.custom_bar.subtitle" = "Il tuo ordine, le schede nascoste e quelle aggiunte";
 "settings.tabbar.custom_bar.title" = "Barra delle schede personalizzata";

@@ -5652,6 +5652,8 @@
 "settings.tabbar.collapsed_link.title" = "Minimiertes Layout verknüpfen";
 "settings.tabbar.collapsed_trailing.title" = "Minimierter letzter Tab";
 "settings.tabbar.combined" = "Tableiste & Miniplayer";
+"settings.tabbar.translucent.title" = "Durchscheinende Tableiste";
+"settings.tabbar.translucent.subtitle" = "Liquid Glass bleibt auch mit einem Design durchscheinend";
 "settings.tabbar.custom.title" = "Eigene Navigationsleiste";
 "settings.tabbar.custom_bar.subtitle" = "Deine Reihenfolge, ausgeblendete Tabs und hinzugefügte Tabs";
 "settings.tabbar.custom_bar.title" = "Eigene Tableiste";

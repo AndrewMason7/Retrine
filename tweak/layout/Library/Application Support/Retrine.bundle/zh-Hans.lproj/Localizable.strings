@@ -604,6 +604,8 @@
 "settings.stats.recent.off_note" = "记录功能已关闭。要添加新的播放记录，请在“收听统计”中开启“记录播放”。";
 "settings.stats.recent.title" = "最近播放";
 "settings.tabbar.combined" = "标签栏与迷你播放器";
+"settings.tabbar.translucent.title" = "半透明标签栏";
+"settings.tabbar.translucent.subtitle" = "使用主题时保留 Liquid Glass 的半透明效果";
 "settings.tabbar.old_mini" = "正在播放栏";
 "settings.tabbar.reset.alert.title" = "使用 Spotify 标签页";
 "settings.tabbar.system.labels" = "标签栏位于屏幕底部时会显示名称。";

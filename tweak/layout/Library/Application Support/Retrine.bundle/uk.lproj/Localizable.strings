@@ -4666,6 +4666,8 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.sponsorblock.saved" = "Збережено часу";
 "settings.sponsorblock.shortest" = "Найкоротший сегмент для пропуску";
 "settings.tabbar.combined" = "Панель вкладок і мініплеєр";
+"settings.tabbar.translucent.title" = "Напівпрозора панель вкладок";
+"settings.tabbar.translucent.subtitle" = "Зберігати напівпрозорість Liquid Glass під час використання теми";
 "settings.tabbar.old_mini" = "Панель «Зараз грає»";
 "settings.tabbar.system.labels" = "Назви відображаються, коли панель вкладок розташована внизу екрана.";
 "settings.trim_silence.section" = "Подкасти";

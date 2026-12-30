@@ -201,6 +201,29 @@ static void checkTints(UITableView *table, UIView *preview, UIView *root, UINavi
     HARNESS_CHECK(blue && glass.overrideUserInterfaceStyle == UIUserInterfaceStyleDark);
     CGPoint before = table.contentOffset;
     [table reloadData];
+    NSIndexPath *path = [NSIndexPath indexPathForRow:1 inSection:table.numberOfSections - 1];
+    [table scrollToRowAtIndexPath:path atScrollPosition:UITableViewScrollPositionBottom animated:NO];
+    [table layoutIfNeeded];
+    UISwitch *toggle = switchNamed(table, @"Translucent tab bar");
+    HARNESS_CHECK(toggle && !toggle.on);
+    SGRSetTokenTheme(@{@"":SGRThemeResolve(@{@"base":SGRThemeLight}, nil, nil, NO)});
+    toggle.on = YES;
+    [toggle sendActionsForControlEvents:UIControlEventValueChanged];
+    HARNESS_CHECK(SGHidden(SGRKeyTabTintTranslucent));
+    HARNESS_CHECK([barIn(root).tintColor isEqual:UIColor.blackColor] && [barIn(preview).tintColor isEqual:UIColor.blackColor]);
+    for (NSNumber *minimized in @[@YES, @NO]) {
+        SGRSetTabBarMinimized(minimized.boolValue, NO);
+        HARNESS_CHECK(SGRTabBarMinimized() == minimized.boolValue);
+        UITabBar *bar = barIn(root);
+        HARNESS_CHECK([bar.tintColor isEqual:UIColor.blackColor] && [bar.unselectedItemTintColor isEqual:UIColor.blackColor] &&
+                      bar.overrideUserInterfaceStyle == UIUserInterfaceStyleLight);
+    }
+    SGRSetTokenTheme(nil);
+    toggle.on = NO;
+    [toggle sendActionsForControlEvents:UIControlEventValueChanged];
+    HARNESS_CHECK(!SGHidden(SGRKeyTabTintTranslucent));
+    HARNESS_CHECK([barIn(root).tintColor isEqual:UIColor.whiteColor] && [barIn(preview).tintColor isEqual:UIColor.whiteColor]);
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyTabTintTranslucent];
     HARNESS_CHECK([tintSwatch(table, @"Custom").accessibilityValue isEqual:@"#FF0000"]);
     chooseTint(table, @"Red");
     HARNESS_CHECK([barIn(root).tintColor isEqual:UIColor.whiteColor] && [barIn(preview).tintColor isEqual:UIColor.whiteColor]);
