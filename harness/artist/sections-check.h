@@ -1,4 +1,5 @@
 #import "Core/SGViewTree.h"
+#import "Redesigned/Kit/SGRRefit.h"
 #import "Shared/AppBackground/SGAppBackgroundStore.h"
 
 static SGBackgroundMode backgroundMode;
@@ -205,16 +206,22 @@ static UIView *sectionArrow(UIView *heading) {
     return arrow;
 }
 
-static BOOL deferFirstCarousel;
+@interface _TtC12Element_List21SupplementaryItemView : UICollectionReusableView @end
+@implementation _TtC12Element_List21SupplementaryItemView @end
+
+static BOOL deferFirstCarousel, keepFittedHeights;
 @interface DeferredCarouselCell : _TtC12Element_List18CollectionViewCell @end
 @implementation DeferredCarouselCell
 - (UICollectionViewLayoutAttributes *)preferredLayoutAttributesFittingAttributes:(UICollectionViewLayoutAttributes *)attributes {
-    if (deferFirstCarousel && attributes.indexPath.item == 4) return attributes;
+    if (keepFittedHeights || (deferFirstCarousel && attributes.indexPath.item == 4)) return attributes;
     return [super preferredLayoutAttributesFittingAttributes:attributes];
 }
 @end
 
-@interface FeaturingShelfSource : SGRListSource @end
+@interface FeaturingShelfSource : SGRListSource
+@property (nonatomic) BOOL delayed;
+@property (nonatomic, weak) UIView *supplement;
+@end
 @implementation FeaturingShelfSource
 - (UICollectionViewCell *)collectionView:(UICollectionView *)list cellForItemAtIndexPath:(NSIndexPath *)path {
     UICollectionViewCell *cell = [super collectionView:list cellForItemAtIndexPath:path];
@@ -223,15 +230,99 @@ static BOOL deferFirstCarousel;
     UIView *content = cell.contentView.subviews.firstObject;
     UICollectionView *carousel = [[UICollectionView alloc] initWithFrame:content.bounds collectionViewLayout:[UICollectionViewFlowLayout new]];
     [content addSubview:carousel];
+    if (self.delayed) carousel.accessibilityIdentifier = @"Fixture.Carousel";
     UIView *cards = box(carousel, UIScrollView.class, CGRectMake(16, 39, 288, 188), nil);
     label(cards, cards.bounds, @"The Weeknd, Ariana Grande, Madonna", 13, UIColor.whiteColor, @"Encore.Label-internal");
-    UIView *supplement = box(carousel, UICollectionReusableView.class, CGRectMake(16, 0, 288, 23), nil);
+    UIView *supplement = box(carousel, _TtC12Element_List21SupplementaryItemView.class, CGRectMake(16, 0, 288, 23), nil);
     supplement.hidden = [item[2] boolValue];
+    if (self.delayed && !supplement.hidden) {
+        self.supplement = supplement;
+        return cell;
+    }
     UIView *heading = box(supplement, UIView.class, supplement.bounds, @"Components.UI.SectionHeadingHome");
     label(heading, heading.bounds, @"The Weeknd 피처링", 19, UIColor.whiteColor, @"Encore.Label-internal");
     return cell;
 }
 @end
+
+static void verifyOffscreenSections(UIView *host) {
+    NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
+    id latest = [prefs objectForKey:SGRKeyArtistHideLatest];
+    id popular = [prefs objectForKey:SGRKeyArtistHidePopular];
+    SGSetEnabled(SGRKeyArtistHideFeaturing, NO);
+    SGSetEnabled(SGRKeyArtistHideLatest, NO);
+    __attribute__((objc_precise_lifetime)) FeaturingShelfSource *source = [FeaturingShelfSource new];
+    NSMutableArray *items = [@[@[@"", @320], @[@"", @112], @[@"", @12], @[@"", @227, @NO]] mutableCopy];
+    for (NSInteger i = 0; i < 40; i++) [items addObject:@[@"", @40]];
+    source.items = items;
+    source.delayed = YES;
+    UICollectionView *list = scrollList(host, 40);
+    list.traitOverrides.displayScale = 2;
+    list.prefetchingEnabled = NO;
+    list.frame = CGRectMake(0, 0, 320, 720);
+    [list registerClass:DeferredCarouselCell.class forCellWithReuseIdentifier:@"cell"];
+    list.dataSource = source;
+    [list layoutIfNeeded];
+    HARNESS_AWAIT(list.contentSize.height == 2271 && source.supplement);
+    keepFittedHeights = YES;
+    UICollectionViewLayout *layout = list.collectionViewLayout;
+    list.contentOffset = CGPointMake(0, 1400);
+    [list layoutIfNeeded];
+    HARNESS_AWAIT(![list cellForItemAtIndexPath:discPath(0)] && ![list cellForItemAtIndexPath:discPath(3)]);
+    for (NSString *key in @[SGRKeyArtistHideFeaturing, SGRKeyArtistHidePopular]) {
+        SGSetEnabled(key, ![prefs boolForKey:key]);
+        [NSNotificationCenter.defaultCenter postNotificationName:SGRArtistLookDidChange object:nil];
+        __block BOOL reconciled = NO;
+        dispatch_async(dispatch_get_main_queue(), ^{ reconciled = YES; });
+        HARNESS_AWAIT(reconciled);
+        NSDictionary *heights = SGRPageMeasurements(layout).sgr_pageRowHeights;
+        HARNESS_CHECK([heights[discPath(0)] isEqual:@320] && [heights[discPath(1)] isEqual:@112] &&
+                      [heights[discPath(2)] isEqual:@12] && [heights[discPath(3)] isEqual:@227]);
+        [layout invalidateLayout];
+        [list layoutIfNeeded];
+        HARNESS_CHECK(list.contentSize.height == 2271 && list.contentOffset.y == 1400);
+        HARNESS_CHECK([list layoutAttributesForItemAtIndexPath:discPath(0)].size.height == 320);
+    }
+    SGSetEnabled(SGRKeyArtistHideFeaturing, NO);
+    list.contentOffset = CGPointZero;
+    [list layoutIfNeeded];
+    HARNESS_AWAIT(source.supplement.window);
+    UIView *supplement = source.supplement;
+    UIView *heading = box(supplement, UIView.class, supplement.bounds, @"Components.UI.SectionHeadingHome");
+    label(heading, heading.bounds, @"The Weeknd 피처링", 20, UIColor.whiteColor, @"Encore.Label");
+    [supplement setNeedsLayout];
+    [supplement layoutIfNeeded];
+    UICollectionViewCell *cell = [list cellForItemAtIndexPath:discPath(1)];
+    HARNESS_CHECK(cell);
+    UIView *row = box(cell.contentView.subviews.firstObject, _TtCE16Encore_LayoutKitO16EncoreFoundation6Encore7ListRow.class,
+                      cell.bounds, @"Components.UI.RetrievalRowElementUI_Loaded");
+    label(row, CGRectMake(96, 8, 180, 15), @"New", 12, UIColor.whiteColor, @"Encore.Label");
+    label(row, CGRectMake(96, 24, 180, 24), @"Record", 16, UIColor.whiteColor, @"Encore.Label");
+    [row setNeedsLayout];
+    [row layoutIfNeeded];
+    __block BOOL laidOut = NO;
+    dispatch_async(dispatch_get_main_queue(), ^{ laidOut = YES; });
+    HARNESS_AWAIT(laidOut);
+    list.contentOffset = CGPointMake(0, 1400);
+    [list layoutIfNeeded];
+    HARNESS_AWAIT(![list cellForItemAtIndexPath:discPath(0)] && ![list cellForItemAtIndexPath:discPath(1)] &&
+                  ![list cellForItemAtIndexPath:discPath(2)] && ![list cellForItemAtIndexPath:discPath(3)]);
+    SGSetEnabled(SGRKeyArtistHideLatest, YES);
+    [NSNotificationCenter.defaultCenter postNotificationName:SGRArtistLookDidChange object:nil];
+    HARNESS_AWAIT(list.contentSize.height == 2159);
+    SGSetEnabled(SGRKeyArtistHideFeaturing, YES);
+    [NSNotificationCenter.defaultCenter postNotificationName:SGRArtistLookDidChange object:nil];
+    HARNESS_AWAIT(list.contentSize.height == 1920);
+    HARNESS_CHECK(![list cellForItemAtIndexPath:discPath(3)]);
+    NSDictionary *heights = SGRPageMeasurements(layout).sgr_pageRowHeights;
+    HARNESS_CHECK([heights[discPath(0)] isEqual:@320] && [heights[discPath(1)] isEqual:@0] &&
+                  [heights[discPath(2)] isEqual:@0] && [heights[discPath(3)] isEqual:@0]);
+    keepFittedHeights = NO;
+    [list removeFromSuperview];
+    [prefs setObject:latest forKey:SGRKeyArtistHideLatest];
+    [prefs setObject:popular forKey:SGRKeyArtistHidePopular];
+    SGPrefsChanged();
+}
 
 static void verifyFeaturing(UIView *page, UIView *header, UILabel *barName) {
     UILabel *title = (id)SGRFindByIdentifier(header, @"Encore.AdaptiveTitle-internal", NULL);
@@ -331,6 +422,65 @@ static void verifyFeaturing(UIView *page, UIView *header, UILabel *barName) {
         scrollExpect(list, 0, initiallyHidden.boolValue ? allShelves : withoutFeaturing, YES);
         [list removeFromSuperview];
     }
+    SGSetEnabled(SGRKeyArtistHideFeaturing, YES);
+    shelves.delayed = YES;
+    list = scrollList(host, 40);
+    list.frame = host.bounds;
+    [list registerClass:DeferredCarouselCell.class forCellWithReuseIdentifier:@"cell"];
+    list.dataSource = shelves;
+    [list layoutIfNeeded];
+    HARNESS_AWAIT(list.contentSize.height == 505 && shelves.supplement);
+    keepFittedHeights = YES;
+    UIView *supplement = shelves.supplement;
+    shelves.delayed = NO;
+    UIView *heading = box(supplement, UIView.class, supplement.bounds, @"Components.UI.SectionHeadingHome");
+    UIView *stack = box(heading, UIView.class, heading.bounds, nil);
+    UIView *container = box(stack, UIView.class, stack.bounds, nil);
+    UIView *button = box(container, _TtCOOOE11Home_ECMKitO19LegacyUI_ECMCoreKit10Components18SectionHeadingHome2UI7Private28NoIntrinsicContentSizeButton.class,
+                         container.bounds, nil);
+    button.accessibilityLabel = @"The Weeknd 피처링";
+    [supplement setNeedsLayout];
+    [supplement layoutIfNeeded];
+    HARNESS_AWAIT(list.contentSize.height == 266);
+    scrollExpect(list, 0, withoutFeaturing, YES);
+    for (NSNumber *hide in @[@NO, @YES, @NO]) {
+        SGSetEnabled(SGRKeyArtistHideFeaturing, hide.boolValue);
+        [NSNotificationCenter.defaultCenter postNotificationName:SGRArtistLookDidChange object:nil];
+        HARNESS_AWAIT(list.contentSize.height == (hide.boolValue ? 266 : 505));
+        scrollExpect(list, 0, hide.boolValue ? withoutFeaturing : allShelves, YES);
+    }
+    keepFittedHeights = NO;
+    [list removeFromSuperview];
+
+    title.text = barName.text = @"";
+    [header setNeedsLayout];
+    [header layoutIfNeeded];
+    SGSetEnabled(SGRKeyArtistHideFeaturing, YES);
+    list = scrollList(host, 40);
+    list.frame = host.bounds;
+    [list registerClass:DeferredCarouselCell.class forCellWithReuseIdentifier:@"cell"];
+    list.dataSource = shelves;
+    [list layoutIfNeeded];
+    HARNESS_AWAIT(list.contentSize.height == 505);
+    keepFittedHeights = YES;
+    title.text = barName.text = @"The Weeknd";
+    [header setNeedsLayout];
+    [header layoutIfNeeded];
+    HARNESS_AWAIT(list.contentSize.height == 266);
+    scrollExpect(list, 0, withoutFeaturing, YES);
+    list.frame = CGRectMake(0, 0, 320, 48);
+    [list layoutIfNeeded];
+    HARNESS_CHECK(![list.indexPathsForVisibleItems containsObject:discPath(2)]);
+    for (NSNumber *hide in @[@NO, @YES, @NO]) {
+        SGSetEnabled(SGRKeyArtistHideFeaturing, hide.boolValue);
+        [NSNotificationCenter.defaultCenter postNotificationName:SGRArtistLookDidChange object:nil];
+        HARNESS_AWAIT(list.contentSize.height == (hide.boolValue ? 266 : 505));
+    }
+    list.frame = host.bounds;
+    scrollExpect(list, 0, allShelves, YES);
+    keepFittedHeights = NO;
+    [list removeFromSuperview];
+    verifyOffscreenSections(host);
     title.text = originalTitle;
     barName.text = originalBar;
     [host removeFromSuperview];

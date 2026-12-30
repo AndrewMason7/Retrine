@@ -492,7 +492,6 @@ static BOOL discographyCategory(SGRArtistSectionKind kind) {
 static NSMutableDictionary<NSIndexPath *, NSNumber *> *headingKindsOf(UICollectionView *list) {
     NSMutableDictionary *map = objc_getAssociatedObject(list, &kHeadingKindKey);
     if (!map) {
-        [sectionLists addObject:list];
         map = [NSMutableDictionary dictionary];
         objc_setAssociatedObject(list, &kHeadingKindKey, map, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
@@ -532,19 +531,37 @@ static NSString *const loadedRowID = @"Components.UI.RetrievalRowElementUI_Loade
 static NSString *const navigationID = @"Components.UI.NavigationButtonHome";
 static BOOL latestElement(UIView *view);
 
-static SGRArtistCell kindOf(UIView *content, CGFloat height, UIView *__strong *headingView) {
+static BOOL visibleHeadingPart(UIView *view, UIView *root) {
+    for (UIView *part = view; part && part != root; part = part.superview)
+        if (part.hidden || !part.alpha) return NO;
+    return YES;
+}
+
+static NSString *headingText(UIView *heading) {
+    NSString *title = SGRFirstLabelText(heading);
+    if (title.length) return title;
+    title = heading.accessibilityLabel;
+    if (title.length) return title;
+    return itemView(heading, ^BOOL(UIView *view) {
+        return [view isKindOfClass:UIControl.class] && visibleHeadingPart(view, heading) &&
+            view.accessibilityLabel.length;
+    }).accessibilityLabel;
+}
+
+static SGRArtistCell kindOf(UIView *content, CGFloat height, BOOL fitting, UIView *__strong *headingView) {
     __block SGRArtistCell kind = SGRArtistCellOther;
     __block BOOL empty = YES;
     itemView(content, ^BOOL(UIView *v) {
         NSString *identifier = v.accessibilityIdentifier;
-        if (!identifier.length && [v isKindOfClass:UICollectionView.class]) {
+        if ([v isKindOfClass:UICollectionView.class]) {
+            empty = NO;
             // The carousel dequeues its own heading during layout. Reused shelves can retain a hidden one.
-            [v layoutIfNeeded];
+            if (fitting) [v layoutIfNeeded];
             for (UIView *child in v.subviews) {
-                if (child.hidden || ![child isKindOfClass:UICollectionReusableView.class] ||
+                if (child.hidden || !child.alpha || ![child isKindOfClass:UICollectionReusableView.class] ||
                     [child isKindOfClass:UICollectionViewCell.class]) continue;
                 UIView *heading = itemIdentifier(child, headingID);
-                if (!heading || !SGShownUnder(heading, v)) continue;
+                if (!heading || !visibleHeadingPart(heading, v)) continue;
                 *headingView = heading;
                 kind = SGRArtistCellShelf;
                 return YES;
@@ -569,6 +586,26 @@ static SGRArtistCell kindOf(UIView *content, CGFloat height, UIView *__strong *h
     });
     if (empty && height <= 16.5 && content.subviews.count <= 1) kind = SGRArtistCellSpacer;
     return kind;
+}
+
+@interface SGRArtistSectionRow : NSObject
+@property (nonatomic) SGRArtistCell kind;
+@property (nonatomic, copy) NSString *title;
+@property (nonatomic) CGFloat natural;
+@property (nonatomic) BOOL suppressed;
+@property (nonatomic) BOOL managedElsewhere;
+@end
+@implementation SGRArtistSectionRow @end
+
+static char kSectionRowsKey;
+static NSMutableDictionary<NSIndexPath *, SGRArtistSectionRow *> *sectionRows(UICollectionView *list) {
+    NSMutableDictionary *rows = objc_getAssociatedObject(list, &kSectionRowsKey);
+    if (!rows) {
+        [sectionLists addObject:list];
+        rows = [NSMutableDictionary dictionary];
+        objc_setAssociatedObject(list, &kSectionRowsKey, rows, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return rows;
 }
 
 static NSMutableDictionary<NSIndexPath *, NSNumber *> *kindsOf(UICollectionView *list) {
@@ -639,6 +676,8 @@ static NSIndexPath *neighbor(UICollectionView *list, NSIndexPath *path, NSIntege
     return [NSIndexPath indexPathForItem:item inSection:section];
 }
 
+static void reconcilePaths(UICollectionView *list, NSArray<NSIndexPath *> *paths, BOOL refresh);
+
 // A heading follows its content's suppression, and a spacer follows its heading's.
 static void updateSuppression(UICollectionView *list, NSIndexPath *path) {
     NSDictionary *kinds = kindsOf(list);
@@ -671,7 +710,7 @@ static void updateSuppression(UICollectionView *list, NSIndexPath *path) {
         if (heading || spacer) {
             if (!next) next = neighbor(list, item, 1);
             NSInteger following = next ? [kinds[next] integerValue] : SGRArtistCellOther;
-            hide = heading ? following >= SGRArtistCellVideos :
+            hide = heading ? following >= SGRArtistCellVideos && following != SGRArtistCellHiddenHeading :
                 (following == SGRArtistCellHeading || following == SGRArtistCellHiddenHeading) && [dropped containsObject:next];
         }
         if ([dropped containsObject:item] != hide) {
@@ -692,14 +731,7 @@ static void updateSuppression(UICollectionView *list, NSIndexPath *path) {
         UICollectionView *current = weakList;
         if (objc_getAssociatedObject(current, &kInvalidateKey) != pending) return;
         objc_setAssociatedObject(current, &kInvalidateKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        if ([current.collectionViewLayout isKindOfClass:UICollectionViewCompositionalLayout.class]) {
-            for (NSIndexPath *item in pending.allObjects) {
-                if (![droppedOf(current) containsObject:item]) continue;
-                SGRFitHeight(current.collectionViewLayout, item, 0);
-                [pending removeObject:item];
-            }
-        }
-        SGRRefitItems(current, pending.allObjects);
+        reconcilePaths(current, pending.allObjects, NO);
     });
 }
 
@@ -854,6 +886,7 @@ static void forgetKinds(UICollectionView *list, NSIndexPath *first) {
             if ([path compare:first] == NSOrderedAscending) continue;
             [kinds removeObjectForKey:path];
             [headings removeObjectForKey:path];
+            [objc_getAssociatedObject(list, &kSectionRowsKey) removeObjectForKey:path];
             [droppedOf(list) removeObject:path];
             [objc_getAssociatedObject(list, &kInvalidateKey) removeObject:path];
         }
@@ -861,6 +894,7 @@ static void forgetKinds(UICollectionView *list, NSIndexPath *first) {
         return;
     }
     objc_setAssociatedObject(list, &kKindsKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(list, &kSectionRowsKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(list, &kHeadingKindKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(list, &kDroppedKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(list, &kInvalidateKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -977,6 +1011,8 @@ static BOOL updateArtistRows(UICollectionView *list, NSArray<UICollectionViewUpd
     NSMutableDictionary *kinds = kindsOf(list), *headings = headingKindsOf(list);
     [kinds setDictionary:remap(kinds)];
     [headings setDictionary:remap(headings)];
+    NSMutableDictionary *sections = objc_getAssociatedObject(list, &kSectionRowsKey);
+    [sections setDictionary:remap(sections)];
     moveSet(droppedOf(list));
     moveSet(objc_getAssociatedObject(list, &kInvalidateKey));
     moveSet(sizes.cards);
@@ -1655,6 +1691,138 @@ static void watchReleaseHold(UICollectionViewCell *cell, BOOL onPage) {
     objc_setAssociatedObject(cell, &kHoldKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
+static UIView *sectionContent(UICollectionViewCell *cell) {
+    UIView *content = cell.contentView.subviews.firstObject;
+    return content && content != objc_getAssociatedObject(cell, &kLikedTapKey) ? content : cell.contentView;
+}
+
+static SGRArtistSectionRow *captureSection(UICollectionView *list, NSIndexPath *path, SGRArtistCell kind,
+                                           UIView *heading, CGFloat height) {
+    NSMutableDictionary *rows = sectionRows(list);
+    SGRArtistSectionRow *row = rows[path];
+    if (!row) rows[path] = row = [SGRArtistSectionRow new];
+    row.kind = kind;
+    row.title = heading ? headingText(heading) : nil;
+    if (height > 0) row.natural = height;
+    return row;
+}
+
+static SGRArtistCell recordSection(UICollectionView *list, NSIndexPath *path, UIView *owner, SGRArtistSectionRow *row) {
+    SGRReleaseSizes *sizes = objc_getAssociatedObject(list, &kReleaseSizesKey);
+    SGRArtistCell kind = row.kind;
+    BOOL heading = kind == SGRArtistCellHeading || kind == SGRArtistCellShelf;
+    SGRArtistSectionKind section = SGRArtistSectionUnknown;
+    if (heading && row.title.length) {
+        if (kind == SGRArtistCellHeading) section = SGRArtistClassifyHeading(row.title);
+        if (section == SGRArtistSectionUnknown) {
+            NSString *name = nil;
+            SGRArtistPageArtist(owner, &name);
+            if (SGRArtistIsFeaturingHeading(row.title, name)) section = SGRArtistSectionFeaturing;
+        }
+    }
+    // An embedded heading owns only this cell, never subsequent rows.
+    if (kind == SGRArtistCellHeading && section != SGRArtistSectionUnknown) headingKindsOf(list)[path] = @(section);
+    else [objc_getAssociatedObject(list, &kHeadingKindKey) removeObjectForKey:path];
+    if (sectionHeadingHidden(section) && !(discographyCategory(section) && [sizes.nativeHeading isEqual:path]))
+        kind = SGRArtistCellHiddenHeading;
+    if (kind >= SGRArtistCellVideos && kind != SGRArtistCellHiddenHeading && !hidden[kind]) kind = SGRArtistCellOther;
+#if SG_DRIVER
+    if (row.kind == SGRArtistCellShelf && section == SGRArtistSectionFeaturing &&
+        ![kindsOf(list)[path] isEqual:@(kind)])
+        SGLog(@"artist featuring: shelf %@ %@ natural=%.1f", path,
+              kind == SGRArtistCellHiddenHeading ? @"drop" : row.suppressed ? @"restore" : @"shown", row.natural);
+#endif
+    recordKind(list, path, kind);
+    row.suppressed = [droppedOf(list) containsObject:path] ||
+        (kind == SGRArtistCellLiked && SGRArtistShouldHideLikedListRow(SGHidden(SGRKeyArtistHideLikedPill), SGRArtistLikedStyleNow())) ||
+        (kind == SGRArtistCellLatest && SGHidden(SGRKeyArtistHideLatest)) ||
+        (!heading && kind != SGRArtistCellSpacer && sectionHeadingHidden(sectionAbove(list, path, row.kind, sizes.nativeHeading)));
+    return kind;
+}
+
+static BOOL sectionPathValid(UICollectionView *list, NSIndexPath *path) {
+    return path && path.section < list.numberOfSections && path.item < [list numberOfItemsInSection:path.section];
+}
+
+static void reconcilePaths(UICollectionView *list, NSArray<NSIndexPath *> *paths, BOOL refresh) {
+    UIView *owner = SGRArtistPageOf(list);
+    if (!owner) return;
+    UICollectionViewLayout *layout = list.collectionViewLayout;
+    BOOL compositional = [layout isKindOfClass:UICollectionViewCompositionalLayout.class];
+    NSMutableArray *refit = [NSMutableArray array];
+    for (NSIndexPath *path in [paths sortedArrayUsingSelector:@selector(compare:)]) {
+        if (!sectionPathValid(list, path)) continue;
+        UICollectionViewCell *cell = [list cellForItemAtIndexPath:path];
+        SGRArtistSectionRow *row = sectionRows(list)[path];
+        if (row.managedElsewhere || objc_getAssociatedObject(cell, &kShelvesKey)) continue;
+        BOOL wasSuppressed = row.suppressed;
+        if (refresh && cell && onPageList(cell)) {
+            UIView *heading = nil;
+            CGFloat height = row.natural ?: cell.bounds.size.height;
+            SGRArtistCell kind = kindOf(sectionContent(cell), height, NO, &heading);
+            row = captureSection(list, path, kind, heading, height);
+        }
+        if (!row) {
+            [refit addObject:path];
+            continue;
+        }
+        recordSection(list, path, owner, row);
+        if (wasSuppressed == row.suppressed) continue;
+        if (cell && row.suppressed && row.natural > 0) SGRCollapseCell(cell, row.natural, &kSettledKey);
+        else if (cell && wasSuppressed && !row.suppressed) SGRRestoreCell(cell, &kSettledKey);
+        if (compositional && (row.suppressed || row.natural > 0))
+            SGRFitHeight(layout, path, row.suppressed ? 0 : row.natural);
+        else [refit addObject:path];
+    }
+    SGRRefitItems(list, refit);
+}
+
+static void reconcileSections(UICollectionView *list) {
+    NSMutableSet *paths = [NSMutableSet setWithArray:sectionRows(list).allKeys];
+    for (UIView *view in list.subviews) {
+        if (![view isKindOfClass:NSClassFromString(@"_TtC12Element_List18CollectionViewCell")]) continue;
+        NSIndexPath *path = [list indexPathForCell:(UICollectionViewCell *)view];
+        if (path) [paths addObject:path];
+    }
+    reconcilePaths(list, paths.allObjects, YES);
+}
+
+%hook _TtC12Element_List21SupplementaryItemView
+- (void)layoutSubviews {
+    %orig;
+    UIView *view = (UIView *)self;
+    if (view.hidden || !view.alpha) return;
+    UICollectionView *carousel = listOf(view);
+    UIView *parent = carousel.superview;
+    while (parent && ![parent isKindOfClass:UICollectionViewCell.class]) parent = parent.superview;
+    UICollectionViewCell *cell = (UICollectionViewCell *)parent;
+    if (![cell isKindOfClass:%c(_TtC12Element_List18CollectionViewCell)] || !onPageList(cell)) return;
+    UIView *heading = itemIdentifier(view, headingID);
+    if (!heading || !visibleHeadingPart(heading, cell.contentView)) return;
+    if (!SGHidden(SGRKeyArtistHideFeaturing)) {
+        UICollectionView *list = listOf(cell);
+        NSIndexPath *path = [list indexPathForCell:cell];
+        if (sectionPathValid(list, path) && SGRArtistPageOf(list)) {
+            captureSection(list, path, SGRArtistCellShelf, heading, sectionRows(list)[path].natural ?: cell.bounds.size.height);
+            return;
+        }
+    }
+    // A supplementary layout can run inside the outer cell's fit, before UIKit assigns its path.
+    __weak UIView *weakView = view;
+    __weak UICollectionViewCell *weakCell = cell;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UIView *supplement = weakView;
+        UICollectionViewCell *outer = weakCell;
+        if (!outer || ![supplement isDescendantOfView:outer.contentView] ||
+            !visibleHeadingPart(supplement, outer.contentView) || !onPageList(outer)) return;
+        UICollectionView *list = listOf(outer);
+        NSIndexPath *path = [list indexPathForCell:outer];
+        if (!sectionPathValid(list, path) || !SGRArtistPageOf(list)) return;
+        reconcilePaths(list, @[path], YES);
+    });
+}
+%end
+
 static UICollectionViewLayoutAttributes *dropCell(UICollectionViewCell *cell, UICollectionViewLayoutAttributes *result) {
     SGRCollapseCell(cell, MAX(1, result.size.height), &kSettledKey);
     result.size = CGSizeMake(result.size.width, 0);
@@ -1685,7 +1853,9 @@ static UICollectionViewLayoutAttributes *dropCell(UICollectionViewCell *cell, UI
     if (path && (card || [kindsOf(list)[path] integerValue] == SGRArtistCellLatest)) {
         SGRReleaseSizes *sizes = objc_getAssociatedObject(list, &kReleaseSizesKey);
         if (sizes.measured[path] && recordCard(sizes, path, card != nil)) scheduleReleaseFit(list, sizes);
-        recordKind(list, path, card ? SGRArtistCellLatest : SGRArtistCellOther);
+        SGRArtistCell kind = card ? SGRArtistCellLatest : SGRArtistCellOther;
+        captureSection(list, path, kind, nil, sectionRows(list)[path].natural ?: cell.bounds.size.height);
+        recordKind(list, path, kind);
     }
     styleSection(cell, objc_getAssociatedObject(cell, &kSettledKey) ? nil : card);
     if (card) updateLatest(card, cell, ((SGRReleaseSizes *)objc_getAssociatedObject(list, &kReleaseSizesKey)).shelves);
@@ -1733,10 +1903,9 @@ static UICollectionViewLayoutAttributes *dropCell(UICollectionViewCell *cell, UI
         recognized = row != nil;
     }
     if (row) measureRelease(list, cell, row, result);
-    UIView *content = cell.contentView.subviews.firstObject ?: cell.contentView;
-    if (content == objc_getAssociatedObject(cell, &kLikedTapKey)) content = cell.contentView;
+    UIView *content = sectionContent(cell);
     UIView *heading = nil;
-    SGRArtistCell kind = kindOf(content, result.size.height, &heading);
+    SGRArtistCell kind = kindOf(content, result.size.height, YES, &heading);
     if (kind == SGRArtistCellAbout && owner) {
         NSMutableArray<NSString *> *lines = [NSMutableArray array];
         SGForEachView(content, ^(UIView *part) {
@@ -1754,31 +1923,9 @@ static UICollectionViewLayoutAttributes *dropCell(UICollectionViewCell *cell, UI
     } else if (objc_getAssociatedObject(cell, &kLikedCardKey)) {
         removeLikedRow(cell);
     }
-    if (heading) {
-        NSString *title = SGRFirstLabelText(heading);
-        SGRArtistSectionKind secKind = kind == SGRArtistCellShelf ? SGRArtistSectionUnknown : SGRArtistClassifyHeading(title);
-        if (secKind == SGRArtistSectionUnknown) {
-            NSString *name = nil;
-            SGRArtistPageArtist(owner, &name);
-            [sectionLists addObject:list];
-            if (SGRArtistIsFeaturingHeading(title ?: heading.accessibilityLabel, name))
-                secKind = SGRArtistSectionFeaturing;
-        }
-        // An embedded heading owns only this cell, never subsequent rows.
-        if (kind == SGRArtistCellHeading && secKind != SGRArtistSectionUnknown) headingKindsOf(list)[path] = @(secKind);
-        else [objc_getAssociatedObject(list, &kHeadingKindKey) removeObjectForKey:path];
-        if (secKind != SGRArtistSectionUnknown && sectionHeadingHidden(secKind) &&
-            !(discographyCategory(secKind) && [sizes.nativeHeading isEqual:path])) {
-            kind = SGRArtistCellHiddenHeading;
-        }
-    } else [objc_getAssociatedObject(list, &kHeadingKindKey) removeObjectForKey:path];
-    BOOL hideLikedRow = kind == SGRArtistCellLiked && SGRArtistShouldHideLikedListRow(SGHidden(SGRKeyArtistHideLikedPill), SGRArtistLikedStyleNow());
-    BOOL hideLatestRow = kind == SGRArtistCellLatest && SGHidden(SGRKeyArtistHideLatest);
-    BOOL hideUnderHeading = !heading && kind != SGRArtistCellSpacer &&
-        sectionHeadingHidden(sectionAbove(list, path, kind, sizes.nativeHeading));
-    BOOL hide = (kind >= SGRArtistCellVideos && (kind == SGRArtistCellHiddenHeading || hidden[kind])) || hideLikedRow || hideLatestRow || hideUnderHeading;
-    if (kind >= SGRArtistCellVideos && !hide) kind = SGRArtistCellOther;
-    recordKind(list, path, kind);
+    SGRArtistSectionRow *section = captureSection(list, path, kind, heading, result.size.height);
+    kind = recordSection(list, path, owner, section);
+    section.managedElsewhere = YES;
 
     if (!sizes) sizes = objc_getAssociatedObject(list, &kReleaseSizesKey);
     if (sizes.pendingList && !previewMatches(list, sizes)) finishPreview(sizes, SGRPreviewCancel);
@@ -1798,14 +1945,15 @@ static UICollectionViewLayoutAttributes *dropCell(UICollectionViewCell *cell, UI
         return result;
     }
 
-    if (hide && kind >= SGRArtistCellVideos && dropped[kind]) {
+    if (section.suppressed && kind >= SGRArtistCellVideos && dropped[kind]) {
         SGLogOnce(&sg_loggedMessages, [dropped[kind] stringByAppendingString:@" dropped from the Music list"], kLogFormat);
     }
     if (release) SGLogOnce(&sg_loggedMessages, @"a hidden release dropped from the Music list", kLogFormat);
     // SGRPageLayout must record the collapsed height, not the natural height of a later hook.
     if (popularLimit && SGPopularShouldCollapse(cell, SGPopularSongIn(cell.contentView), popularLimit))
         return dropCell(cell, result);
-    if (!hide && !release && ![droppedOf(list) containsObject:path] && ![sizes.emptySectionItems containsObject:path]) {
+    section.managedElsewhere = release || [sizes.emptySectionItems containsObject:path];
+    if (!section.suppressed && !section.managedElsewhere) {
         if (objc_getAssociatedObject(cell, &kSettledKey)) SGRRestoreCell(cell, &kSettledKey);
         if (sizes.scheduled && (row || kind == SGRArtistCellHeading || kind == SGRArtistCellNavigation))
             concealFirstRun(list, sizes, cell, result);
@@ -1914,16 +2062,7 @@ static UICollectionViewLayoutAttributes *dropCell(UICollectionViewCell *cell, UI
         dispatch_async(dispatch_get_main_queue(), ^{
             for (UICollectionView *list in sectionLists.allObjects) {
                 if (SGRArtistPageOf(list) != note.object) continue;
-                NSDictionary *kinds = objc_getAssociatedObject(list, &kKindsKey);
-                NSDictionary *headings = objc_getAssociatedObject(list, &kHeadingKindKey);
-                NSMutableArray *paths = [NSMutableArray array];
-                for (NSIndexPath *path in kinds) {
-                    SGRArtistCell kind = [kinds[path] integerValue];
-                    if (((kind == SGRArtistCellHeading || kind == SGRArtistCellShelf || kind == SGRArtistCellHiddenHeading) && !headings[path]) ||
-                        [headings[path] integerValue] == SGRArtistSectionFeaturing)
-                        [paths addObject:path];
-                }
-                SGRRefitItems(list, paths);
+                reconcileSections(list);
             }
         });
     }];
@@ -1936,13 +2075,7 @@ static UICollectionViewLayoutAttributes *dropCell(UICollectionViewCell *cell, UI
                     updateLikedRow(cell);
                     updatePopularLikedChip(cell);
                 }
-                // A collapsed cell is 0pt tall, so the visible items leave it out.
-                NSMutableSet<NSIndexPath *> *paths = [NSMutableSet setWithArray:list.indexPathsForVisibleItems];
-                [SGRPageMeasurements(list.collectionViewLayout).sgr_pageRowHeights enumerateKeysAndObjectsUsingBlock:^(NSIndexPath *path, NSNumber *height, BOOL *stop) {
-                    if (height.doubleValue <= 0 && path.section < list.numberOfSections &&
-                        path.item < [list numberOfItemsInSection:path.section]) [paths addObject:path];
-                }];
-                SGRRefitItems(list, paths.allObjects);
+                reconcileSections(list);
             }
         });
     }];
@@ -1956,5 +2089,6 @@ static UICollectionViewLayoutAttributes *dropCell(UICollectionViewCell *cell, UI
         });
     }];
     %init;
-    SGRequireClasses(@[@"_TtC12Element_List18CollectionViewCell", @"_TtCE16Encore_LayoutKitO16EncoreFoundation6Encore7ListRow"]);
+    SGRequireClasses(@[@"_TtC12Element_List18CollectionViewCell", @"_TtC12Element_List21SupplementaryItemView",
+                       @"_TtCE16Encore_LayoutKitO16EncoreFoundation6Encore7ListRow"]);
 }
