@@ -441,6 +441,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
         [_controls addSubview:_line];
     }
     _transport = [UIView new];
+    _transport.layer.cornerRadius = kButton / 2;
     [_controls addSubview:_transport];
     _shuffle = [self button:@"shuffle" size:kModeSize label:SGL(@"settings.player.ipad.shuffle", @"Shuffle") in:_transport tap:^(SGRLandscapeLyricsController *screen) {
         SGRActivate(shuffleControl());
@@ -706,6 +707,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
         if (_line && !over) [parent insertSubview:_scrubber belowSubview:_line];
         else [parent addSubview:_scrubber];
         [parent addSubview:_chorus];
+        [parent addSubview:_transport];
     }
     _scrubber.hidden = !_sides.two && !SGFlag(SGRKeyLandscapeProgress, NO);
     _chorus.hidden = _scrubber.hidden;
@@ -769,6 +771,8 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     CGFloat side = picture * scale;
     CGRect slot = CGRectMake(x + (picture - side) / 2, (tall - side) / 2, side, side);
     CGFloat actionHeight = _actions.count ? kButton : 0;
+    BOOL lyricsTransport = [self linesOverControls];
+    CGFloat barHeight = _scrubber.hidden ? 0 : kBarTouch;
     if (noArt) {
         _cover.frame = CGRectZero;
     } else if (_sides.two) {
@@ -780,7 +784,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
         CGFloat outer = _right ? safe.right : safe.left;
         CGFloat inner = round(wide * kColumnLeft) - kButton / 2;
         CGFloat upper = safe.top + kButton, lower = tall - safe.bottom - actionHeight;
-        if ([self linesOverControls] && !_scrubber.hidden) lower -= kBarTouch;
+        if (lyricsTransport) lower -= barHeight + kButton;
         side = MAX(0, MIN(inner - outer, lower - upper) - 2 * kCardGap) * scale;
         CGFloat leading = (outer + inner - side) / 2;
         slot = CGRectMake(_right ? wide - leading - side : leading, (upper + lower - side) / 2, side, side);
@@ -847,40 +851,54 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     _artist.frame = CGRectMake(0, over + titleHeight, textWidth, artistHeight);
 
     CGFloat foot = _sides.two ? coverFoot + SGRSideFoot : [self footerCenterY];
-    _scrubber.frame = [self linesOverControls]
-        ? (noArt ? CGRectMake(left, foot - kButton / 2 - kBarTouch, column, kBarTouch)
-                 : CGRectMake(start, height - self.view.safeAreaInsets.bottom - kBarTouch - actionHeight, end - start, kBarTouch))
-        : CGRectMake(left, bar - kBarTouch / 4, column, kBarTouch);
+    BOOL sideBar = lyricsTransport && !noArt;
+    _scrubber.bounds = CGRectMake(0, 0, sideBar ? end - start : column, kBarTouch);
     _line.frame = CGRectMake(left, round((CGRectGetMaxY(_head.frame) - kHeadUnder + bar - sung) / 2), column, sung);
     [_scrubber layoutIfNeeded];
-    CGRect played = [_scrubber.played convertRect:_scrubber.played.bounds toView:_chorus.superview];
-    [_chorus placeAt:CGPointMake(CGRectGetMidX(_scrubber.frame), CGRectGetMidY(played)) like:_scrubber.played];
-    CGFloat play = _sides.two ? coverFoot + (_volume ? SGRSidePlay : SGRSidePlayAlone) : row(_volume ? kPlayRow : kPlayRowAlone);
-    put(_shuffle, left + kModeSize / 2, play);
-    put(_previous, left + column * 0.25, play);
-    put(_play, left + column * 0.5, play);
-    put(_next, left + column * 0.75, play);
-    put(_repeat, right - kModeSize / 2, play);
+    CGFloat timeY = CGRectGetMidY(_scrubber.played.frame);
+    [_chorus placeAt:CGPointMake(CGRectGetMidX(_scrubber.bounds), timeY) like:_scrubber.played];
+    CGFloat barTop = lyricsTransport
+        ? (noArt ? [self footerTop] : height - self.view.safeAreaInsets.bottom - kBarTouch - actionHeight)
+        : bar - kBarTouch / 4;
+    _scrubber.frame = CGRectOffset(_scrubber.bounds, sideBar ? start : left, barTop);
+    _chorus.center = [_scrubber convertPoint:_chorus.center toView:_chorus.superview];
+    CGFloat middle = left + column / 2, step = column / 4;
+    CGFloat play;
+    if (lyricsTransport) {
+        if (!noArt) middle = (start + end) / 2;
+        step = kButton * 1.5;
+        play = noArt ? foot : height - self.view.safeAreaInsets.bottom - actionHeight - barHeight - kButton / 2;
+    } else {
+        play = _sides.two ? coverFoot + (_volume ? SGRSidePlay : SGRSidePlayAlone) : row(_volume ? kPlayRow : kPlayRowAlone);
+        put(_shuffle, left + kModeSize / 2, play);
+        put(_repeat, right - kModeSize / 2, play);
+    }
+    put(_previous, middle - step, play);
+    put(_play, middle, play);
+    put(_next, middle + step, play);
     // Keep the buttons in column coordinates while the shader samples only their row.
-    CGRect transport = CGRectUnion(_shuffle.frame, _repeat.frame);
+    CGRect transport = lyricsTransport ? CGRectUnion(_previous.frame, _next.frame) : CGRectUnion(_shuffle.frame, _repeat.frame);
+    _transport.layer.backgroundColor = lyricsTransport && shade ? _scrim.backgroundColor.CGColor : NULL;
     _transport.bounds = transport;
     _transport.center = CGPointMake(CGRectGetMidX(transport), CGRectGetMidY(transport));
     CGFloat volume = _sides.two ? coverFoot + SGRSideVolume : row(kVolumeRow);
     _volume.frame = CGRectInset(CGRectMake(left, volume - kVolumeHeight / 2, column, kVolumeHeight), _sides.two ? -kVolumeInset : 0, 0);
 
-    CGFloat inset = ([self linesOverControls] ? SGRPlayerExtrasSide : kFootSize) / 2;
-    if (_mixerButton && !_mixerButton.hidden) {
+    CGFloat inset = (lyricsTransport ? SGRPlayerExtrasSide : kFootSize) / 2;
+    put(_lyricsButton, left + inset, foot);
+    put(_queue, right - inset, foot);
+    CGFloat nameLeft = left + kButton;
+    if (lyricsTransport && noArt) {
+        // Share the wide footer instead of taking a row from the lyrics.
+        put(_mixerButton, (CGRectGetMaxX(_lyricsButton.frame) + CGRectGetMinX(transport)) / 2, foot);
+        nameLeft = CGRectGetMaxX(transport);
+        put(_route, (nameLeft + right - kButton) / 2, foot);
+    } else if (_mixerButton && !_mixerButton.hidden) {
         CGFloat span = (right - inset) - (left + inset);
-        put(_lyricsButton, left + inset, foot);
         put(_mixerButton, left + inset + span / 3.0, foot);
         put(_route, left + inset + span * 2.0 / 3.0, foot);
-        put(_queue, right - inset, foot);
-    } else {
-        put(_lyricsButton, left + inset, foot);
-        put(_route, left + column / 2, foot);
-        put(_queue, right - inset, foot);
-    }
-    _routeName.frame = CGRectMake(left + kButton, foot + kFootSize / 2 + 4, column - 2 * kButton, ceil(_routeName.font.lineHeight));
+    } else put(_route, left + column / 2, foot);
+    _routeName.frame = CGRectMake(nameLeft, foot + kFootSize / 2 + 4, right - kButton - nameLeft, ceil(_routeName.font.lineHeight));
 
     [self placeStage];
 #if SG_CLOVER
@@ -903,6 +921,17 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     return round(height - (1 - kFootRow) * MIN(height, kTallest));
 }
 
+- (CGFloat)footerTop {
+    CGFloat top = [self footerCenterY] - kButton / 2;
+    if (![self noArtwork] || _scrubber.hidden) return top;
+    CGFloat depth = kBarTouch;
+    if ([self linesOverControls] && !_chorus.hidden) {
+        CGFloat touchBottom = CGRectGetMidY(_scrubber.played.frame) + CGRectGetHeight(_chorus.bounds) / 2 + _chorus.reach.bottom;
+        depth = MAX(depth, ceil(touchBottom));
+    }
+    return top - depth;
+}
+
 - (void)placeMixer {
     if (!_mixerHost) return;
     if (_sides.two) {
@@ -912,7 +941,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     } else {
         CGFloat left = [self columnLeft], column = [self columnRight] - left;
         CGFloat mixerTop = MAX(CGRectGetMaxY(_artist.frame) + 10, self.view.safeAreaInsets.top + 8);
-        CGFloat mixerBottom = [self footerCenterY] - kButton / 2 - 8 - ([self noArtwork] && !_scrubber.hidden ? kBarTouch : 0);
+        CGFloat mixerBottom = [self footerTop] - 8;
         _mixerHost.frame = CGRectMake(left, mixerTop, column, MAX(0, mixerBottom - mixerTop));
     }
     _mixerPanel.frame = _mixerHost.bounds;
@@ -938,7 +967,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     CGFloat top = round(kLinesTop * rows), bottom = round(height - (1 - kLinesBottom) * rows);
     CGFloat stageTop = _alone && SGRLyricsHideMode() != SGRLyricsHideControls ? round(kAloneTop * height) : top;
     CGFloat stageBottom = _alone ? MIN(round(kAloneBottom * height), height - self.view.safeAreaInsets.bottom - kFooterGap)
-                                 : [self footerCenterY] - kButton / 2 - kFooterGap - ([self noArtwork] && !_scrubber.hidden ? kBarTouch : 0);
+                                 : [self footerTop] - kFooterGap;
     _stage.frame = CGRectMake(left - SGRPlayerSideMargin, stageTop, column + 2 * SGRPlayerSideMargin, stageBottom - stageTop);
     _lyrics.frame = _stage.bounds;
     _lyrics.anchorTop = top + (bottom - top) * SGRKaraokeAnchor - stageTop;
@@ -1105,7 +1134,10 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
 
 // Shuffle and repeat are there where Spotify's own are, and under the switches that hide those.
 - (void)showModes {
-    if ([self linesOverControls]) return;
+    if ([self linesOverControls]) {
+        _shuffle.hidden = _repeat.hidden = YES;
+        return;
+    }
     SPTPlayerOptions *options = SGPlayerState().options;
     [self showMode:_shuffle on:options.shufflingContext symbol:@"shuffle"
               from:SGHidden(SGRKeyPlayerHideShuffle) ? nil : shuffleControl()];
@@ -1227,6 +1259,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
 // These buttons carry no identifier of Spotify's for ControlHaptics.x to know them by, so they play their own tap. The
 // ones that fire a button of Spotify's leave it to that one.
 - (void)togglePlay {
+    [self restartRest];
     BOOL paused = SGPlayerState().isPaused;
     SGPlayFeedback(paused ? SGFeedbackPlay : SGFeedbackPause);
     // At the touch: the state that says so arrives a beat later.
@@ -1236,6 +1269,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
 }
 
 - (void)skip:(NSInteger)way {
+    [self restartRest];
     SGPlayFeedback(SGFeedbackSkip);
     [_scrubber forgetSeek];
     if (_episode) SGKaraokeSeek(MIN(SGKaraokePositionMs() + way * kJump * 1000, SGPlayerState().duration * 1000));
@@ -1482,6 +1516,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     if (_mixerButton) [fading addObject:_mixerButton];
     [fading addObjectsFromArray:_actions];
     _controls.alpha = shown && !_mixerOpen && ![self linesOverControls] ? 1 : 0;
+    _transport.alpha = shown || ![self linesOverControls] ? 1 : 0;
     // The volume row after what it stands in: as it comes back it has iOS look for a volume in sight (PlayerVolume.m).
     _volume.alpha = _controls.alpha;
     if (SGRLyricsHideMode() != SGRLyricsHideControls) [fading addObject:_head];
