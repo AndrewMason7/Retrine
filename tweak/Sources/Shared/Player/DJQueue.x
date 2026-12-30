@@ -165,6 +165,9 @@ static NSArray *acceptedPhysical(SPTPlayerState *state) {
 @implementation SGDJPlayableSnapshot
 @end
 NSNotificationName const SGDJQueueDidChangeNotification = @"SGDJQueueDidChange";
+NSNotificationName const SGDJQueueDidSelectTrackNotification = @"SGDJQueueDidSelectTrack";
+NSString *const SGDJQueueSelectedTrackKey = @"track";
+NSString *const SGDJQueueSkippedTracksKey = @"skipped";
 static SGDJPlayableSnapshot *sPlayable;
 static BOOL sPlayableMissed;
 static BOOL playableCurrent(void) {
@@ -1121,7 +1124,26 @@ static void presentSource(UIViewController *owner) {
     if (i == NSNotFound) return;
     SPTPlayerTrack *row = sQueue[i];
     [table deselectRowAtIndexPath:path animated:YES];
-    advanceTo(originalOf(row),isCardRow(row));
+    BOOL card = isCardRow(row);
+    SPTPlayerTrack *target = originalOf(row);
+    NSMutableArray<SPTPlayerTrack *> *skipped = nil;
+    if (!card) {
+        skipped = [NSMutableArray array];
+        for (NSUInteger j = 0; j < i; j++) {
+            SPTPlayerTrack *earlier = sQueue[j];
+            if (!isCardRow(earlier)) [skipped addObject:originalOf(earlier)];
+        }
+    }
+    id intent = advanceTo(target,card);
+    if (intent && !card && target) {
+        NSDictionary *info = @{
+            SGDJQueueSelectedTrackKey: target,
+            SGDJQueueSkippedTracksKey: skipped ?: @[],
+        };
+        [NSNotificationCenter.defaultCenter postNotificationName:SGDJQueueDidSelectTrackNotification
+                                                          object:nil
+                                                        userInfo:info];
+    }
 }
 %end
 %group SGDJControllerSwipe

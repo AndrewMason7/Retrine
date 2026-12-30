@@ -31,3 +31,6 @@ void SGDJQueueFinishPick(NSUInteger attempt);
 SGDJPlayableSnapshot *SGDJQueuePlayableSnapshot(void);
 BOOL SGDJQueueSelectOccurrence(SGDJPlayableSnapshot *snapshot, NSUInteger index);
 FOUNDATION_EXPORT NSNotificationName const SGDJQueueDidChangeNotification;
+FOUNDATION_EXPORT NSNotificationName const SGDJQueueDidSelectTrackNotification;
+FOUNDATION_EXPORT NSString *const SGDJQueueSelectedTrackKey;
+FOUNDATION_EXPORT NSString *const SGDJQueueSkippedTracksKey;
