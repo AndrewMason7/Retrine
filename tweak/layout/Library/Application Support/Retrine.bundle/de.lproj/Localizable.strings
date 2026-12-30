@@ -5449,6 +5449,7 @@
 "settings.stage.note.hot" = "Stage setzt fort, sobald das iPhone abgekühlt ist. Bis dahin wird der Song wie aufgenommen abgespielt.";
 "settings.stage.note.loading" = "Stage nutzt die CPU, während das Neural-Engine-Modell geladen wird.";
 "settings.stage.note.low" = "Nicht genug Speicher für das Neural-Engine-Modell. Stage nutzt die CPU.";
+"settings.stage.note.low_power" = "Stage läuft weiter, sobald der Stromsparmodus ausgeschaltet ist. Bis dahin wird der Song wie aufgenommen abgespielt.";
 "settings.stage.note.memory" = "Stage wurde gestoppt, um Speicher freizugeben. Beim nächsten Song wird es erneut versucht, sofern genug Speicher frei ist.";
 "settings.stage.note.model" = "Lade das Stimmmodell (%@) auf der Stage-Seite herunter.";
 "settings.stage.note.neural" = "Stage nutzt die Neural Engine.";
@@ -5486,6 +5487,7 @@
 "settings.stage.solo" = "Solo";
 "settings.stage.source" = "Trennung";
 "settings.stage.status" = "Status";
+"settings.stage.status.low_power" = "Im Stromsparmodus pausiert";
 "settings.stage.stems" = "KI-Stems";
 "settings.stage.studio" = "Studio";
 "settings.stage.subtitle" = "Platziert Gesang und Instrumente um dich herum";

@@ -4663,6 +4663,7 @@ Przeniesione z niego na stronę Premium, reklamy i prywatność: Ukryj reklamy (
 "settings.stage.note.hot" = "Stage wznowi działanie, gdy iPhone ostygnie. Do tego czasu utwór gra tak, jak został nagrany.";
 "settings.stage.note.loading" = "Stage używa CPU podczas wczytywania modelu Neural Engine.";
 "settings.stage.note.low" = "Za mało pamięci dla modelu Neural Engine. Stage używa CPU.";
+"settings.stage.note.low_power" = "Stage wznowi działanie po wyłączeniu trybu niskiego zużycia energii. Do tego czasu utwór gra tak, jak został nagrany.";
 "settings.stage.note.memory" = "Stage zatrzymał się, aby zwolnić pamięć. Spróbuje ponownie przy następnym utworze, jeśli pamięć na to pozwoli.";
 "settings.stage.note.model" = "Pobierz model głosu (%@) na stronie Stage.";
 "settings.stage.note.neural" = "Stage używa Neural Engine.";
@@ -4688,6 +4689,7 @@ Przeniesione z niego na stronę Premium, reklamy i prywatność: Ukryj reklamy (
 "settings.stage.right" = "%ld° w prawo";
 "settings.stage.shared" = "Karaoke też używa tego modelu.";
 "settings.stage.status" = "Stan";
+"settings.stage.status.low_power" = "Wstrzymano w trybie niskiego zużycia energii";
 "settings.stage.studio" = "Studio";
 "settings.stage.subtitle" = "Rozmieszcza głos i instrumenty wokół Ciebie";
 "settings.stage.swipe" = "Przesuń w górę lub w dół, aby przenieść w prawo lub w lewo.";

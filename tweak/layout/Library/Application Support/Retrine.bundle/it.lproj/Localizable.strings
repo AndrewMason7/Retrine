@@ -5061,6 +5061,7 @@
 "settings.stage.note.hot" = "Palco riprenderà quando l'iPhone si sarà raffreddato. Nel frattempo il brano viene riprodotto come registrato.";
 "settings.stage.note.loading" = "Palco usa la CPU mentre il modello Neural Engine si carica.";
 "settings.stage.note.low" = "Memoria insufficiente per il modello Neural Engine. Palco usa la CPU.";
+"settings.stage.note.low_power" = "Palco riprenderà quando la modalità Risparmio energetico sarà disattivata. Nel frattempo il brano viene riprodotto come registrato.";
 "settings.stage.note.memory" = "Palco si è fermato per liberare memoria. Riproverà al prossimo brano se la memoria lo consente.";
 "settings.stage.note.model" = "Scarica il modello vocale (%@) nella pagina Palco.";
 "settings.stage.note.neural" = "Palco usa il Neural Engine.";
@@ -5086,6 +5087,7 @@
 "settings.stage.right" = "%ld° destra";
 "settings.stage.shared" = "Anche Karaoke usa questo modello.";
 "settings.stage.status" = "Stato";
+"settings.stage.status.low_power" = "In pausa per Risparmio energetico";
 "settings.stage.studio" = "Studio";
 "settings.stage.subtitle" = "Posiziona la voce e gli strumenti intorno a te";
 "settings.stage.swipe" = "Scorri su o giù per spostarlo a destra o a sinistra.";

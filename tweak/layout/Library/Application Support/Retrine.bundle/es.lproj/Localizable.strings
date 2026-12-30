@@ -5598,6 +5598,7 @@ Portado de él, en la página Premium, anuncios y privacidad: Ocultar anuncios (
 "settings.stage.right" = "%ld° a la derecha";
 "settings.stage.shared" = "Karaoke también usa este modelo.";
 "settings.stage.status" = "Estado";
+"settings.stage.status.low_power" = "En pausa por el modo de bajo consumo";
 "settings.stage.studio" = "Estudio";
 "settings.stage.subtitle" = "Coloca la voz y los instrumentos a tu alrededor";
 "settings.stage.swipe" = "Desliza hacia arriba o abajo para moverla a la derecha o a la izquierda.";
@@ -5630,6 +5631,7 @@ Portado de él, en la página Premium, anuncios y privacidad: Ocultar anuncios (
 "settings.stage.note.hot" = "Escenario se reanudará cuando el iPhone se enfríe. Hasta entonces, la canción se reproduce sin cambios.";
 "settings.stage.note.loading" = "Escenario usa la CPU mientras se carga el modelo del Neural Engine.";
 "settings.stage.note.low" = "Falta memoria para el modelo del Neural Engine. Escenario usa la CPU.";
+"settings.stage.note.low_power" = "Escenario se reanudará cuando se desactive el modo de bajo consumo. Hasta entonces, la canción se reproduce sin cambios.";
 "settings.stage.note.memory" = "Escenario se detuvo para liberar memoria. Si hay suficiente, volverá a intentarlo con la siguiente canción.";
 "settings.stage.note.model" = "Descarga el modelo de voz (%@) en la página de Escenario.";
 "settings.stage.note.neural" = "Escenario usa el Neural Engine.";

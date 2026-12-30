@@ -5520,6 +5520,7 @@
 "settings.stage.right" = "%ld° bên phải";
 "settings.stage.shared" = "Karaoke cũng dùng mô hình này.";
 "settings.stage.status" = "Trạng thái";
+"settings.stage.status.low_power" = "Tạm dừng do Chế độ nguồn điện thấp";
 "settings.stage.studio" = "Phòng thu";
 "settings.stage.subtitle" = "Đặt giọng hát và nhạc cụ quanh bạn";
 "settings.stage.swipe" = "Vuốt lên hoặc xuống để di chuyển sang phải hoặc trái.";
@@ -5552,6 +5553,7 @@
 "settings.stage.note.hot" = "Sân khấu sẽ tiếp tục khi iPhone nguội đi. Trong lúc đó, bài hát được phát nguyên bản.";
 "settings.stage.note.loading" = "Sân khấu dùng CPU trong khi tải mô hình cho Neural Engine.";
 "settings.stage.note.low" = "Không đủ bộ nhớ cho mô hình Neural Engine. Sân khấu dùng CPU.";
+"settings.stage.note.low_power" = "Sân khấu sẽ tiếp tục khi bạn tắt Chế độ nguồn điện thấp. Trong lúc đó, bài hát được phát nguyên bản.";
 "settings.stage.note.memory" = "Sân khấu đã dừng để giải phóng bộ nhớ. Nếu đủ bộ nhớ, Sân khấu sẽ thử lại ở bài tiếp theo.";
 "settings.stage.note.model" = "Tải mô hình giọng hát (%@) trên trang Sân khấu.";
 "settings.stage.note.neural" = "Sân khấu dùng Neural Engine.";

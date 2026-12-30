@@ -5598,6 +5598,7 @@
 "settings.stage.right" = "右侧 %ld°";
 "settings.stage.shared" = "Karaoke 也使用此模型。";
 "settings.stage.status" = "状态";
+"settings.stage.status.low_power" = "低电量模式下已暂停";
 "settings.stage.studio" = "录音室";
 "settings.stage.subtitle" = "把人声和乐器摆放在你周围";
 "settings.stage.swipe" = "向上或向下轻扫可将其向右或向左移动。";
@@ -5630,6 +5631,7 @@
 "settings.stage.note.hot" = "iPhone 降温后，舞台将恢复运行。在此之前，歌曲将按原样播放。";
 "settings.stage.note.loading" = "加载神经网络引擎模型期间，舞台使用 CPU。";
 "settings.stage.note.low" = "内存不足，无法加载神经网络引擎模型。舞台使用 CPU。";
+"settings.stage.note.low_power" = "关闭低电量模式后，舞台将恢复运行。在此之前，歌曲将按原样播放。";
 "settings.stage.note.memory" = "舞台已停止以释放内存。如果内存充足，将在下一首歌重试。";
 "settings.stage.note.model" = "请在“舞台”页面下载人声模型（%@）。";
 "settings.stage.note.neural" = "舞台使用神经网络引擎。";

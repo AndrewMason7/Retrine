@@ -5660,6 +5660,7 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.stage.right" = "%ld° vpravo";
 "settings.stage.shared" = "Tento model používá i karaoke.";
 "settings.stage.status" = "Stav";
+"settings.stage.status.low_power" = "Pozastaveno v režimu nízké spotřeby";
 "settings.stage.studio" = "Studio";
 "settings.stage.subtitle" = "Rozmístí zpěv a nástroje kolem tebe";
 "settings.stage.swipe" = "Přejetím nahoru nebo dolů ho posuneš doprava nebo doleva.";
@@ -5692,6 +5693,7 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.stage.note.hot" = "Pódium se znovu spustí, až iPhone vychladne. Do té doby se skladba přehrává beze změn.";
 "settings.stage.note.loading" = "Během načítání modelu pro Neural Engine používá Pódium procesor.";
 "settings.stage.note.low" = "Pro model pro Neural Engine není dost paměti. Pódium používá procesor.";
+"settings.stage.note.low_power" = "Pódium se znovu spustí po vypnutí režimu nízké spotřeby. Do té doby se skladba přehrává beze změn.";
 "settings.stage.note.memory" = "Pódium se zastavilo kvůli uvolnění paměti. Pokud jí bude dost, zkusí to znovu u další skladby.";
 "settings.stage.note.model" = "Hlasový model (%@) stáhneš na stránce Pódium.";
 "settings.stage.note.neural" = "Pódium používá Neural Engine.";

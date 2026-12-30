@@ -5603,6 +5603,7 @@
 "settings.stage.right" = "%ld° вправо";
 "settings.stage.shared" = "Караоке тоже использует эту модель.";
 "settings.stage.status" = "Статус";
+"settings.stage.status.low_power" = "Пауза из-за режима энергосбережения";
 "settings.stage.studio" = "Студия";
 "settings.stage.subtitle" = "Расставляет голос и инструменты вокруг вас";
 "settings.stage.swipe" = "Смахните вверх или вниз, чтобы сдвинуть вправо или влево.";
@@ -5635,6 +5636,7 @@
 "settings.stage.note.hot" = "Сцена возобновит работу, когда iPhone остынет. До тех пор песня играет без изменений.";
 "settings.stage.note.loading" = "Пока загружается модель для Neural Engine, Сцена использует CPU.";
 "settings.stage.note.low" = "Для модели Neural Engine не хватает памяти. Сцена использует CPU.";
+"settings.stage.note.low_power" = "Сцена возобновит работу после отключения режима энергосбережения. До тех пор песня играет без изменений.";
 "settings.stage.note.memory" = "Сцена остановлена, чтобы освободить память. Если памяти хватит, она запустится снова на следующей песне.";
 "settings.stage.note.model" = "Скачайте голосовую модель (%@) на странице «Сцена».";
 "settings.stage.note.neural" = "Сцена использует Neural Engine.";

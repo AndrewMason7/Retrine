@@ -5068,6 +5068,7 @@
 "settings.stage.note.hot" = "iPhone 降溫後，舞台將還原執行。在此之前，歌曲將按原樣播放。";
 "settings.stage.note.loading" = "載入神經網路引擎模型期間，舞台使用 CPU。";
 "settings.stage.note.low" = "記憶體不足，無法載入神經網路引擎模型。舞台使用 CPU。";
+"settings.stage.note.low_power" = "關閉低耗電模式後，舞台將恢復運作。在此之前，歌曲將按原樣播放。";
 "settings.stage.note.memory" = "舞台已停止以釋放記憶體。如果記憶體充足，將在下一首歌重試。";
 "settings.stage.note.model" = "請在「舞台」頁面下載人聲模型（%@）。";
 "settings.stage.note.neural" = "舞台使用神經網路引擎。";
@@ -5094,6 +5095,7 @@
 "settings.stage.shared" = "Karaoke 也使用此模型。";
 "settings.stage.source" = "分離方式";
 "settings.stage.status" = "狀態";
+"settings.stage.status.low_power" = "低耗電模式下已暫停";
 "settings.stage.stems" = "AI 分軌";
 "settings.stage.studio" = "錄音室";
 "settings.stage.subtitle" = "把人聲和樂器擺放在你周圍";

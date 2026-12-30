@@ -5569,6 +5569,7 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.stage.right" = "%ld° праворуч";
 "settings.stage.shared" = "Караоке також використовує цю модель.";
 "settings.stage.status" = "Стан";
+"settings.stage.status.low_power" = "Пауза через режим низького заряду";
 "settings.stage.studio" = "Студія";
 "settings.stage.subtitle" = "Розташовує голос та інструменти навколо вас";
 "settings.stage.swipe" = "Проведіть угору або вниз, щоб перемістити праворуч або ліворуч.";
@@ -5601,6 +5602,7 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.stage.note.hot" = "Сцена відновить роботу, коли iPhone охолоне. До того часу пісня грає без змін.";
 "settings.stage.note.loading" = "Поки завантажується модель для Neural Engine, Сцена використовує CPU.";
 "settings.stage.note.low" = "Бракує пам’яті для моделі Neural Engine. Сцена використовує CPU.";
+"settings.stage.note.low_power" = "Сцена відновить роботу після вимкнення режиму низького заряду. До того часу пісня грає без змін.";
 "settings.stage.note.memory" = "Сцену зупинено, щоб звільнити пам’ять. Якщо пам’яті вистачить, Сцена запуститься під час наступної пісні.";
 "settings.stage.note.model" = "Завантажте голосову модель (%@) на сторінці «Сцена».";
 "settings.stage.note.neural" = "Сцена використовує Neural Engine.";
