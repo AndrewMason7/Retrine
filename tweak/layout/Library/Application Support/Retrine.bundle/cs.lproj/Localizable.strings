@@ -445,8 +445,31 @@
 "liked.confirm" = "Odebrat z Oblíbených skladeb? (%lu)";
 
 "liked.failed" = "Vybrané skladby se nepodařilo změnit.";
+"liked.filters" = "Vlastní filtry";
+"liked.filters.add" = "Přidat filtr";
+"liked.filters.cached" = "Zobrazit uložené výsledky";
+"liked.filters.cloud" = "Odeslat název tohoto filtru službě %@ s názvy a interprety %lu skladeb? Poskytovatel může účtovat poplatek.";
+"liked.filters.detail" = "Při příštím otevření Oblíbených skladeb přidej vlastní filtry žánrů a nálad.";
+"liked.filters.example" = "např. rage rap";
+"liked.filters.hint" = "Zadej žánr nebo náladu (max. %d znaků). Změna názvu smaže uložené shody.";
+"liked.filters.invalid" = "AI vrátila nečitelnou odpověď. Klepnutím na filtr pokračuj.";
+"liked.filters.local" = "%@ zkontroluje %lu skladeb v tomto zařízení. Nic se neodesílá službě AI.";
+"liked.filters.manage" = "Spravovat filtry";
+"liked.filters.privacy" = "Apple Intelligence pracuje v tomto zařízení. Cloudové služby obdrží název filtru, názvy skladeb a interprety jen po potvrzení skenování. Klíče spravuj v Nastavení modu › Klíče API.";
+"liked.filters.progress" = "Zkontrolováno %lu z %lu skladeb";
+"liked.filters.rename" = "Přejmenovat filtr";
+"liked.filters.rescan" = "Skenovat znovu";
+"liked.filters.scan" = "Skenovat skladby";
+"liked.filters.service" = "Služba AI";
+"liked.filters.settings" = "Nastavení filtrů";
+"liked.filters.storage" = "Výsledky filtru se nepodařilo uložit.";
+"liked.filters.unavailable" = "V nastavení filtrů vyber dostupnou službu AI. Cloudové služby vyžadují klíč v Nastavení modu › Klíče API.";
 
 "liked.follow" = "Podle zvýraznění";
+"liked.index" = "Rejstřík názvů skladeb";
+"liked.index.hint" = "Klepnutím nebo tažením po abecedě přejdeš na skladbu. Projeví se při příštím otevření seznamu.";
+"liked.index.liked" = "Rejstřík názvů v Oblíbených";
+"liked.index.playlist" = "Rejstřík názvů v playlistech";
 
 "liked.none" = "Zrušit výběr";
 

@@ -4,7 +4,7 @@
 #import "ArtistList.h"
 #import "Core/SGCore.h"
 #import "Shared/Navigation/Links.h"
-#import "Shared/SpotifyMetadata/SGSpotifyTrack.h"
+#import "TrackMetadata.h"
 
 @interface SGLikedTracks : NSObject
 + (NSDictionary<NSString *, NSArray<NSString *> *> *)searchMetadataIn:(id)page source:(id)source;
@@ -234,6 +234,20 @@ static const CGFloat minimumFieldHeight = 36;
     [host addSubview:self];
     UILayoutGuide *safe = root.safeAreaLayoutGuide;
     self.fieldTop = [self.field.topAnchor constraintEqualToAnchor:self.topAnchor constant:fieldPadding];
+    if (self.filterName) {
+        UILabel *title = [UILabel new];
+        title.text = self.filterName;
+        title.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
+        title.accessibilityTraits = UIAccessibilityTraitHeader;
+        title.translatesAutoresizingMaskIntoConstraints = NO;
+        [self addSubview:title];
+        [NSLayoutConstraint activateConstraints:@[
+            [title.leadingAnchor constraintEqualToAnchor:self.field.leadingAnchor],
+            [title.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-12],
+            [title.topAnchor constraintEqualToAnchor:self.topAnchor constant:fieldPadding],
+        ]];
+        self.fieldTop = [self.field.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:fieldPadding];
+    }
     [NSLayoutConstraint activateConstraints:@[
         [self.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:8],
         [self.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-8],
@@ -260,7 +274,8 @@ static const CGFloat minimumFieldHeight = 36;
     self.expanded = [self.bottomAnchor constraintEqualToAnchor:root.keyboardLayoutGuide.topAnchor];
     self.collapsed.active = YES;
     self.alpha = 0;
-    [self.field becomeFirstResponder];
+    if (self.filterName) [self displayResults:YES editing:NO];
+    else [self.field becomeFirstResponder];
     [UIView animateWithDuration:0.2 animations:^{ self.alpha = 1; }];
 }
 
@@ -315,7 +330,7 @@ static const CGFloat minimumFieldHeight = 36;
     NSString *query = SGLikedNormalized(self.field.text);
     if (![self.query isEqual:query]) self.albumMenuRequest = nil;
     self.query = query;
-    [self displayResults:self.query.length != 0 editing:YES];
+    [self displayResults:self.filterName || self.query.length != 0 editing:YES];
 }
 
 - (void)displayResults:(BOOL)show editing:(BOOL)editing {
@@ -347,7 +362,22 @@ static const CGFloat minimumFieldHeight = 36;
 }
 
 - (void)search {
-    if (self.missing.count && !self.cancelRequest) [self loadFrom:0];
+    if (self.missing.count && !self.cancelRequest) {
+        __weak typeof(self) weak = self;
+        self.cancelRequest = SGLoadTrackMetadata(self.missing, !self.playAlbumTrack, ^(SGTrackMetadata *loaded, SGMetadataBatch status, BOOL finished) {
+            SGTrackSearchResults *live = weak;
+            if (finished) {
+                live.cancelRequest = nil;
+                live.missing = nil;
+            }
+            if (status != SGMetadataComplete) live.partial = YES;
+            for (NSString *uri in loaded) {
+                live.metadata[uri] = loaded[uri];
+                live.index[uri] = SGLikedNormalized([loaded[uri] componentsJoinedByString:@"\n"]);
+            }
+            [live filterWithMetadata:loaded];
+        });
+    }
     [self filterWithMetadata:nil];
 }
 
@@ -423,47 +453,6 @@ static NSArray<NSIndexPath *> *changedRows(NSArray<NSOrderedCollectionChange *> 
     if (self.partial || (!self.playAlbumTrack && (!self.uris || self.index.count < self.uris.count)))
         return SGL(@"liked.search.partial", @"Some songs couldn’t be searched.");
     return self.matches.count ? nil : SGL(@"settings.player.queue.no_matches", @"No matching tracks.");
-}
-
-- (void)loadFrom:(NSUInteger)start {
-    static const NSUInteger tracksPerRequest = 100;
-    NSRange range = NSMakeRange(start, MIN(tracksPerRequest, self.missing.count - start));
-    NSArray *batch = [self.missing subarrayWithRange:range];
-    NSData *body = SGSpotifyExtensionRequest(batch, @[@(SGSpotifyTrackV4)]);
-    BOOL includesAlbum = !self.playAlbumTrack;
-    __weak typeof(self) weak = self;
-    self.cancelRequest = SGSpotifyMetadataRequest(SGSpotifyExtendedMetadataPath, body, ^(NSData *data, NSInteger status, NSError *error) {
-        NSMutableDictionary *loaded = [NSMutableDictionary dictionary];
-        if (!error && status == 200) SGSpotifyVisitTracks(data, [NSSet setWithArray:batch], ^BOOL(NSString *uri, NSArray *track) {
-            enum { name = 2, album = 3, artist = 4 };
-            NSString *title = SGPBText(SGPBFirst(track, name));
-            if (!title.length) return NO;
-            NSMutableArray *artists = [NSMutableArray array];
-            for (SGPBField *field in SGTrackFields(track, artist, 2)) {
-                NSString *credit = SGPBText(SGPBFirst(SGPBParse(field.payload), name));
-                if (credit.length) [artists addObject:credit];
-            }
-            NSString *credits = [artists componentsJoinedByString:@", "];
-            loaded[uri] = includesAlbum ? @[title, credits, SGPBText(SGPBFirst(SGTrackMessage(track, album), name)) ?: @""]
-                                        : @[title, credits];
-            return NO;
-        });
-        dispatch_async(dispatch_get_main_queue(), ^{
-            SGTrackSearchResults *live = weak;
-            if (!live.cancelRequest) return;
-            live.cancelRequest = nil;
-            if (loaded.count < batch.count) live.partial = YES;
-            for (NSString *uri in loaded) {
-                live.metadata[uri] = loaded[uri];
-                if (!includesAlbum && ![loaded[uri][1] length]) live.partial = YES;
-                live.index[uri] = SGLikedNormalized([loaded[uri] componentsJoinedByString:@"\n"]);
-            }
-            if ((!includesAlbum || (!error && status == 200)) && NSMaxRange(range) < live.missing.count)
-                [live loadFrom:NSMaxRange(range)];
-            else live.missing = nil;
-            [live filterWithMetadata:loaded];
-        });
-    });
 }
 
 - (NSInteger)tableView:(UITableView *)table numberOfRowsInSection:(NSInteger)section { return self.matches.count; }

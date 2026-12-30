@@ -69,6 +69,7 @@
 #import "Redesigned/Home/HomeSizing.h"
 #import "Redesigned/Library/SGRLikedArtwork.h"
 #import "Shared/LikedSongs/LikedSearch.h"
+#import "Shared/LikedSongs/LikedOptions.h"
 #import "Shared/LikedSongs/ArtistList.h"
 #import "Shared/AlbumSearch/AlbumSearch.h"
 #import "Shared/AlbumQueue/AlbumQueue.h"
@@ -366,7 +367,10 @@ static Class settingClass(NSString *key, NSDictionary *registered) {
     if ([key isEqual:SGRKeyMotionMode] || [key isEqual:SGRKeyHapticPolicy]) return NSNumber.class;
     if ([key isEqual:SGRKeyLook] || [key isEqual:SGRKeyPlayerStyle] ||
         [key isEqual:SGRKeyAppLandscape] || [key isEqual:SGRKeyLibraryPinnedRow]) return NSNumber.class;
-    if ([key isEqual:SGKeyArtistOrder] || [key isEqual:SGKeyArtistSearchPinned] ||
+    if ([key isEqual:SGKeyLikedFilterNames]) return NSArray.class;
+    if ([key isEqual:SGKeyLikedFilterService]) return NSString.class;
+    if ([key isEqual:SGKeyLikedIndex] || [key isEqual:SGKeyPlaylistIndex] || [key isEqual:SGKeyLikedFilters] ||
+        [key isEqual:SGKeyArtistOrder] || [key isEqual:SGKeyArtistSearchPinned] ||
         [key isEqual:SGKeyLikedPullSearch] || [key isEqual:SGKeyAlbumPullSearch] ||
         [key isEqual:SGKeyAlbumSearchButton] ||
         [key isEqual:SGKeyAlbumSearchBadges] ||
@@ -665,6 +669,8 @@ static BOOL importable(NSString *key, id value, NSDictionary *registered, NSDict
     if ([key isEqual:SGKeyArtworkDesigns]) return SGArtworkValidDesigns(value);
     if ([key isEqual:SGRKeyTheme]) return SGRThemeValid(value);
     if ([key isEqual:SGKeyArtistOrder]) return SGArtistOrderValid(value);
+    if ([key isEqual:SGKeyLikedFilterNames]) return SGLikedNamesValid(value);
+    if ([key isEqual:SGKeyLikedFilterService]) return [@[@"apple", @"gemini", @"openai", @"anthropic"] containsObject:value];
     if ([key isEqual:SGKeyVitrineDJPhoneVoice])
         return [value stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length &&
             [value rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location == NSNotFound;
@@ -677,6 +683,7 @@ static BOOL importable(NSString *key, id value, NSDictionary *registered, NSDict
             limit >= 0 && limit <= SGPopularExpanded && limit == floor(limit);
     }
     if (streamSwitch(key) || [key isEqual:SGKeyVitrineDJSuggestions] || [key isEqual:SGKeyPlanLabelDisableTap] ||
+        [key isEqual:SGKeyLikedIndex] || [key isEqual:SGKeyPlaylistIndex] || [key isEqual:SGKeyLikedFilters] ||
         [key isEqual:SGKeyArtistSearchPinned] || [key isEqual:SGKeyLikedPullSearch] || [key isEqual:SGKeyAlbumPullSearch] ||
         [key isEqual:SGKeyAlbumSearchButton] ||
         [key isEqual:SGKeyAlbumSearchBadges] ||

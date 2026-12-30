@@ -380,8 +380,31 @@
 "liked.confirm" = "要從「已按讚的歌曲」中移除這 %lu 首歌曲嗎？";
 
 "liked.failed" = "無法更新所選歌曲。";
+"liked.filters" = "自訂篩選";
+"liked.filters.add" = "新增篩選";
+"liked.filters.cached" = "顯示已儲存結果";
+"liked.filters.cloud" = "將此篩選名稱與 %2$lu 首歌曲的歌名和藝人傳送給 %1$@？服務商可能會收費。";
+"liked.filters.detail" = "下次開啟已按讚的歌曲時，可新增自己的曲風與心情篩選。";
+"liked.filters.example" = "例如：rage rap";
+"liked.filters.hint" = "輸入曲風或心情，最多 %d 個字元。更改名稱會清除已儲存的符合結果。";
+"liked.filters.invalid" = "AI 回傳了無法讀取的回覆。點一下篩選即可繼續。";
+"liked.filters.local" = "%@ 將在此裝置上檢查 %lu 首歌曲，不會傳送任何內容至 AI 服務。";
+"liked.filters.manage" = "管理篩選";
+"liked.filters.privacy" = "Apple Intelligence 在此裝置上運作。僅在您確認掃描時，雲端服務才會收到篩選名稱、歌名與藝人。請在 模組設定 › API 金鑰 中管理金鑰。";
+"liked.filters.progress" = "已檢查 %lu / %lu 首歌曲";
+"liked.filters.rename" = "重新命名篩選";
+"liked.filters.rescan" = "重新掃描";
+"liked.filters.scan" = "掃描歌曲";
+"liked.filters.service" = "AI 服務";
+"liked.filters.settings" = "篩選設定";
+"liked.filters.storage" = "無法儲存篩選結果。";
+"liked.filters.unavailable" = "請在篩選設定中選擇可用的 AI 服務。雲端服務需要在 模組設定 › API 金鑰 中設定金鑰。";
 
 "liked.follow" = "跟隨強調色";
+"liked.index" = "歌名索引";
+"liked.index.hint" = "點一下或沿字母表拖曳即可跳至歌曲。下次開啟清單時生效。";
+"liked.index.liked" = "已按讚歌曲中的歌名索引";
+"liked.index.playlist" = "播放清單中的歌名索引";
 
 "liked.none" = "取消全選";
 

@@ -91,7 +91,7 @@ Features that work identically under both Native and Redesigned UI (plus top-lev
 | `Haptics/` | Control haptics, background-capable iOS Music Haptics integration, and `SpotifyISRC.m` (coalesced shared Spotify track ISRC metadata lookup). |
 | `HeadGestures/` | AirPods head-motion (nod/shake) playback controls. |
 | `Keyboard/` | Hardware keyboard shortcuts and stepped volume controls. |
-| `LikedSongs/` | Liked Songs multi-selection, search, artist track listing, and saved-state markers. |
+| `LikedSongs/` | Liked Songs multi-selection, search, artist track listing and saved-state markers. Optional localized title index on playlists and Liked Songs; opt-in AI genre/mood filters with account-scoped scan results. Search, indexing and filters share the batched track metadata loader. |
 | `ListeningStats/` | On-device listening play counter, history aggregation, and statistics UI. |
 | `LiveActivity/` | Live Activity and Dynamic Island state publisher for current lyrics, queue, and controls. |
 | `LocalFiles/` | Local audio file import, folder/artist/album browsing, and local `.lrc`/`.ttml`/`.xml`/`.txt` lyrics import (`LocalLyrics`). |

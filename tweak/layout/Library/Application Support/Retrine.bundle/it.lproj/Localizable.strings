@@ -449,8 +449,31 @@
 "liked.confirm" = "Rimuovere dai Brani che ti piacciono? (%lu)";
 
 "liked.failed" = "Impossibile aggiornare i brani selezionati.";
+"liked.filters" = "Filtri personalizzati";
+"liked.filters.add" = "Aggiungi filtro";
+"liked.filters.cached" = "Mostra risultati salvati";
+"liked.filters.cloud" = "Inviare il nome di questo filtro a %@ con titoli e artisti di %lu brani? Il tuo provider potrebbe addebitare costi.";
+"liked.filters.detail" = "Aggiungi i tuoi filtri di genere e mood la prossima volta che apri Brani che ti piacciono.";
+"liked.filters.example" = "es. rage rap";
+"liked.filters.hint" = "Inserisci un genere o mood, fino a %d caratteri. Cambiare nome cancella le corrispondenze salvate.";
+"liked.filters.invalid" = "L'IA ha restituito una risposta illeggibile. Tocca il filtro per riprendere.";
+"liked.filters.local" = "%@ controllerà %lu brani su questo dispositivo. Nulla viene inviato a un servizio IA.";
+"liked.filters.manage" = "Gestisci filtri";
+"liked.filters.privacy" = "Apple Intelligence funziona su questo dispositivo. I servizi cloud ricevono nome del filtro, titoli e artisti solo quando confermi una scansione. Gestisci le chiavi in Impostazioni mod › Chiavi API.";
+"liked.filters.progress" = "Controllati %lu di %lu brani";
+"liked.filters.rename" = "Rinomina filtro";
+"liked.filters.rescan" = "Scansiona di nuovo";
+"liked.filters.scan" = "Scansiona brani";
+"liked.filters.service" = "Servizio IA";
+"liked.filters.settings" = "Impostazioni filtri";
+"liked.filters.storage" = "Impossibile salvare i risultati del filtro.";
+"liked.filters.unavailable" = "Scegli un servizio IA disponibile nelle impostazioni filtri. I servizi cloud richiedono una chiave in Impostazioni mod › Chiavi API.";
 
 "liked.follow" = "Segui colore principale";
+"liked.index" = "Indice titoli brani";
+"liked.index.hint" = "Tocca o trascina lungo l'alfabeto per saltare a un brano. Ha effetto alla prossima apertura della lista.";
+"liked.index.liked" = "Indice titoli in Brani che ti piacciono";
+"liked.index.playlist" = "Indice titoli nelle playlist";
 
 "liked.none" = "Deseleziona tutto";
 

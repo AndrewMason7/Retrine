@@ -400,8 +400,31 @@
 "liked.confirm" = "Aus Lieblingssongs entfernen? (%lu)";
 
 "liked.failed" = "Ausgewählte Songs konnten nicht aktualisiert werden.";
+"liked.filters" = "Eigene Filter";
+"liked.filters.add" = "Filter hinzufügen";
+"liked.filters.cached" = "Gespeicherte Ergebnisse zeigen";
+"liked.filters.cloud" = "Diesen Filternamen mit Titeln und Künstlern von %2$lu Songs an %1$@ senden? Dein Anbieter kann dafür Gebühren berechnen.";
+"liked.filters.detail" = "Füge beim nächsten Öffnen der Lieblingssongs eigene Genre- und Stimmungsfilter hinzu.";
+"liked.filters.example" = "z. B. Rage Rap";
+"liked.filters.hint" = "Genre oder Stimmung eingeben, bis zu %d Zeichen. Eine Namensänderung löscht gespeicherte Treffer.";
+"liked.filters.invalid" = "Die KI hat eine unlesbare Antwort geliefert. Tippe zum Fortfahren auf den Filter.";
+"liked.filters.local" = "%@ prüft %lu Songs auf diesem Gerät. Nichts wird an einen KI-Dienst gesendet.";
+"liked.filters.manage" = "Filter verwalten";
+"liked.filters.privacy" = "Apple Intelligence arbeitet auf diesem Gerät. Cloud-Dienste erhalten Filtername, Songtitel und Künstler nur nach deiner Bestätigung. Schlüssel unter Mod-Einstellungen › API-Schlüssel verwalten.";
+"liked.filters.progress" = "%lu von %lu Songs geprüft";
+"liked.filters.rename" = "Filter umbenennen";
+"liked.filters.rescan" = "Erneut scannen";
+"liked.filters.scan" = "Songs scannen";
+"liked.filters.service" = "KI-Dienst";
+"liked.filters.settings" = "Filtereinstellungen";
+"liked.filters.storage" = "Filterergebnisse konnten nicht gespeichert werden.";
+"liked.filters.unavailable" = "Wähle in den Filtereinstellungen einen verfügbaren KI-Dienst. Cloud-Dienste benötigen einen Schlüssel unter Mod-Einstellungen › API-Schlüssel.";
 
 "liked.follow" = "Akzentfarbe folgen";
+"liked.index" = "Songtitel-Index";
+"liked.index.hint" = "Tippe oder ziehe über das Alphabet, um zu einem Song zu springen. Wirkt beim nächsten Öffnen der Liste.";
+"liked.index.liked" = "Titel-Index in Lieblingssongs";
+"liked.index.playlist" = "Titel-Index in Playlists";
 
 "liked.none" = "Auswahl aufheben";
 

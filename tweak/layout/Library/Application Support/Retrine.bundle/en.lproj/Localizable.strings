@@ -404,8 +404,32 @@
 "liked.confirm" = "Remove from Liked Songs? (%lu)";
 
 "liked.failed" = "Couldn’t update the selected songs.";
+"liked.filters" = "Custom filters";
+"liked.filters.add" = "Add filter";
+"liked.filters.cached" = "Show saved results";
+"liked.filters.cloud" = "Send this filter name to %@ with the titles and artists of %lu songs? Your provider may charge for this.";
+"liked.filters.detail" = "Add your own genre and mood filters next time you open Liked Songs.";
+"liked.filters.example" = "e.g. rage rap";
+"liked.filters.hint" = "Enter a genre or mood, up to %d characters. Changing the name clears saved matches.";
+"liked.filters.invalid" = "The AI returned an unreadable answer. Tap the filter to resume.";
+"liked.filters.local" = "%@ will check %lu songs on this device. Nothing is sent to an AI service.";
+"liked.filters.manage" = "Manage filters";
+"liked.filters.privacy" = "Apple Intelligence works on this device. Cloud services receive your filter name, song titles and artists only when you confirm a scan. Manage keys in Mod Settings › API keys.";
+"liked.filters.progress" = "Checked %lu of %lu songs";
+"liked.filters.rename" = "Rename filter";
+"liked.filters.rescan" = "Scan again";
+"liked.filters.scan" = "Scan songs";
+"liked.filters.service" = "AI service";
+"liked.filters.settings" = "Filter settings";
+"liked.filters.storage" = "Couldn’t save filter results.";
+"liked.filters.unavailable" = "Choose an available AI service in filter settings. Cloud services need a key in Mod Settings › API keys.";
 
 "liked.follow" = "Follow Accent";
+
+"liked.index" = "Song title index";
+"liked.index.hint" = "Tap or drag along the alphabet to jump to a song. Takes effect next time you open the list.";
+"liked.index.liked" = "Title index in Liked Songs";
+"liked.index.playlist" = "Title index in playlists";
 
 "liked.none" = "Deselect All";
 

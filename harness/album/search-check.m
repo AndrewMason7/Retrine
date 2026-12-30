@@ -95,6 +95,8 @@ id SGTrackCollectionProvider(void) { return spotify; }
 @end
 @interface SGLikedTracks : NSObject @end
 @implementation SGLikedTracks @end
+@interface SGLikedFilters : NSObject @end
+@implementation SGLikedFilters @end
 SGArtistControls *SGArtistSearch(UITableView *list, SGArtistControls *controls) { HARNESS_FAIL(@"artist search"); }
 BOOL SGArtistSearchBound(UITableView *list, SGArtistControls *controls) { HARNESS_FAIL(@"artist table"); }
 BOOL SGAddLikedTracks(NSArray *urls, void (^done)(BOOL)) { HARNESS_FAIL(@"unexpected bulk like"); }
