@@ -51,6 +51,7 @@ static NSString *originArtist(UIView *page, NSString **name) {
 @property (nonatomic, strong) SGLocalMusicGroup *local;
 @property (nonatomic, copy) NSString *year, *searchText, *editURI;
 @property (nonatomic) ReleaseKind shelf;
+@property (nonatomic) NSUInteger dateRank;
 @end
 @implementation SGRDiscRecord
 @end
@@ -890,8 +891,11 @@ static UIView *releaseChips(UIViewController *controller) {
         if (items[key]) [display addObject:items[key]];
         [items removeObjectForKey:key];
     }
-    for (SGRDiscRecord *item in (_fullList || _includesFeatured) ? SGSpotifyLatestReleases(projected) : projected)
+    NSUInteger rank = 0;
+    for (SGRDiscRecord *item in (_fullList || _includesFeatured) ? SGSpotifyLatestReleases(projected) : projected) {
+        item.dateRank = rank++;
         if (items[item.uri]) [display addObject:item];
+    }
     for (SGRDiscRecord *item in undated) if (items[item.uri]) [display addObject:item];
     _display = display;
 }
@@ -1185,9 +1189,10 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
     NSMutableDictionary *sections = [NSMutableDictionary dictionary];
     NSMutableArray *results = [NSMutableArray array];
     NSMutableDictionary *contexts = [NSMutableDictionary dictionary];
-    BOOL available = NO, featured = NO;
+    BOOL available = NO;
+    BOOL showLatest = !_tokens.count && !_filter && !SGHidden(SGRKeyArtistHideLatest);
     SGRDiscRecord *nativeLatest = nil;
-    NSMutableArray *latest = [NSMutableArray array];
+    SGRDiscRecord *own = nil, *guest = nil;
     NSMutableIndexSet *primaryShelves = [NSMutableIndexSet indexSet];
     NSSet *hidden = [NSSet setWithArray:_hidden.allKeys];
     for (SGRDiscRecord *item in _display) {
@@ -1226,25 +1231,30 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
         if (!match) match = containsTokens(item.searchText, _tokens);
         if (!match) continue;
         if (!item.featured) [primaryShelves addIndex:shelf];
-        if (_includesFeatured && !_tokens.count) {
-            [latest addObject:item];
-            featured |= item.featured;
+        if (showLatest && _includesFeatured && item.date.length) {
+            if (item.featured) {
+                if (!guest || item.dateRank < guest.dateRank) guest = item;
+            } else if (!own || item.dateRank < own.dateRank) own = item;
         }
-        if (!_filter && _latestURI && [item.editions containsObject:_latestURI]) {
-            if (_fullList) sections[@(Latest)] = @[item];
-            else if (!_tokens.count && !SGHidden(SGRKeyArtistHideLatest)) nativeLatest = item;
-        }
+        if (showLatest && _latestURI && [item.editions containsObject:_latestURI]) nativeLatest = item;
         NSNumber *key = @(shelf);
         if (!sections[key]) sections[key] = [NSMutableArray array];
         [sections[key] addObject:item];
     }
-    _showsLatest = featured && !SGHidden(SGRKeyArtistHideLatest);
+    _showsLatest = guest != nil;
     if (_showsLatest) {
-        sections[@(Latest)] = latest;
-        SGSpotifyRelease *first = [sections[@(Latest)] firstObject];
-        SGLog(@"artist disc: latest count=%lu featuredFirst=%d date=%@", (unsigned long)latest.count, first.featured, first.date);
-    } else if (SGHidden(SGRKeyArtistHideLatest)) {
-        [sections removeObjectForKey:@(Latest)];
+        if (!own) sections[@(Latest)] = @[guest];
+        else sections[@(Latest)] = [_display indexOfObjectIdenticalTo:own] < [_display indexOfObjectIdenticalTo:guest] ?
+            @[own, guest] : @[guest, own];
+    } else if (_fullList && nativeLatest) {
+        sections[@(Latest)] = @[nativeLatest];
+    }
+    NSArray *promoted = sections[@(Latest)];
+    if (!promoted && nativeLatest && !_selection) promoted = @[nativeLatest];
+    for (SGRDiscRecord *item in promoted) {
+        NSNumber *key = @(item.shelf);
+        [sections[key] removeObjectIdenticalTo:item];
+        if (![sections[key] count]) [sections removeObjectForKey:key];
     }
     if (!_fullList) {
         if (SGHidden(SGRKeyArtistHideAlbums)) [sections removeObjectForKey:@(Albums)];
@@ -1254,16 +1264,9 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
         }
         if (SGHidden(SGRKeyArtistHideCompilations)) [sections removeObjectForKey:@(Compilations)];
         if (SGHidden(SGRKeyArtistHideAppears)) [sections removeObjectForKey:@(Appearances)];
-        if (nativeLatest && !_showsLatest) {
-            NSNumber *key = @(nativeLatest.shelf);
-            if (_selection) {
-                if (!sections[key]) sections[key] = @[nativeLatest];
-            } else {
-                [sections[key] removeObjectIdenticalTo:nativeLatest];
-                if (![sections[key] count]) [sections removeObjectForKey:key];
-            }
-        }
-        _showAll.hidden = !nativeLatest || sections.count != 0;
+        if (nativeLatest && !_showsLatest && _selection && !sections[@(nativeLatest.shelf)])
+            sections[@(nativeLatest.shelf)] = @[nativeLatest];
+        _showAll.hidden = _showsLatest ? sections.count != 1 : !nativeLatest || sections.count != 0;
     }
     if (!available) {
         _selection = nil;
@@ -1278,6 +1281,7 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
     _matches = visibleReleaseURIs(sections);
     [_selection intersectSet:_matches];
     NSDictionary *old = _sections;
+    NSIndexSet *oldPrimaryShelves = _primaryShelves;
     _sections = sections;
     _primaryShelves = primaryShelves;
     _bar.hidden = !_fullList && !available && !SGRArtistReleaseOverrides(_artist)[@"local"];
@@ -1319,7 +1323,9 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
         part.hidden = !sections[key];
         if (![part isKindOfClass:UICollectionView.class]) continue;
         UICollectionView *rail = (id)part;
-        if (rail != _committingList && ![old[key] isEqual:sections[key]]) [rail reloadData];
+        BOOL creditChanged = !part.hidden && [oldPrimaryShelves containsIndex:part.tag] != [primaryShelves containsIndex:part.tag];
+        if (rail != _committingList && (creditChanged || (old[key] != sections[key] && ![old[key] isEqual:sections[key]])))
+            [rail reloadData];
         if (!_tokens.count && _offsets[key] && !part.hidden) {
             [rail layoutIfNeeded];
             CGPoint point = _offsets[key].CGPointValue;
@@ -1709,22 +1715,20 @@ static void moveRelease(NSString *artist, NSArray<SGRDiscRecord *> *items, NSUIn
     NSNumber *key = _fullList ? _categories[from.section] : @(list.tag);
     NSArray *before = _sections[key];
     moveRelease(_artist, before, from.item, to.item);
-    // The setter notifies synchronously. UIKit animates this list itself, but not a duplicate Latest section.
-    if (_committingList && ((_fullList && _showsLatest) || before == _sections[key]))
+    if (_committingList && before == _sections[key])
         dispatch_async(dispatch_get_main_queue(), ^{ [list reloadData]; });
 }
 - (NSArray<SGRDiscRecord *> *)editableShelf:(NSInteger)tag {
-    NSArray<SGRDiscRecord *> *items = _sections[@(tag)];
-    if (tag != Latest && (_tokens.count || (!_fullList && _latestURI))) {
+    if (tag != Latest && (_tokens.count || (_latestURI && !_showsLatest))) {
         NSSet *hidden = [NSSet setWithArray:_hidden.allKeys];
         NSMutableArray *category = [NSMutableArray array];
         for (SGRDiscRecord *item in _display) {
             if (item.shelf != (ReleaseKind)tag || [item hiddenBy:hidden]) continue;
             if (item.local || [_albums containsObject:item.uri] || [_matches containsObject:item.uri]) [category addObject:item];
         }
-        items = category;
+        return category;
     }
-    return items;
+    return _sections[@(tag)];
 }
 static void editRelease(NSString *artist, SGRDiscRecord *item, NSArray *items, UIView *anchor, SGRArtistDiscography *owner, NSInteger tag) {
     NSString *uri = item.uri;
@@ -1764,10 +1768,11 @@ static void editRelease(NSString *artist, SGRDiscRecord *item, NSArray *items, U
 }
 - (void)editRelease:(NSString *)uri inShelf:(NSInteger)tag {
     if (![self canActOnRelease:uri]) return;
-    NSArray *items = [self editableShelf:tag];
+    NSArray *items = _sections[@(tag)];
     for (SGRDiscRecord *item in items) {
         if (![item.uri isEqual:uri]) continue;
         if (_fullList && tag == Latest) items = [self editableShelf:item.shelf];
+        else if (!_fullList) items = [self editableShelf:tag];
         editRelease(_artist, item, items, _bar, self, tag);
         return;
     }
@@ -1957,7 +1962,6 @@ static void editRelease(NSString *artist, SGRDiscRecord *item, NSArray *items, U
     }
     _songs.frame = CGRectMake(0, y, self.bounds.size.width, [self songHeight]);
     y += [self songHeight];
-    if (!_showAll.hidden) _showAll.frame = CGRectMake(0, y, self.bounds.size.width, SGRReleaseHeadingHeight);
     for (UIView *part in self.subviews) {
         if (!part.tag || part.hidden) continue;
         part.semanticContentAttribute = self.semanticContentAttribute;
@@ -1965,6 +1969,7 @@ static void editRelease(NSString *artist, SGRDiscRecord *item, NSArray *items, U
         part.frame = CGRectMake(0, y, self.bounds.size.width, height);
         y += height;
     }
+    if (!_showAll.hidden) _showAll.frame = CGRectMake(0, y, self.bounds.size.width, SGRReleaseHeadingHeight);
 }
 - (NSInteger)tableView:(UITableView *)table numberOfRowsInSection:(NSInteger)section {
     return _results.count;
