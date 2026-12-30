@@ -269,6 +269,8 @@ static char kFocusFiltersKey;
 @property (nonatomic, copy) NSArray<NSString *> *identifiers;
 @property (nonatomic, copy) NSString *subfilter;
 @property (nonatomic) BOOL deferredLayout;
+@property (nonatomic, copy) NSString *syncedFilter;
+@property (nonatomic) NSInteger syncedIndex;
 @property (nonatomic, copy) NSString *nativeFilter;
 @property (nonatomic, copy) NSString *requestedFilter;
 @property (nonatomic) CFTimeInterval requestDeadline;
@@ -439,6 +441,7 @@ static void chooseChip(UIStackView *stack, NSString *identifier, NSString *previ
 - (void)chooseFilter {
     NSInteger i = self.selectedSegmentIndex;
     if (self.superview != sg_header || i < 0 || i >= (NSInteger)self.identifiers.count) return;
+    self.syncedIndex = i;
     chooseChip(sg_stack, self.identifiers[i], self.subfilter);
 }
 - (void)endTrackingWithTouch:(UITouch *)touch withEvent:(UIEvent *)event {
@@ -447,11 +450,15 @@ static void chooseChip(UIStackView *stack, NSString *identifier, NSString *previ
 }
 - (void)cancelTrackingWithEvent:(UIEvent *)event {
     [super cancelTrackingWithEvent:event];
+    self.syncedIndex = NSNotFound;
     if (self.deferredLayout) [self.superview setNeedsLayout];
 }
 - (void)didMoveToWindow {
     [super didMoveToWindow];
-    if (!self.window) self.requestedFilter = nil;
+    if (!self.window) {
+        self.requestedFilter = nil;
+        self.syncedIndex = NSNotFound;
+    }
 }
 @end
 
@@ -2027,7 +2034,14 @@ static BOOL placeFilters(UIView *header, NSArray *available, UILabel *title, CGR
         [header addSubview:strip];
         objc_setAssociatedObject(header, &kFocusFiltersKey, strip, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    strip.identifiers = [visible valueForKey:@"accessibilityIdentifier"];
+    NSArray *identifiers = [visible valueForKey:@"accessibilityIdentifier"];
+    UIControl *active = subfilter ?: selectedChip(available, NULL);
+    NSString *native = active.accessibilityIdentifier;
+    // Liquid Glass can lay out the new index before ValueChanged, even with tracking off.
+    BOOL inFlightSelection = !strip.hidden && !strip.requestedFilter && strip.syncedIndex != NSNotFound &&
+        strip.selectedSegmentIndex != strip.syncedIndex && [strip.identifiers isEqual:identifiers] &&
+        (native == strip.syncedFilter || [native isEqual:strip.syncedFilter]);
+    strip.identifiers = identifiers;
     strip.subfilter = subfilter.accessibilityIdentifier;
     while (strip.numberOfSegments > visible.count)
         [strip removeSegmentAtIndex:strip.numberOfSegments - 1 animated:NO];
@@ -2042,8 +2056,6 @@ static BOOL placeFilters(UIView *header, NSArray *available, UILabel *title, CGR
         BOOL enabled = chip.enabled && filterTarget(available, chip, subfilter, nil).enabled;
         if ([strip isEnabledForSegmentAtIndex:index] != enabled) [strip setEnabled:enabled forSegmentAtIndex:index];
     }];
-    UIControl *active = subfilter ?: selectedChip(available, NULL);
-    NSString *native = active.accessibilityIdentifier;
     // Spotify can lay out the old selection before applying the tapped chip.
     UIControl *requested = chipNamed(visible, strip.requestedFilter);
     if (!requested.enabled || CACurrentMediaTime() >= strip.requestDeadline || !filterTarget(available, requested, subfilter, nil).enabled ||
@@ -2052,7 +2064,11 @@ static BOOL placeFilters(UIView *header, NSArray *available, UILabel *title, CGR
     if (strip.requestedFilter) active = requested;
     NSUInteger index = active ? [visible indexOfObject:active] : NSNotFound;
     NSInteger selection = index == NSNotFound ? UISegmentedControlNoSegment : (NSInteger)index;
-    if (strip.selectedSegmentIndex != selection) strip.selectedSegmentIndex = selection;
+    if (!inFlightSelection) {
+        strip.syncedFilter = native;
+        strip.syncedIndex = selection;
+        if (strip.selectedSegmentIndex != selection) strip.selectedSegmentIndex = selection;
+    }
     if (strip.hidden) strip.hidden = NO;
     place(strip, frame);
     rise(strip, title.transform, title.alpha);
