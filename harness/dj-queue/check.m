@@ -1429,6 +1429,8 @@ static void projectedSwipeWithoutControllerCallback(void) {
     SGDJQueuePan *modern = nil;
     for (UIGestureRecognizer *gesture in table.gestureRecognizers)
         if ([gesture isKindOfClass:SGDJQueuePan.class]) modern = (id)gesture;
+    SEL ownerGetter = NSSelectorFromString(@"owner");
+    HARNESS_CHECK(class_getInstanceMethod(modern.class,ownerGetter) == class_getInstanceMethod(UIPanGestureRecognizer.class,ownerGetter));
     DJPan *pan = [DJPan new];
     [table addGestureRecognizer:pan];
     HARNESS_CHECK([modern.delegate gestureRecognizerShouldBegin:pan]);
