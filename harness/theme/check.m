@@ -3451,6 +3451,30 @@ static void checkPictureContrast(UIView *home, UIView *library) {
     SGBackgroundSelect(SGBackgroundSolid);
 }
 
+static void checkWarningRow(UIWindow *window) {
+    SGModRow *warning = SGWarningRow(@"Warning", @"Details", ^{});
+    SGModPage *page = [[SGModPage alloc] initWithTitle:@"Settings" intro:nil sections:@[SGSection(nil, @[warning])] footer:nil];
+    page.view.frame = window.bounds;
+    [window addSubview:page.view];
+    for (NSString *theme in @[@"dark", @"light", @"dark"]) {
+        HARNESS_CHECK(SGRThemeSelect(theme));
+        [page.tableView layoutIfNeeded];
+        UITableViewCell *cell = [page.tableView cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]];
+        [cell layoutIfNeeded];
+        UILabel *title = headingText(cell.contentView, @"Warning");
+        UILabel *subtitle = headingText(cell.contentView, @"Details");
+        UIImageView *icon = (id)SGFirstView(cell.contentView, ^BOOL(UIView *v) {
+            return [v isKindOfClass:UIImageView.class] && ((UIImageView *)v).image && !v.hidden && v.alpha > 0;
+        });
+        HARNESS_CHECK(title && subtitle && icon);
+        NSInteger red = [theme isEqual:@"light"] ? 0xA3080F : 0xFF453A;
+        HARNESS_CHECK(rgb([title.textColor resolvedColorWithTraitCollection:title.traitCollection]) == red);
+        HARNESS_CHECK(rgb([subtitle.textColor resolvedColorWithTraitCollection:subtitle.traitCollection]) == red);
+        HARNESS_CHECK(rgb([icon.tintColor resolvedColorWithTraitCollection:icon.traitCollection]) == red);
+    }
+    [page.view removeFromSuperview];
+}
+
 static void checkLive(UIView *home, UICollectionView *search) {
     HARNESS_CHECK(!SGPageColors && !SGRThemeForView && [SGRPrimary() isEqual:UIColor.whiteColor]);
     HARNESS_CHECK([SGRPlayerBarFill(YES) isEqual:UIColor.whiteColor] && !SGRThemeEnabled());
@@ -3497,6 +3521,7 @@ static void checkLive(UIView *home, UICollectionView *search) {
     [NSUserDefaults.standardUserDefaults removeObjectForKey:SGKeyAppBackgroundRGB];
     puts("background: Appearance selection, Light canvas, AMOLED and theme restoration passed");
     checkDarkFirstLists(home.window, search);
+    checkWarningRow(home.window);
     checkHeaderScrim(home.window);
     checkLibraryReuse(home.window);
     checkHeaders(home.window);

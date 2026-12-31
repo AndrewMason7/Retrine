@@ -103,7 +103,9 @@ SGModRow *SGEraseRow(NSString *title, NSString *subtitle, void (^action)(void)) 
 // color down to the subtitle too, so the whole row reads as the warning it is.
 SGModRow *SGWarningRow(NSString *title, NSString *subtitle, void (^action)(void)) {
     SGModRow *row = SGActionRow(title, subtitle, action);
-    row.color = SGRed();
+    row.color = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
+        return SGRed();
+    }];
     row.symbol = @"exclamationmark.triangle.fill";
     return row;
 }

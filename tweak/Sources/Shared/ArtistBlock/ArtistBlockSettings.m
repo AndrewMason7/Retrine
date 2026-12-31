@@ -63,6 +63,8 @@ typedef NS_ENUM(NSInteger, SGArtistSection) {
 
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
     UITableViewCell *cell = SGDequeueCell(table, path.section == SGArtistSectionAdd ? @"artistPick" : @"artist");
+    BOOL enabled = path.section == SGArtistSectionSwitch || SGFlag(SGKeyArtistBlock, NO);
+    CGFloat alpha = enabled ? 1 : SGWaitingAlpha;
     switch (path.section) {
         case SGArtistSectionSwitch: {
             SGFillCell(cell, SGL(@"settings.artistblock.enable.title", @"Skip blocked artists"), nil, nil, nil);
@@ -92,10 +94,14 @@ typedef NS_ENUM(NSInteger, SGArtistSection) {
             SGEndWithMenu(cell, SGMenuButton(title, names[featured], SGValueGoesUnder(table, cell, names[featured], SGMenuEnd, NO), items), names[featured]);
             break;
         }
-        case SGArtistSectionAdd:
-            SGFillActionCell(cell, SGL(@"settings.artistblock.add_playing.title", @"Block from what's playing…"), nil, NO);
-            SGRowMenu(cell, SGL(@"settings.artistblock.add_playing.title", @"Block from what's playing…"), nil, [self playingMenu]);
+        case SGArtistSectionAdd: {
+            NSString *title = SGL(@"settings.artistblock.add_playing.title", @"Block from what's playing…");
+            SGFillActionCell(cell, title, nil, NO);
+            UIButton *button = SGRowMenu(cell, title, nil, [self playingMenu]);
+            button.enabled = enabled;
+            button.alpha = alpha;
             break;
+        }
         default:
             if (!_blocked.count) {
                 SGFillCell(cell, SGL(@"settings.artistblock.empty.title", @"No one yet"), nil, SGGrey(), nil);
@@ -105,9 +111,11 @@ typedef NS_ENUM(NSInteger, SGArtistSection) {
             SGFillCell(cell, artist[SGArtistName], nil, nil, nil);
             break;
     }
-    BOOL enabled = path.section == SGArtistSectionSwitch || SGFlag(SGKeyArtistBlock, NO);
     cell.userInteractionEnabled = enabled;
-    cell.contentView.alpha = cell.accessoryView.alpha = enabled ? 1 : SGWaitingAlpha;
+    cell.configurationUpdateHandler = ^(UITableViewCell *updated, UICellConfigurationState *state) {
+        updated.contentView.alpha = alpha;
+        SGSetEndAlpha(updated, alpha);
+    };
     if (enabled) cell.accessibilityTraits &= ~UIAccessibilityTraitNotEnabled;
     else cell.accessibilityTraits |= UIAccessibilityTraitNotEnabled;
     return cell;
