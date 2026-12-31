@@ -3568,9 +3568,8 @@ static void logLandscape(NSString *step, BOOL wantAlone) {
             SGRPlayerShowLandscape(YES);
             landscape = firstOfClass(landscapeScreen().view, @"SGRKaraokeView");
         }],
-        @[^BOOL { return l >= 10 && landscape.window.alpha == 1 && landscape.window.layer.presentationLayer.opacity == 1; },
-            ^{ startL = l; }],
-        @[^BOOL { return l >= startL + 10; }, ^{ startP = p; startL = l; }],
+        @[PLAYER_GATE(l >= 10 && landscape.window.alpha == 1 && landscape.window.layer.presentationLayer.opacity == 1 &&
+                      SGRPlayerLandscapeCovers(self.window)), ^{ startP = p; startL = l; }],
         @[^BOOL { return l >= startL + 15; }, ^{
             covered = p - startP;
             returning = YES;
