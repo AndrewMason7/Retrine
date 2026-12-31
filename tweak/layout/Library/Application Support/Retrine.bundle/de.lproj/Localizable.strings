@@ -1989,6 +1989,9 @@
 "settings.dj.retrine.picked_for_right_now" = "Für genau jetzt ausgewählt";
 "settings.dj.retrine.picking" = "%@ wählt Songs aus";
 "settings.dj.retrine.play_next" = "Als Nächstes abspielen";
+"settings.dj.retrine.not_picked_again" = "Wird nicht mehr ausgewählt";
+"settings.dj.retrine.skipped" = "Übersprungen: %@";
+"settings.dj.retrine.tap_to_undo" = "Tippen zum Rückgängigmachen";
 "settings.dj.retrine.playing" = "Spiele %@";
 "settings.dj.retrine.playing_known" = "Spiele Songs, die du kennst";
 "settings.dj.retrine.playing_like" = "Spiele Songs wie %@";

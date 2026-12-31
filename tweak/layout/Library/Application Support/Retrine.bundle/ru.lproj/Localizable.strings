@@ -418,6 +418,9 @@
 "settings.dj.retrine.no_preview" = "Предпрослушивание недоступно. Проверьте кредиты, дневной лимит и подключение.";
 "settings.dj.retrine.phone" = "iPhone";
 "settings.dj.retrine.play_next" = "Воспроизвести следующим";
+"settings.dj.retrine.not_picked_again" = "Больше не выберу";
+"settings.dj.retrine.skipped" = "Пропущено: %@";
+"settings.dj.retrine.tap_to_undo" = "Нажмите, чтобы отменить";
 "settings.dj.retrine.preview" = "Прослушать голос";
 "settings.dj.retrine.previous" = "Предыдущий сет";
 "settings.dj.retrine.restore" = "Восстановить и объединить";

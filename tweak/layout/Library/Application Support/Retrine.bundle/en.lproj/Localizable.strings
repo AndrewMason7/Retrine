@@ -1987,6 +1987,7 @@
 "settings.dj.retrine.no_preview" = "Preview unavailable. Check your credits, daily limit and connection.";
 "settings.dj.retrine.no_results" = "Nothing found for “%@”";
 "settings.dj.retrine.no_songs" = "%@ named no songs. Try other words.";
+"settings.dj.retrine.not_picked_again" = "Not picked again";
 "settings.dj.retrine.on_request" = "Only on requests";
 "settings.dj.retrine.one_from_an_earlier_set_first_then_songs_you_know" = "One from an earlier set first, then songs you know.";
 "settings.dj.retrine.openai" = "The server below gets a song's lyrics when you translate it there, and your request when Retrine DJ asks it. It is OpenAI's own unless you name another, such as OpenRouter, or an Ollama on your network (http works for local addresses). The key stays on this iPhone; for a server without keys, copy any word and paste that.";
@@ -2021,6 +2022,7 @@
 "settings.dj.retrine.saved_to_your_library" = "Saved to Your Library";
 "settings.dj.retrine.shown_while_retrine_dj_is_on" = "Shown while Retrine DJ is on";
 "settings.dj.retrine.since_you_liked_seed_try_these" = "Since you liked {seed}, try these.";
+"settings.dj.retrine.skipped" = "Skipped %@";
 "settings.dj.retrine.slow_songs" = "Slow songs";
 "settings.dj.retrine.sometimes" = "Now and then";
 "settings.dj.retrine.song_language" = "Song language: {language}";
@@ -2046,6 +2048,7 @@
 "settings.dj.retrine.summary" = "Plays short sets of songs you know, new ones, your mixes and the charts. Start it from Your Library or the DJ button in the player.";
 "settings.dj.retrine.talks" = "DJ talks";
 "settings.dj.retrine.tap_one_to_change_it" = "Tap one to change it.";
+"settings.dj.retrine.tap_to_undo" = "Tap to undo";
 "settings.dj.retrine.that_was_seed_and_these_go_well_with_it" = "That was {seed}, and these go well with it.";
 "settings.dj.retrine.that_was_seed_here_s_more_like_it" = "That was {seed}. Here's more like it.";
 "settings.dj.retrine.the_best_genre_songs_of_year" = "The best {genre} songs of {year}";

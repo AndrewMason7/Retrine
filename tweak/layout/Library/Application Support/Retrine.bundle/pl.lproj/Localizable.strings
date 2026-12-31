@@ -1576,6 +1576,9 @@
 "settings.dj.retrine.picked" = "Wybór: %@";
 "settings.dj.retrine.picking" = "%@ wybiera utwory";
 "settings.dj.retrine.play_next" = "Odtwórz jako następny";
+"settings.dj.retrine.not_picked_again" = "Nie zostanie już wybrany";
+"settings.dj.retrine.skipped" = "Pominięto: %@";
+"settings.dj.retrine.tap_to_undo" = "Dotknij, aby cofnąć";
 "settings.dj.retrine.playing" = "Odtwarzanie: %@";
 "settings.dj.retrine.playing_known" = "Odtwarzanie utworów, które znasz";
 "settings.dj.retrine.playing_like" = "Odtwarzanie utworów podobnych do: %@";

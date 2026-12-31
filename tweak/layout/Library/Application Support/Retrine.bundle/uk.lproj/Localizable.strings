@@ -1558,6 +1558,9 @@
 "settings.dj.retrine.no_preview" = "Попередній перегляд недоступний. Перевірте кредити, денний ліміт і з'єднання.";
 "settings.dj.retrine.phone" = "iPhone";
 "settings.dj.retrine.play_next" = "Відтворити наступним";
+"settings.dj.retrine.not_picked_again" = "Більше не обиратиметься";
+"settings.dj.retrine.skipped" = "Пропущено: %@";
+"settings.dj.retrine.tap_to_undo" = "Торкніться, щоб скасувати";
 "settings.dj.retrine.preview" = "Прослухати голос";
 "settings.dj.retrine.previous" = "Попередній сет";
 "settings.dj.retrine.restore" = "Відновити та об'єднати";

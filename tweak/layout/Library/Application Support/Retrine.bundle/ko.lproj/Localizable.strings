@@ -284,6 +284,9 @@
 "settings.dj.retrine.no_preview" = "미리 듣기를 사용할 수 없습니다. 크레딧, 일일 한도 및 연결 상태를 확인해 주세요.";
 "settings.dj.retrine.phone" = "iPhone";
 "settings.dj.retrine.play_next" = "다음 곡으로 재생";
+"settings.dj.retrine.not_picked_again" = "다시 고르지 않아요";
+"settings.dj.retrine.skipped" = "건너뜀: %@";
+"settings.dj.retrine.tap_to_undo" = "탭하여 실행 취소";
 "settings.dj.retrine.preview" = "음성 미리 듣기";
 "settings.dj.retrine.previous" = "이전 세트";
 "settings.dj.retrine.restore" = "복원 및 병합";

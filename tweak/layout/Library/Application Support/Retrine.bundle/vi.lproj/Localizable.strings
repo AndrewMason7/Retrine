@@ -393,6 +393,9 @@
 "settings.dj.retrine.no_preview" = "Không có bản nghe thử. Kiểm tra credit, giới hạn hằng ngày và kết nối của bạn.";
 "settings.dj.retrine.phone" = "iPhone";
 "settings.dj.retrine.play_next" = "Phát tiếp theo";
+"settings.dj.retrine.not_picked_again" = "Sẽ không được chọn lại";
+"settings.dj.retrine.skipped" = "Đã bỏ qua: %@";
+"settings.dj.retrine.tap_to_undo" = "Chạm để hoàn tác";
 "settings.dj.retrine.preview" = "Nghe thử giọng";
 "settings.dj.retrine.previous" = "Bộ trước";
 "settings.dj.retrine.restore" = "Khôi phục và gộp";

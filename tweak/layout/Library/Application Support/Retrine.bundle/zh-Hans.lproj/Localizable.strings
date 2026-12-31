@@ -418,6 +418,9 @@
 "settings.dj.retrine.no_preview" = "无法试听。请检查额度、每日限额和网络连接。";
 "settings.dj.retrine.phone" = "iPhone";
 "settings.dj.retrine.play_next" = "下一首播放";
+"settings.dj.retrine.not_picked_again" = "不会再选这首歌";
+"settings.dj.retrine.skipped" = "已跳过：%@";
+"settings.dj.retrine.tap_to_undo" = "轻点以撤销";
 "settings.dj.retrine.preview" = "试听语音";
 "settings.dj.retrine.previous" = "上一组";
 "settings.dj.retrine.restore" = "恢复并合并";

@@ -1573,6 +1573,9 @@
 "settings.dj.retrine.no_preview" = "Ukázka není k dispozici. Zkontroluj kredity, denní limit a připojení.";
 "settings.dj.retrine.phone" = "iPhone";
 "settings.dj.retrine.play_next" = "Přehrát jako další";
+"settings.dj.retrine.not_picked_again" = "Nebude znovu vybrána";
+"settings.dj.retrine.skipped" = "Přeskočeno: %@";
+"settings.dj.retrine.tap_to_undo" = "Klepnutím vrátíte zpět";
 "settings.dj.retrine.preview" = "Ukázka hlasu";
 "settings.dj.retrine.previous" = "Předchozí set";
 "settings.dj.retrine.restore" = "Obnovit a sloučit";

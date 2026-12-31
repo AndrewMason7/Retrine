@@ -418,6 +418,9 @@
 "settings.dj.retrine.no_preview" = "Vista previa no disponible. Comprueba tus créditos, el límite diario y la conexión.";
 "settings.dj.retrine.phone" = "iPhone";
 "settings.dj.retrine.play_next" = "Reproducir a continuación";
+"settings.dj.retrine.not_picked_again" = "No volverá a elegirse";
+"settings.dj.retrine.skipped" = "Omitida: %@";
+"settings.dj.retrine.tap_to_undo" = "Toca para deshacer";
 "settings.dj.retrine.preview" = "Probar voz";
 "settings.dj.retrine.previous" = "Sesión anterior";
 "settings.dj.retrine.restore" = "Restaurar y fusionar";

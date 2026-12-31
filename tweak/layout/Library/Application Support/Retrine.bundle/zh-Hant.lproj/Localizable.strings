@@ -1763,6 +1763,9 @@
 "settings.dj.retrine.picked_for_right_now" = "為此刻挑選";
 "settings.dj.retrine.picking" = "%@ 正在選歌";
 "settings.dj.retrine.play_next" = "下一首播放";
+"settings.dj.retrine.not_picked_again" = "不會再選這首歌";
+"settings.dj.retrine.skipped" = "已跳過：%@";
+"settings.dj.retrine.tap_to_undo" = "點一下即可復原";
 "settings.dj.retrine.playing" = "正在播放：%@";
 "settings.dj.retrine.playing_known" = "正在播放你熟悉的歌";
 "settings.dj.retrine.playing_like" = "正在播放與 %@ 相似的歌曲";
