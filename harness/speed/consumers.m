@@ -285,9 +285,13 @@ BOOL SGTransitionSettingsRead(SGTransitionSettings *settings) {
 void SGAutoMixAskStructure(NSString *from, NSString *to) {}
 NSString *SGAutoMixPairKey(SPTPlayerState *state) { return state.future.count ? @"a>b" : nil; }
 BOOL SGAutoMixPlanCurrent(SPTPlayerState *state, const SGAutoMixPair *draft, SGAutoMixPlan *plan) {
-    *plan = (SGAutoMixPlan){{100, 12}, 1};
+    *plan = (SGAutoMixPlan){.pair = {100, 12}, .seconds = 1};
     return YES;
 }
+BOOL SGAutoMixPlaybackPlan(SPTPlayerState *state, double position, uint64_t recent, SGAutoMixPlan *plan) {
+    return SGAutoMixPlanCurrent(state, NULL, plan);
+}
+NSNotificationName const SGKaraokeLinesKeptNotification = @"mix.lyrics";
 NSNotificationName const SGAutoMixPlayerOptionsDidChangeNotification = @"mix.options";
 NSNotificationName const SGTransitionSettingsDidChangeNotification = @"mix.settings";
 NSNotificationName const SGPlayerPlaybackLocationDidChangeNotification = @"location";

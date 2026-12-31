@@ -10,3 +10,5 @@
 
 void SGAutoMixAskStructure(NSString *from, NSString *to);
 SGAutoMixSongMap *SGAutoMixMap(NSString *uri);
+BOOL SGAutoMixSongPlan(NSString *from, NSString *to, double duration, double nextDuration,
+                       uint64_t recent, SGAutoMixPlan *result);

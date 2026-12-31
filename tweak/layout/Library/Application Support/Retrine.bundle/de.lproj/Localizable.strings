@@ -1713,6 +1713,17 @@
 "settings.automix.footer.note" = "AutoMix benötigt Premium oder „Premium vortäuschen“ unter Premium, Werbung & Datenschutz.";
 "settings.automix.footer.style" = "Taktgenau funktioniert nur bei manchen von Spotify erstellten Playlists. Schalte für deine eigenen Playlists auch „Mix“ in Spotifys Warteschlange oder im ⋯-Menü der Playlist ein.";
 "settings.automix.local" = "Auf dem Gerät";
+"settings.automix.best" = "Bester Mix";
+"settings.automix.best_note" = "Sortiert die nächsten Songs nach Tempo und Tonart. Selbst eingereihte Songs bleiben vorne.";
+"settings.automix.songaware" = "Übergänge nach Song";
+"settings.automix.songaware_note" = "Beat, Tonart und Gesang bestimmen Zeitpunkt, Länge und Effekt. Die Übergangslänge gilt nur bei fehlenden Songdaten. Gespeicherte Übergänge haben Vorrang.";
+"settings.automix.failed" = "Die Warteschlange konnte nicht sortiert werden. Versuche es erneut.";
+"settings.automix.insufficient" = "Zu wenige Songs mit Tempoangaben.";
+"settings.automix.reordered" = "Warteschlange nach Tempo und Tonart sortiert.";
+"settings.automix.unavailable" = "Spiele auf diesem Gerät eine Playlist oder ein Album ohne Jam oder DJ ab.";
+"settings.automix.unchanged" = "Die Reihenfolge ist bereits optimal.";
+"settings.automix.unsupported" = "Bester Mix ist in dieser Spotify-Version nicht verfügbar.";
+"settings.mod.licenses.oxify.subtitle" = "AutoMix · MIT-Lizenz";
 "settings.automix.pair" = "%@ → %@";
 "settings.automix.play" = "Übergang abspielen";
 "settings.automix.player.footer" = "In beiden Playern leuchtet die Leiste und zeigt beim Übergang den Übergangstyp. Der neu gestaltete Player markiert Übergänge auch in der Warteschlange und zeigt Überblendungen auf Leiste und Cover.";

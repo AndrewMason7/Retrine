@@ -302,7 +302,9 @@ Runs on-device AI vocal separation supporting 44.1, 48, 88.2, and 96 kHz output.
 
 Manages Spotify’s Automix and Crossfade settings from one page (requires Premium or Spoof Premium).
 
-- **Options:** `AutoMix` (default Off), `Style` (default `Beat-matched` / `Crossfade`), `Blend length` (1–12 s; reads Spotify’s current duration or falls back to 5 s), `Transitions in the progress bar` (Off), `Transitions in the queue` (Off), and `Artwork moves with the mix` (Off).
+- **Options:** `AutoMix` (default Off), `Style` (default `Beat-matched` / `Crossfade` / `On-device`), `Blend length` (1–12 s; reads Spotify’s current duration or falls back to 5 s), `Transitions in the progress bar` (Off), `Transitions in the queue` (Off), and `Artwork moves with the mix` (Off).
+- **Song-aware transitions** (On by default under `On-device`) use beats, key and vocals to choose when to blend, for how long and with which effect. `Blend length` applies only when song data is missing. Saved transitions take priority.
+- **Best mix** works with any style, here or in the redesigned player’s `⋯` menu. It orders upcoming playlist or album songs by tempo and key, spacing out songs by the same artist when possible. Songs you queued stay first. The playlist itself never changes. Play on this device, outside a Jam or DJ session.
 - Turning `AutoMix` off restores Spotify’s previous transition settings. `Beat-matched` works on supported Spotify playlists; personal playlists also require enabling Mix in the queue or playlist `⋯` menu.
 
 ### Playback & Local Files, Lossless FLAC & Listening Stats

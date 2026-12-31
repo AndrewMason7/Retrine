@@ -1592,6 +1592,17 @@
 "settings.automix.title" = "AutoMix";
 "menu.automix_transition" = "Chuyển bài AutoMix";
 "settings.automix.local" = "Trên thiết bị";
+"settings.automix.best" = "Bản phối tối ưu";
+"settings.automix.best_note" = "Sắp xếp các bài tiếp theo theo nhịp độ và tông. Các bài bạn thêm vào hàng đợi vẫn phát trước.";
+"settings.automix.songaware" = "Chuyển tiếp theo bài hát";
+"settings.automix.songaware_note" = "Nhịp, tông và giọng hát quyết định thời điểm, độ dài và hiệu ứng chuyển tiếp. Độ dài bạn đặt chỉ áp dụng khi thiếu dữ liệu bài hát. Ưu tiên các chuyển tiếp đã lưu.";
+"settings.automix.failed" = "Không thể sắp xếp lại hàng đợi. Hãy thử lại.";
+"settings.automix.insufficient" = "Không đủ bài hát có dữ liệu về nhịp độ.";
+"settings.automix.reordered" = "Đã sắp xếp hàng đợi theo nhịp độ và tông.";
+"settings.automix.unavailable" = "Hãy phát danh sách phát hoặc album trên thiết bị này khi không dùng Jam hay DJ.";
+"settings.automix.unchanged" = "Hàng đợi đã có thứ tự tối ưu.";
+"settings.automix.unsupported" = "Bản phối tối ưu không có trên phiên bản Spotify này.";
+"settings.mod.licenses.oxify.subtitle" = "AutoMix · Giấy phép MIT";
 "settings.automix.edit_note" = "Chọn Trên thiết bị rồi thêm hai bài hát vào hàng đợi ở tốc độ 1× để chỉnh cách chuyển bài.";
 "settings.automix.time" = "%ld:%02ld,%ld";
 "settings.automix.pair" = "%@ → %@";

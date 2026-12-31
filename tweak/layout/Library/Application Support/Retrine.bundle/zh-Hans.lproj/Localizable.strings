@@ -1670,6 +1670,17 @@
 "settings.automix.title" = "AutoMix";
 "menu.automix_transition" = "AutoMix 过渡";
 "settings.automix.local" = "设备端混音";
+"settings.automix.best" = "最佳混音";
+"settings.automix.best_note" = "按速度和调性排列接下来的歌曲。手动加入队列的歌曲仍会优先播放。";
+"settings.automix.songaware" = "智能歌曲过渡";
+"settings.automix.songaware_note" = "根据节拍、调性和人声选择过渡时机、时长和效果。仅在缺少歌曲数据时使用设定的混合时长。已保存的过渡优先。";
+"settings.automix.failed" = "无法调整队列顺序，请重试。";
+"settings.automix.insufficient" = "有速度数据的歌曲不足。";
+"settings.automix.reordered" = "已按速度和调性调整队列顺序。";
+"settings.automix.unavailable" = "请退出 Jam 或 DJ 模式，在本设备上播放歌单或专辑。";
+"settings.automix.unchanged" = "队列已按最佳顺序排列。";
+"settings.automix.unsupported" = "此版本的 Spotify 不支持最佳混音。";
+"settings.mod.licenses.oxify.subtitle" = "AutoMix · MIT 许可证";
 "settings.automix.edit_note" = "选择“设备端混音”，将两首歌曲加入队列并设为 1× 播放，即可编辑过渡。";
 "settings.automix.time" = "%ld:%02ld.%ld";
 "settings.automix.pair" = "%@ → %@";

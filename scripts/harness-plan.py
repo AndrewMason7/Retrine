@@ -118,6 +118,7 @@ HARNESSES = [
      "run": "python3 harness/page-zoom/check.py"},
     {"name": "AutoMix facts", "dir": "automix", "theos": True,
      "run": "sh harness/automix/check.sh"},
+    {"name": "Best mix", "dir": "best-mix", "run": "sh harness/best-mix/check.sh"},
     {"name": "AutoMix activity", "dir": "automix", "theos": True,
      "run": "sh harness/automix/activity-check.sh"},
     {"name": "AutoMix glow and status", "dir": "automix", "theos": True,

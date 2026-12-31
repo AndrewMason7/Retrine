@@ -1670,6 +1670,17 @@
 "settings.automix.title" = "AutoMix";
 "menu.automix_transition" = "Transición de AutoMix";
 "settings.automix.local" = "En el dispositivo";
+"settings.automix.best" = "Mejor mezcla";
+"settings.automix.best_note" = "Ordena las próximas canciones por tempo y tonalidad. Las que añadiste a la cola siguen primero.";
+"settings.automix.songaware" = "Transiciones según la canción";
+"settings.automix.songaware_note" = "El ritmo, la tonalidad y las voces determinan el inicio, la duración y el efecto. La duración que elijas solo se usa si faltan datos. Las transiciones guardadas tienen prioridad.";
+"settings.automix.failed" = "No se pudo reordenar la cola. Inténtalo de nuevo.";
+"settings.automix.insufficient" = "No hay suficientes canciones con datos de tempo.";
+"settings.automix.reordered" = "Cola ordenada por tempo y tonalidad.";
+"settings.automix.unavailable" = "Reproduce una playlist o un álbum en este dispositivo, sin Jam ni DJ.";
+"settings.automix.unchanged" = "La cola ya está en el mejor orden.";
+"settings.automix.unsupported" = "Mejor mezcla no está disponible en esta versión de Spotify.";
+"settings.mod.licenses.oxify.subtitle" = "AutoMix · Licencia MIT";
 "settings.automix.edit_note" = "Elige En el dispositivo y pon dos canciones en la cola a velocidad 1× para editar su transición.";
 "settings.automix.time" = "%ld:%02ld,%ld";
 "settings.automix.pair" = "%@ → %@";

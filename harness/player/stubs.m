@@ -21,6 +21,7 @@
 
 // No Spotify audio unit in the UI mock.
 static NSUInteger spectrumReaders;
+void SGAutoMixBestMix(void) {}
 NSNotificationName const SGDJQueueDidChangeNotification = @"fixture.djQueue";
 SGDJPlayableSnapshot *SGDJQueuePlayableSnapshot(void) { return nil; }
 BOOL SGDJQueueSelectOccurrence(SGDJPlayableSnapshot *snapshot, NSUInteger index) { return NO; }

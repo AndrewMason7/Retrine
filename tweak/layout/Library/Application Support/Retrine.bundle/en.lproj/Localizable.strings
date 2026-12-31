@@ -1711,13 +1711,17 @@
 "settings.audioeffects.width.title" = "Width";
 
 "settings.automix.artwork.title" = "Artwork moves with the mix";
+"settings.automix.best" = "Best mix";
+"settings.automix.best_note" = "Reorder upcoming songs by tempo and key. Songs you queued stay first.";
 "settings.automix.blendlength.format" = "%ld s";
 "settings.automix.blendlength.title" = "Blend length";
 "settings.automix.edit_note" = "Choose On-device and queue two songs at 1× to edit their transition.";
 "settings.automix.entry" = "Start next song";
 "settings.automix.exit" = "Start fading out";
+"settings.automix.failed" = "Couldn’t reorder the queue. Try again.";
 "settings.automix.footer.note" = "AutoMix needs Premium, or Spoof Premium under Premium, ads & privacy.";
 "settings.automix.footer.style" = "Beat-matched works only on some playlists Spotify made. For your own playlists, also turn on Mix in Spotify's queue or the playlist's ⋯ menu.";
+"settings.automix.insufficient" = "Not enough songs with tempo data.";
 "settings.automix.local" = "On-device";
 "settings.automix.pair" = "%@ → %@";
 "settings.automix.play" = "Play transition";
@@ -1729,14 +1733,20 @@
 "settings.automix.preview.crossfade.title" = "%ld s crossfade";
 "settings.automix.preview.off.subtitle" = "AutoMix is off";
 "settings.automix.preview.off.title" = "Every song plays to its end";
+"settings.automix.reordered" = "Queue reordered by tempo and key.";
 "settings.automix.saved_pair" = "Saved transitions apply whenever these songs play in this order.";
 "settings.automix.showprogress.title" = "Transitions in the progress bar";
 "settings.automix.showqueue.title" = "Transitions in the queue";
+"settings.automix.songaware" = "Song-aware transitions";
+"settings.automix.songaware_note" = "Beats, key and vocals guide the timing, length and effect. Blend length applies only when song data is missing. Saved transitions take priority.";
 "settings.automix.style.choice.beatmatched" = "Beat-matched";
 "settings.automix.style.choice.crossfade" = "Crossfade";
 "settings.automix.style.title" = "Style";
 "settings.automix.time" = "%ld:%02ld.%ld";
 "settings.automix.title" = "AutoMix";
+"settings.automix.unavailable" = "Play a playlist or album on this device, outside a Jam or DJ session.";
+"settings.automix.unchanged" = "The queue is already in the best order.";
+"settings.automix.unsupported" = "Best mix isn’t available in this version of Spotify.";
 
 "settings.background.blur.subtitle" = "Only applies to the blurred album cover.";
 "settings.background.blur.title" = "Blur strength";
@@ -3735,6 +3745,7 @@
 "settings.mod.licenses.intro" = "The mod's own license, and the code from others it includes.";
 "settings.mod.licenses.light_voice_model.subtitle" = "Mini-BS-RoFormer-18M · MIT License";
 "settings.mod.licenses.light_voice_model.title" = "Karaoke's light voice model";
+"settings.mod.licenses.oxify.subtitle" = "AutoMix · MIT License";
 "settings.mod.licenses.stems.subtitle" = "SCNet · MIT License";
 "settings.mod.licenses.stems.title" = "Karaoke's instruments model";
 "settings.mod.licenses.title" = "Licenses";

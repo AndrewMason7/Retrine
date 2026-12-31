@@ -9,6 +9,7 @@
 #import "SGTransitionCommands.h"
 #import "Shared/Player/SpeedPitch.h"
 #import "Shared/Sing/Sing.h"
+#import "Shared/Lyrics/Lyrics.h"
 #import "Settings/SGPageStyle.h"
 #import "Shared/GlassNotice/SGGlassNotice.h"
 #import <stdatomic.h>
@@ -66,7 +67,7 @@ static OSStatus mixStage(UInt32 frames, AudioBufferList *data, UInt32 *sounding,
     BOOL _preview, _awaitingLanding, _skipped, _seeking, _announced;
     double _previewTarget, _previewIssuedAt;
     double _scheduledAt, _scheduledPosition;
-    uint64_t _intent;
+    uint64_t _intent, _recent;
     double _rate;
     SGTransitionFacts *_facts;
 }
@@ -77,7 +78,7 @@ static OSStatus mixStage(UInt32 frames, AudioBufferList *data, UInt32 *sounding,
     _preview = _awaitingLanding = _skipped = _seeking = _announced = NO;
     _facts = nil;
     SGAutoMixSetLocalActivity(nil, NULL);
-    SGAutoMixSetLocalPlan(nil, 0, 0, 0);
+    SGAutoMixSetLocalPlan(nil, NULL);
     SGTransitionTrackLocalCommands(NULL);
     SGSingEndMix();
     SGAutoMixEngineCancel(true);
@@ -134,7 +135,7 @@ static OSStatus mixStage(UInt32 frames, AudioBufferList *data, UInt32 *sounding,
         if ((phase == SGAutoMixGathering || phase == SGAutoMixReady) && SGPlayerPlaybackIsLocal()) {
             SGAutoMixEngineCancel(false);
         } else if (_key) [self reset];
-        else SGAutoMixSetLocalPlan(nil, 0, 0, 0);
+        else SGAutoMixSetLocalPlan(nil, NULL);
         return;
     }
     if (state.isPaused || !state.isPlaying || state.isLoading) {
@@ -153,7 +154,7 @@ static OSStatus mixStage(UInt32 frames, AudioBufferList *data, UInt32 *sounding,
             SGTransitionObserveActivityClock(state);
             [self issue:^{ [player seekTo:self->_plan.pair.entry]; }];
         } else if (!_seeking || SGTransitionCommandConfirmed(_intent, state, SGSingSourceAsOf(state), state.duration)) {
-            SGAutoMixEngineBegin(_rate, SGSingHeldLead() > 0);
+            SGAutoMixEngineBegin(_rate, _plan.blend.technique || SGSingHeldLead() > 0);
             if (SGAutoMixEnginePhase() == SGAutoMixMixing) [self present:state];
         }
         return;
@@ -191,23 +192,27 @@ static OSStatus mixStage(UInt32 frames, AudioBufferList *data, UInt32 *sounding,
         _awaitingLanding = NO;
     }
     if (key) SGAutoMixAskStructure(SGURIString(state.track.URI), SGURIString(SGTransitionNext(state).URI));
+    if (!_key) _recent = SGAutoMixEngineRecent();
+    double position = state.position + SGSingHeldLead();
     SGAutoMixPlan plan = _plan;
-    BOOL planned = key && (_preview || SGAutoMixPlanCurrent(state, NULL, &plan));
+    BOOL planned = key && (_preview || SGAutoMixPlaybackPlan(state, position, _recent, &plan));
     double rate = outputRate();
     if (phase == SGAutoMixScheduled) {
         BOOL fresh = report && (stamp > _scheduledAt || (stamp == _scheduledAt && sourcePosition != _scheduledPosition));
-        if (!fresh && planned && _rate == rate && plan.pair.exit == _plan.pair.exit &&
-            plan.pair.entry == _plan.pair.entry && plan.seconds == _plan.seconds) return;
+        BOOL sameClock = fabs((stamp - _scheduledAt) - (sourcePosition - _scheduledPosition)) <= .020;
+        if ((!fresh || (plan.blend.technique && sameClock)) && planned && _rate == rate &&
+            plan.pair.exit == _plan.pair.exit && plan.pair.entry == _plan.pair.entry && plan.seconds == _plan.seconds &&
+            plan.blend.technique == _plan.blend.technique && plan.blend.handoff == _plan.blend.handoff) return;
         if (!SGAutoMixEngineUnschedule()) return;
     }
-    double until = planned ? plan.pair.exit - state.position - SGSingHeldLead() : 0;
+    double until = planned ? plan.pair.exit - position : 0;
     if (!isfinite(until) || !rate || until * rate < 1) {
         if (_key) [self reset];
-        else SGAutoMixSetLocalPlan(nil, 0, 0, 0);
+        else SGAutoMixSetLocalPlan(nil, NULL);
         return;
     }
     _plan = plan;
-    SGAutoMixSetLocalPlan(state, _plan.pair.exit, _plan.pair.entry, _plan.seconds);
+    SGAutoMixSetLocalPlan(state, &_plan);
     [self capturePair:key state:state];
     _rate = rate;
     _scheduledAt = stamp;
@@ -221,7 +226,13 @@ static OSStatus mixStage(UInt32 frames, AudioBufferList *data, UInt32 *sounding,
     // Count upstream pulls: Sing can start reading ahead without another player report.
     uint64_t toExit = llround(until * rate);
     UInt32 overlap = (UInt32)llround(fmin(until, _plan.seconds) * rate);
-    SGAutoMixEngineGather(overlap, toExit - overlap);
+    UInt32 reserve = 0;
+    if (plan.blend.technique) {
+        overlap = llround(plan.blend.sourceSeconds * rate);
+        // At 2x, each frame of runway needs one frame to gather and another to play.
+        reserve = MIN((toExit - overlap) / 2, llround(fmin(1, plan.blend.beatSeconds) * rate));
+    }
+    SGAutoMixEngineGather(overlap + reserve, toExit - overlap - 2 * reserve, &plan, rate);
     SGPlayerSetMixStage(mixStage);
 }
 
@@ -282,7 +293,7 @@ void SGAutoMixStartDriver(void) {
     driver = [SGAutoMixDriver new];
     SGAddPlayerStateObserver(driver);
     for (NSString *name in @[SGTransitionSettingsDidChangeNotification, SGPlayerPlaybackLocationDidChangeNotification,
-                              SGAutoMixPlayerOptionsDidChangeNotification])
+                              SGAutoMixPlayerOptionsDidChangeNotification, SGKaraokeLinesKeptNotification])
         [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *note) {
             [driver updateFromReport:NO];
         }];

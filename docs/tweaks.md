@@ -80,7 +80,7 @@ Features that work identically under both Native and Redesigned UI (plus top-lev
 | `ArtistProfile/` | Custom artist profile headers/avatars/animated clips, identity resolution, storage (`SGArtistProfileStore`), and profile menu hooks. |
 | `ArtworkManager/` | Local custom cover inventory, library/folder artwork binding (`SGArtworkItems`, `SGFolderCovers`), rendering, and studio backend. |
 | `AudioEffects/` | Real-time audio DSP engine (`SGDSPEngine`): graphic EQ, AutoEq, Convolver (IR), reverb, crossfeed (`libbs2b`), Liveprog (EEL2), and presets. The Ambient sound card mixes generated rain, waves, wind or white/pink/brown noise at its own level after the music-only haptics tap and before balance, limiting and the sleep fade. |
-| `AutoMix/` | Unified settings and bridge for Spotify Automix and crossfade controls. |
+| `AutoMix/` | Spotify Automix and crossfade settings, on-device song-aware transitions and saved pairs. Best mix reads audio attributes in batches, orders upcoming context songs off the main thread and submits a copy of Spotify’s queue only against the original revision. |
 | `Connect/` | Local-network Spotify Connect device discovery workaround for re-signed IPAs, plus `CastScan.x` to skip background Google Cast polling when no Cast session is active. |
 | `ContextMenu/` | Parsing, hiding, and reordering Spotify `⋯` context menu rows. |
 | `CustomVideo/` | User-selected photo/video custom artwork storage (`CustomVideoStore`) and muted `AVPlayer` playback (`CustomVideoPlayback`). |

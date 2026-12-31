@@ -1497,6 +1497,17 @@
 "settings.automix.title" = "AutoMix";
 "menu.automix_transition" = "Přechod AutoMix";
 "settings.automix.local" = "V zařízení";
+"settings.automix.best" = "Nejlepší mix";
+"settings.automix.best_note" = "Seřadí další skladby podle tempa a tóniny. Ručně přidané skladby zůstanou na začátku fronty.";
+"settings.automix.songaware" = "Přechody podle skladeb";
+"settings.automix.songaware_note" = "Rytmus, tónina a zpěv určují začátek, délku a efekt přechodu. Délka prolnutí platí jen bez údajů o skladbě. Uložené přechody mají přednost.";
+"settings.automix.failed" = "Pořadí ve frontě se nepodařilo změnit. Zkus to znovu.";
+"settings.automix.insufficient" = "Málo skladeb s údaji o tempu.";
+"settings.automix.reordered" = "Fronta je seřazená podle tempa a tóniny.";
+"settings.automix.unavailable" = "Pusť si na tomto zařízení playlist nebo album mimo Jam a režim DJ.";
+"settings.automix.unchanged" = "Fronta už je v nejlepším pořadí.";
+"settings.automix.unsupported" = "Nejlepší mix není v této verzi Spotify k dispozici.";
+"settings.mod.licenses.oxify.subtitle" = "AutoMix · Licence MIT";
 "settings.automix.edit_note" = "Vyber V zařízení, přidej do fronty dvě skladby a přehrávej je rychlostí 1×. Pak jde přechod upravit.";
 "settings.automix.time" = "%ld:%02ld,%ld";
 "settings.automix.pair" = "%@ → %@";

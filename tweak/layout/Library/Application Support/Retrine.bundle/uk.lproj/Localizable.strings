@@ -1488,6 +1488,17 @@
 "settings.automix.title" = "AutoMix";
 "menu.automix_transition" = "Перехід AutoMix";
 "settings.automix.local" = "На пристрої";
+"settings.automix.best" = "Найкращий мікс";
+"settings.automix.best_note" = "Упорядкувати наступні треки за темпом і тональністю. Додані вручну залишаться на початку черги.";
+"settings.automix.songaware" = "Переходи з урахуванням треку";
+"settings.automix.songaware_note" = "Ритм, тональність і вокал визначають початок, тривалість та ефект переходу. Вибрана тривалість діє лише за браку даних. Збережені переходи мають пріоритет.";
+"settings.automix.failed" = "Не вдалося змінити чергу. Спробуйте ще раз.";
+"settings.automix.insufficient" = "Замало треків із даними про темп.";
+"settings.automix.reordered" = "Чергу впорядковано за темпом і тональністю.";
+"settings.automix.unavailable" = "Увімкніть плейліст або альбом на цьому пристрої без Jam і DJ.";
+"settings.automix.unchanged" = "Треки вже в найкращому порядку.";
+"settings.automix.unsupported" = "Найкращий мікс недоступний у цій версії Spotify.";
+"settings.mod.licenses.oxify.subtitle" = "AutoMix · Ліцензія MIT";
 "settings.automix.edit_note" = "Виберіть «На пристрої», додайте дві пісні до черги й установіть швидкість 1×, щоб змінити перехід.";
 "settings.automix.time" = "%ld:%02ld,%ld";
 "settings.automix.pair" = "%@ → %@";
