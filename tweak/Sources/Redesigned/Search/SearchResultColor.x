@@ -258,11 +258,22 @@ static SGRSearchRowParts *partsIn(UICollectionViewCell *cell) {
         NSString *ident = v.accessibilityIdentifier;
         if (!parts.query && ([ident isEqual:kSuggestionRow] || [ident isEqual:kRecentRow])) parts.query = v;
         if (!parts.row && [ident containsString:@"RowSearch"]) parts.row = v;
-        if ([ident isEqual:@"Components.TrackRowSearch.SaveButton"] &&
-            [parts.row.accessibilityIdentifier isEqual:@"Components.UI.TrackRowSearch"] &&
-            [v isDescendantOfView:parts.row]) parts.saveSlot = v;
-        if (parts.saveSlot && [ident isEqual:@"Components.UI.AddToButton"] && [v isKindOfClass:UIButton.class] &&
-            [v isDescendantOfView:parts.saveSlot]) parts.stock = (UIButton *)v;
+        if (parts.row && [ident isEqual:@"Components.UI.AddToButton"] && [v isKindOfClass:UIButton.class] &&
+            [v isDescendantOfView:parts.row]) {
+            NSString *kind = parts.row.accessibilityIdentifier;
+            UIView *slot = v.superview;
+            while (slot != parts.row && ![slot.accessibilityIdentifier isEqual:@"Components.TrackRowSearch.SaveButton"])
+                slot = slot.superview;
+            if (slot != parts.row) {
+                if ([kind isEqual:@"Components.UI.TrackRowSearch"]) {
+                    parts.saveSlot = slot;
+                    parts.stock = (UIButton *)v;
+                }
+            } else if ([kind hasPrefix:@"Components."] && ([kind hasSuffix:@"RowSearch"] ||
+                       [kind hasSuffix:@"RowSearchComplex"] || [kind hasSuffix:@"RowSearchOffline"])) {
+                parts.stock = (UIButton *)v;
+            }
+        }
         if (sg_hideRecents && [ident.lowercaseString containsString:@"clearrecent"]) parts.clearRecents = v;
         if (sg_hiddenKinds && !parts.identifier && ([ident hasSuffix:@"RowSearch"] || [ident containsString:@"CardSearch"] ||
             [ident containsString:@"EditorialCard"] || [ident containsString:@"FeaturingCard"])) parts.identifier = ident;

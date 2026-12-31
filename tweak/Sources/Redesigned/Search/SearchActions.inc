@@ -276,6 +276,7 @@ static void updateRowCompletion(UICollectionView *list, UICollectionViewCell *ce
 // Expose that action beside the group without getting between SwipeView and its touch forwarder.
 @interface SGRSearchSave : UIView
 @property(nonatomic, weak) UIButton *stock;
+@property(nonatomic, weak) UIView *track;
 @property(nonatomic, strong) UIView *plate;
 @property(nonatomic) CGFloat nativeTX;
 @property(nonatomic) CGFloat placedTX;
@@ -315,19 +316,18 @@ static void offsetSave(SGRSearchSave *save, CGFloat offset) {
 
 static void alignSave(UIView *row, UIView *card) {
     SGRSearchSave *save = objc_getAssociatedObject(row, &kSave);
-    if (!save) return;
+    if (!save.track) return;
     UIView *plate = save.plate, *slot = plate.superview;
     CGRect bounds = slot.bounds;
     CGPoint center = CGPointMake(CGRectGetMidX(bounds), CGRectGetMidY(bounds));
-    if (card) {
-        CGRect face = SGFrameIn(card, slot);
-        CGFloat radius = CGRectGetWidth(plate.bounds) / 2;
-        // Keep the whole circle inside Spotify's original forwarding area.
-        if (row.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft)
-            center.x = MIN(CGRectGetMaxX(bounds) - radius, MAX(center.x, CGRectGetMinX(face) + kCardPadding + radius));
-        else
-            center.x = MAX(CGRectGetMinX(bounds) + radius, MIN(center.x, CGRectGetMaxX(face) - kCardPadding - radius));
-    }
+    // Without a card the menu highlights the track inset by one grid unit (lightRow).
+    CGRect face = card ? SGFrameIn(card, slot) : CGRectInset(SGFrameIn(save.track, slot), SGRGrid, 0);
+    CGFloat radius = CGRectGetWidth(plate.bounds) / 2;
+    // Keep the whole circle inside Spotify's original forwarding area.
+    if (row.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft)
+        center.x = MIN(CGRectGetMaxX(bounds) - radius, MAX(center.x, CGRectGetMinX(face) + kCardPadding + radius));
+    else
+        center.x = MAX(CGRectGetMinX(bounds) + radius, MIN(center.x, CGRectGetMaxX(face) - kCardPadding - radius));
     plate.center = center;
     // Auto Layout keeps the button centered in the slot, even on a slot-only layout.
     offsetSave(save, center.x - CGRectGetMidX(bounds));
@@ -346,7 +346,7 @@ static void updateSave(UICollectionViewCell *cell, BOOL result) {
     SGRSearchRowParts *parts = result ? partsIn(cell) : nil;
     UIView *slot = parts.saveSlot;
     UIButton *stock = parts.stock;
-    if (!stock || !SGShownUnder(stock, cell) || stock.alpha <= 0 || CGRectIsEmpty(slot.bounds)) {
+    if (!stock || !SGShownUnder(stock, cell) || stock.alpha <= 0 || CGRectIsEmpty((slot ?: stock).bounds)) {
         removeSave(cell);
         return;
     }
@@ -356,21 +356,34 @@ static void updateSave(UICollectionViewCell *cell, BOOL result) {
         save.plate = [UIView new];
         save.plate.userInteractionEnabled = NO;
         save.plate.accessibilityElementsHidden = YES;
-        [cell.contentView addSubview:save];
         objc_setAssociatedObject(cell, &kSave, save, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    if (save.stock != stock) {
+    UIView *plate = save.plate;
+    CGFloat side = SGRGlassCircleSize - SGRGrid;
+    if (slot) side = MIN(side, MIN(slot.bounds.size.width, slot.bounds.size.height) - SGRGrid);
+    plate.bounds = CGRectMake(0, 0, side, side);
+    plate.layer.cornerRadius = side / 2;
+    plate.backgroundColor = SGRBackgroundCard(nil) ?: cardColor(SGRNeutralField());
+    if (save.stock && (!slot || save.stock != stock)) {
         offsetSave(save, 0);
+        save.stock = nil;
+    }
+    if (!slot) {
+        // Ungrouped results keep their own accessible button and native hit area.
+        [save removeFromSuperview];
+        save.track = nil;
+        if (plate.superview != stock.superview) [stock.superview insertSubview:plate belowSubview:stock];
+        plate.center = stock.center;
+        return;
+    }
+    if (!save.superview) [cell.contentView addSubview:save];
+    save.track = parts.row;
+    if (!save.stock) {
         save.stock = stock;
         save.nativeTX = save.placedTX = stock.transform.tx;
     }
     save.frame = SGFrameIn(slot, cell.contentView);
-    UIView *plate = save.plate;
     if (plate.superview != slot) [slot insertSubview:plate atIndex:0];
-    CGFloat side = MIN(SGRGlassCircleSize, MIN(slot.bounds.size.width, slot.bounds.size.height)) - SGRGrid;
-    plate.bounds = CGRectMake(0, 0, side, side);
-    plate.layer.cornerRadius = side / 2;
-    plate.backgroundColor = SGRBackgroundCard(nil) ?: cardColor(SGRNeutralField());
     SGRSearchWash *wash = objc_getAssociatedObject(cell, &kRow);
     alignSave(cell, wash.card.superview == cell ? wash.card : nil);
 }

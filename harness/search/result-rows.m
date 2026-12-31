@@ -989,7 +989,11 @@ static void layoutSave(SearchPage page, ResultRow *row, UIButton *stock, CGFloat
     page.list.first = other.cell;
     [page.list layoutSubviews];
     HARNESS_CHECK(!cardOf(row));
-    checkSavePosition(stock, 25);
+    checkSavePosition(stock, x);
+    CGRect plate = SGFrameIn(slot.subviews.firstObject, row.cell);
+    // lightRow's plain-row frame is inset 8pt; Accent and Custom stroke 1.5pt inside it.
+    HARNESS_CHECK(CGRectContainsRect(CGRectMake(9.5, 1.5, 281, 61), plate));
+    HARNESS_CHECK(CGRectContainsRect(slot.bounds, slot.subviews.firstObject.frame));
     page.list.first = row.cell;
     layOut(page.list, @[row]);
     checkSavePosition(stock, x);
@@ -1109,7 +1113,31 @@ static void saveTrack(void) {
     page.list.accessibilityIdentifier = nil;
     [row.cell layoutSubviews];
     HARNESS_CHECK(!saveIn(host));
-    NSLog(@"PASS track quick-add");
+    page.list.accessibilityIdentifier = @"search.results";
+    [slot removeFromSuperview];
+    [menu removeFromSuperview];
+    UIView *actions = [[UIView alloc] initWithFrame:CGRectMake(200, 8, 100, 48)];
+    [track addSubview:actions];
+    UIButton *add = [StockSave new];
+    add.frame = CGRectMake(16, 0, 18, 48);
+    add.accessibilityIdentifier = @"Components.UI.AddToButton";
+    [actions addSubview:add];
+    for (NSString *kind in @[@"Components.AlbumRowSearch", @"Components.PlaylistRowSearchComplex", @"Components.PlaylistRowSearch"]) {
+        track.accessibilityIdentifier = kind;
+        [row.cell layoutSubviews];
+        UIView *circle = actions.subviews.firstObject;
+        HARNESS_CHECK(circle != add && circle.layer.cornerRadius == 18 && !circle.userInteractionEnabled);
+        HARNESS_CHECK(CGRectEqualToRect(circle.frame, CGRectMake(7, 6, 36, 36)));
+        HARNESS_CHECK([actions hitTest:add.center withEvent:nil] == add && !saveIn(host));
+        [row.cell prepareForReuse];
+        HARNESS_CHECK(!circle.superview && actions.subviews.count == 1);
+    }
+    for (NSString *kind in @[@"Components.UI.TopCardSearch", @"Components.UI.FilterChip"]) {
+        track.accessibilityIdentifier = kind;
+        [row.cell layoutSubviews];
+        HARNESS_CHECK(actions.subviews.count == 1);
+    }
+    NSLog(@"PASS result quick-add");
 }
 
 int main(void) { @autoreleasepool {
