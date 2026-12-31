@@ -23,7 +23,12 @@ for ads in 0 1; do
     for upsells in 0 1; do
         HIDE_ADS=$ads HIDE_UPSELLS=$upsells "$OUT/services-check"
         SPOTIFY_920=1 HIDE_ADS=$ads HIDE_UPSELLS=$upsells "$OUT/services-check"
+        FAKE_PREMIUM=0 HIDE_ADS=$ads HIDE_UPSELLS=$upsells "$OUT/services-check"
+        FAKE_PREMIUM=1 HIDE_ADS=$ads HIDE_UPSELLS=$upsells "$OUT/services-check"
     done
+done
+for dest in missing abi layout; do
+    DEST=$dest FAKE_PREMIUM=1 "$OUT/services-check"
 done
 xcrun clang -fobjc-arc -fblocks -O0 -Wall -Werror -I shim -I ../shared/foundation -I "$SRC/Shared/AdBlock" \
     feeds-check.m "$SRC/Shared/AdBlock/Feeds.m" "$SRC/Shared/AdBlock/Protobuf.m" -framework Foundation -o "$OUT/feeds-check"
