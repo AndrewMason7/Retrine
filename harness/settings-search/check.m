@@ -866,7 +866,7 @@ static void checkNoResults(SGSettingsResults *search) {
     UILabel *message = search.tableView.backgroundView.subviews.firstObject;
     CGFloat middle = CGRectGetMidY([message convertRect:message.bounds toView:nil]);
     CGRect field = [search.field convertRect:search.field.bounds toView:nil];
-    HARNESS_CHECK(message.text.length);
+    HARNESS_CHECK(message.window && message.text.length);
     HARNESS_CHECK(middle > 0 && middle < CGRectGetMinY(field) - 44);
     search.field.text = @"";
     [search.field sendActionsForControlEvents:UIControlEventEditingChanged];
@@ -943,6 +943,12 @@ static void checkNoResults(SGSettingsResults *search) {
         HARNESS_CHECK(search.active && results.window);
         checkRebuilds(page, YES);
         checkRebuilds(cached, NO);
+        [nav pushViewController:[UIViewController new] animated:NO];
+        HARNESS_AWAIT(!search.field.window && !nav.transitionCoordinator);
+        [nav popViewControllerAnimated:YES];
+        HARNESS_AWAIT(search.field.window && nav.transitionCoordinator);
+        search.active = YES;
+        HARNESS_AWAIT(!nav.transitionCoordinator);
         checkNoResults(search);
         search.active = NO;
         HARNESS_AWAIT(!results.window && !search.transitionCoordinator);

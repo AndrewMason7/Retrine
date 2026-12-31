@@ -334,8 +334,8 @@ static UIView *dress(UIView *host, const void *pane) {
     _barsRoom = SGBarBottomInsetForView(table, &_floatingRoom);
     UITableView *results = self.tableView;
     if (self.active) {
-        // The results are a sibling, not the navigation controller's scroll view, so UIKit can give them no top inset.
-        results.frame = UIEdgeInsetsInsetRect(table.frame, UIEdgeInsetsMake(table.adjustedContentInset.top, 0, 0, 0));
+        CGRect page = [table convertRect:table.bounds toView:results.superview];
+        results.frame = UIEdgeInsetsInsetRect(page, UIEdgeInsetsMake(table.adjustedContentInset.top, 0, 0, 0));
         SGFitPageColumn(self);
         results.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentAlways;
         table = results;
@@ -376,7 +376,9 @@ static UIView *dress(UIView *host, const void *pane) {
     _bar.active = active;
     UITableView *table = self.owner.tableView;
     if (active) {
-        [table.superview insertSubview:self.tableView aboveSubview:table];
+        // A pop can discard the page's temporary container after the field has already taken focus.
+        if (_bar.superview) [_bar.superview insertSubview:self.tableView belowSubview:_bar];
+        else [table.superview insertSubview:self.tableView aboveSubview:table];
         table.accessibilityElementsHidden = YES;
     } else {
         [_bar.field resignFirstResponder];
