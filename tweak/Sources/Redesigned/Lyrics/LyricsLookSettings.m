@@ -237,7 +237,7 @@ static UIButtonConfiguration *chipConfiguration(NSString *title, NSString *symbo
     }
     config.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
     if (chosen) config.baseBackgroundColor = SGRAccent();
-    config.baseForegroundColor = chosen ? readableOn(SGRAccent()) : UIColor.whiteColor;
+    config.baseForegroundColor = chosen ? readableOn(SGRAccent()) : SGPagePrimary();
     config.contentInsets = NSDirectionalEdgeInsetsMake(0, 14, 0, 14);
     config.attributedTitle = [[NSAttributedString alloc] initWithString:title attributes:@{
         NSFontAttributeName: chipFont()}];
@@ -307,6 +307,7 @@ static UIButtonConfiguration *chipConfiguration(NSString *title, NSString *symbo
     [self leadWithPreview:_card below:@[_strip, _drawingStyle, _motion]];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(showLook) name:SGRLyricsLookDidChangeNotification object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(showLook) name:SGRLyricsStyleDidChangeNotification object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(showLook) name:SGPageThemeDidChange object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(tick) name:SGRLyricsStyleDidChangeNotification object:nil];
 }
 

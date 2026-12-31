@@ -3154,26 +3154,25 @@ static void checkLyricsPreviews(UIWindow *window) {
         [cards addObject:card];
         HARNESS_CHECK(rgb(line.textColor) == 0xFFFFFF);
     }
-    UIScrollView *strip = [UIScrollView new];
-    [look.tableView.tableHeaderView addSubview:strip];
-    UIButtonConfiguration *style = [UIButtonConfiguration grayButtonConfiguration];
-    style.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
+    // The page colors its own chips: white on the chosen one's accent stays white in Light.
+    UIButtonConfiguration *style;
+    if (@available(iOS 26.0, *)) style = [UIButtonConfiguration prominentGlassButtonConfiguration];
+    else style = [UIButtonConfiguration filledButtonConfiguration];
     style.baseForegroundColor = UIColor.whiteColor;
     style.title = @"Default";
-    UIButton *pill = [UIButton buttonWithConfiguration:style primaryAction:nil];
-    [strip addSubview:pill];
+    UIButton *chip = [UIButton buttonWithConfiguration:style primaryAction:nil];
+    [look.tableView.tableHeaderView addSubview:chip];
+    [chip layoutIfNeeded];
     for (UIView *card in cards)
         HARNESS_CHECK(rgb(card.backgroundColor) == 0x1C1C1E && card.overrideUserInterfaceStyle == UIUserInterfaceStyleDark);
-    HARNESS_CHECK(rgb(name.textColor) == 0xFFFFFF && rgb(pill.configuration.baseForegroundColor) == 0xFFFFFF);
-    HARNESS_CHECK(rgb(pill.configuration.baseBackgroundColor) == 0x1C1C1E);
+    HARNESS_CHECK(rgb(name.textColor) == 0xFFFFFF && rgb(chip.titleLabel.textColor) == 0xFFFFFF);
     HARNESS_CHECK(SGRThemeSelect(@"dark"));
     for (UIView *card in cards)
         HARNESS_CHECK(rgb(card.backgroundColor) == 0x1C1C1E && card.overrideUserInterfaceStyle == UIUserInterfaceStyleUnspecified);
-    HARNESS_CHECK(!pill.configuration.baseBackgroundColor && pill.overrideUserInterfaceStyle == UIUserInterfaceStyleUnspecified);
     [cell removeFromSuperview];
     [look.view removeFromSuperview];
     [text.view removeFromSuperview];
-    puts("theme: lyrics style cell, Look and Text preview backdrops, unselected pill and Dark restoration passed");
+    puts("theme: lyrics style cell, Look and Text preview backdrops, the page's own chip and Dark restoration passed");
 }
 
 static NSInteger viewPixel(UIView *page, CGFloat x, CGFloat y) {

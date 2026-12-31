@@ -16,7 +16,7 @@ static const CGFloat kField = 30, kFieldPad = 10, kFieldGlyph = 13, kFieldBar = 
 static const NSUInteger kPromoCover = 3;
 static const CGFloat kPromo = 52, kPromoRadius = 8, kPromoBar = 9, kPromoBarShare = 0.45, kPromoPad = 12;
 // Browse all: two columns of cards, a heading bar over them. Each card is its color with a bar for its title at the
-// top leading corner and its cover turned at the trailing edge, as Spotify draws it (SearchCards.x).
+// top leading corner, white on the color in every theme, and its cover turned at the trailing edge, as Spotify draws it (SearchCards.x).
 static const NSUInteger kCategoryRows = 3, kFirstCategory = 0;
 static const CGFloat kCategory = 50, kCategoryGap = 8, kCategoryArt = 34, kCategoryTurn = 25 * M_PI / 180;
 // How far in from the card's trailing and bottom edges the turned cover's middle sits, in the cover's sides.
@@ -54,7 +54,7 @@ static SGRPagePreview *searchPreview(NSString *videosName, NSString *otherName, 
     UIView *banner = SGRPreviewGradient(@[SGRPreviewColor(kPromoCover), darker(SGRPreviewColor(kPromoCover))], CGPointZero, CGPointMake(1, 1));
     banner.clipsToBounds = YES;
     banner.layer.cornerCurve = kCACornerCurveContinuous;
-    UIView *bannerBar = SGRPreviewBar(SGRPrimary());
+    UIView *bannerBar = SGRPreviewBar(UIColor.whiteColor);
     UIImageView *bannerArt = SGRPreviewCover(kPromoCover);
     [banner addSubview:bannerBar];
     [banner addSubview:bannerArt];
@@ -85,7 +85,7 @@ static SGRPagePreview *searchPreview(NSString *videosName, NSString *otherName, 
         if (i < SGRSearchColumns) glass.layer.borderWidth = 1 / UIScreen.mainScreen.scale;
         glass.layer.cornerCurve = kCACornerCurveContinuous;
         UIImageView *art = SGRPreviewCover(kFirstCategory + i);
-        UIView *bar = SGRPreviewBar(SGRPrimary());
+        UIView *bar = SGRPreviewBar(UIColor.whiteColor);
         for (UIView *view in @[glass, art, bar]) [plate addSubview:view];
         [categories addObject:@[plate, glass, art, bar]];
     }

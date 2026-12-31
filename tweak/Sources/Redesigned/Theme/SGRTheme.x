@@ -154,15 +154,11 @@ static NSString *headerPage(UIView *view) {
 
 static BOOL lyricsPreview(UIView *view) {
     if ([view isKindOfClass:styleCellClass()]) return YES;
-    BOOL pill = [view isKindOfClass:UIButton.class];
-    if (!pill && !([view isMemberOfClass:UIView.class] && view.isAccessibilityElement &&
-                   [view.subviews.firstObject isKindOfClass:karaokeClass()])) return NO;
-    for (UIResponder *owner = view.nextResponder; owner; owner = owner.nextResponder) {
-        if (![owner isKindOfClass:UIViewController.class]) continue;
-        if ([owner isKindOfClass:lyricsPageClass()])
-            return !pill || [view isDescendantOfView:((UITableViewController *)owner).tableView.tableHeaderView];
-        return !pill && [owner isKindOfClass:textStyleClass()];
-    }
+    if (!([view isMemberOfClass:UIView.class] && view.isAccessibilityElement &&
+          [view.subviews.firstObject isKindOfClass:karaokeClass()])) return NO;
+    for (UIResponder *owner = view.nextResponder; owner; owner = owner.nextResponder)
+        if ([owner isKindOfClass:UIViewController.class])
+            return [owner isKindOfClass:lyricsPageClass()] || [owner isKindOfClass:textStyleClass()];
     return NO;
 }
 
@@ -385,7 +381,7 @@ static UIColor *background(SGRThemePaint *paint) {
     if (paint.sheet) return paint.background;
     if (paint.fill) return paint.fill;
     if (paint.backgroundInk) return paint.backgroundInk;
-    if (paint.preview) return paint.root ? lyricsBackdrop() : paint.background;
+    if (paint.preview) return lyricsBackdrop();
     if (paint.root) return paint.palette.canvas;
     UIColor *color = paint.background;
     if (SGRAccentIsToken(color)) return paint.palette.accent;
@@ -522,16 +518,6 @@ static UIImage *buttonIcon(UIImage *image, SGRThemePaint *paint, UIControlState 
 static UIButtonConfiguration *buttonLook(UIButtonConfiguration *original, SGRThemePaint *paint) {
     if (!original) return nil;
     UIButtonConfiguration *look = original.copy;
-    if (paint.preview) {
-        if (!original.baseBackgroundColor) {
-            look.baseForegroundColor = UIColor.whiteColor;
-            look.baseBackgroundColor = lyricsBackdrop();
-            UIBackgroundConfiguration *background = look.background;
-            background.backgroundColor = lyricsBackdrop();
-            look.background = background;
-        }
-        return look;
-    }
     UIColor *color = ink(source(original.baseForegroundColor), paint) ?: paint.palette.primary;
     look.baseForegroundColor = color;
     if (paint.foreground && original.image) {
@@ -575,7 +561,7 @@ static void paintButton(UIButton *button, SGRThemePaint *paint) {
 }
 
 static void restore(UIView *view, SGRThemePaint *paint, BOOL reapplying) {
-    if (paint.root || paint.preview) view.overrideUserInterfaceStyle = paint.style;
+    if (paint.root) view.overrideUserInterfaceStyle = paint.style;
     if (paint.root) objc_setAssociatedObject(view, SGBackgroundCanvasKey(), nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (paint.root || paint.background || paint.fill)
         view.backgroundColor = reapplying && paint.backgroundInk ? paint.backgroundInk : paint.background;
@@ -791,13 +777,6 @@ static void bindView(UIView *view, SGRThemePalette *theme, BOOL root, UIColor *f
         paint.preview = lyricsPreview(view);
         paint.style = view.overrideUserInterfaceStyle;
         view.overrideUserInterfaceStyle = paint.preview ? UIUserInterfaceStyleDark : theme.style;
-        if (paint.preview && [view isKindOfClass:UIButton.class]) {
-            UIButton *button = (id)view;
-            paint.root = NO;
-            paint.configuration = button.configuration;
-            button.configuration = buttonLook(paint.configuration, paint);
-            return;
-        }
         if (paint.preview && [view.backgroundColor isEqual:theme.card]) paint.background = lyricsBackdrop();
     }
     if ([view isKindOfClass:homeTintClass()]) {
@@ -1378,13 +1357,6 @@ static void badgeIdentifierWillChange(UIView *view, NSString *identifier) {
                     configuration.baseForegroundColor = original.baseForegroundColor;
                 if (configuration.baseBackgroundColor == shown.baseBackgroundColor)
                     configuration.baseBackgroundColor = original.baseBackgroundColor;
-                if (paint.preview && !original.baseBackgroundColor) {
-                    UIBackgroundConfiguration *background = configuration.background;
-                    if (background.backgroundColor == shown.background.backgroundColor) {
-                        background.backgroundColor = original.background.backgroundColor;
-                        configuration.background = background;
-                    }
-                }
                 if ([configuration.attributedTitle isEqual:shown.attributedTitle])
                     configuration.attributedTitle = original.attributedTitle;
                 if ([configuration.attributedSubtitle isEqual:shown.attributedSubtitle])

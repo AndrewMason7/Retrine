@@ -257,7 +257,7 @@ static void mirrorSubviews(UIView *root) {
     [_page addSubview:_fade];
     _parts = [NSMutableArray array];
     _overlays = [NSMutableArray array];
-    self.fieldColor = UIColor.blackColor;
+    self.fieldColor = SGPageBackground();
     return self;
 }
 
@@ -565,10 +565,10 @@ static const CGFloat kLogoHeightInBars = 3, kLogoDetailGap = 4;
     _about.hidden = !description;
 }
 
-// The artwork, and the field it dissolves into with the page's, from the same cover.
+// The artwork, and the field it dissolves into with the page's, from the same cover; a theme's pages keep its canvas.
 - (void)setCover:(NSUInteger)cover {
     _cover = cover;
-    UIColor *field = SGRPageColorFor(SGRPreviewColor(cover));
+    UIColor *field = SGPageColors.canvas ?: SGRPageColorFor(SGRPreviewColor(cover));
     self.card.fieldColor = field;
     setGradient(self.dissolve, @[[field colorWithAlphaComponent:0], field]);
     self.artwork.image = SGRPreviewArt(cover);
@@ -881,7 +881,7 @@ UIView *SGRPreviewAddShelf(SGRPagePreview *card, NSString *headingText, NSUInteg
     CGSize tileSize = tiles == SGRPreviewTilesWide ? kTileWide : tiles == SGRPreviewTilesTall ? kTileTall : kTileSquare;
     NSMutableArray<NSArray<UIView *> *> *items = [NSMutableArray array];
     for (NSUInteger i = 0; i < kShelfTiles; i++) {
-        UIView *extra = captioned ? SGRPreviewBar(SGRSecondary()) : SGRPreviewSymbol(@"play.fill", SGRPrimary());
+        UIView *extra = captioned ? SGRPreviewBar(SGRSecondary()) : SGRPreviewSymbol(@"play.fill", UIColor.whiteColor);
         [items addObject:@[SGRPreviewCover(firstCover + i), extra]];
     }
     UIView *part = [card addPartWithLayout:^CGFloat(UIView *view, CGFloat width, CGFloat unit) {
