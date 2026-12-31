@@ -834,7 +834,7 @@ static void checkLiveRows(UIWindow *window) {
     HARNESS_CHECK([((UIListContentConfiguration *)cell(1).contentConfiguration).secondaryText isEqual:@"A value too wide to display inline"]);
     HARNESS_CHECK([cell(2).accessoryView.accessibilityValue isEqual:@"Two"]);
     HARNESS_CHECK([((UILabel *)cell(3).accessoryView.subviews.firstObject).text isEqual:@"New"]);
-    [table removeFromSuperview];
+    [page.tableView removeFromSuperview];
 }
 
 // The same short value stands at the end of a short title and goes under one that would break beside it.
@@ -846,7 +846,8 @@ static void checkCrowdedTitle(UIWindow *window) {
     CGFloat room = width - [value() sizeWithAttributes:font].width;
     NSString *title = @"Long";
     while ([title sizeWithAttributes:font].width < room) title = [title stringByAppendingString:@" title"];
-    UITableView *table = pageOf(@"Titles", @[SGStatRow(@"Short", value), SGStatRow(title, value)]).tableView;
+    SGModPage *page = pageOf(@"Titles", @[SGStatRow(@"Short", value), SGStatRow(title, value)]);
+    UITableView *table = page.tableView;
     table.frame = CGRectMake(0, 0, width, 600);
     [window addSubview:table];
     [table layoutIfNeeded];
@@ -855,7 +856,7 @@ static void checkCrowdedTitle(UIWindow *window) {
     HARNESS_CHECK([((UILabel *)shortTitle.accessoryView).text isEqual:@"Double tap"]);
     HARNESS_CHECK(!longTitle.accessoryView);
     HARNESS_CHECK([((UIListContentConfiguration *)longTitle.contentConfiguration).secondaryText isEqual:@"Double tap"]);
-    [table removeFromSuperview];
+    [page.tableView removeFromSuperview];
 }
 
 static void checkNoResults(SGSettingsResults *search) {
