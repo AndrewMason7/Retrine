@@ -260,8 +260,7 @@ static void showEffect(UIImageView *mark, SGRLogoEffect effect) {
 // is (Kit/SGRHeaderInfo.h); the Music, Video and Merch strip, the Release countdown and the Artist pick while they are
 // kept; the popular tracks; the videos while kept; the discography; About while kept; over them the back button and
 // the ⋯.
-static SGRPagePreview *artistPreview(NSDictionary<NSString *, NSString *> *names) {
-    SGRPagePreview *card = [[SGRPagePreview alloc] initWithLabel:SGL(@"settings.artist.preview.a11y", @"Preview of an artist")];
+static void buildArtist(SGRPagePreview *card, NSDictionary<NSString *, NSString *> *names) {
     SGRPreviewHeader *header = SGRPreviewAddHeader(card, kPhoto, @"livephoto", @"info", SGArtistFollowSymbol(NO, NO));
     UIView *trailing = previewPlay(header.part).superview.subviews.lastObject;
     UIImageView *follow = (UIImageView *)trailing.subviews.lastObject;
@@ -359,7 +358,11 @@ static SGRPagePreview *artistPreview(NSDictionary<NSString *, NSString *> *names
         [preview setPart:videos shown:!on(SGRKeyArtistHideVideos)];
         [preview setPart:about shown:!on(SGRKeyArtistHideAbout)];
     };
-    return card;
+}
+
+static SGRPagePreview *artistPreview(NSDictionary<NSString *, NSString *> *names) {
+    return [[SGRPagePreview alloc] initWithLabel:SGL(@"settings.artist.preview.a11y", @"Preview of an artist")
+                                           build:^(SGRPagePreview *card) { buildArtist(card, names); }];
 }
 
 static void fanartPrompt(void) {

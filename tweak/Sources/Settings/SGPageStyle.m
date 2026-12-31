@@ -463,6 +463,28 @@ UIColor *SGCardBackground(void) { return SGPageColors.card ?: [UIColor colorWith
 
 UIColor *SGFloatingFill(void) { return [SGPageBackground() colorWithAlphaComponent:0.8]; }
 
+UIView *SGFloatingGlass(UIView *host, const void *key) {
+    static char kLight;
+    UIUserInterfaceStyle style = SGPageColors.style ?: UIUserInterfaceStyleDark;
+    UIView *light = objc_getAssociatedObject(host, &kLight), *glass;
+    if (style == UIUserInterfaceStyleLight && (SGBelowiOS26() || SGGlassPaneKind() != SGPaneSystem)) {
+        if (!light) {
+            [SGGlassFor(host, key) removeFromSuperview];
+            light = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemChromeMaterialLight]];
+            light.userInteractionEnabled = NO;
+            [host insertSubview:light atIndex:0];
+            objc_setAssociatedObject(host, &kLight, light, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        glass = light;
+    } else {
+        [light removeFromSuperview];
+        objc_setAssociatedObject(host, &kLight, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        glass = SGGlassFor(host, key);
+    }
+    glass.overrideUserInterfaceStyle = style;
+    return glass;
+}
+
 // 29pt with a 7pt continuous corner and the glyph at 16pt, the size Settings draws its own; a row's title
 // starts 13pt after it, as before the tiles grew, so the pages' own separator insets still line up.
 const CGFloat SGTileRowInset = 16 + 29 + 13;
@@ -580,15 +602,14 @@ UIView *SGLabelAndChevron(UILabel *label) {
 
 UIView *SGValueAndChevron(NSString *value) { return SGLabelAndChevron(SGValueLabel(value)); }
 
-void SGEndWithValue(UITableViewCell *cell, NSString *value) {
-    if (!SGAccessibilityTextSize()) {
-        cell.accessoryView = SGValueAndChevron(value);
-        return;
-    }
+BOOL SGEndWithValue(UITableView *table, UITableViewCell *cell, NSString *value) {
+    BOOL under = SGValueGoesUnder(table, cell, value, SGChevronEnd, NO);
+    cell.accessoryView = under ? SGChevronView() : SGValueAndChevron(value);
+    if (!under) return NO;
     UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
     content.secondaryText = content.secondaryText.length ? [NSString stringWithFormat:@"%@\n%@", value, content.secondaryText] : value;
     cell.contentConfiguration = content;
-    cell.accessoryView = SGChevronView();
+    return YES;
 }
 
 UIButton *SGMenuButton(NSString *title, NSString *value, BOOL under, NSArray<UIMenuElement *> *items) {

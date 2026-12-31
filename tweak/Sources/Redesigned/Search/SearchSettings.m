@@ -33,8 +33,7 @@ static UIColor *darker(UIColor *color) {
 
 // The Browse page from the top: the title, the glass field, a promo and a video carousel while they are not
 // collapsed, and the category cards, on tinted glass or Spotify's own; the tab bar over the foot.
-static SGRPagePreview *searchPreview(NSString *videosName, NSString *otherName, NSString *cardsName, NSString *glassName) {
-    SGRPagePreview *card = [[SGRPagePreview alloc] initWithLabel:SGL(@"settings.search_tab.preview.a11y", @"Preview of Search")];
+static void buildSearch(SGRPagePreview *card, NSString *videosName, NSString *otherName, NSString *cardsName, NSString *glassName) {
     SGRPreviewAddTitle(card, SGL(@"settings.search_tab.title", @"Search"));
 
     UIView *field = SGRPreviewGlass();
@@ -132,7 +131,11 @@ static SGRPagePreview *searchPreview(NSString *videosName, NSString *otherName, 
         [preview setPart:cards shown:!state[4].boolValue];
         cards.accessibilityLabel = onGlass ? glassName : cardsName;
     };
-    return card;
+}
+
+static SGRPagePreview *searchPreview(NSString *videosName, NSString *otherName, NSString *cardsName, NSString *glassName) {
+    return [[SGRPagePreview alloc] initWithLabel:SGL(@"settings.search_tab.preview.a11y", @"Preview of Search")
+                                           build:^(SGRPagePreview *card) { buildSearch(card, videosName, otherName, cardsName, glassName); }];
 }
 
 SGRPagePreview *SGRSearchPreview(void) {

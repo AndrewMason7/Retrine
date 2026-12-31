@@ -20,6 +20,8 @@ UIColor *SGRed(void);
 UIColor *SGPageBackground(void);
 UIColor *SGCardBackground(void);
 UIColor *SGFloatingFill(void);   // under the glass of a bar floating over the rows, so its text is not read through theirs
+// Glass under such a control, at its bottom. Panes other than the glass of iOS 26 are a fixed dark material, so a light theme gets a light one.
+UIView *SGFloatingGlass(UIView *host, const void *key);
 extern const CGFloat SGCardRadius;
 void SGDressTable(UITableView *table);
 UIFont *SGBoldTitleFont(void);
@@ -61,7 +63,7 @@ UILabel *SGValueLabel(NSString *value);
 UIView *SGValueAndChevron(NSString *value);
 UIView *SGLabelAndChevron(UILabel *label);
 UIView *SGReadingPair(UIView *first, UIView *second, CGFloat gap);
-void SGEndWithValue(UITableViewCell *cell, NSString *value);
+BOOL SGEndWithValue(UITableView *table, UITableViewCell *cell, NSString *value);   // whether it went under the title
 UIButton *SGMenuButton(NSString *title, NSString *value, BOOL under, NSArray<UIMenuElement *> *items);
 void SGEndWithMenu(UITableViewCell *cell, UIView *end, NSString *value);
 UIView *SGWithInfo(UIView *end, void (^tapped)(void));

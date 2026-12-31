@@ -6171,14 +6171,19 @@ static void installSettingsWorkProbes(void) {
                 }
                 CGFloat least = [[probe valueForKey:@"minimumHeight"] doubleValue], compact = MAX(least, 236);
                 // Include shorter screens' expanded heights as well as the full 480 pt preview.
-                NSMutableArray<NSNumber *> *sizes = [NSMutableArray arrayWithObject:@(least)];
-                for (NSNumber *expanded in @[@320, @400, @480])
+                for (NSNumber *expanded in @[@320, @400, @480]) {
+                    [probe setValue:expanded forKey:@"expandedHeight"];
+                    NSMutableArray<NSNumber *> *sizes = [NSMutableArray arrayWithObject:@(least)];
                     for (NSUInteger step = 0; step <= 10; step++)
                         [sizes addObject:@(round(compact + (expanded.doubleValue - compact) * step / 10.0))];
-                for (NSNumber *height in sizes) {
-                    probe.frame = CGRectMake(-2000, 0, width.doubleValue, height.doubleValue);
-                    NSString *clipping = cardClipping(probe);
-                    if (clipping) [wrong addObject:[NSString stringWithFormat:@"card %@x%@ at %@ star %@: %@", width, height, category, star, clipping]];
+                    for (NSNumber *height in sizes) {
+                        probe.frame = CGRectMake(-2000, 0, width.doubleValue, height.doubleValue);
+                        NSString *clipping = cardClipping(probe);
+                        if (clipping) [wrong addObject:[NSString stringWithFormat:@"card %@x%@ of %@ at %@ star %@: %@", width, height, expanded, category, star, clipping]];
+                    }
+                    CGRect cover = [[probe valueForKey:@"_cover"] frame];
+                    if (fabs(CGRectGetMidX(cover) - width.doubleValue / 2) > 1)
+                        [wrong addObject:[NSString stringWithFormat:@"card %@x%@ at %@ rests with its cover at %@", width, expanded, category, NSStringFromCGRect(cover)]];
                 }
                 if (least > 236) [wrong addObject:[NSString stringWithFormat:@"card %@ %@ needs %.0f compact", width, category, least]];
                 [probe removeFromSuperview];

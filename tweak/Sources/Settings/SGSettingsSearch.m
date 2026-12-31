@@ -20,6 +20,7 @@ static char kCapsulePane, kClosePane;
 @property (nonatomic, strong, readonly) UITextField *field;
 @property (nonatomic, strong, readonly) UIButton *close;
 @property (nonatomic) BOOL active;
+- (void)restyle;
 @end
 
 @implementation SGModSearchBar {
@@ -29,16 +30,11 @@ static char kCapsulePane, kClosePane;
 
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
-    self.overrideUserInterfaceStyle = SGPageColors.style ?: UIUserInterfaceStyleDark;
     _capsule = [UIView new];
     [self addSubview:_capsule];
     _field = [UITextField new];
     _field.font = SGCappedFont(SGSearchFont(), 24);
     _field.adjustsFontForContentSizeCategory = YES;
-    _field.textColor = SGPagePrimary();
-    _field.tintColor = SGGreen();
-    _field.attributedPlaceholder = [[NSAttributedString alloc] initWithString:SGL(@"settings.search.placeholder", @"Search")
-        attributes:@{NSForegroundColorAttributeName: SGGrey()}];
     _field.autocorrectionType = UITextAutocorrectionTypeNo;
     _field.autocapitalizationType = UITextAutocapitalizationTypeNone;
     _field.clearButtonMode = UITextFieldViewModeWhileEditing;
@@ -47,17 +43,26 @@ static char kCapsulePane, kClosePane;
     _field.accessibilityIdentifier = @"retrine.settings.search.field";
     // Beside the field rather than its leftView, which stays on the left in a right-to-left layout.
     _icon = SGSymbolView(@"magnifyingglass", 17, UIImageSymbolWeightMedium, 20);
-    _icon.tintColor = SGPagePrimary();
     [_capsule addSubview:_icon];
     [_capsule addSubview:_field];
     _close = [UIButton buttonWithType:UIButtonTypeSystem];
     [_close setImage:[UIImage systemImageNamed:@"xmark" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:17 weight:UIImageSymbolWeightSemibold]] forState:UIControlStateNormal];
-    _close.tintColor = SGPagePrimary();
     _close.accessibilityLabel = SGL(@"settings.search.close", @"Close settings search");
     _close.accessibilityIdentifier = @"retrine.settings.search.close";
     _close.alpha = 0;
     [self addSubview:_close];
+    [self restyle];
     return self;
+}
+
+- (void)restyle {
+    self.overrideUserInterfaceStyle = _field.overrideUserInterfaceStyle = SGPageColors.style ?: UIUserInterfaceStyleDark;
+    _icon.tintColor = _field.textColor = _close.tintColor = SGPagePrimary();
+    _field.tintColor = SGGreen();
+    _field.attributedPlaceholder = [[NSAttributedString alloc] initWithString:SGL(@"settings.search.placeholder", @"Search")
+        attributes:@{NSForegroundColorAttributeName: SGGrey()}];
+    _field.keyboardAppearance = SGPageKeyboard();
+    [self setNeedsLayout];
 }
 
 - (void)setActive:(BOOL)active {
@@ -79,10 +84,9 @@ static char kCapsulePane, kClosePane;
     if (still) [UIView performWithoutAnimation:^{ [self setNeedsLayout]; [self layoutIfNeeded]; }];
 }
 
-static void dress(UIView *host, const void *pane) {
+static UIView *dress(UIView *host, const void *pane) {
     CGFloat radius = kBarHeight / 2;
-    UIView *glass = SGGlassFor(host, pane);
-    glass.overrideUserInterfaceStyle = SGPageColors.style ?: UIUserInterfaceStyleDark;
+    UIView *glass = SGFloatingGlass(host, pane);
     glass.frame = host.bounds;
     SGShapeGlass(glass, radius, YES);
     BOOL solid = UIAccessibilityIsReduceTransparencyEnabled();
@@ -91,6 +95,7 @@ static void dress(UIView *host, const void *pane) {
     host.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.2].CGColor;   // or it is one with the cards under it
     host.layer.borderWidth = solid ? 1 : 0;
     host.layer.cornerRadius = radius;
+    return glass;
 }
 
 - (void)layoutSubviews {
@@ -104,9 +109,8 @@ static void dress(UIView *host, const void *pane) {
     _field.frame = CGRectMake(rtl ? end : text, 0, MAX(1, inside - text - end), kBarHeight);
     _close.bounds = CGRectMake(0, 0, kBarHeight, kBarHeight);   // its transform is the animation's
     _close.center = CGPointMake(rtl ? kBarHeight / 2 : width - kBarHeight / 2, kBarHeight / 2);
-    dress(_capsule, &kCapsulePane);
+    dress(_capsule, &kCapsulePane).accessibilityIdentifier = @"retrine.settings.search.glass";
     dress(_close, &kClosePane);
-    SGGlassFor(_capsule, &kCapsulePane).accessibilityIdentifier = @"retrine.settings.search.glass";
 }
 
 @end
@@ -176,17 +180,11 @@ static void dress(UIView *host, const void *pane) {
 }
 
 - (void)styleSearch:(NSNotification *)note {
-    UIColor *accent = SGGreen();
-    _bar.overrideUserInterfaceStyle = SGPageColors.style ?: UIUserInterfaceStyleDark;
-    _bar.field.overrideUserInterfaceStyle = _bar.overrideUserInterfaceStyle;
-    _bar.field.textColor = _bar.close.tintColor = SGPagePrimary();
-    _bar.field.tintColor = accent;
-    _bar.field.keyboardAppearance = SGPageKeyboard();
-    [_bar setNeedsLayout];
+    [_bar restyle];
     SGDressTable(self.tableView);
     self.overrideUserInterfaceStyle = _bar.overrideUserInterfaceStyle;
     [self.tableView reloadData];
-    _clear.tintColor = accent;
+    _clear.tintColor = SGGreen();
     _none.textColor = SGGrey();
 }
 

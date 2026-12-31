@@ -84,6 +84,7 @@ static const CGFloat kCardPadding = 16, kCardTop = 12, kCardBottom = 10;
 // The header row, and the room either side of its middle (the album's name, the demo's button).
 static const CGFloat kHeaderRow = 32, kHeaderSide = 38, kHeaderGap = 8;
 static const CGFloat kCompactCover = 64;   // the cover beside the title, compact
+static const CGFloat kCoverTopGap = 12, kCoverBottomGap = 14;   // expanded, between the header row and the words
 // Between the two the cover waits at its compact size above the words while they move beside it: from this expansion
 // down to the next one.
 static const CGFloat kCoverParkedAbove = 0.6, kCoverParkedBelow = 0.4;
@@ -169,7 +170,6 @@ static UIFont *cardFont(UIFontTextStyle style, CGFloat size, UIFontWeight weight
 static UIImageView *glyphView(NSString *symbol, CGFloat size, UIImageSymbolWeight weight) {
     UIImageView *view = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:symbol withConfiguration:
                           [UIImageSymbolConfiguration configurationWithPointSize:size weight:weight]]];
-    view.tintColor = SGRPrimary();
     view.contentMode = UIViewContentModeCenter;
     return view;
 }
@@ -193,6 +193,10 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
 @interface SGRPlayerPreview : UIView <SGPlayerStateObserver>
 // The height the compact layout needs at the card's text size.
 @property (nonatomic, readonly) CGFloat minimumHeight, compactHeight;
+// The least height with room for the cover above the words.
+@property (nonatomic, readonly) CGFloat minimumExpandedHeight;
+// The height the page rests the card at when scrolled to the top, less than kPreviewExpandedHeight where there is less room.
+@property (nonatomic) CGFloat expandedHeight;
 @property (nonatomic, copy) void (^headerChanged)(void);   // its header row came or went, and its compact height with it
 // The song shown without a clip; only under Animated.
 @property (nonatomic, readonly) BOOL demo;
@@ -249,7 +253,7 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
     self.clipsToBounds = YES;
     self.layer.cornerRadius = kCardRadius;
     self.layer.cornerCurve = kCACornerCurveContinuous;
-    self.backgroundColor = SGRNeutralField();
+    _expandedHeight = kPreviewExpandedHeight;
 
     _canvas = [[UIView alloc] initWithFrame:self.bounds];
     _canvas.isAccessibilityElement = YES;
@@ -276,7 +280,6 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
 
     // The header: the album the song is from.
     _context = [UILabel new];
-    _context.textColor = SGRSecondary();
     _context.textAlignment = NSTextAlignmentCenter;
     [_canvas addSubview:_context];
 
@@ -285,15 +288,12 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
     _cover.contentMode = UIViewContentModeScaleAspectFill;
     _cover.clipsToBounds = YES;
     _cover.layer.cornerCurve = kCACornerCurveContinuous;
-    _cover.backgroundColor = SGRSolidGlassFill();
     [_canvas addSubview:_cover];
 
     // Switch to video, the chip Spotify puts over the title of a song with a music video.
     _chip = [UIView new];
-    _chip.backgroundColor = SGRSolidGlassFill();
     _chipGlyph = glyphView(@"play.rectangle.fill", 11, UIImageSymbolWeightSemibold);
     _chipLabel = [UILabel new];
-    _chipLabel.textColor = SGRPrimary();
     _chipLabel.text = SGL(@"settings.player.hide_video_switch.title", @"Switch to video");
     [_chip addSubview:_chipGlyph];
     [_chip addSubview:_chipLabel];
@@ -301,9 +301,7 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
 
     // The words glide as the player's own do.
     _title = [SGMarqueeLabel playerLabel];
-    _title.textColor = SGRPrimary();
     _artist = [SGMarqueeLabel playerLabel];
-    _artist.textColor = SGRSecondary();
     _title.partner = _artist;
     _artist.partner = _title;
     _more = glyphView(@"ellipsis", kMoreGlyph, UIImageSymbolWeightSemibold);
@@ -315,15 +313,12 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
 
     // The player's slider as it is drawn at rest: a track, and in it a fill up to where the song is.
     _progress = [UIView new];
-    _progress.backgroundColor = SGRPlayerBarTrack();
     _progress.clipsToBounds = YES;
     _progressFill = [UIView new];
-    _progressFill.backgroundColor = SGRPlayerBarFill(NO);
     [_progress addSubview:_progressFill];
     _elapsed = [UILabel new];
     _remaining = [UILabel new];
     _remaining.textAlignment = NSTextAlignmentRight;
-    for (UILabel *label in @[_elapsed, _remaining]) label.textColor = SGRSecondary();
     [_canvas addSubview:_progress];
     [_canvas addSubview:_elapsed];
     [_canvas addSubview:_remaining];
@@ -343,6 +338,8 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
     [self addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(toggleDemo)]];
 
     SGAddPlayerStateObserver(self);
+    [self restyle];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(themeChanged) name:SGPageThemeDidChange object:nil];
     [self readFonts];
     [self reloadLook];
     [self showArtwork:nil identity:nil];
@@ -352,6 +349,22 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
 
 - (void)dealloc {
     for (id observer in _observers) [NSNotificationCenter.defaultCenter removeObserver:observer];
+}
+
+- (void)restyle {
+    self.backgroundColor = SGRNeutralField();
+    _cover.backgroundColor = _chip.backgroundColor = SGRSolidGlassFill();
+    _title.textColor = _chipLabel.textColor = SGRPrimary();
+    for (UILabel *label in @[_context, _elapsed, _remaining]) label.textColor = SGRSecondary();
+    _artist.textColor = SGRSecondary();
+    for (UIImageView *glyph in @[_chipGlyph, _more, _star, _shuffle, _previous, _play, _next, _repeat]) glyph.tintColor = SGRPrimary();
+    _progress.backgroundColor = SGRPlayerBarTrack();
+    _progressFill.backgroundColor = SGRPlayerBarFill(NO);
+}
+
+- (void)themeChanged {
+    [self restyle];
+    [self updateDemoButton];
 }
 
 - (void)setActive:(BOOL)active {
@@ -766,7 +779,7 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
     CGRect bigArtist = CGRectMake(p, textBottom - artistHeight, textWidth, artistHeight);
     CGRect bigTitle = CGRectMake(p, CGRectGetMinY(bigArtist) - titleHeight, textWidth, titleHeight);
     CGRect bigChip = CGRectMake(p, CGRectGetMinY(bigTitle) - chipGap - chipHeight, MIN(chipWidth, textWidth), chipHeight);
-    CGFloat coverTop = kCardTop + kHeaderRow + 12, coverBottom = CGRectGetMinY(bigChip) - 14;
+    CGFloat coverTop = kCardTop + kHeaderRow + kCoverTopGap, coverBottom = CGRectGetMinY(bigChip) - kCoverBottomGap;
     CGFloat bigSide = MAX(0, MIN(coverBottom - coverTop, inner));
     CGRect bigCover = CGRectMake(round((w - bigSide) / 2), coverTop + round((coverBottom - coverTop - bigSide) / 2), bigSide, bigSide);
 
@@ -784,16 +797,21 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
     CGFloat wordsTop = MIN(CGRectGetMinY(_hideVideo ? bigTitle : bigChip), textTop);
     CGRect parked = CGRectMake(p, wordsTop - 12 - kCompactCover, kCompactCover, kCompactCover);
     CGFloat compactHeight = self.compactHeight;
-    CGFloat t = MIN(1, MAX(0, (h - compactHeight) / (kPreviewExpandedHeight - compactHeight))), words;
-    if (t >= kCoverParkedAbove) {
-        CGFloat shrink = (t - kCoverParkedAbove) / (1 - kCoverParkedAbove);
+    CGFloat range = MAX(1, _expandedHeight - compactHeight);   // none where the page has room for the compact card only
+    CGFloat t = MIN(1, MAX(0, (h - compactHeight) / range)), words;
+    // In a short range the cover waits to rise over the words until it fits between them and the header.
+    CGFloat fits = h + kCardTop + (_headerShown ? kHeaderRow : 0) - CGRectGetMinY(parked);
+    CGFloat below = MAX(kCoverParkedBelow, (fits - compactHeight) / range);
+    CGFloat above = mix(below, 1, (kCoverParkedAbove - kCoverParkedBelow) / (1 - kCoverParkedBelow));
+    if (t >= above) {
+        CGFloat shrink = (t - above) / (1 - above);
         _cover.frame = mixRect(parked, bigCover, shrink);
         _cover.layer.cornerRadius = mix(SGRRadiusThumb, SGRRadiusArtwork, shrink);
         words = 1;
     } else {
-        _cover.frame = t >= kCoverParkedBelow ? parked : mixRect(smallCover, parked, t / kCoverParkedBelow);
+        _cover.frame = t >= below ? parked : mixRect(smallCover, parked, t / below);
         _cover.layer.cornerRadius = SGRRadiusThumb;
-        words = t >= kCoverParkedBelow ? (t - kCoverParkedBelow) / (kCoverParkedAbove - kCoverParkedBelow) : 0;
+        words = t >= below ? (t - below) / (above - below) : 0;
     }
     CGFloat scale = SGRPlayerCoverSize() / 100.0;
     CGRect card = _cover.frame;
@@ -827,10 +845,25 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
 
 - (CGFloat)minimumHeight {
     [self readFonts];
-    CGFloat titleHeight = _titleHeight, artistHeight = _artistHeight;
-    CGFloat chip = _hideVideo ? 0 : _chipHeight + 6;
-    CGFloat row = MAX(kCompactCover, chip + titleHeight + artistHeight);
-    return kCardTop + (_headerShown ? kHeaderRow + kHeaderGap : 0) + row + 12 + kProgressLine + 4 + _timeHeight + 4 + kTransportRow + kCardBottom;
+    return kCardTop + (_headerShown ? kHeaderRow + kHeaderGap : 0) + MAX(kCompactCover, self.wordsHeight) + self.footHeight;
+}
+
+- (CGFloat)minimumExpandedHeight {
+    return kCardTop + kHeaderRow + kCoverTopGap + kCompactCover + kCoverBottomGap + MAX(kCompactCover, self.wordsHeight) + self.footHeight;
+}
+
+- (CGFloat)wordsHeight {
+    return (_hideVideo ? 0 : _chipHeight + 6) + _titleHeight + _artistHeight;
+}
+
+- (CGFloat)footHeight {
+    return 12 + kProgressLine + 4 + _timeHeight + 4 + kTransportRow + kCardBottom;
+}
+
+- (void)setExpandedHeight:(CGFloat)height {
+    if (_expandedHeight == height) return;
+    _expandedHeight = height;
+    [self setNeedsLayout];
 }
 
 - (CGFloat)compactHeight {
@@ -998,7 +1031,8 @@ SGModSection *SGRPlayerButtonsSection(void) {
     [center addObserver:self selector:@selector(appActivityChanged:) name:UIApplicationWillResignActiveNotification object:nil];
     [center addObserver:self selector:@selector(appActivityChanged:) name:UIApplicationDidBecomeActiveNotification object:nil];
     _pinned = [UIView new];
-    _pinned.backgroundColor = self.tableView.backgroundColor;   // the rows scroll under it
+    [self colorPinned];
+    [center addObserver:self selector:@selector(colorPinned) name:SGPageThemeDidChange object:nil];
     [_pinned addSubview:self.preview];
     __weak typeof(self) weakSelf = self;
     self.preview.headerChanged = ^{ [weakSelf.viewIfLoaded setNeedsLayout]; };
@@ -1006,13 +1040,17 @@ SGModSection *SGRPlayerButtonsSection(void) {
     _header = [UIView new];
 }
 
+- (void)colorPinned { _pinned.backgroundColor = SGPageBackground(); }   // the rows scroll under it
+
 - (void)viewWillLayoutSubviews {
     [super viewWillLayoutSubviews];
     UITableView *table = self.tableView;
     CGFloat width = table.bounds.size.width;
     CGFloat room = table.bounds.size.height - table.safeAreaInsets.top - table.safeAreaInsets.bottom - table.contentInset.bottom;
     _compact = MAX(self.preview.minimumHeight, MIN(self.preview.compactHeight, floor(room * kPreviewCompactShare) - 2 * kPinnedGap));
-    _expanded = MAX(_compact, MIN(kPreviewExpandedHeight, floor(room * kPreviewExpandedShare) - 2 * kPinnedGap));
+    _expanded = MIN(kPreviewExpandedHeight, floor(room * kPreviewExpandedShare) - 2 * kPinnedGap);
+    if (_expanded < MAX(_compact, self.preview.minimumExpandedHeight)) _expanded = _compact;
+    self.preview.expandedHeight = _expanded;
 
     CGSize size = CGSizeMake(width, _expanded - _compact);
     if (CGSizeEqualToSize(_header.bounds.size, size)) return;

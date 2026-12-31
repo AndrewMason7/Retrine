@@ -10,7 +10,8 @@
 // one drawn, with the redesign's layout motion (SGRAnimate; at once under Reduce Motion). Out of sight a change is
 // only noted, and read and drawn at once when the card is back in sight (SGRPagePreviewPage tells it as the page
 // scrolls). Coming into a window it draws at once, from the top of the page. Nothing runs in between: no timer, and
-// no observer while it has no window.
+// nothing read or drawn while it has no window. When the theme's colors change the card is built again in the new ones,
+// scrolled where it was.
 //
 // The page is taller than the card: a change to a part below the card's foot scrolls the mock to it, as does one a
 // page names with -revealPart: (a part that shows or hides is followed by itself), so a switch far down the
@@ -49,8 +50,9 @@ typedef NS_ENUM(NSUInteger, SGRPreviewTab) {
 };
 
 @interface SGRPagePreview : UIView
-// `label` says which page the card previews, for VoiceOver.
-- (instancetype)initWithLabel:(NSString *)label;
+// `label` says which page the card previews, for VoiceOver. `build` adds the parts and sets `state` and `apply`, drawing in
+// the theme's colors; it runs again on the emptied card when they change, so it keeps nothing of the card or its parts.
+- (instancetype)initWithLabel:(NSString *)label build:(void (^)(SGRPagePreview *card))build;
 // The scale of the mock's text and of the sizes laid out around it: 1 at the default text size.
 @property (nonatomic, readonly) CGFloat unit;
 // The card's height, from its text size.

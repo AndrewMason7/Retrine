@@ -90,8 +90,7 @@ static const NSUInteger kUnnamedShelves = 2, kCoversPerShelf = 2;
 // Home from the top: the title, Top picks, the shortcuts, the DJ, the song suggestions and previews while they are
 // asked for, then the shelves Home has shown lately, each gone while switched off and the one Top picks draws moved
 // up into it; the tab bar over the foot.
-static SGRPagePreview *homePreview(NSArray<NSString *> *shelves, NSDictionary<NSString *, NSString *> *names) {
-    SGRPagePreview *card = [[SGRPagePreview alloc] initWithLabel:SGL(@"settings.home.preview.a11y", @"Preview of Home")];
+static void buildHome(SGRPagePreview *card, NSArray<NSString *> *shelves, NSDictionary<NSString *, NSString *> *names) {
     SGRPreviewTitle *title = SGRPreviewAddTitle(card, SGL(@"settings.home.title", @"Home"));
 
     NSMutableArray<UIView *> *customPills = [NSMutableArray array];
@@ -312,7 +311,11 @@ static SGRPagePreview *homePreview(NSArray<NSString *> *shelves, NSDictionary<NS
             [preview setPart:shelf shown:!shelfHidden(identities[i]) && !(topShown && i == source)];
         }];
     };
-    return card;
+}
+
+static SGRPagePreview *homePreview(NSArray<NSString *> *shelves, NSDictionary<NSString *, NSString *> *names) {
+    return [[SGRPagePreview alloc] initWithLabel:SGL(@"settings.home.preview.a11y", @"Preview of Home")
+                                           build:^(SGRPagePreview *card) { buildHome(card, shelves, names); }];
 }
 
 UIViewController *SGRHomeSettingsPage(void) {

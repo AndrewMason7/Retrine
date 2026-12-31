@@ -195,13 +195,10 @@ static CGFloat noteRoom(SGModRow *row, CGFloat width) {
     SGSeparatorFrom(self, kSide);
     _value = [UILabel new];
     _title = [UILabel new];
-    _title.textColor = SGPagePrimary();
     _title.numberOfLines = 0;
     _subtitle = [UILabel new];
-    _subtitle.textColor = SGGrey();
     _subtitle.numberOfLines = 0;
     _note = [UILabel new];
-    _note.textColor = SGGrey();
     _note.numberOfLines = 0;
     _strip = [SGPictureStrip new];
     _strip.showsHorizontalScrollIndicator = NO;
@@ -229,12 +226,13 @@ static CGFloat noteRoom(SGModRow *row, CGFloat width) {
 - (void)showRow:(SGModRow *)row waiting:(BOOL)waiting {
     [self discardCards];
     _row = row;
+    _title.textColor = SGPagePrimary();
+    _subtitle.textColor = _value.textColor = _note.textColor = SGGrey();
     _title.font = SGTitleFont();
     _title.text = row.title;
     _subtitle.font = SGSubtitleFont();
     _subtitle.text = row.subtitle;
     _value.font = SGTitleFont();
-    _value.textColor = SGGrey();
     _value.text = nil;
     if (_preview != row.preview && _preview.superview == self.contentView) [_preview removeFromSuperview];
     _preview = row.preview;

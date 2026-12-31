@@ -386,9 +386,10 @@ static const CGFloat kPreviewTitleShare = 0.45, kPreviewDetailShare = 0.3;   // 
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
     _rows = [UIView new];
-    _rows.backgroundColor = SGPageBackground();
     _rows.clipsToBounds = YES;
     [self addSubview:_rows];
+    [self restyleRows];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(restyleRows) name:SGPageThemeDidChange object:nil];
     _fade = [SGRBarBackdrop new];
     [self addSubview:_fade];
     _main = previewBar();
@@ -402,6 +403,13 @@ static const CGFloat kPreviewTitleShare = 0.45, kPreviewDetailShare = 0.3;   // 
     self.isAccessibilityElement = YES;
     self.accessibilityLabel = SGL(@"settings.tabbar.preview.a11y", @"Tab bar preview");
     return self;
+}
+
+// Its rows are made in the theme's colors, so the next layout makes them again.
+- (void)restyleRows {
+    _rows.backgroundColor = SGPageBackground();
+    [_rows.subviews makeObjectsPerformSelector:@selector(removeFromSuperview)];
+    [self setNeedsLayout];
 }
 
 // As many rows as the height takes, made once each and kept.

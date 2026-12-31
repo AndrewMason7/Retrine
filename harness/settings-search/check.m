@@ -550,6 +550,14 @@ static BOOL styled(UITextField *field, UIColor *color, UIUserInterfaceStyle styl
     return [field.tintColor isEqual:color] && field.overrideUserInterfaceStyle == style;
 }
 
+// The magnifier beside the field and the words in it are drawn in the theme's own ink.
+static BOOL inked(UITextField *field, UIColor *primary, UIColor *secondary) {
+    UIImageView *magnifier = nil;
+    for (UIView *view in field.superview.subviews) if ([view isKindOfClass:UIImageView.class]) magnifier = (UIImageView *)view;
+    UIColor *placeholder = [field.attributedPlaceholder attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL];
+    return [magnifier.tintColor isEqual:primary] && [field.textColor isEqual:primary] && [placeholder isEqual:secondary];
+}
+
 static UIButton *clearButton(UIView *view) {
     if ([view isKindOfClass:UIButton.class] && [((UIButton *)view).currentTitle isEqual:@"Clear"]) return (UIButton *)view;
     for (UIView *child in view.subviews) {
@@ -920,6 +928,7 @@ static void checkNoResults(SGSettingsResults *search) {
         [NSNotificationCenter.defaultCenter postNotificationName:SGPageThemeDidChange object:SGPageColors];
         HARNESS_CHECK(styled(search.field, UIColor.blueColor, UIUserInterfaceStyleLight));
         HARNESS_CHECK(styled(bar, UIColor.blueColor, UIUserInterfaceStyleLight));
+        HARNESS_CHECK(inked(bar, UIColor.blackColor, UIColor.darkGrayColor));
         HARNESS_AWAIT([clearButton(results).tintColor isEqual:UIColor.blueColor]);
         SGPageColors = nil;
         [NSNotificationCenter.defaultCenter postNotificationName:SGPageThemeDidChange object:nil];
