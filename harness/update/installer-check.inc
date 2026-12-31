@@ -1,6 +1,7 @@
 #import "App/About/Updater/SGUpdaterCertificate.h"
 #import "App/About/Updater/SGUpdaterKit.h"
 #import "App/About/Updater/SGUpdaterOTA.h"
+#import "App/About/Updater/SGUpdaterViews.h"
 #import "App/About/Updater/Signer/SGUpdaterSigner.h"
 #import "Core/SGViewTree.h"
 
@@ -431,6 +432,66 @@ static void checkChoiceRow(UIButton *button, CGFloat minValueShare, NSUInteger m
     }
 }
 
+static void checkThumb(SGVersionTimeline *timeline, NSUInteger column) {
+    UIView *thumb = [timeline valueForKey:@"thumb"];
+    UIStackView *ticks = [timeline valueForKey:@"ticks"];
+    HARNESS_CHECK(thumb && ticks.arrangedSubviews.count > column);
+    UIStackView *tick = (UIStackView *)ticks.arrangedSubviews[column];
+    UIView *dot = tick.arrangedSubviews.firstObject;
+    CGPoint center = [tick convertPoint:dot.center toView:timeline];
+    HARNESS_CHECK(!CGRectIsEmpty(dot.bounds) && fabs(dot.center.x - CGRectGetMidX(tick.bounds)) <= 1);
+    if (hypot(thumb.center.x - center.x, thumb.center.y - center.y) > 1)
+        HARNESS_FAIL(@"%@ thumb %@ misses dot %@", timeline.accessibilityValue,
+                     NSStringFromCGPoint(thumb.center), NSStringFromCGPoint(center));
+}
+
+static void checkTimeline(UIWindow *window) {
+    NSArray *versions = @[@"1.0.3", @"1.0.4", @"1.0.5-beta.9"];
+    for (NSUInteger i = 0; i < versions.count; i++) {
+        SGVersionTimeline *timeline = [[SGVersionTimeline alloc] initWithFrame:CGRectMake(0, 0, 300, 84)];
+        [window addSubview:timeline];
+        [timeline setVersions:versions selection:i];
+        [timeline layoutIfNeeded];
+        checkThumb(timeline, i);
+        if (i == 0) {
+            [timeline accessibilityIncrement];
+            checkThumb(timeline, 1);
+            timeline.frame = CGRectMake(0, 0, 412, 84);
+            [timeline layoutIfNeeded];
+            checkThumb(timeline, 1);
+            [timeline setVersions:@[@"1.0.3", @"1.0.4"] selection:1];
+            [timeline layoutIfNeeded];
+            checkThumb(timeline, 1);
+            [timeline setVersions:@[@"1.0.3"] selection:0];
+            [timeline layoutIfNeeded];
+            checkThumb(timeline, 0);
+        }
+        [timeline removeFromSuperview];
+    }
+}
+
+static void checkTimelineLinks(UITableView *table, UITableViewCell *cell, CGFloat width, BOOL vertical) {
+    relayoutSettingsCard(table, cell, width);
+    UIButton *notes = control(cell, @"1.0.5-beta.9의 새로운 기능");
+    UIButton *external = control(cell, @"릴리스 노트");
+    HARNESS_CHECK(notes.window && external.window && !notes.hidden && !external.hidden);
+    CGRect left = [notes convertRect:notes.bounds toView:cell];
+    CGRect right = [external convertRect:external.bounds toView:cell];
+    HARNESS_CHECK(!CGRectIsEmpty(left) && !CGRectIsEmpty(right));
+    if (vertical) {
+        HARNESS_CHECK(CGRectGetMaxY(left) < CGRectGetMinY(right) && fabs(CGRectGetMidX(left) - CGRectGetMidX(right)) <= 1);
+    } else {
+        HARNESS_CHECK(CGRectGetMaxX(left) < CGRectGetMinX(right) && fabs(CGRectGetMidY(left) - CGRectGetMidY(right)) <= 1);
+    }
+    for (UIButton *link in @[notes, external]) {
+        UILabel *label = link.titleLabel;
+        HARNESS_CHECK([label.text isEqual:link.configuration.title]);
+        HARNESS_CHECK(!CGRectIsEmpty(label.bounds) && CGRectContainsRect(CGRectInset(link.bounds, -1, -1),
+                                                                        [label convertRect:label.bounds toView:link]));
+        if (!vertical && width == 390) HARNESS_CHECK([wrappedLines(label) isEqual:@[label.text]]);
+    }
+}
+
 static void checkSettingsCardLayout(UITableView *table) {
     BOOL korean = [NSUserDefaults.standardUserDefaults integerForKey:SGKeyLanguage] == 2;
     HarnessWhen(@"visible Updates page for layout check", ^BOOL {
@@ -441,6 +502,17 @@ static void checkSettingsCardLayout(UITableView *table) {
         [table layoutIfNeeded];
         UITableViewCell *cell = [table cellForRowAtIndexPath:path];
         HARNESS_CHECK(cell.window && cell.traitCollection.displayScale == 2);
+        if (korean) {
+            BOOL accessible = [NSProcessInfo.processInfo.arguments containsObject:@"accessible"];
+            HARNESS_CHECK(SGAccessibilityTextSize() == accessible);
+            checkTimelineLinks(table, cell, 390, accessible);
+            if (accessible) {
+                fputs("PASS accessible timeline links\n", stderr);
+                exit(0);
+            }
+            checkTimelineLinks(table, cell, 320, NO);
+            checkTimeline(table.window);
+        }
         UIButton *certificate = control(cell, korean ? @"인증서" : @"Certificate");
         UIButton *spotify = control(cell, @"Spotify");
         UIButton *bundle = control(cell, korean ? @"번들 ID" : @"Bundle ID");

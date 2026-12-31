@@ -271,7 +271,14 @@ static BOOL validBundle(NSString *bundle) {
     } else {
         _notes.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeading;
         _external.contentHorizontalAlignment = UIControlContentHorizontalAlignmentTrailing;
-        [links setDistribution:UIStackViewDistributionFillEqually];
+        // Prefer both natural widths over UISV-text-width-disambiguation; balance only when both must wrap.
+        UILayoutPriority fit = UILayoutPriorityRequired - 1;
+        [_notes setContentCompressionResistancePriority:fit forAxis:UILayoutConstraintAxisHorizontal];
+        [_external setContentCompressionResistancePriority:fit forAxis:UILayoutConstraintAxisHorizontal];
+        [_external setContentHuggingPriority:fit - 1 forAxis:UILayoutConstraintAxisHorizontal];
+        NSLayoutConstraint *balance = [_notes.widthAnchor constraintEqualToAnchor:_external.widthAnchor];
+        balance.priority = fit - 2;
+        balance.active = YES;
     }
     _timelineCard = card(@[across(@[_timeline, _release], 0), SGUpdateRule(), links]);
     _timelineCard.clipsToBounds = YES;

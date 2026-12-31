@@ -32,5 +32,6 @@ for language in 1 2; do
     launch 'PASS installer settings card layout' layout-check -spotifyglass.language "$language"
     launch 'PASS Updates community section' community -spotifyglass.language "$language"
 done
+launch 'PASS accessible timeline links' layout-check accessible -spotifyglass.language 2 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
 launch 'PASS cached page and one build-change request' cache-check -spotifyglass.language 1
 launch 'PASS cached page and one build-change request' cache-check legacy -spotifyglass.language 1

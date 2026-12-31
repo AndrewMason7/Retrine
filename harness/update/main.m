@@ -170,6 +170,10 @@ static UIViewController *plainScreen(void) {
             @"spotifyglass.update.checked": @(NSDate.date.timeIntervalSince1970),
             @"spotifyglass.update.releases": @[entry(@"99.0.0", @"A cached fix")],
         }];
+        if (layoutCheck) {
+            domain[SGKeyUpdateBetas] = @YES;
+            domain[@"spotifyglass.update.releases"] = @[entry(@"1.0.5-beta.9", @"Preview")];
+        }
         if (installer) {
             interceptChecks();
             [domain removeObjectForKey:@"spotifyglass.update.releases"];

@@ -62,6 +62,8 @@ static CAGradientLayer *spectrum(NSArray *colors) {
     return layer;
 }
 
+static const CGFloat dotRadius = 3;
+
 @implementation SGVersionTimeline {
     NSArray<NSString *> *_versions;
     UIStackView *_ticks;
@@ -116,6 +118,8 @@ static CAGradientLayer *spectrum(NSArray *colors) {
 }
 
 - (void)setVersions:(NSArray<NSString *> *)versions selection:(NSUInteger)index {
+    [self setNeedsLayout];
+    if (_selection == index && [_versions isEqualToArray:versions]) return;
     _versions = versions;
     _selection = index;
     NSUInteger shown = MIN(versions.count, 3u);
@@ -125,10 +129,10 @@ static CAGradientLayer *spectrum(NSArray *colors) {
     for (UIView *tick in _ticks.arrangedSubviews) [tick removeFromSuperview];
     for (NSUInteger i = _first; i < _first + shown; ++i) {
         UIView *dot = [UIView new];
-        dot.layer.cornerRadius = 3;
+        dot.layer.cornerRadius = dotRadius;
         dot.backgroundColor = [UIColor colorWithWhite:0 alpha:0.35];
-        [dot.widthAnchor constraintEqualToConstant:6].active = YES;
-        [dot.heightAnchor constraintEqualToConstant:6].active = YES;
+        [dot.widthAnchor constraintEqualToConstant:2 * dotRadius].active = YES;
+        [dot.heightAnchor constraintEqualToConstant:2 * dotRadius].active = YES;
         UILabel *text = SGUpdateLabel(versions[i], 11, i == index ? UIFontWeightBold : UIFontWeightRegular,
                                       i == index ? UIColor.whiteColor : UIColor.secondaryLabelColor);
         text.textAlignment = NSTextAlignmentCenter;
@@ -137,12 +141,12 @@ static CAGradientLayer *spectrum(NSArray *colors) {
         [_ticks addArrangedSubview:tick];
         [text.widthAnchor constraintEqualToAnchor:tick.widthAnchor constant:-4].active = YES;
     }
-    [self setNeedsLayout];
 }
 
 - (CGPoint)pointAt:(NSUInteger)column {
-    UIStackView *tick = (UIStackView *)_ticks.arrangedSubviews[column];
-    return [tick.arrangedSubviews.firstObject convertPoint:CGPointMake(3, 3) toView:self];
+    // The dot is top-center, but its nested stack may not have laid out its children yet.
+    UIView *tick = _ticks.arrangedSubviews[column];
+    return [tick convertPoint:CGPointMake(CGRectGetMidX(tick.bounds), CGRectGetMinY(tick.bounds) + dotRadius) toView:self];
 }
 
 - (void)layoutSubviews {
@@ -185,7 +189,7 @@ static CAGradientLayer *spectrum(NSArray *colors) {
 - (void)snapTo:(NSUInteger)index {
     if (!self.enabled || index >= _versions.count) return;
     [UIView animateWithDuration:UIAccessibilityIsReduceMotionEnabled() ? 0 : 0.22 animations:^{
-        self->_selection = index;
+        [self setVersions:self->_versions selection:index];
         [self sendActionsForControlEvents:UIControlEventValueChanged];
         [self layoutIfNeeded];
     }];
