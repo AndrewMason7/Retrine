@@ -295,7 +295,7 @@ static __weak UIView *sg_pinnedMore;
 UIView *SGRPinnedMoreRecentButton(void) { return sg_pinnedMore; }
 void SGRPresentBulkTranslation(UIViewController *presenter, NSString *uri) {}
 void SGShowTrackColors(UIViewController *presenter, NSString *uri) {}
-void SGRPinnedMoreTaken(void) { sg_pinnedMore = nil; }
+void SGRPinnedMoreTaken(UIViewController *presented) { sg_pinnedMore = nil; }
 void SGRAnimate(NSInteger motion, void (^animations)(void), void (^completion)(BOOL finished)) {
     [UIView animateWithDuration:0.2 animations:animations completion:completion];
 }

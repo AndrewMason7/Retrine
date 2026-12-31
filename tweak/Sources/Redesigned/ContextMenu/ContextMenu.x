@@ -865,6 +865,10 @@ static UIViewController *menuSource(UIView *button) {
 }
 
 - (void)playerTableReloaded:(UITableView *)table {
+    if (self.pageLayoutKey && _awaitingPage) {
+        [self sheetLaidOut];
+        return;
+    }
     if (!self.playerIdentity || table != _table) return;
     _visibleInputs = nil;
     [self sheetLaidOut];
@@ -957,12 +961,12 @@ static UIViewController *menuSource(UIView *button) {
         [self reveal];
         return;
     }
+    _awaitingPage = NO;
     if (!self.direct && !_groups && !_rowsExhausted && ![self readRows]) {
         _early = NO;
-        if (self.opened) {
-            _awaitingPage = YES;
-            [self pollRows];
-        }
+        // A page reload can deliver the rows before the sheet finishes presenting.
+        _awaitingPage = self.opened || self.pageLayoutKey != nil;
+        if (self.opened) [self pollRows];
         return;
     }
     if (!_askedAt) _askedAt = CACurrentMediaTime();
@@ -2094,7 +2098,8 @@ static BOOL samePlayerGroups(NSArray<NSArray<SGRSheetRow *> *> *before, NSArray<
         else if (!self.anchor.window || ![self.anchor openDropdown]) [self reveal];
     } else if (_awaitingPage) {
         _awaitingPage = NO;
-        dispatch_async(dispatch_get_main_queue(), ^{ [self present]; });
+        if (self.opened) dispatch_async(dispatch_get_main_queue(), ^{ [self present]; });
+        else dispatch_async(dispatch_get_main_queue(), ^{ [self tryEarly]; });
     } else if (!self.direct && self.displayed && !self.ended) [self refreshPageMenu];
 
     [self completeRowWaiters];
@@ -2790,7 +2795,7 @@ static SGRMenuSession *takeOver(UIViewController *presented, NSString *via) {
     session.anchor = anchorIn(button);
     objc_setAssociatedObject(presented, &kSessionKey, session, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     // The tap's claim is this sheet's: a track row's ⋯ tapped while it still runs gets Spotify's sheet, not this menu.
-    if (!create) SGRPinnedMoreTaken();
+    if (!create) SGRPinnedMoreTaken(presented);
     SGLog(@"system menu: the %@ taken over %@", create ? @"Library +'s Create sheet" : @"⋯ sheet", via);
     return session;
 }

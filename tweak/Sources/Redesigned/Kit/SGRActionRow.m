@@ -543,6 +543,7 @@ static BOOL indicatorOn(UIView *button, BOOL *found) {
 // The page whose pinned ⋯ this is (SGRPinnedMore), nil on every other button: its tap claims that page for the sheet
 // coming up, wherever the button is drawn (SGRHeaderInfo takes it beside the cover). Weak, as the page holds the button.
 @property (nonatomic, weak) UIView *sgr_pinnedPage;
+@property (nonatomic, weak) UIViewController *sgr_pinnedSheet;
 @end
 
 @interface SGRPinnedTitle : NSObject
@@ -1152,8 +1153,12 @@ void SGRSetPinnedTitleProgress(UIView *page, CGFloat progress) {
     }
     [self feedFrom:self.source];
     if (!SGRSourceEnabled(self.source)) return;
+    if (self.sgr_pinnedPage) {
+        UIViewController *sheet = self.sgr_pinnedSheet;
+        if (SGRPinnedMoreRecentButton() == self || sheet.isBeingPresented || sheet.presentingViewController || sheet.isBeingDismissed) return;
+        SGRPinnedMoreNoteTap(self);
+    }
     if ([self.source.accessibilityIdentifier hasPrefix:SGAlbumQueueButtonPrefix]) SGAlbumQueueMarkSource(self.source);
-    if (self.sgr_pinnedPage) SGRPinnedMoreNoteTap(self);
     SGRActivate(self.source);
     if ([self.source.accessibilityIdentifier isEqual:@"Components.UI.ShuffleButton"]) [self feedFrom:self.source];
     // The word is watched where Spotify writes it, but a button that rebuilds its content on the state it
@@ -1204,7 +1209,8 @@ SGRMirrorButton *SGRPinnedMoreRecentButton(void) {
     return sg_moreButton;
 }
 
-void SGRPinnedMoreTaken(void) {
+void SGRPinnedMoreTaken(UIViewController *presented) {
+    sg_moreButton.sgr_pinnedSheet = presented;
     sg_moreButton = nil;
 }
 

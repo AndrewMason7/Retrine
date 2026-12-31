@@ -244,7 +244,7 @@ SGRMirrorButton *SGRPinnedMoreRecentButton(void) { return nil; }
 void SGRPresentBulkTranslation(UIViewController *presenter, NSString *uri) {}
 static NSString *shownColors;
 void SGShowTrackColors(UIViewController *presenter, NSString *uri) { shownColors = uri; }
-void SGRPinnedMoreTaken(void) {}
+void SGRPinnedMoreTaken(UIViewController *presented) {}
 void SGRGlassGroupMenuOpened(UIView *source, id<UIContextMenuInteractionAnimating> animator) {}
 void SGRGlassGroupDropdownOpened(UIView *source, void (*hold)(UIView *, BOOL)) {}
 void SGRHideDropdownPeer(UIView *peer, BOOL hide) {}
