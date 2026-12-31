@@ -266,6 +266,16 @@ static BOOL floatingStripHasVisibleControl(UIView *host) {
     return chipTopInBranch(unit, unit, clip, &winner, NO, YES) != CGFLOAT_MAX;
 }
 
+UIView *SGRPlayerNativeCoverHost(UIView *tilt, BOOL *floating) {
+    UIView *host = tilt.superview;
+    while (host && ![host.accessibilityIdentifier isEqualToString:@"SPTNowPlayingView"]) host = host.superview;
+    if (!host || !SGRFindByIdentifier(host, @"npv.bottomStackView", &kStackKey)) return nil;
+    SGRLyricLineView *line = objc_getAssociatedObject(host, &kLineKey);
+    if (line.fits && !line.aboveBar && !line.overClip && line.superview == host) return nil;
+    *floating = floatingStripHasVisibleControl(host);
+    return host;
+}
+
 // With the line off or above the bar the cover can fill a hidden preview's space.
 static void reclaimPreviewRoom(UIView *host, UIView *tilt, BOOL hides) {
     // Spotify narrows the square before fading the preview in. A transparent

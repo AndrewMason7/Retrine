@@ -70,6 +70,7 @@ BOOL SGRPlayerReservingCover(void);
 // whichever page is crossing the middle of the pager during a skip.
 void SGRPlayerEmptyStripIn(UIView *host);
 BOOL SGRPlayerRetainedStripIn(UIView *host);
+UIView *SGRPlayerNativeCoverHost(UIView *tilt, BOOL *floating);
 // All native preview layers beside this page's tilt, including an empty or
 // transparent preview that can start showing without another tilt layout.
 NSArray<CALayer *> *SGRPlayerPreviewLayers(UIView *column, BOOL includeMasked, BOOL *showing);

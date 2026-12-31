@@ -151,7 +151,14 @@ static inline void settleCoverSlot(UIView *tilt) {}
 UIView *SGRFindByIdentifier(UIView *root, NSString *identifier, const void *cacheKey);
 static __weak UIView *sg_emptyStripHost;
 static BOOL sg_retainedStrip;
+static inline void endDetachedPreviewHandoff(void) {}
+static inline void endPreviewHandoff(void) {}
+static inline CGFloat handoffSide(UIView *tilt, id watch, CGFloat side, CGFloat lift) { return side; }
 static inline BOOL SGRPlayerRetainedStripIn(UIView *host) { return YES; }
+static inline UIView *SGRPlayerNativeCoverHost(UIView *tilt, BOOL *floating) {
+    *floating = NO;
+    return sg_emptyStripHost;
+}
 BOOL SGRPlayerCoverFills(void);
 static NSHashTable<UIView *> *sg_tilts;
 static NSMapTable<UIView *, UIView *> *sg_covers;
@@ -177,6 +184,7 @@ static __weak UIImageView *settledHost;
 @end
 static SGRArtworkLease *sg_lease;
 static inline BOOL coverActive(void) { return YES; }
+static inline BOOL canScaleCover(void) { return YES; }
 BOOL SGRPlayerTwoColumns(void);
 static inline SGRPlayerCoverCDView *cdIn(UIView *tilt) { return objc_getAssociatedObject(tilt, &kCDKey); }
 BOOL SGClassNamed(Class cls, NSString *fragment);

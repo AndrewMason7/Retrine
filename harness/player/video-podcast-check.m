@@ -595,7 +595,7 @@ int main(void) {
         vp_previewShown = YES;
         [audioTilt setNeedsLayout];
         [audioTilt layoutIfNeeded];
-        HARNESS_CHECK(audioCover.bounds.size.width == 311);
+        HARNESS_CHECK(CGRectEqualToRect([audioCover convertRect:audioCover.bounds toView:vp_screen], CGRectMake(28, 80, 334, 334)));
         [audioPage removeFromSuperview];
         vp_previewShown = NO;
         [tilt setNeedsLayout];
