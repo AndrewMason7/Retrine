@@ -1113,29 +1113,89 @@ static void saveTrack(void) {
     page.list.accessibilityIdentifier = nil;
     [row.cell layoutSubviews];
     HARNESS_CHECK(!saveIn(host));
+    NSLog(@"PASS track quick-add");
+}
+
+static void saveColumn(BOOL rtl) {
+    SearchPage page = searchPage();
     page.list.accessibilityIdentifier = @"search.results";
-    [slot removeFromSuperview];
-    [menu removeFromSuperview];
-    UIView *actions = [[UIView alloc] initWithFrame:CGRectMake(200, 8, 100, 48)];
-    [track addSubview:actions];
-    UIButton *add = [StockSave new];
-    add.frame = CGRectMake(16, 0, 18, 48);
-    add.accessibilityIdentifier = @"Components.UI.AddToButton";
-    [actions addSubview:add];
-    for (NSString *kind in @[@"Components.AlbumRowSearch", @"Components.PlaylistRowSearchComplex", @"Components.PlaylistRowSearch"]) {
-        track.accessibilityIdentifier = kind;
-        [row.cell layoutSubviews];
-        UIView *circle = actions.subviews.firstObject;
-        HARNESS_CHECK(circle != add && circle.layer.cornerRadius == 18 && !circle.userInteractionEnabled);
-        HARNESS_CHECK(CGRectEqualToRect(circle.frame, CGRectMake(7, 6, 36, 36)));
-        HARNESS_CHECK([actions hitTest:add.center withEvent:nil] == add && !saveIn(host));
-        [row.cell prepareForReuse];
-        HARNESS_CHECK(!circle.superview && actions.subviews.count == 1);
+    ResultRow *row = resultRow(page.list, 0), *other = resultRow(page.list, 0);
+    UICollectionViewCell *cell = row.cell;
+    cell.frame = CGRectMake(0, 0, 390, 64);
+    cell.semanticContentAttribute = rtl ? UISemanticContentAttributeForceRightToLeft : UISemanticContentAttributeForceLeftToRight;
+    if (rtl) row.cover.frame = CGRectMake(326, 8, 48, 48);
+    UIView *result = [[UIControl alloc] initWithFrame:cell.bounds];
+    [cell.contentView addSubview:result];
+    result.accessibilityIdentifier = @"Components.UI.TrackRowSearch";
+    UIView *slot = [[UIView alloc] initWithFrame:CGRectMake(rtl ? 0 : 340, 8, 50, 48)];
+    slot.accessibilityIdentifier = @"Components.TrackRowSearch.SaveButton";
+    [result addSubview:slot];
+    UIButton *song = [StockSave new];
+    song.frame = CGRectMake(16, 0, 18, 48);
+    song.accessibilityIdentifier = @"Components.UI.AddToButton";
+    [slot addSubview:song];
+    CGFloat column = rtl ? 32 : 358;
+    for (UICollectionViewCell *first in @[other.cell, cell]) {
+        page.list.first = first;
+        layOut(page.list, @[row]);
+        HARNESS_CHECK((cardOf(row) != nil) == (first == cell));
+        HARNESS_CHECK(CGRectGetMidX(SGFrameIn(slot.subviews.firstObject, cell)) == column);
+        HARNESS_CHECK(CGRectGetMidX(SGFrameIn(song, cell)) == column);
     }
+    [cell prepareForReuse];
+    [slot removeFromSuperview];
+    UIView *stack = [[UIView alloc] initWithFrame:CGRectMake(16, 8, 358, 48)];
+    [result addSubview:stack];
+    UIView *content = [[UIView alloc] initWithFrame:stack.bounds];
+    [stack addSubview:content];
+    UIView *holder = [[UIView alloc] initWithFrame:CGRectMake(rtl ? 0 : 310, 0, 48, 48)];
+    [content addSubview:holder];
+    UIView *element = [[Search11ElementView alloc] initWithFrame:CGRectMake(rtl ? -16 : 16, 0, 48, 48)];
+    UIButton *add = [StockSave new];
+    add.accessibilityIdentifier = @"Components.UI.AddToButton";
+    add.accessibilityLabel = @"Add";
+    [element addSubview:add];
+    for (NSString *kind in @[@"Components.AlbumRowSearch", @"Components.PlaylistRowSearch",
+                              @"Components.PlaylistRowSearchComplex", @"Components.UI.PlaylistRowSearchOffline"]) {
+        result.accessibilityIdentifier = kind;
+        page.list.first = other.cell;
+        layOut(page.list, @[row]);
+        [cell layoutIfNeeded];
+        add.frame = CGRectZero;
+        [holder addSubview:element];
+        [cell layoutIfNeeded];
+        add.frame = element.bounds;
+        [cell layoutIfNeeded];
+        UIView *circle = element.subviews.firstObject;
+        HARNESS_CHECK(circle != add && circle.layer.cornerRadius == 18 && !circle.userInteractionEnabled);
+        HARNESS_CHECK(!saveIn(cell.contentView) && [add.accessibilityLabel isEqual:@"Add"]);
+        add.alpha = 0;
+        [cell layoutIfNeeded];
+        HARNESS_CHECK(!circle.superview && CGAffineTransformIsIdentity(add.transform));
+        add.alpha = 1;
+        [cell layoutIfNeeded];
+        circle = element.subviews.firstObject;
+        HARNESS_CHECK(circle != add && circle.layer.cornerRadius == 18);
+        for (UICollectionViewCell *first in @[other.cell, cell]) {
+            if (first == cell) {
+                page.list.first = cell;
+                layOut(page.list, @[row]);
+            }
+            HARNESS_CHECK((cardOf(row) != nil) == (first == cell));
+            HARNESS_CHECK(CGRectEqualToRect(SGFrameIn(circle, cell), CGRectMake(column - 18, 14, 36, 36)));
+            HARNESS_CHECK(CGRectGetMidX(SGFrameIn(add, cell)) == column);
+            for (NSInteger dx = -17; dx <= 17; ++dx)
+                HARNESS_CHECK([cell hitTest:CGPointMake(column + dx, 32) withEvent:nil] == add);
+        }
+        [cell prepareForReuse];
+        HARNESS_CHECK(!circle.superview && element.subviews.count == 1 && CGAffineTransformIsIdentity(add.transform));
+        [element removeFromSuperview];
+    }
+    [holder addSubview:element];
     for (NSString *kind in @[@"Components.UI.TopCardSearch", @"Components.UI.FilterChip"]) {
-        track.accessibilityIdentifier = kind;
-        [row.cell layoutSubviews];
-        HARNESS_CHECK(actions.subviews.count == 1);
+        result.accessibilityIdentifier = kind;
+        [cell layoutSubviews];
+        HARNESS_CHECK(element.subviews.count == 1);
     }
     NSLog(@"PASS result quick-add");
 }
@@ -1156,6 +1216,8 @@ int main(void) { @autoreleasepool {
         filteredTop();
         completion();
         saveTrack();
+        saveColumn(NO);
+        saveColumn(YES);
     }];
     SearchPage page = searchPage();
     _TtC18Search_FeatureImpl29TouchCancellingCollectionView *list = page.list;
