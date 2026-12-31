@@ -2880,8 +2880,6 @@
 "settings.lyricssources.deezer.field.placeholder" = "Ваш cookie ARL";
 "settings.lyricssources.deezer.row.subtitle" = "Тексти з вашим власним cookie входу Deezer";
 "settings.lyricssources.deezer.row.title" = "Deezer ARL";
-"settings.lyricssources.deezer.status.off" = "Вимкнено";
-"settings.lyricssources.deezer.status.set" = "Задано";
 "settings.lyricssources.deezer.subtitle" = "Послівна й порядкова синхронізація, ваш власний ARL";
 "settings.lyricssources.genie.subtitle" = "Порядкова синхронізація, корейський каталог";
 "settings.lyricssources.genius.subtitle" = "Без синхронізації, коли жодне інше не має текстів";
@@ -5061,7 +5059,6 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.translation.deepl.error.unreadable" = "Не вдалося прочитати відповідь DeepL. Спробуйте ще раз.";
 "settings.translation.deeplkey.message" = "«Перекласти через DeepL» надсилає тексти пісні в DeepL на вашому власному ключі з deepl.com/your-account/keys. Ключ залишається на цьому iPhone.";
 "settings.translation.deeplkey.placeholder" = "API-ключ";
-"settings.translation.deeplkey.set" = "Задати";
 "settings.translation.deeplkey.subtitle" = "Перекладайте будь-яку пісню власним ключем DeepL";
 "settings.translation.deeplkey.title" = "API-ключ DeepL";
 "settings.translation.download.message" = "Завантажте мову пісні та мову перекладу в Налаштування > Програми > Переклад > Мови, потім спробуйте ще раз.";
@@ -5087,7 +5084,6 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.translation.geminikey.alert.message" = "«Перекласти через Gemini» надсилає тексти пісні в Google на вашому власному ключі з Google AI Studio. Ключ залишається на цьому iPhone.";
 "settings.translation.geminikey.alert.title" = "API-ключ Gemini";
 "settings.translation.geminikey.placeholder" = "API-ключ";
-"settings.translation.geminikey.status.set" = "Задано";
 "settings.translation.google.error.busy" = "Google Translate зараз зайнятий. Спробуйте за хвилину.";
 "settings.translation.google.error.disabled" = "Спершу увімкніть Google Translate у Тексти пісень › Переклад і ШІ.";
 "settings.translation.google.error.language" = "Виберіть дійсну мову для Google Translate.";
@@ -5203,7 +5199,6 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.translation.openaikey.baseurl" = "Базова URL";
 "settings.translation.openaikey.key" = "API-ключ";
 "settings.translation.openaikey.model" = "Модель";
-"settings.translation.openaikey.set" = "Задати";
 "settings.translation.partial.title" = "Перекладено частково";
 "settings.translation.prompt.default" = "Типовий";
 "settings.translation.prompt.edited" = "Змінений";

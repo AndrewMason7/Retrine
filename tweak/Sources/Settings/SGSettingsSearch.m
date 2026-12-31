@@ -87,7 +87,7 @@ static void dress(UIView *host, const void *pane) {
     SGShapeGlass(glass, radius, YES);
     BOOL solid = UIAccessibilityIsReduceTransparencyEnabled();
     glass.hidden = solid;
-    host.backgroundColor = solid ? UIColor.systemGray5Color : nil;
+    host.backgroundColor = solid ? UIColor.systemGray5Color : SGFloatingFill();
     host.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.2].CGColor;   // or it is one with the cards under it
     host.layer.borderWidth = solid ? 1 : 0;
     host.layer.cornerRadius = radius;
@@ -125,6 +125,7 @@ static void dress(UIView *host, const void *pane) {
     NSString *_shownQuery;              // the query the table was last scrolled to the top for
     NSArray<SGSettingsHit *> *_hits;
     NSArray<SGSettingsHit *> *_recents;   // the recent places the rows read so far hold
+    UIView *_noneRoom;   // the table's background, whose size is the table's
     UILabel *_none;
     __weak UIButton *_clear;
     id _defaultsObserver;
@@ -217,6 +218,9 @@ static void dress(UIView *host, const void *pane) {
     _none.text = SGL(@"settings.search.none", @"No Results");
     _none.textColor = SGGrey();
     _none.textAlignment = NSTextAlignmentCenter;
+    _none.numberOfLines = 0;
+    _noneRoom = [UIView new];
+    [_noneRoom addSubview:_none];
 }
 
 - (UITextField *)field { return _bar.field; }
@@ -276,6 +280,14 @@ static void dress(UIView *host, const void *pane) {
     if (width <= 0) return;
     CGRect frame = CGRectMake(x, room.height - [self liftOver:_floatingRoom] - kBarHeight, width, kBarHeight);
     if (!CGRectEqualToRect(_bar.frame, frame)) _bar.frame = frame;
+    [self placeNone];
+}
+
+// In the middle of what the field, and the keyboard under it, leave of the results.
+- (void)placeNone {
+    if (!self.tableView.backgroundView || !_bar.superview) return;
+    CGRect bar = [_bar.superview convertRect:_bar.frame toView:self.tableView], bounds = self.tableView.bounds;
+    _none.frame = CGRectMake(0, 0, bounds.size.width, MAX(0, CGRectGetMinY(bar) - CGRectGetMinY(bounds)));
 }
 
 // Over the page rather than in it, as the restart bar is: a table scrolls a focused field in it above the keyboard, and
@@ -472,7 +484,7 @@ static void dress(UIView *host, const void *pane) {
         nextRecents = [_index recentHits] ?: @[];
     }
     // "No Results" only once every page has been read: before that, the rows a later pass brings are still coming.
-    UIView *nextBackground = _query.length && !nextHits.count && !_index.running ? _none : nil;
+    UIView *nextBackground = _query.length && !nextHits.count && !_index.running ? _noneRoom : nil;
     if (!newQuery && [_hits isEqualToArray:nextHits] && [_recents isEqualToArray:nextRecents]
         && self.tableView.backgroundView == nextBackground) {
         return;
@@ -480,6 +492,7 @@ static void dress(UIView *host, const void *pane) {
     _hits = nextHits;
     _recents = nextRecents;
     self.tableView.backgroundView = nextBackground;
+    [self placeNone];
     [self.tableView reloadData];
     // A new query reads from its best match down; a pass that adds to the same one leaves the page where it is.
     if (newQuery) self.tableView.contentOffset = CGPointMake(0, -self.tableView.adjustedContentInset.top);

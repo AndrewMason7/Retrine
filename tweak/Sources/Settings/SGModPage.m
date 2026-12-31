@@ -969,6 +969,8 @@ static void markRestartRows(NSArray<SGModSection *> *sections, BOOL page) {
         SGModRow *row = [self rowAt:path];
         if ([cell isKindOfClass:SGPictureCell.class]) {
             [(SGPictureCell *)cell readSegment];
+            if (SGAccessibilityTextSize())   // its height is the picked note's
+                resize |= fabs([self tableView:self.tableView heightForRowAtIndexPath:path] - cell.bounds.size.height) >= 1;
             continue;
         }
         if ([cell isKindOfClass:SGModSliderCell.class]) {
@@ -983,15 +985,15 @@ static void markRestartRows(NSArray<SGModSection *> *sections, BOOL page) {
         }
         if (!row.value || row.number) continue;
         NSString *value = row.value();
+        BOOL under = valueGoesUnder(row, value, self.tableView, cell);
+        NSNumber *laid = objc_getAssociatedObject(cell, &kUnderKey);
+        BOOL moved = laid && laid.boolValue != under;
         UIButton *menu = nil;
         if (row.menu) {
             UIButton *button = (UIButton *)end;
-            if (![button isKindOfClass:UIButton.class] || button.tracking || sameText(button.accessibilityValue, value)) continue;
-            menu = [self menuButtonFor:row value:value];
+            if (![button isKindOfClass:UIButton.class] || button.tracking || (!moved && sameText(button.accessibilityValue, value))) continue;
+            menu = [self menuButtonFor:row value:value under:under];
         }
-        BOOL under = valueGoesUnder(row, value, menu);
-        NSNumber *laid = objc_getAssociatedObject(cell, &kUnderKey);
-        BOOL moved = laid && laid.boolValue != under;
         if (moved) {
             objc_setAssociatedObject(cell, &kUnderKey, @(under), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             resize = YES;
@@ -1100,11 +1102,6 @@ static void markRestartRows(NSArray<SGModSection *> *sections, BOOL page) {
     UITableViewCell *cell = SGDequeueCell(table, row.checked ? @"checked" : @"row");
     SGFillCell(cell, row.title, row.subtitle, titleColor(row), row.symbol);
     UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
-    NSString *value = row.value ? row.value() : nil;
-    UIButton *menu = row.menu ? [self menuButtonFor:row value:value] : nil;
-    BOOL under = valueGoesUnder(row, value, menu);
-    objc_setAssociatedObject(cell, &kUnderKey, @(under), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    if (under) content.secondaryText = stackedValue(row, value);
     if (row.color) content.secondaryTextProperties.color = row.color;
     BOOL tile = row.symbol && !row.color && self.tiles;
     if (tile) content.image = row.tileImage ?: (row.tint ? SGTileImageTinted(row.symbol, row.tint) : SGTileImage(row.symbol));
@@ -1125,6 +1122,15 @@ static void markRestartRows(NSArray<SGModSection *> *sections, BOOL page) {
     showNew(cell, row, content);
     cell.contentConfiguration = content;
     SGSeparatorFrom(cell, inset);
+    NSString *value = row.value ? row.value() : nil;
+    BOOL under = valueGoesUnder(row, value, table, cell);
+    objc_setAssociatedObject(cell, &kUnderKey, @(under), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (under) {
+        content.secondaryText = stackedValue(row, value);
+        cell.contentConfiguration = content;
+        speakNew(cell, row, content);
+    }
+    UIButton *menu = row.menu ? [self menuButtonFor:row value:value under:under] : nil;
 
     if (row.key || row.readSwitch) {
         BOOL locked = flagRowLocked(row);
@@ -1212,7 +1218,7 @@ static void markRestartRows(NSArray<SGModSection *> *sections, BOOL page) {
 // A menu row's value as a pop-up button, the way Settings draws one: the name in gray over the up and down
 // chevrons, the menu opening on the first touch and anchored to the button, so it points at the row on iPad.
 // A pick runs the row's block and every row is read again, the ones that follow from it with it.
-- (UIButton *)menuButtonFor:(SGModRow *)row value:(NSString *)current {
+- (UIButton *)menuButtonFor:(SGModRow *)row value:(NSString *)current under:(BOOL)under {
     NSMutableArray<UIAction *> *items = [NSMutableArray array];
     __weak typeof(self) weakSelf = self;
     [row.menu enumerateObjectsUsingBlock:^(NSString *name, NSUInteger i, BOOL *stop) {
@@ -1228,7 +1234,7 @@ static void markRestartRows(NSArray<SGModSection *> *sections, BOOL page) {
         item.state = [name isEqualToString:current] ? UIMenuElementStateOn : UIMenuElementStateOff;
         [items addObject:item];
     }];
-    return SGMenuButton(spokenTitle(row), current, hasInfo(row), items);
+    return SGMenuButton(spokenTitle(row), current, under, items);
 }
 
 - (void)setEnd:(UIView *)end of:(UITableViewCell *)cell row:(SGModRow *)row {

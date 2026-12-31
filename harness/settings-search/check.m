@@ -829,6 +829,37 @@ static void checkLiveRows(UIWindow *window) {
     [table removeFromSuperview];
 }
 
+// The same short value stands at the end of a short title and goes under one that would break beside it.
+static void checkCrowdedTitle(UIWindow *window) {
+    NSString *title = @"A title that fills the whole card by itself";
+    NSString *(^value)(void) = ^{ return @"Double tap"; };
+    UITableView *table = pageOf(@"Titles", @[SGStatRow(@"Short", value), SGStatRow(title, value)]).tableView;
+    table.frame = CGRectMake(0, 0, 440, 600);
+    [window addSubview:table];
+    [table layoutIfNeeded];
+    UITableViewCell *shortTitle = [table cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]];
+    UITableViewCell *longTitle = [table cellForRowAtIndexPath:[NSIndexPath indexPathForRow:1 inSection:0]];
+    HARNESS_CHECK([((UILabel *)shortTitle.accessoryView).text isEqual:@"Double tap"]);
+    HARNESS_CHECK(!longTitle.accessoryView);
+    HARNESS_CHECK([((UIListContentConfiguration *)longTitle.contentConfiguration).secondaryText isEqual:@"Double tap"]);
+    [table removeFromSuperview];
+}
+
+static void checkNoResults(SGSettingsResults *search) {
+    search.field.text = @"zzzzzz";
+    [search.field sendActionsForControlEvents:UIControlEventEditingChanged];
+    HARNESS_AWAIT(search.tableView.backgroundView != nil);
+    [search.tableView layoutIfNeeded];
+    UILabel *message = search.tableView.backgroundView.subviews.firstObject;
+    CGFloat middle = CGRectGetMidY([message convertRect:message.bounds toView:nil]);
+    CGRect field = [search.field convertRect:search.field.bounds toView:nil];
+    HARNESS_CHECK(message.text.length);
+    HARNESS_CHECK(middle > 0 && middle < CGRectGetMinY(field) - 44);
+    search.field.text = @"";
+    [search.field sendActionsForControlEvents:UIControlEventEditingChanged];
+    HARNESS_CHECK(!search.tableView.backgroundView);
+}
+
 @interface SearchScene : UIResponder <UIWindowSceneDelegate>
 @property (nonatomic, strong) UIWindow *window;
 @end
@@ -898,6 +929,7 @@ static void checkLiveRows(UIWindow *window) {
         HARNESS_CHECK(search.active && results.window);
         checkRebuilds(page, YES);
         checkRebuilds(cached, NO);
+        checkNoResults(search);
         search.active = NO;
         HARNESS_AWAIT(!results.window && !search.transitionCoordinator);
         checkSearchMargins(page);
@@ -906,6 +938,7 @@ static void checkLiveRows(UIWindow *window) {
             checkSnapshots(self.window);
             checkPictures();
             checkLiveRows(self.window);
+            checkCrowdedTitle(self.window);
         }
         printf("PASS settings search tint: %s, cached and active, preferences and theme, Clear\n", key.UTF8String);
         exit(0);

@@ -167,6 +167,12 @@ SGModRow *SGStatActionRow(NSString *title, NSString *subtitle, NSString *(^value
     return row;
 }
 
+SGModRow *SGKeyRow(NSString *title, NSString *subtitle, BOOL (^saved)(void), void (^action)(void)) {
+    return SGWithStyle(SGStatActionRow(title, subtitle, ^NSString *{
+        return saved() ? SGL(@"settings.api_keys.saved", @"Key saved") : SGL(@"settings.api_keys.add", @"Add key");
+    }, action), SGActionStyleEdit);
+}
+
 SGModSection *SGSection(NSString *title, NSArray<SGModRow *> *rows) {
     SGModSection *s = [SGModSection new];
     s.title = title;

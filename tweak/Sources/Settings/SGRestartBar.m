@@ -57,7 +57,7 @@ static const CFTimeInterval kSettle = 0.8;
     }
     BOOL solid = UIAccessibilityIsReduceTransparencyEnabled();
     _glass.hidden = solid;
-    self.backgroundColor = solid ? (SGPageColors.card ?: UIColor.systemGray5Color) : nil;
+    self.backgroundColor = solid ? (SGPageColors.card ?: UIColor.systemGray5Color) : SGFloatingFill();
     self.layer.borderColor = (SGPageColors.hairline ?: [UIColor colorWithWhite:1 alpha:0.2]).CGColor;
     self.layer.borderWidth = solid ? 1 : 0;
     _fitted = 0;

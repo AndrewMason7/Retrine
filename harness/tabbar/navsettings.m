@@ -284,7 +284,7 @@ static void adjustBackdrop(UITableView *table, UIView *preview, UIView *root, UI
     checkBackdrop(live, 0.5, 0);
     checkBackdrop(sample, 0.5, 0);
     NSIndexPath *shaderPath = [NSIndexPath indexPathForRow:5 inSection:3];
-    HARNESS_CHECK([table.dataSource tableView:table cellForRowAtIndexPath:shaderPath].accessoryType == UITableViewCellAccessoryDisclosureIndicator);
+    HARNESS_CHECK([table.dataSource tableView:table cellForRowAtIndexPath:shaderPath].accessibilityTraits & UIAccessibilityTraitButton);
     HARNESS_CHECK(!plateIn(root,SGPlateBehind));
     SGHarnessInstallRail();
     HARNESS_AWAIT(!nav.transitionCoordinator);

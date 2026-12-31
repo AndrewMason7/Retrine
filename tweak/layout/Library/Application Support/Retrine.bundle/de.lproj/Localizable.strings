@@ -3471,8 +3471,6 @@
 "settings.lyricssources.deezer.field.placeholder" = "Dein ARL-Cookie";
 "settings.lyricssources.deezer.row.subtitle" = "Songtexte mit deinem eigenen Deezer-Login-Cookie";
 "settings.lyricssources.deezer.row.title" = "Deezer ARL";
-"settings.lyricssources.deezer.status.off" = "Aus";
-"settings.lyricssources.deezer.status.set" = "Festgelegt";
 "settings.lyricssources.deezer.subtitle" = "Wort- und Zeilensync, dein eigener ARL";
 "settings.lyricssources.genie.subtitle" = "Zeilensync, koreanischer Katalog";
 "settings.lyricssources.genius.subtitle" = "Ohne Timing, wenn keine andere Quelle Songtexte hat";
@@ -5890,7 +5888,6 @@
 "settings.translation.deepl.error.unreadable" = "DeepLs Antwort konnte nicht gelesen werden. Versuche es erneut.";
 "settings.translation.deeplkey.message" = "„Mit DeepL übersetzen“ sendet die Songtexte mit deinem eigenen Schlüssel von deepl.com/your-account/keys an DeepL. Der Schlüssel bleibt auf diesem iPhone.";
 "settings.translation.deeplkey.placeholder" = "API-Schlüssel";
-"settings.translation.deeplkey.set" = "Festgelegt";
 "settings.translation.deeplkey.subtitle" = "Übersetze jeden Song mit deinem eigenen DeepL-Schlüssel";
 "settings.translation.deeplkey.title" = "DeepL-API-Schlüssel";
 "settings.translation.download.message" = "Lade die Sprache des Songs und deine Übersetzungssprache unter Einstellungen > Apps > Übersetzen > Sprachen herunter und versuche es erneut.";
@@ -5916,7 +5913,6 @@
 "settings.translation.geminikey.alert.message" = "„Mit Gemini übersetzen“ sendet die Songtexte mit deinem eigenen Schlüssel aus Google AI Studio an Google. Der Schlüssel bleibt auf diesem iPhone.";
 "settings.translation.geminikey.alert.title" = "Gemini-API-Schlüssel";
 "settings.translation.geminikey.placeholder" = "API-Schlüssel";
-"settings.translation.geminikey.status.set" = "Festgelegt";
 "settings.translation.google.error.busy" = "Google Übersetzer ist gerade ausgelastet. Versuche es in einer Minute erneut.";
 "settings.translation.google.error.disabled" = "Aktiviere zuerst Google Übersetzer unter Songtexte › Übersetzung & KI.";
 "settings.translation.google.error.language" = "Wähle eine gültige Sprache für Google Übersetzer.";
@@ -6032,7 +6028,6 @@
 "settings.translation.openaikey.baseurl" = "Basis-URL";
 "settings.translation.openaikey.key" = "API-Schlüssel";
 "settings.translation.openaikey.model" = "Modell";
-"settings.translation.openaikey.set" = "Festgelegt";
 "settings.translation.partial.title" = "Teilweise übersetzt";
 "settings.translation.prompt.default" = "Standard";
 "settings.translation.prompt.edited" = "Bearbeitet";

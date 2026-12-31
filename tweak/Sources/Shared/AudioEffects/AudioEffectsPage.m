@@ -626,7 +626,7 @@ static NSString *statusLine(void) {
                 if (index == (NSInteger)i) item.state = UIMenuElementStateOn;
                 [items addObject:item];
             }];
-            SGEndWithMenu(cell, SGMenuButton(row.title, name, NO, items), name);
+            SGEndWithMenu(cell, SGMenuButton(row.title, name, SGValueGoesUnder(table, cell, name, SGMenuEnd, NO), items), name);
             return cell;
         }
         case SGDSPRowPage:

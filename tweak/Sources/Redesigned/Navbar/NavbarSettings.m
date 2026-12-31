@@ -386,7 +386,7 @@ static const CGFloat kPreviewTitleShare = 0.45, kPreviewDetailShare = 0.3;   // 
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
     _rows = [UIView new];
-    _rows.backgroundColor = UIColor.blackColor;
+    _rows.backgroundColor = SGPageBackground();
     _rows.clipsToBounds = YES;
     [self addSubview:_rows];
     _fade = [SGRBarBackdrop new];
@@ -421,7 +421,7 @@ static const CGFloat kPreviewTitleShare = 0.45, kPreviewDetailShare = 0.3;   // 
     BOOL rtl = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
     [_rows.subviews enumerateObjectsUsingBlock:^(UIView *row, NSUInteger i, BOOL *stop) {
         row.frame = CGRectMake(0, i * kPreviewRow, width, kPreviewRow);
-        CGFloat margin = SGRSideMargin, middle = kPreviewRow / 2;
+        CGFloat margin = self.layoutMargins.left, middle = kPreviewRow / 2;
         CGFloat room = width - 2 * margin - kPreviewCover - SGRGrid;
         CGFloat textX = margin + kPreviewCover + SGRGrid;
         CGRect cover = CGRectMake(margin, middle - kPreviewCover / 2, kPreviewCover, kPreviewCover);
@@ -969,12 +969,12 @@ static const NSUInteger kMaxUndoDepth = 50;
     [super viewWillLayoutSubviews];
     UITableView *table = self.tableView;
     CGFloat width = table.bounds.size.width;
-    UIEdgeInsets sides = SGPageColumnSides(table);
-    CGFloat column = width - sides.left - sides.right;
+    UIEdgeInsets sides = SGPageColumnSides(table), margins = table.layoutMargins;
+    CGFloat column = width - sides.left - sides.right, card = width - margins.left - margins.right;
+    _preview.layoutMargins = UIEdgeInsetsMake(0, margins.left - sides.left, 0, margins.right - sides.right);   // its rows start with the cards
     CGFloat height = [_preview sizeThatFits:CGSizeMake(column, CGFLOAT_MAX)].height;
     _preview.frame = CGRectMake(sides.left, 8, column, height);
-    CGFloat segHeight = [_modeControl sizeThatFits:CGSizeMake(column, 32)].height;
-    _modeControl.frame = CGRectMake(sides.left, CGRectGetMaxY(_preview.frame) + 10, column, segHeight);
+    _modeControl.frame = CGRectMake(margins.left, CGRectGetMaxY(_preview.frame) + 10, card, SGFitSegments(_modeControl, card));
     CGSize size = CGSizeMake(width, CGRectGetMaxY(_modeControl.frame) + 8);
     if (table.tableHeaderView == _header && CGSizeEqualToSize(_header.bounds.size, size)) return;
     _header.frame = (CGRect){CGPointZero, size};
@@ -1158,6 +1158,8 @@ static const NSUInteger kMaxUndoDepth = 50;
     value.textColor = SGGrey();
     value.font = SGMonospacedDigitsFont(SGTitleFont());
     [value setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [value setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    label.textColor = SGPagePrimary();
     label.text = title;
     UIStackView *line = [[UIStackView alloc] initWithArrangedSubviews:@[label, value]];
     line.spacing = 8;
@@ -1211,6 +1213,13 @@ static const NSUInteger kMaxUndoDepth = 50;
         if (path.row == SGRFadeBlur) return [self sliderCellForKey:SGRKeyNavbarBlur title:SGL(@"settings.tabbar.blur", @"Backdrop blur")];
         if (path.row == SGRFadeStrength) return [self sliderCellForKey:SGRKeyNavbarStrength title:SGL(@"settings.tabbar.strength", @"Fade strength")];
         if (path.row == SGRFadeRange) return [self sliderCellForKey:SGRKeyNavbarRange title:SGL(@"settings.tabbar.range", @"Height above the bar")];
+#if SG_CLOVER
+        if (path.row == SGRFadeShader) {
+            UITableViewCell *cell = [super tableView:table cellForRowAtIndexPath:path];
+            cell.accessibilityTraits = UIAccessibilityTraitButton;
+            return cell;
+        }
+#endif
     }
     UITableViewCell *cell = SGDequeueCell(table, @"navbar");
     switch (path.section) {
@@ -1259,7 +1268,8 @@ static const NSUInteger kMaxUndoDepth = 50;
                 NSString *picked = [NSUserDefaults.standardUserDefaults stringForKey:SGRKeyNavbarCollapsedTrailing] ?: @"";
                 NSUInteger idx = [ids indexOfObject:picked];
                 NSString *currentTitle = idx != NSNotFound ? titles[idx] : titles.firstObject;
-                SGFillCell(cell, SGL(@"settings.tabbar.collapsed_trailing.title", @"Collapsed trailing tab"), nil, nil, nil);
+                NSString *title = SGL(@"settings.tabbar.collapsed_trailing.title", @"Collapsed trailing tab");
+                SGFillCell(cell, title, nil, nil, nil);
                 __weak typeof(self) weakSelf = self;
                 NSMutableArray<UIAction *> *menuActions = [NSMutableArray array];
                 for (NSUInteger i = 0; i < titles.count; i++) {
@@ -1277,23 +1287,11 @@ static const NSUInteger kMaxUndoDepth = 50;
                     act.state = (i == (idx != NSNotFound ? idx : 0)) ? UIMenuElementStateOn : UIMenuElementStateOff;
                     [menuActions addObject:act];
                 }
-                UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
-                UIButtonConfiguration *cfg = [UIButtonConfiguration plainButtonConfiguration];
-                cfg.title = currentTitle;
-                cfg.baseForegroundColor = SGGrey();
-                cfg.image = [UIImage systemImageNamed:@"chevron.up.chevron.down" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:11 weight:UIImageSymbolWeightSemibold]];
-                cfg.imagePlacement = NSDirectionalRectEdgeTrailing;
-                cfg.imagePadding = 4;
-                cfg.contentInsets = NSDirectionalEdgeInsetsZero;
-                button.configuration = cfg;
-                button.menu = [UIMenu menuWithChildren:menuActions];
-                button.showsMenuAsPrimaryAction = YES;
-                [button sizeToFit];
-                cell.accessoryView = button;
+                SGEndWithMenu(cell, SGMenuButton(title, currentTitle, SGValueGoesUnder(table, cell, currentTitle, SGMenuEnd, NO), menuActions), currentTitle);
                 break;
             }
             if (path.row == SGRActionStartPage) {
-                SGFillStartPageCell(cell, SGRNavbarShownTabs);
+                SGFillStartPageCell(table, cell, SGRNavbarShownTabs);
                 break;
             }
             if (path.row == SGRActionTaps) {
@@ -1321,16 +1319,6 @@ static const NSUInteger kMaxUndoDepth = 50;
                 cell.accessibilityTraits = UIAccessibilityTraitButton;
                 break;
             }
-#if SG_CLOVER
-            if (path.row == SGRFadeShader) {
-                SGModRow *row = self.sections[path.section].rows[path.row];
-                SGFillCell(cell, row.title, row.value(), nil, row.symbol);
-                cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-                cell.selectionStyle = UITableViewCellSelectionStyleDefault;
-                cell.accessibilityTraits = UIAccessibilityTraitButton;
-                break;
-            }
-#endif
             UISwitch *toggle = [UISwitch new];
             toggle.onTintColor = SGAccentFill();
             SGFillCell(cell, SGL(@"settings.tabbar.fade.title", @"Fade under the bar"),

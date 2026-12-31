@@ -2979,8 +2979,6 @@
 "settings.lyricssources.deezer.field.placeholder" = "Ваш cookie ARL";
 "settings.lyricssources.deezer.row.subtitle" = "Тексты с вашим cookie входа Deezer";
 "settings.lyricssources.deezer.row.title" = "Deezer ARL";
-"settings.lyricssources.deezer.status.off" = "Выкл.";
-"settings.lyricssources.deezer.status.set" = "Задан";
 "settings.lyricssources.deezer.subtitle" = "Пословный и построчный тайминг, ваш ARL";
 "settings.lyricssources.genie.subtitle" = "Построчный тайминг, корейский каталог";
 "settings.lyricssources.genius.subtitle" = "Без синхронизации, когда нигде больше нет текста";
@@ -5136,7 +5134,6 @@
 "settings.translation.deepl.error.unreadable" = "Не удалось прочитать ответ DeepL. Попробуйте снова.";
 "settings.translation.deeplkey.message" = "«Перевести через DeepL» отправляет текст песни в DeepL с вашим ключом с deepl.com/your-account/keys. Ключ остаётся на этом iPhone.";
 "settings.translation.deeplkey.placeholder" = "API-ключ";
-"settings.translation.deeplkey.set" = "Задан";
 "settings.translation.deeplkey.subtitle" = "Перевод любой песни с вашим ключом DeepL";
 "settings.translation.deeplkey.title" = "API-ключ DeepL";
 "settings.translation.download.message" = "Загрузите язык песни и ваш язык перевода в Настройки > Приложения > Перевод > Языки и попробуйте снова.";
@@ -5162,7 +5159,6 @@
 "settings.translation.geminikey.alert.message" = "«Перевести через Gemini» отправляет текст песни в Google с вашим ключом из Google AI Studio. Ключ остаётся на этом iPhone.";
 "settings.translation.geminikey.alert.title" = "API-ключ Gemini";
 "settings.translation.geminikey.placeholder" = "API-ключ";
-"settings.translation.geminikey.status.set" = "Задан";
 "settings.translation.google.error.busy" = "Google Переводчик сейчас перегружен. Попробуйте через минуту.";
 "settings.translation.google.error.disabled" = "Сначала включите Google Переводчик в Текст песни › Перевод и ИИ.";
 "settings.translation.google.error.language" = "Выберите допустимый язык для Google Переводчика.";
@@ -5278,7 +5274,6 @@
 "settings.translation.openaikey.baseurl" = "Базовый URL";
 "settings.translation.openaikey.key" = "API-ключ";
 "settings.translation.openaikey.model" = "Модель";
-"settings.translation.openaikey.set" = "Задан";
 "settings.translation.partial.title" = "Переведено частично";
 "settings.translation.prompt.default" = "По умолчанию";
 "settings.translation.prompt.edited" = "Изменён";

@@ -61,10 +61,17 @@ static CGFloat namesHeight(SGModRow *row, CGSize picture) {
     return height;
 }
 
-// The longest note's, with the gap over it; nothing without notes.
+static NSString *pickedNote(SGModRow *row) {
+    NSInteger picked = row.segmentIndex();
+    return picked >= 0 && picked < (NSInteger)row.choiceNotes.count ? row.choiceNotes[(NSUInteger)picked] : nil;
+}
+
+// The longest note's, with the gap over it; nothing without notes. At the accessibility sizes, where that would leave
+// several empty lines under a short one, the picked note's.
 static CGFloat noteRoom(SGModRow *row, CGFloat width) {
     CGFloat height = 0;
-    for (NSString *note in row.choiceNotes) height = MAX(height, SGTextHeight(note, SGSubtitleFont(), width - 2 * kSide));
+    if (SGAccessibilityTextSize()) height = SGTextHeight(pickedNote(row), SGSubtitleFont(), width - 2 * kSide);
+    else for (NSString *note in row.choiceNotes) height = MAX(height, SGTextHeight(note, SGSubtitleFont(), width - 2 * kSide));
     return height ? kNoteGap + height : 0;
 }
 
@@ -361,8 +368,7 @@ static CGFloat noteRoom(SGModRow *row, CGFloat width) {
         }
     }
     NSInteger selected = _row.segmentIndex();
-    NSArray<NSString *> *notes = _row.choiceNotes;
-    NSString *note = selected >= 0 && selected < (NSInteger)notes.count ? notes[(NSUInteger)selected] : nil;
+    NSString *note = pickedNote(_row);
     if (note != _note.text && ![note isEqualToString:_note.text]) {
         _note.text = note;
         [self placeNote];

@@ -82,7 +82,7 @@ static const CGFloat kCardRadius = 26;   // continuous, the radius of the page's
 // Inside the card: its side padding, the room over the header row and under the transport row.
 static const CGFloat kCardPadding = 16, kCardTop = 12, kCardBottom = 10;
 // The header row, and the room either side of its middle (the album's name, the demo's button).
-static const CGFloat kHeaderRow = 32, kHeaderSide = 38;
+static const CGFloat kHeaderRow = 32, kHeaderSide = 38, kHeaderGap = 8;
 static const CGFloat kCompactCover = 64;   // the cover beside the title, compact
 // Between the two the cover waits at its compact size above the words while they move beside it: from this expansion
 // down to the next one.
@@ -192,7 +192,8 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
 
 @interface SGRPlayerPreview : UIView <SGPlayerStateObserver>
 // The height the compact layout needs at the card's text size.
-@property (nonatomic, readonly) CGFloat minimumHeight;
+@property (nonatomic, readonly) CGFloat minimumHeight, compactHeight;
+@property (nonatomic, copy) void (^headerChanged)(void);   // its header row came or went, and its compact height with it
 // The song shown without a clip; only under Animated.
 @property (nonatomic, readonly) BOOL demo;
 // On screen: the card follows the player, the page's switches and the system's motion settings. Off, it does nothing,
@@ -232,6 +233,7 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
     CGFloat _chipWidth, _chipHeight, _titleHeight, _artistHeight, _timeHeight;
     CGFloat _position;
     BOOL _paused, _active, _demo, _previewMiss;
+    BOOL _headerShown;   // something stands in the header row
     BOOL _hideShuffle, _hideRepeat, _hideVideo;
     NSString *_track;      // the shown track
     NSString *_albumURI;
@@ -509,7 +511,16 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
     _starAdd = SGRPreferredAddStyle();
     _star.hidden = _starAdd == SGRPlayerAddStyleOff;
     if (_starAdd != SGRPlayerAddStyleOff) setGlyph(_star, kAddGlyph[_starAdd]);
+    [self readHeader];
     [self setNeedsLayout];
+}
+
+- (void)readHeader {
+    BOOL shown = !_demoButton.hidden || (_context.text.length && !SGEnabled(SGRKeyPlayerHideContext));
+    if (_headerShown == shown) return;
+    _headerShown = shown;
+    [self setNeedsLayout];
+    if (self.headerChanged) self.headerChanged();
 }
 
 // The track, where it is and whether it plays, read again.
@@ -526,6 +537,7 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
     _title.text = shown.title ?: SGL(@"settings.player.not_playing", @"Not Playing");
     _artist.text = shown.artist ?: @"";
     _context.text = shown.album ?: @"";
+    [self readHeader];
     BOOL timed = shown.current && state.duration > 0;
     _position = timed ? MIN(1, MAX(0, state.position / state.duration)) : 0;
     _elapsed.text = timeText(timed ? state.position : 0);
@@ -615,6 +627,7 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
     _demoButton.accessibilityTraits = UIAccessibilityTraitButton | (on ? UIAccessibilityTraitSelected : 0);
     _demoButton.hidden = !self.demoAvailable;
     _context.hidden = !_demoButton.hidden;
+    [self readHeader];
 }
 
 - (void)didMoveToWindow {
@@ -770,7 +783,7 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
     // move to the side, and the cover comes down beside them. It never lies over them on the way.
     CGFloat wordsTop = MIN(CGRectGetMinY(_hideVideo ? bigTitle : bigChip), textTop);
     CGRect parked = CGRectMake(p, wordsTop - 12 - kCompactCover, kCompactCover, kCompactCover);
-    CGFloat compactHeight = MAX(self.minimumHeight, kPreviewCompactHeight);
+    CGFloat compactHeight = self.compactHeight;
     CGFloat t = MIN(1, MAX(0, (h - compactHeight) / (kPreviewExpandedHeight - compactHeight))), words;
     if (t >= kCoverParkedAbove) {
         CGFloat shrink = (t - kCoverParkedAbove) / (1 - kCoverParkedAbove);
@@ -817,7 +830,11 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
     CGFloat titleHeight = _titleHeight, artistHeight = _artistHeight;
     CGFloat chip = _hideVideo ? 0 : _chipHeight + 6;
     CGFloat row = MAX(kCompactCover, chip + titleHeight + artistHeight);
-    return kCardTop + kHeaderRow + 8 + row + 12 + kProgressLine + 4 + _timeHeight + 4 + kTransportRow + kCardBottom;
+    return kCardTop + (_headerShown ? kHeaderRow + kHeaderGap : 0) + row + 12 + kProgressLine + 4 + _timeHeight + 4 + kTransportRow + kCardBottom;
+}
+
+- (CGFloat)compactHeight {
+    return MAX(self.minimumHeight, kPreviewCompactHeight - (_headerShown ? 0 : kHeaderRow + kHeaderGap));
 }
 
 @end
@@ -983,6 +1000,8 @@ SGModSection *SGRPlayerButtonsSection(void) {
     _pinned = [UIView new];
     _pinned.backgroundColor = self.tableView.backgroundColor;   // the rows scroll under it
     [_pinned addSubview:self.preview];
+    __weak typeof(self) weakSelf = self;
+    self.preview.headerChanged = ^{ [weakSelf.viewIfLoaded setNeedsLayout]; };
     [self.tableView addSubview:_pinned];
     _header = [UIView new];
 }
@@ -992,7 +1011,7 @@ SGModSection *SGRPlayerButtonsSection(void) {
     UITableView *table = self.tableView;
     CGFloat width = table.bounds.size.width;
     CGFloat room = table.bounds.size.height - table.safeAreaInsets.top - table.safeAreaInsets.bottom - table.contentInset.bottom;
-    _compact = MAX(self.preview.minimumHeight, MIN(kPreviewCompactHeight, floor(room * kPreviewCompactShare) - 2 * kPinnedGap));
+    _compact = MAX(self.preview.minimumHeight, MIN(self.preview.compactHeight, floor(room * kPreviewCompactShare) - 2 * kPinnedGap));
     _expanded = MAX(_compact, MIN(kPreviewExpandedHeight, floor(room * kPreviewExpandedShare) - 2 * kPinnedGap));
 
     CGSize size = CGSizeMake(width, _expanded - _compact);

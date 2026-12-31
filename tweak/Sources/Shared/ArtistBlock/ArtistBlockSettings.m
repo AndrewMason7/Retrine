@@ -89,7 +89,7 @@ typedef NS_ENUM(NSInteger, SGArtistSection) {
                 if (index == featured) item.state = UIMenuElementStateOn;
                 [items addObject:item];
             }];
-            SGEndWithMenu(cell, SGMenuButton(title, names[featured], NO, items), names[featured]);
+            SGEndWithMenu(cell, SGMenuButton(title, names[featured], SGValueGoesUnder(table, cell, names[featured], SGMenuEnd, NO), items), names[featured]);
             break;
         }
         case SGArtistSectionAdd:
@@ -210,8 +210,16 @@ UIViewController *SGArtistBlockSettingsPage(void) {
     return MAX((NSInteger)_uris.count, 1);
 }
 
-- (NSString *)tableView:(UITableView *)table titleForFooterInSection:(NSInteger)section {
+static NSString *songBlockFooter(void) {
     return SGL(@"settings.songblock.footer", @"Block a song from the player's ⋯ menu. Blocked songs are skipped wherever they come up. Swipe to unblock. After five skips in ten seconds, a blocked track is left playing to prevent an endless skip loop.");
+}
+
+- (UIView *)tableView:(UITableView *)table viewForFooterInSection:(NSInteger)section {
+    return SGSectionFooter(table, songBlockFooter());
+}
+
+- (CGFloat)tableView:(UITableView *)table heightForFooterInSection:(NSInteger)section {
+    return SGSectionFooterHeight(table, songBlockFooter());
 }
 
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {

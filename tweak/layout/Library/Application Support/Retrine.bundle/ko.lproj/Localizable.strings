@@ -2696,8 +2696,6 @@
 "settings.lyricssources.deezer.field.placeholder" = "내 ARL 쿠키";
 "settings.lyricssources.deezer.row.subtitle" = "내 Deezer 로그인 쿠키로 가사 가져오기";
 "settings.lyricssources.deezer.row.title" = "Deezer ARL";
-"settings.lyricssources.deezer.status.off" = "끔";
-"settings.lyricssources.deezer.status.set" = "설정됨";
 "settings.lyricssources.deezer.subtitle" = "단어 단위 싱크 및 줄 단위 싱크, 내 ARL 필요";
 "settings.lyricssources.genie.subtitle" = "줄 단위 싱크, 국내 음원";
 "settings.lyricssources.genius.subtitle" = "싱크 없음, 다른 소스에 가사가 없을 때";
@@ -4710,7 +4708,6 @@ Premium, 광고 및 개인정보 페이지에서 포팅된 기능: 광고 숨기
 "settings.translation.deepl.error.unreadable" = "DeepL의 응답을 읽을 수 없습니다. 다시 시도해 주세요.";
 "settings.translation.deeplkey.message" = "DeepL로 번역하면 deepl.com/your-account/keys에서 발급받은 본인의 키로 곡의 가사를 DeepL에 보냅니다. 키는 이 iPhone에 보관됩니다.";
 "settings.translation.deeplkey.placeholder" = "API 키";
-"settings.translation.deeplkey.set" = "설정됨";
 "settings.translation.deeplkey.subtitle" = "본인의 DeepL 키로 모든 곡 번역";
 "settings.translation.deeplkey.title" = "DeepL API 키";
 "settings.translation.download.message" = "설정 > 앱 > 번역 > 언어에서 노래의 언어와 번역할 언어를 다운로드한 뒤 다시 시도하세요.";
@@ -4735,7 +4732,6 @@ Premium, 광고 및 개인정보 페이지에서 포팅된 기능: 광고 숨기
 "settings.translation.geminikey.alert.message" = "Gemini 번역을 사용하면 Google AI Studio에서 발급받은 본인의 API 키를 통해 노래 가사가 Google로 전송됩니다. API 키는 이 iPhone에만 보관됩니다.";
 "settings.translation.geminikey.alert.title" = "Gemini API 키";
 "settings.translation.geminikey.placeholder" = "API 키";
-"settings.translation.geminikey.status.set" = "설정됨";
 "settings.translation.google.error.busy" = "현재 Google 번역이 혼잡합니다. 잠시 후 다시 시도해 주세요.";
 "settings.translation.google.error.disabled" = "먼저 가사 › 번역 및 AI에서 Google 번역을 켜 주세요.";
 "settings.translation.google.error.language" = "Google 번역에 쓸 수 있는 언어를 선택해 주세요.";
@@ -4817,7 +4813,6 @@ Premium, 광고 및 개인정보 페이지에서 포팅된 기능: 광고 숨기
 "settings.translation.openaikey.baseurl" = "기본 URL";
 "settings.translation.openaikey.key" = "API 키";
 "settings.translation.openaikey.model" = "모델";
-"settings.translation.openaikey.set" = "설정됨";
 "settings.translation.partial.title" = "일부만 번역됨";
 "settings.translation.pronunciation.ipa" = "IPA";
 "settings.translation.pronunciation.latin" = "로마자";
