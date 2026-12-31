@@ -356,8 +356,16 @@ static UIImage *sg_motionPoster;
 NSNotificationName const SGRPlayerMotionDidChangeNotification = @"SGRPlayerMotionDidChange";
 static BOOL sg_motionCanvas;
 
+BOOL SGRPlayerMotionShowing(void) {
+    return sg_motion && !sg_motion.fullWidth;
+}
+
 static void setClip(NSURL *file, UIImage *poster, BOOL canvas) {
-    if (sg_motionFile == file && sg_motionPoster == poster && sg_motionCanvas == canvas) return;
+    // Entering or leaving a full-screen still changes the presentation even with no clip file or poster.
+    static BOOL showing;
+    BOOL next = SGRPlayerMotionShowing();
+    if (showing == next && sg_motionFile == file && sg_motionPoster == poster && sg_motionCanvas == canvas) return;
+    showing = next;
     sg_motionCanvas = canvas;
     sg_motionFile = file;
     sg_motionPoster = poster;
@@ -647,10 +655,6 @@ static void attachCoverClip(void) {
     }
     if (!CGRectEqualToRect(clip.frame, holder.bounds)) clip.frame = holder.bounds;
     startSelectedClipIfNeeded();
-}
-
-BOOL SGRPlayerMotionShowing(void) {
-    return sg_motion && !sg_motion.fullWidth;
 }
 
 BOOL SGRPlayerCoverReplaced(void) {
@@ -1537,7 +1541,10 @@ void SGRPlayerBackgroundDidChange(void) {
     BOOL keep = (animatedSelected() && sg_motion && sg_motionFile && alreadyShowing(sg_track, sg_motionFile))
         || (sg_motion.fullWidth && fullWidthWanted());
     if (!keep && (sg_motion || sg_coverClip || sg_motionFile)) clear(SGRActiveLyricsBackground() || SGRPlayerBackgroundFromArtwork(SGRPlayerBackground()));
-    if (keep) [sg_motion setBlurred:SGRPlayerPageOpen() || SGRActiveLyricsBackground() animated:seen(sg_motion)];
+    if (keep) {
+        [sg_motion setBlurred:SGRPlayerPageOpen() || SGRActiveLyricsBackground() animated:seen(sg_motion)];
+        if (SGRPlayerMotionShowing()) [NSNotificationCenter.defaultCenter postNotificationName:SGRPlayerMotionDidChangeNotification object:nil];
+    }
     if (!animatedSelected()) sg_follower = nil;
     else if (!sg_follower) startFollower();
     [sg_follower restart];

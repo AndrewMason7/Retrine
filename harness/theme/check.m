@@ -2137,6 +2137,32 @@ static void checkLiveAccent(void) {
 
 SGRPlayerBackgroundKind SGRPlayerBackground(void) { return SGRPlayerBackgroundStill; }
 void SGRPlayerBackgroundDraw(SGRPlayerBackgroundKind kind, CGSize size) {}
+NSNotificationName const SGRPlayerMotionDidChangeNotification = @"fixture.motion";
+static BOOL motionShowing;
+static SGRLyricsBackgroundKind lyricsBackground;
+BOOL SGRPlayerMotionShowing(void) { return motionShowing; }
+SGRLyricsBackgroundKind SGRActiveLyricsBackground(void) { return lyricsBackground; }
+
+static UIView *playerField(UIViewController *plane) {
+    Class fieldClass = objc_allocateClassPair(UIView.class, "SGRArtworkField", 0);
+    HARNESS_CHECK(fieldClass);
+    HARNESS_CHECK(class_addMethod(fieldClass, @selector(accentPage),
+        imp_implementationWithBlock(^UIView *(id field) { return nil; }), "@@:"));
+    objc_registerClassPair(fieldClass);
+    UIView *field = [[fieldClass alloc] initWithFrame:plane.view.bounds];
+    field.backgroundColor = UIColor.blueColor;
+    [plane.view addSubview:field];
+    return field;
+}
+
+static UICollectionView *coverPager(UIView *player) {
+    UICollectionView *pager = [[UICollectionView alloc] initWithFrame:player.bounds
+        collectionViewLayout:[UICollectionViewFlowLayout new]];
+    pager.accessibilityIdentifier = @"nowplaying-contentlayer-collectionview";
+    pager.backgroundColor = UIColor.clearColor;
+    [player addSubview:pager];
+    return pager;
+}
 
 void SGRPlayerSkinFollowStyle(void) {}
 static BOOL skinShowing;
@@ -2244,6 +2270,35 @@ static void checkPlayerControls(UIWindow *window) {
     HARNESS_CHECK(rgb(native.foregroundColor) == 0x15171A);
     HARNESS_CHECK(rgb(icon.foregroundColor) == 0x15171A && rgb(repeatGlyph.tintColor) == 0x15171A);
     HARNESS_CHECK(rgb(shuffle.tintColor) == 0x15171A && shuffle.currentImage.renderingMode == UIImageRenderingModeAlwaysTemplate);
+    UIViewController *container = [_TtC19NowPlaying_ViewImpl37NowPlayingViewContainerViewController new];
+    UIViewController *plane = [_TtC21NowPlaying_ScrollImpl27NPVBackgroundViewController new];
+    plane.view.frame = player.view.bounds;
+    UIView *field = playerField(plane);
+    UIView *picture = [[UIView alloc] initWithFrame:field.bounds];
+    picture.backgroundColor = UIColor.redColor;
+    [field addSubview:picture];
+    [player.view addSubview:plane.view];
+    HARNESS_CHECK(pagePixel(player.view, 100) == 0xF2F4F8);
+    UICollectionView *pager = coverPager(player.view);
+    [player.view addSubview:band.view];
+    motionShowing = YES;
+    changed(SGRPlayerMotionDidChangeNotification);
+    HARNESS_CHECK(pagePixel(player.view, 100) == 0xFF0000 && pagePixel(player.view, 805) == 0xFF0000);
+    HARNESS_CHECK(rgb(title.textColor) == 0xFFFFFF && rgb(transport.firstObject.tintColor) == 0xFFFFFF);
+    HARNESS_CHECK(container.preferredStatusBarStyle == UIStatusBarStyleLightContent);
+    lyricsBackground = SGRLyricsBackgroundAnimated;
+    changed(SGRPlayerMotionDidChangeNotification);
+    HARNESS_CHECK(pagePixel(player.view, 100) == 0xF2F4F8);
+    lyricsBackground = SGRLyricsBackgroundPlayer;
+    changed(SGRPlayerMotionDidChangeNotification);
+    HARNESS_CHECK(pagePixel(player.view, 100) == 0xFF0000);
+    motionShowing = NO;
+    changed(SGRPlayerMotionDidChangeNotification);
+    HARNESS_CHECK(pagePixel(player.view, 100) == 0xF2F4F8 && rgb(title.textColor) == 0x15171A);
+    HARNESS_CHECK(container.preferredStatusBarStyle == UIStatusBarStyleDarkContent);
+    [pager removeFromSuperview];
+    [band.view removeFromSuperview];
+    [plane.view removeFromSuperview];
     shuffle.selected = repeat.selected = YES;
     HARNESS_CHECK(rgb(icon.foregroundColor) == SGRAccentRGB() && rgb(repeatGlyph.tintColor) == SGRAccentRGB());
     HARNESS_CHECK(rgb(shuffle.tintColor) == SGRAccentRGB());
@@ -3849,22 +3904,11 @@ static void checkVisualPlayer(UIWindow *window) {
     UIViewController *plane = [_TtC21NowPlaying_ScrollImpl27NPVBackgroundViewController new];
     plane.view.frame = player.view.bounds;
     [player.view addSubview:plane.view];
-    Class fieldClass = objc_allocateClassPair(UIView.class, "SGRArtworkField", 0);
-    HARNESS_CHECK(fieldClass);
-    HARNESS_CHECK(class_addMethod(fieldClass, @selector(accentPage),
-        imp_implementationWithBlock(^UIView *(id field) { return nil; }), "@@:"));
-    objc_registerClassPair(fieldClass);
-    UIView *field = [[fieldClass alloc] initWithFrame:plane.view.bounds];
-    field.backgroundColor = UIColor.blueColor;
+    UIView *field = playerField(plane);
     UIView *art = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, 320)];
     art.backgroundColor = UIColor.redColor;
     [field addSubview:art];
-    [plane.view addSubview:field];
-    UICollectionView *pager = [[UICollectionView alloc] initWithFrame:player.view.bounds
-        collectionViewLayout:[UICollectionViewFlowLayout new]];
-    pager.accessibilityIdentifier = @"nowplaying-contentlayer-collectionview";
-    pager.backgroundColor = UIColor.clearColor;
-    [player.view addSubview:pager];
+    coverPager(player.view);
     UIViewController *band = [_TtC21NowPlaying_ScrollImpl28NPVTapToScrollViewController new];
     band.view.frame = CGRectMake(6, 585, 308, 55);
     band.view.backgroundColor = UIColor.clearColor;

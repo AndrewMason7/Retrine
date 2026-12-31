@@ -1021,8 +1021,14 @@ static void foregroundMemoryWarning(void) {
     evict();
     HARNESS_CHECK(!showStill() && !list.layer.mask);
     harnessArtwork = imageOf(300, 300);
+    __block BOOL fullScreen = NO;
+    id observer = [NSNotificationCenter.defaultCenter addObserverForName:SGRPlayerMotionDidChangeNotification
+        object:nil queue:nil usingBlock:^(NSNotification *note) { fullScreen = SGRPlayerMotionShowing(); }];
     HARNESS_CHECK(showStill() && sg_motion.stillImage == harnessArtwork && list.layer.mask);
+    HARNESS_CHECK(fullScreen);
     evict();
+    HARNESS_CHECK(!fullScreen);
+    [NSNotificationCenter.defaultCenter removeObserver:observer];
     post(SGRPlayerVisibilityDidChangeNotification);
     HARNESS_CHECK(list.layer.mask && !sg_motion);
     evict();

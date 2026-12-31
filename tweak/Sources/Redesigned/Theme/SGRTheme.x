@@ -36,6 +36,16 @@ static NSUInteger generation;
 static UIColor *field;
 static SGRThemePalette *darkPanel;
 static BOOL applying, painting, pending;
+static BOOL playerPicture;
+
+static BOOL showsPlayerPicture(void) {
+    return !SGCurrentVisualMode() && !SGRActiveLyricsBackground() && SGRPlayerMotionShowing();
+}
+
+static BOOL transparentPlayer(void) {
+    return SGCurrentVisualMode() || playerPicture;
+}
+
 static char sourceKey, inkRoleKey;
 typedef UIColor *(^SGRInkRole)(SGRThemePalette *);
 
@@ -175,7 +185,7 @@ static NSString *rootPage(UIView *view) {
     if (lyricsPreview(view)) return @"";
     UIResponder *owner = view.nextResponder;
     if (![owner isKindOfClass:UIViewController.class]) return nil;
-    if ([owner isKindOfClass:scrollClass()] || ([owner isKindOfClass:tapScrollClass()] && !SGCurrentVisualMode()) ||
+    if ([owner isKindOfClass:scrollClass()] || ([owner isKindOfClass:tapScrollClass()] && !transparentPlayer()) ||
         [owner isKindOfClass:playerBackgroundClass()]) return @"player";
     if ([owner isKindOfClass:searchHeaderClass()] || [owner isKindOfClass:settingsClass()]) return @"";
     return nil;
@@ -1048,7 +1058,7 @@ static void attach(UIView *view) {
     UIView *collection = list ? view : back ? view.superview : nil;
     if (collection && SGRDrawerActivityList(collection)) return;
     // Full-width art and the chosen backdrop share the field below the transparent cover pager.
-    if (SGCurrentVisualMode() && ([collection.accessibilityIdentifier isEqual:@"nowplaying-contentlayer-collectionview"] ||
+    if (transparentPlayer() && ([collection.accessibilityIdentifier isEqual:@"nowplaying-contentlayer-collectionview"] ||
         ([view isKindOfClass:fieldClass()] && [view.superview.nextResponder isKindOfClass:playerBackgroundClass()]))) return;
     bindView(view, theme, page != nil, componentInk(view, theme), list || back ? theme.canvas : nil);
     if (list) styleView(listBackground(view), nil, theme.canvas);
@@ -1408,6 +1418,7 @@ static void apply(void) {
     SGRSetTokenTheme(nil);
     darkPanel = nil;
     NSMutableDictionary *next = stock ? nil : [NSMutableDictionary dictionary];
+    playerPicture = next && showsPlayerPicture();
     if (next) {
         BOOL increased = SGRIncreaseContrast();
         next[@""] = SGRThemeResolve(preset, nil, field, increased);
@@ -1415,6 +1426,11 @@ static void apply(void) {
         if (SGBackgroundEffectiveMode() != SGBackgroundDefault && !next[@"player"])
             next[@"player"] = SGRThemeResolve(preset, @"player", field, increased);
         SGRThemePalette *base = next[@""], *player = next[@"player"];
+        // PlayerMotion dims full-screen covers and clips for light ink.
+        if (playerPicture && (player ?: base).style == UIUserInterfaceStyleLight) {
+            NSDictionary *roles = @{@"accent":(player ?: base).requested[@"accent"]};
+            next[@"player"] = player = SGRThemeResolve(@{@"base":SGRThemeDark, @"roles":roles}, @"player", nil, increased);
+        }
         if (base.style == UIUserInterfaceStyleLight || player.style == UIUserInterfaceStyleLight) {
             // Native sheet ink must survive its brightest gray card.
             NSDictionary *roles = @{@"card":@0x4E4F52, @"accent":base.requested[@"accent"]};
@@ -1563,6 +1579,9 @@ static UIUserInterfaceStyle observeAppearance(BOOL automatic) {
                 bindings = [NSMapTable weakToWeakObjectsMapTable];
                 %init(SGRThemePaintHooks);
                 SGRInstallHomeThemeAppearance();
+                [NSNotificationCenter.defaultCenter addObserverForName:SGRPlayerMotionDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *change) {
+                    if (SGRThemeEnabled() && playerPicture != showsPlayerPicture()) apply();
+                }];
                 [NSNotificationCenter.defaultCenter addObserverForName:SGPageThemeDidChange object:nil queue:nil usingBlock:^(NSNotification *change) {
                     SGRRefreshSearchField();
                 }];
