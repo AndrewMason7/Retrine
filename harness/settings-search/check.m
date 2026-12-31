@@ -839,10 +839,15 @@ static void checkLiveRows(UIWindow *window) {
 
 // The same short value stands at the end of a short title and goes under one that would break beside it.
 static void checkCrowdedTitle(UIWindow *window) {
-    NSString *title = @"A title that fills the whole card by itself";
+    const CGFloat width = 440;
     NSString *(^value)(void) = ^{ return @"Double tap"; };
+    // Measured, as the text styles are smaller on the Mac than on a phone.
+    NSDictionary *font = @{NSFontAttributeName: SGTitleFont()};
+    CGFloat room = width - [value() sizeWithAttributes:font].width;
+    NSString *title = @"Long";
+    while ([title sizeWithAttributes:font].width < room) title = [title stringByAppendingString:@" title"];
     UITableView *table = pageOf(@"Titles", @[SGStatRow(@"Short", value), SGStatRow(title, value)]).tableView;
-    table.frame = CGRectMake(0, 0, 440, 600);
+    table.frame = CGRectMake(0, 0, width, 600);
     [window addSubview:table];
     [table layoutIfNeeded];
     UITableViewCell *shortTitle = [table cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]];
