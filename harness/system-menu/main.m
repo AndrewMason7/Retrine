@@ -1091,6 +1091,12 @@ static void pick(NSString *title) {
     if (is(@"wrapped") || is(@"pinned-icons") || [scenario() hasPrefix:@"delayed-wrapped-"] || [scenario() hasPrefix:@"legacy-reopen-"]) {
         SGHarnessWrapper *wrapper = [SGHarnessWrapper new];
         wrapper.inner = navigation;
+        if (is(@"legacy-reopen-album")) {
+            [wrapper attachSheet];
+            [self.mockSheet.view setNeedsLayout];
+            [self.mockSheet.view layoutIfNeeded];
+            check(!self.sheetWindow && SGRSystemMenuHolds(wrapper), @"album layout claims the wrapper before presentation");
+        }
         if (is(@"pinned-icons")) {
             // Spotify's hidden wrapper leaves the presenting page in the window and hittable.
             wrapper.modalPresentationStyle = UIModalPresentationOverFullScreen;
@@ -1725,13 +1731,17 @@ static BOOL noIcons(UIMenuElement *item) {
         }, ^{
             BOOL animations = UIView.areAnimationsEnabled;
             [UIView setAnimationsEnabled:NO];
+            UIViewController *reuse = is(@"legacy-reopen-album") ? self.presentedViewController : nil;
             CFTimeInterval pickedAt = CACurrentMediaTime();
             [dropdownRow(window, queueTitle) sendActionsForControlEvents:UIControlEventTouchUpInside];
             HarnessWhen(@"queue action dismissed its backing sheet", ^BOOL {
                 return sg_selectionCount && self.sheetGone && !self.presentedViewController && !SGRDropdownSource(window);
             }, ^{
                 check([sg_selected isEqual:@"Add to queue"], @"the first menu queued the item");
-                open();
+                if (reuse) {
+                    sg_pinnedMore = pinned;
+                    [self presentViewController:reuse animated:YES completion:nil];
+                } else open();
                 [UIView setAnimationsEnabled:animations];
                 check(CACurrentMediaTime() - pickedAt < 1, @"reopened before the prior pick settled");
                 HarnessWhen(@"second menu or original sheet", ^BOOL {
@@ -1741,7 +1751,7 @@ static BOOL noIcons(UIMenuElement *item) {
                            (self.sheetWindow && dropdownRow(window, @"Go to album"));
                 }, ^{
                     check(self.sheetAlpha == 0 && dropdownRow(window, @"Go to album").enabled && sg_selectionCount == 1,
-                          @"immediate reopen shows a usable menu over a new hidden sheet without repeating the pick");
+                          @"immediate reopen shows a usable menu over a hidden sheet without repeating the pick");
                     finish();
                 });
             });
@@ -1930,7 +1940,12 @@ static BOOL noIcons(UIMenuElement *item) {
         pinned.frame = CGRectMake(self.view.bounds.size.width - 60, 62, 44, 44);
         [self.view addSubview:pinned];
         UIButton *track = nil;
+        Method state = class_getInstanceMethod(UIApplication.class, @selector(applicationState));
+        IMP originalState = NULL;
         if (is(@"pinned-icons")) {
+            originalState = method_setImplementation(state, imp_implementationWithBlock(^UIApplicationState(UIApplication *app) {
+                return UIApplicationStateInactive;
+            }));
             UIView *row = [_TtCE16Encore_LayoutKitO16EncoreFoundation6Encore7ListRow new];
             row.accessibilityLabel = @"Song 0";
             row.frame = CGRectMake(0, 180, self.view.bounds.size.width, 64);
@@ -1959,6 +1974,7 @@ static BOOL noIcons(UIMenuElement *item) {
             [self.mockSheet giveRows];
         });
         waitFor(^BOOL { return openMenu() != nil; }, 3, ^{
+            if (originalState) imp_removeBlock(method_setImplementation(state, originalState));
             check(openMenu() && !self.sheetShown, @"the pinned ⋯'s sheet is taken over: its menu is up, the sheet unseen");
             UIButton *anchor = nil;
             for (UIView *view in pinned.subviews) if ([NSStringFromClass(view.class) isEqualToString:@"SGRMenuAnchor"]) anchor = (UIButton *)view;

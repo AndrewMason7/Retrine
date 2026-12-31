@@ -827,8 +827,23 @@ static UIViewController *menuSource(UIView *button) {
     [NSNotificationCenter.defaultCenter removeObserver:self];
 }
 
+- (BOOL)openingPage {
+    return self.pageLayoutKey && !self.displayed && !self.ended && !self.revealed;
+}
+
+// A foreground-inactive page can receive its rows without ever becoming active.
+// Its hidden sheet needs either the menu or a handback, not a suspended poll.
+- (BOOL)continueRowWork {
+    UIApplicationState state = UIApplication.sharedApplication.applicationState;
+    if (![self openingPage]) return _rowsActive && state == UIApplicationStateActive;
+    if (state != UIApplicationStateBackground) return YES;
+    [self reveal];
+    return NO;
+}
+
 - (void)rowsResigned {
     _rowsActive = NO;
+    if ([self openingPage]) return;
     [_poll invalidate];
     _poll = nil;
 }
@@ -2029,14 +2044,14 @@ static BOOL samePlayerGroups(NSArray<NSArray<SGRSheetRow *> *> *before, NSArray<
 
 - (void)pollRows {
     _rowsRequested = YES;
-    if (_poll || !_rowsActive || UIApplication.sharedApplication.applicationState != UIApplicationStateActive
+    if (_poll || ![self continueRowWork]
         || _groups || self.revealed || (self.ended && !_waiting) || _rowAttempts >= (NSUInteger)ceil(kQuickWait / kRowsPoll)) return;
     __weak SGRMenuSession *weakSelf = self;
     // In the common modes, so a scroll through the menu does not hold the rows back.
     _poll = [NSTimer timerWithTimeInterval:kRowsPoll repeats:YES block:^(NSTimer *timer) {
         SGRMenuSession *session = weakSelf;
         if (session) session->_rowAttempts++;
-        if (!session || !session->_rowsActive || UIApplication.sharedApplication.applicationState != UIApplicationStateActive
+        if (![session continueRowWork]
             || session.revealed || (session.ended && !session->_waiting) || [session readRows]
             || session->_rowAttempts >= (NSUInteger)ceil(kQuickWait / kRowsPoll)) {
             [timer invalidate];
@@ -2060,7 +2075,7 @@ static BOOL samePlayerGroups(NSArray<NSArray<SGRSheetRow *> *> *before, NSArray<
 
 // Reads the sheet's rows once it has them, and runs what waited for them. Whether they are read.
 - (BOOL)readRows {
-    if (_readingRows || !_rowsActive || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return NO;
+    if (_readingRows || ![self continueRowWork]) return NO;
     if ((self.ended && !_waiting) || ![self acceptPlayerSheet]) return YES;
     if (_groups && !self.playerIdentity) return YES;
     UIViewController *sheet = self.sheet;
@@ -2820,7 +2835,11 @@ static void openWhenUp(SGRMenuSession *session, UIViewController *sheet, int tri
     __weak UIViewController *weakSheet = sheet;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         UIViewController *up = weakSheet;
-        if (session.opened || !up) return;
+        if (session.opened) return;
+        if (!up) {
+            if ([session openingPage]) [session reveal];
+            return;
+        }
         UIViewController *outer = outerController(up);
         if ((!up.viewIfLoaded.window || outer.isBeingPresented) && tries < 30) {
             openWhenUp(session, up, tries + 1);
@@ -2885,8 +2904,18 @@ static SGRMenuSession *pendingSheetRequest(void) {
         %orig;
         return;
     }
-    if (!presented.presentingViewController)
-        retireOwner(presented, objc_getAssociatedObject(presented, &kSessionKey));
+    if (!presented.presentingViewController) {
+        SGRMenuSession *owner = objc_getAssociatedObject(presented, &kSessionKey);
+        // An off-window layout can consume the tap before UIKit creates the first container.
+        if (owner.pageSheet && !owner.boundPresentation && !owner.ended && !owner.revealed && owner.pageSheet == sheetIn(presented)) {
+            %orig(presented, NO, ^{
+                if (completion) completion();
+                [owner open];
+            });
+            return;
+        }
+        retireOwner(presented, owner);
+    }
     UIWindow *in = self.viewIfLoaded.window;
     // The sheet the player's menu asked Spotify for: into the mod's window, unseen.
     SGRMenuSession *requesting = pendingSheetRequest();
