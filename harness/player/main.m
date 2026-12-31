@@ -5538,7 +5538,9 @@ static void installSettingsWorkProbes(void) {
         noClip().chosen(index);
         [table() reloadData];
     };
-    void (^checkScrollWork)(void) = ^{
+    // `compact` is the height the 480 pt card settles at: 236 with its header row, 40 less with nothing in it.
+    void (^checkScrollWork)(CGFloat) = ^(CGFloat compact) {
+        CGFloat settled = 480 - compact;
         sg_watchedPreview = card();
         sg_watchedBackgrounds = [NSHashTable weakObjectsHashTable];
         sg_watchedTextSizeViews = [NSHashTable weakObjectsHashTable];
@@ -5553,19 +5555,20 @@ static void installSettingsWorkProbes(void) {
         [card() layoutIfNeeded];
         sg_previewLayouts = sg_backgroundResizes = sg_previewMeasurements = 0;
         sg_watchPreviewWork = YES;
-        for (NSInteger y = 0; y <= 280; y += 20) {
-            [table() setContentOffset:CGPointMake(0, y - table().adjustedContentInset.top) animated:NO];
+        for (CGFloat y = 0; y < settled + 20; y += 20) {
+            [table() setContentOffset:CGPointMake(0, MIN(y, settled) - table().adjustedContentInset.top) animated:NO];
             [page().view setNeedsLayout];
             [page().view layoutIfNeeded];
             [card() layoutIfNeeded];
         }
         sg_watchPreviewWork = NO;
-        [self expect:card().bounds.size.height == 236 && sg_backgroundResizes == 0 && sg_previewMeasurements == 0
+        [self expect:card().bounds.size.height == compact && sg_backgroundResizes == 0 && sg_previewMeasurements == 0
                 step:@"collapsing does no background resize or text measurement"
-              detail:[NSString stringWithFormat:@"%lu resizes, %lu measurements", (unsigned long)sg_backgroundResizes, (unsigned long)sg_previewMeasurements]];
+              detail:[NSString stringWithFormat:@"%.0f of %.0f pt, %lu resizes, %lu measurements", card().bounds.size.height, compact,
+                      (unsigned long)sg_backgroundResizes, (unsigned long)sg_previewMeasurements]];
         sg_previewLayouts = sg_backgroundResizes = sg_previewMeasurements = 0;
         sg_watchPreviewWork = YES;
-        for (NSInteger y = 300; y <= 600; y += 20) {
+        for (CGFloat y = settled; y <= 600; y += 20) {
             [table() setContentOffset:CGPointMake(0, y - table().adjustedContentInset.top) animated:NO];
             [page().view setNeedsLayout];
             [page().view layoutIfNeeded];
@@ -6101,11 +6104,11 @@ static void installSettingsWorkProbes(void) {
         return [(AVPlayer *)[clip valueForKey:@"player"] rate] > 0 && motionOn() != nil;
     }, ^{
         [self expect:bothFluid() && !SGRPlayerTrackHasNoClip() step:@"returning to a square clip keeps both fields Fluid" detail:cardState()];
-        checkScrollWork();
+        checkScrollWork(236);   // the Without a clip button is in the header
         pick(SGRPlayerBackgroundVisualiser);
     });
     when(^BOOL { return hillsOn() != nil; }, ^{
-        checkScrollWork();
+        checkScrollWork(196);   // the song has no album name
         pick(SGRPlayerBackgroundAnimated);
         choose(@"Visualizer"); // the preview's hills only; the real player still has its clip
     });
