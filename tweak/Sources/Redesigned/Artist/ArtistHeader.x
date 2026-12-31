@@ -116,6 +116,7 @@ static char kPageHeaderKey, kBarFootKey;
 @property (nonatomic, weak) UIView *owner;
 @property (nonatomic, weak) UIView *tabs;
 @property (nonatomic, weak) UIView *container;
+@property (nonatomic, weak) UIView *foreground;
 @property (nonatomic, weak) SGRHeaderInfo *info;
 @property (nonatomic) BOOL active;
 @property (nonatomic) BOOL disabledContainer;
@@ -123,6 +124,18 @@ static char kPageHeaderKey, kBarFootKey;
 - (void)restoreTabs;
 - (void)teardown;
 @end
+
+%group SGRArtistBarTouches
+%hook SGRArtistBarContainer
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    UIView *hit = %orig;
+    SGRArtistTabsShift *state = objc_getAssociatedObject(self, &kTabsShiftKey);
+    UIView *bar = state.foreground;
+    return bar && ![hit isDescendantOfView:bar] ? nil : hit;
+}
+%end
+%end
+
 @implementation SGRArtistTabsShift
 - (void)setStackHosted:(BOOL)stackHosted {
     // PCFF forwards touches to HeaderContainer before hit-testing the stack that now owns the controls.
@@ -143,6 +156,7 @@ static char kPageHeaderKey, kBarFootKey;
 }
 - (void)teardown {
     [self setStackHosted:NO];
+    _foreground = nil;
     [self restoreTabs];
     UIView *container = _container;
     SGRHeaderInfo *info = _info;
@@ -1050,7 +1064,16 @@ static void applyHeader(UIView *header, BOOL full) {
         objc_setAssociatedObject(container, &kContainerHeightKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     });
     SGRArtistTabsShift *shiftState = tabsShiftState(header, container, info);
-    [shiftState setStackHosted:host != container];
+    // Before iOS 26 Back lives under HeaderContainer. PCFF must still pass
+    // the rest of the header through to the stack's actions and title.
+    shiftState.foreground = host != container && SGBelowiOS26() ? bar : nil;
+    if (shiftState.foreground) {
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
+            %init(SGRArtistBarTouches, SGRArtistBarContainer = container.class);
+        });
+    }
+    [shiftState setStackHosted:host != container && !shiftState.foreground];
     mountInfo(info, container, host, tabs);
     CGRect room = SGRHeaderRoom(container);
     if (sideways) {

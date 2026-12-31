@@ -18,6 +18,7 @@
 #import "SGRHeaderLayout.h"
 #import "SGRBarTitle.h"
 #import "SGRPalette.h"
+#import "SGRPass.h"
 #import "Redesigned/Theme/SGRTheme.h"
 #import "Redesigned/Player/Player.h"
 #import "Shared/AlbumQueue/AlbumQueue.h"
@@ -596,6 +597,11 @@ static void releaseTitle(UIView *title) {
 }
 
 @implementation SGRDetailTitle
+- (void)setLocal:(UIView *)local {
+    if (_local == local) return;
+    releaseTitle(_local);
+    _local = local;
+}
 - (void)update {
     CGFloat alpha = !_compact && SGEnabled(SGRKeyPageTitleWhenScrolled) ? _progress : 0;
     revealTitle(_navigation, alpha);
@@ -1388,15 +1394,18 @@ void SGRLayoutCompactTitle(UIView *page, SGRHeaderInfo *info, NSString *name, UI
         SGRLayoutBarShade(label, bar != nil || info.showActions);
     }
     if (!bar) return;
-    UILabel *text = (id)state.local;
-    if (![text isDescendantOfView:bar] || ![text.text isEqual:name]) {
-        releaseTitle(text);
+    UIView *title = state.local;
+    UILabel *text = [title isKindOfClass:UILabel.class] ? (id)title : (id)SGRChildOfClass(title, UILabel.class);
+    if (!name.length || ![title isDescendantOfView:bar] || ![text.text isEqual:name]) {
         text = name.length ? (id)SGFirstView(bar, ^BOOL(UIView *v) {
             return [v isKindOfClass:UILabel.class] && [((UILabel *)v).text isEqual:name];
         }) : nil;
-        state.local = text;
+        // HeaderNavigationBar fades and fits the Encore wrapper, not its line.
+        title = SGBelowiOS26() && [text.superview isKindOfClass:SGClassOnce(NSClassFromString(@"SPTEncoreLabel"))]
+            ? text.superview : text;
+        state.local = title;
     }
-    if (text && !owns) fitPinnedTitle(page, text, text);
+    if (text && !owns) fitPinnedTitle(page, title, text);
     [state update];
 }
 
