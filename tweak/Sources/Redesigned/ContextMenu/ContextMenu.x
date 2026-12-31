@@ -793,7 +793,7 @@ static UIViewController *menuSource(UIView *button) {
     NSMutableSet<NSString *> *_liveChecks;
     BOOL _stalePlayer;
     NSTimer *_poll;
-    BOOL _rowsActive, _rowsRequested, _rowsExhausted, _readingRows;
+    BOOL _rowsRequested, _rowsExhausted, _readingRows;
     NSUInteger _rowAttempts;
     CFTimeInterval _openedAt, _askedAt;
     // The menu is asked for while the sheet's presentation is still under way, which UIKit takes only some of
@@ -813,9 +813,9 @@ static UIViewController *menuSource(UIView *button) {
 
 - (instancetype)init {
     if (!(self = [super init])) return nil;
-    _rowsActive = UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
-    [center addObserver:self selector:@selector(rowsResigned) name:UIApplicationWillResignActiveNotification object:nil];
+    [center addObserver:self selector:@selector(pauseRows) name:UIApplicationDidEnterBackgroundNotification object:nil];
+    [center addObserver:self selector:@selector(rowsWillEnterForeground) name:UIApplicationWillEnterForegroundNotification object:nil];
     [center addObserver:self selector:@selector(rowsActivated) name:UIApplicationDidBecomeActiveNotification object:nil];
     return self;
 }
@@ -827,29 +827,33 @@ static UIViewController *menuSource(UIView *button) {
     [NSNotificationCenter.defaultCenter removeObserver:self];
 }
 
-- (BOOL)openingPage {
-    return self.pageLayoutKey && !self.displayed && !self.ended && !self.revealed;
+- (void)releaseUnshownSheet {
+    if (!self.presented || self.displayed || self.ended || self.revealed) return;
+    if (self.direct) [self menuEnded];
+    else [self reveal];
 }
 
-// A foreground-inactive page can receive its rows without ever becoming active.
-// Its hidden sheet needs either the menu or a handback, not a suspended poll.
+- (void)pauseRows {
+    [_poll invalidate];
+    _poll = nil;
+    [self releaseUnshownSheet];
+}
+
 - (BOOL)continueRowWork {
-    UIApplicationState state = UIApplication.sharedApplication.applicationState;
-    if (![self openingPage]) return _rowsActive && state == UIApplicationStateActive;
-    if (state != UIApplicationStateBackground) return YES;
-    [self reveal];
+    if (UIApplication.sharedApplication.applicationState != UIApplicationStateBackground) return YES;
+    [self pauseRows];
     return NO;
 }
 
-- (void)rowsResigned {
-    _rowsActive = NO;
-    if ([self openingPage]) return;
-    [_poll invalidate];
-    _poll = nil;
+- (void)rowsWillEnterForeground {
+    // UIKit can still report Background during this notification.
+    if (UIApplication.sharedApplication.applicationState == UIApplicationStateBackground)
+        dispatch_async(dispatch_get_main_queue(), ^{ [self rowsActivated]; });
+    else [self rowsActivated];
 }
 
 - (void)rowsActivated {
-    _rowsActive = YES;
+    if (self.revealed || (self.ended && !_waiting)) return;
     [self rowsChanged];
     if (_rowsRequested) [self pollRows];
 }
@@ -2043,30 +2047,31 @@ static BOOL samePlayerGroups(NSArray<NSArray<SGRSheetRow *> *> *before, NSArray<
 #pragma mark the rows
 
 - (void)pollRows {
+    if (_poll || _groups || self.revealed || (self.ended && !_waiting) || _rowAttempts >= (NSUInteger)ceil(kQuickWait / kRowsPoll)) return;
     _rowsRequested = YES;
-    if (_poll || ![self continueRowWork]
-        || _groups || self.revealed || (self.ended && !_waiting) || _rowAttempts >= (NSUInteger)ceil(kQuickWait / kRowsPoll)) return;
+    if (![self continueRowWork]) return;
     __weak SGRMenuSession *weakSelf = self;
     // In the common modes, so a scroll through the menu does not hold the rows back.
     _poll = [NSTimer timerWithTimeInterval:kRowsPoll repeats:YES block:^(NSTimer *timer) {
         SGRMenuSession *session = weakSelf;
-        if (session) session->_rowAttempts++;
-        if (![session continueRowWork]
-            || session.revealed || (session.ended && !session->_waiting) || [session readRows]
+        if (![session continueRowWork]) {
+            [timer invalidate];
+            return;
+        }
+        session->_rowAttempts++;
+        if (session.revealed || (session.ended && !session->_waiting) || [session readRows]
             || session->_rowAttempts >= (NSUInteger)ceil(kQuickWait / kRowsPoll)) {
             [timer invalidate];
-            if (session) {
-                session->_poll = nil;
-                session->_rowsRequested = NO;
-                if (!session->_groups && session->_rowAttempts >= (NSUInteger)ceil(kQuickWait / kRowsPoll)) {
-                    session->_rowsExhausted = YES;
-                    [session completeRowWaiters];
-                    if ((session.libraryCreate || session.song) && !session.ended) [session reveal];
-                    else if (session->_awaitingPage) {
-                        session->_awaitingPage = NO;
-                        [session present];
-                    } else [session refreshPlayerMenu];
-                }
+            session->_poll = nil;
+            session->_rowsRequested = NO;
+            if (!session->_groups && session->_rowAttempts >= (NSUInteger)ceil(kQuickWait / kRowsPoll)) {
+                session->_rowsExhausted = YES;
+                [session completeRowWaiters];
+                if ((session.libraryCreate || session.song) && !session.ended) [session reveal];
+                else if (session->_awaitingPage) {
+                    session->_awaitingPage = NO;
+                    [session present];
+                } else [session refreshPlayerMenu];
             }
         }
     }];
@@ -2477,6 +2482,7 @@ static BOOL sameToggle(NSString *cached, NSString *live) {
 - (void)hide {
     if (self.revealed || (self.ended && sg_firing == self)) return;
     if (self.direct && presentationOwner(self.presented) != self) return;
+    if (!self.displayed && !self.ended && ![self continueRowWork]) return;
     UIPresentationController *presentation = outerController(self.presented).presentationController;
     UIView *container = presentation.containerView;
     if (container && !self.boundPresentation) {
@@ -2837,7 +2843,7 @@ static void openWhenUp(SGRMenuSession *session, UIViewController *sheet, int tri
         UIViewController *up = weakSheet;
         if (session.opened) return;
         if (!up) {
-            if ([session openingPage]) [session reveal];
+            [session releaseUnshownSheet];
             return;
         }
         UIViewController *outer = outerController(up);
