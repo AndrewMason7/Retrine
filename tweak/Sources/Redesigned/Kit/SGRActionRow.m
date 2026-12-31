@@ -544,6 +544,7 @@ static BOOL indicatorOn(UIView *button, BOOL *found) {
 // coming up, wherever the button is drawn (SGRHeaderInfo takes it beside the cover). Weak, as the page holds the button.
 @property (nonatomic, weak) UIView *sgr_pinnedPage;
 @property (nonatomic, weak) UIViewController *sgr_pinnedSheet;
+@property (nonatomic, weak) UIViewController *sgr_pinnedChild;
 @end
 
 @interface SGRPinnedTitle : NSObject
@@ -1188,20 +1189,18 @@ static const CGFloat kCornerSide = 16;
 //
 // Claimed by the tap itself (-sgr_tap), just before it fires Spotify's ⋯, so a sheet Spotify puts up from that
 // call finds the claim; a press let go off the button, which fires nothing, claims nothing either.
-static __weak UIView *sg_morePage;
+static char kPinnedMenuButton;
 static __weak SGRMirrorButton *sg_moreButton;
 static NSTimeInterval sg_moreTappedAt;
 
 void SGRPinnedMoreNoteTap(UIView *view) {
     SGRMirrorButton *button = [view isKindOfClass:SGRMirrorButton.class] ? (SGRMirrorButton *)view : nil;
-    sg_morePage = button.sgr_pinnedPage;
     sg_moreButton = button;
     sg_moreTappedAt = CACurrentMediaTime();
 }
 
 UIView *SGRPinnedMoreRecentPage(void) {
-    if (!sg_morePage || CACurrentMediaTime() - sg_moreTappedAt > SGRPinnedMoreWindow) return nil;
-    return sg_morePage;
+    return SGRPinnedMoreRecentButton().sgr_pinnedPage;
 }
 
 SGRMirrorButton *SGRPinnedMoreRecentButton(void) {
@@ -1209,9 +1208,27 @@ SGRMirrorButton *SGRPinnedMoreRecentButton(void) {
     return sg_moreButton;
 }
 
-void SGRPinnedMoreTaken(UIViewController *presented) {
-    sg_moreButton.sgr_pinnedSheet = presented;
+void SGRPinnedMoreTaken(UIViewController *presented, UIViewController *sheet) {
+    SGRMirrorButton *button = SGRPinnedMoreRecentButton();
+    SGRMirrorButton *prior = objc_getAssociatedObject(sheet, &kPinnedMenuButton);
+    if (!button || (prior.sgr_pinnedSheet && prior.sgr_pinnedChild == sheet)) return;
+    button.sgr_pinnedSheet = presented;
+    button.sgr_pinnedChild = sheet;
+    if (sheet) objc_setAssociatedObject(sheet, &kPinnedMenuButton, button, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     sg_moreButton = nil;
+}
+
+void SGRPinnedMoreEnded(UIViewController *presented, UIViewController *sheet) {
+    SGRMirrorButton *button = objc_getAssociatedObject(sheet, &kPinnedMenuButton);
+    if (button.sgr_pinnedSheet != presented || button.sgr_pinnedChild != sheet) return;
+    button.sgr_pinnedSheet = nil;
+    button.sgr_pinnedChild = nil;
+    objc_setAssociatedObject(sheet, &kPinnedMenuButton, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+UIView *SGRPinnedMorePageForSheet(UIViewController *sheet) {
+    SGRMirrorButton *button = objc_getAssociatedObject(sheet, &kPinnedMenuButton);
+    return button.sgr_pinnedSheet && button.sgr_pinnedChild == sheet ? button.sgr_pinnedPage : nil;
 }
 
 // Over the page's list and its header both, and put back on top whenever Spotify adds to the page.

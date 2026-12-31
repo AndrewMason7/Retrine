@@ -63,6 +63,7 @@ static NSUInteger sg_spotifyTaps;
 static UIView *sg_claimedButton, *sg_claimedPage;
 static BOOL sg_presents;
 static UIViewController *sg_sheet, *sg_root;
+static void checkFooterLayout(void);
 
 @interface PinnedCheckSpotify : NSObject
 @end
@@ -73,13 +74,19 @@ static UIViewController *sg_sheet, *sg_root;
     sg_claimedPage = SGRPinnedMoreRecentPage();
     if (!sg_presents) return;
     sg_sheet = [_TtC24ContextMenu_InternalImpl25ContextMenuViewController new];
-    SGRPinnedMoreTaken(sg_sheet);
+    SGRPinnedMoreTaken(sg_sheet, sg_sheet);
     [sg_root presentViewController:sg_sheet animated:NO completion:^{
         dispatch_async(dispatch_get_main_queue(), ^{
             UIControl *more = (UIControl *)sg_claimedButton;
             [sg_root dismissViewControllerAnimated:NO completion:^{
+                SGRPinnedMoreEnded(sg_sheet, sg_sheet);
+                SGRPlaylistMenuInstall(sg_sheet);
+                [sg_sheet viewDidLayoutSubviews];
+                if (SGRPinnedMorePageForSheet(sg_sheet) || ((UITableView *)sg_sheet.view).tableHeaderView)
+                    HARNESS_FAIL(@"a reused controller kept the previous presentation's playlist controls");
                 [more sendActionsForControlEvents:UIControlEventTouchUpInside];
                 if (sg_spotifyTaps != 3 || SGRPinnedMoreRecentButton() != more) HARNESS_FAIL(@"the pinned ⋯ did not reopen after dismissal");
+                checkFooterLayout();
                 printf("[harness] PASS pinned ⋯ claim\n");
                 fflush(stdout);
                 exit(0);
@@ -149,6 +156,9 @@ static void checkFooterLayout(void) {
     table.tableHeaderView = header;
     sheet.view = table;
     [sheet viewDidLayoutSubviews];
+    HARNESS_CHECK(!table.tableFooterView && SGRPinnedMoreRecentButton());
+    SGRPinnedMoreTaken(sheet, sheet);
+    SGRPlaylistMenuInstall(sheet);
     UIView *footer = table.tableFooterView;
     HARNESS_CHECK(table.tableHeaderView == header && CGSizeEqualToSize(footer.bounds.size, CGSizeMake(390, 112)));
     CGRect positioned = CGRectMake(0, 220, 390, 112);
@@ -164,6 +174,9 @@ static void checkFooterLayout(void) {
     [sheet viewDidLayoutSubviews];
     HARNESS_CHECK(table.footerAssignments == 1 && table.invalidations == 1);
     HARNESS_CHECK(table.tableFooterView == footer && CGRectEqualToRect(footer.frame, CGRectMake(0, 220, 430, 112)));
+    SGRPinnedMoreEnded(sheet, sheet);
+    SGRPlaylistMenuInstall(sheet);
+    HARNESS_CHECK(table.tableHeaderView == header && !table.tableFooterView);
 }
 
 static void runCheck(UIWindow *window) {
@@ -237,7 +250,7 @@ static void runCheck(UIWindow *window) {
     NSLog(@"[harness] PASS a tap on the pinned ⋯ claims it and its page before Spotify's ⋯ runs");
     [more sendActionsForControlEvents:UIControlEventTouchUpInside];
     if (sg_spotifyTaps != 1) HARNESS_FAIL(@"a second tap dispatched another request before the first sheet arrived");
-    SGRPinnedMoreTaken(nil);
+    SGRPinnedMoreTaken(nil, nil);
 
     // The playlist's page: Spotify's Sort in its header (SGRPlaylistTakeSort) and the curation row with Mix on it. In a
     // regular width with the cover beside the title, SGRHeaderInfo draws the ⋯ in itself (SGRHeaderInfo.m), and the
@@ -265,6 +278,8 @@ static void runCheck(UIWindow *window) {
         HARNESS_FAIL(@"a tap on the ⋯ in the header info: Spotify's ⋯ ran %lu times, sheet %@", (unsigned long)sg_spotifyTaps, sg_sheet);
     }
     if (SGRPinnedMoreRecentButton()) HARNESS_FAIL(@"the sheet taken over, the pinned ⋯ still claims the next one");
+    SGRPinnedMoreTaken(sg_sheet, sg_sheet);
+    HARNESS_CHECK(SGRPinnedMorePageForSheet(sg_sheet) == page);
     if (sg_pendingAlbumSource != spotify) HARNESS_FAIL(@"the accepted tap did not mark the album source");
     sg_pendingAlbumSource = nil;
     for (UIContentSizeCategory category in @[UIContentSizeCategoryLarge, UIContentSizeCategoryAccessibilityMedium,
@@ -295,7 +310,17 @@ static void runCheck(UIWindow *window) {
     [more sendActionsForControlEvents:UIControlEventTouchUpInside];
     if (sg_spotifyTaps != 2 || SGRPinnedMoreRecentButton()) HARNESS_FAIL(@"the pinned ⋯ requested another sheet during takeover");
     if (sg_pendingAlbumSource) HARNESS_FAIL(@"a rejected tap left an album source for the next unrelated sheet");
-    checkFooterLayout();
+    UIView *nextPage = [[UIView alloc] initWithFrame:page.bounds];
+    SGRMirrorButton *next = SGRPinnedMore(nextPage, &key, spotify);
+    SGRPinnedMoreNoteTap(next);
+    SGRPinnedMoreTaken(sg_sheet, sg_sheet);
+    HARNESS_CHECK(SGRPinnedMorePageForSheet(sg_sheet) == page && SGRPinnedMoreRecentButton() == next);
+    UIViewController *track = [_TtC24ContextMenu_InternalImpl25ContextMenuViewController new];
+    UITableView *trackTable = (UITableView *)track.view;
+    trackTable.frame = page.bounds;
+    [track viewDidLayoutSubviews];
+    if (trackTable.tableHeaderView || trackTable.tableFooterView) HARNESS_FAIL(@"a track sheet inherited playlist actions from the hidden page sheet");
+    SGRPinnedMoreTaken(nil, nil);
     NSLog(@"[harness] PASS the ⋯ in the header info claims the playlist's page, whose Sort and Mix rows are on the taken sheet");
 }
 

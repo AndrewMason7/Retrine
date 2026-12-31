@@ -236,6 +236,8 @@ void SGLyricsPiPToggle(UIView *from) {}
 UIMenu *SGRLyricsStyleMenu(NSString *title) { return [UIMenu menuWithTitle:title ?: @"" children:@[]]; }
 void SGRPlayerShowQueue(UIView *from, BOOL fromBar) {}
 void SGAlbumQueueInstall(UIViewController *menu) {}
+void SGAlbumQueueClaimSource(UIViewController *menu) {}
+void SGRPlaylistMenuInstall(UIViewController *menu) {}
 void SGArtistProfileInstall(UIViewController *menu) {}
 void SGFolderMenuInstall(UIViewController *menu) {}
 void SGStatsMenuInstall(UIViewController *menu) {}
@@ -244,7 +246,8 @@ SGRMirrorButton *SGRPinnedMoreRecentButton(void) { return nil; }
 void SGRPresentBulkTranslation(UIViewController *presenter, NSString *uri) {}
 static NSString *shownColors;
 void SGShowTrackColors(UIViewController *presenter, NSString *uri) { shownColors = uri; }
-void SGRPinnedMoreTaken(UIViewController *presented) {}
+void SGRPinnedMoreTaken(UIViewController *presented, UIViewController *sheet) {}
+void SGRPinnedMoreEnded(UIViewController *presented, UIViewController *sheet) {}
 void SGRGlassGroupMenuOpened(UIView *source, id<UIContextMenuInteractionAnimating> animator) {}
 void SGRGlassGroupDropdownOpened(UIView *source, void (*hold)(UIView *, BOOL)) {}
 void SGRHideDropdownPeer(UIView *peer, BOOL hide) {}

@@ -41,6 +41,8 @@ void (*SGRThemeStyle)(UIView *, UIColor *, UIColor *);
 // The album footer is exercised by harness/album-queue and the Spotify simulator test. These
 // player-menu fixtures do not provide an album page or the shared album footer.
 void SGAlbumQueueInstall(UIViewController *menu) {}
+void SGAlbumQueueClaimSource(UIViewController *menu) {}
+void SGRPlaylistMenuInstall(UIViewController *menu) {}
 void SGArtistProfileInstall(UIViewController *menu) {}
 void SGFolderMenuInstall(UIViewController *menu) {}
 void SGStatsMenuInstall(UIViewController *menu) {}
@@ -295,7 +297,8 @@ static __weak UIView *sg_pinnedMore;
 UIView *SGRPinnedMoreRecentButton(void) { return sg_pinnedMore; }
 void SGRPresentBulkTranslation(UIViewController *presenter, NSString *uri) {}
 void SGShowTrackColors(UIViewController *presenter, NSString *uri) {}
-void SGRPinnedMoreTaken(UIViewController *presented) { sg_pinnedMore = nil; }
+void SGRPinnedMoreTaken(UIViewController *presented, UIViewController *sheet) { sg_pinnedMore = nil; }
+void SGRPinnedMoreEnded(UIViewController *presented, UIViewController *sheet) {}
 void SGRAnimate(NSInteger motion, void (^animations)(void), void (^completion)(BOOL finished)) {
     [UIView animateWithDuration:0.2 animations:animations completion:completion];
 }
@@ -658,7 +661,7 @@ __attribute__((objc_runtime_name("NavigationUI_SheetImpl.ContainerViewController
 @end
 @implementation SGHarnessWrapper
 - (BOOL)shouldAutomaticallyForwardAppearanceMethods {
-    return !is(@"legacy-reopen-late") && [super shouldAutomaticallyForwardAppearanceMethods];
+    return !is(@"legacy-reopen-late") && !is(@"pinned-icons") && [super shouldAutomaticallyForwardAppearanceMethods];
 }
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
@@ -671,6 +674,10 @@ __attribute__((objc_runtime_name("NavigationUI_SheetImpl.ContainerViewController
     self.inner.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [self.view addSubview:self.inner.view];
     [self.inner didMoveToParentViewController:self];
+    if (is(@"pinned-icons")) {
+        [self.inner.topViewController.view setNeedsLayout];
+        [self.inner.topViewController.view layoutIfNeeded];
+    }
 }
 @end
 
@@ -1081,9 +1088,18 @@ static void pick(NSString *title) {
         navigation.popoverPresentationController.sourceItem = self.more;
         navigation.popoverPresentationController.delegate = self;
     }
-    if (is(@"wrapped") || [scenario() hasPrefix:@"delayed-wrapped-"] || [scenario() hasPrefix:@"legacy-reopen-"]) {
+    if (is(@"wrapped") || is(@"pinned-icons") || [scenario() hasPrefix:@"delayed-wrapped-"] || [scenario() hasPrefix:@"legacy-reopen-"]) {
         SGHarnessWrapper *wrapper = [SGHarnessWrapper new];
         wrapper.inner = navigation;
+        if (is(@"pinned-icons")) {
+            // Spotify's hidden wrapper leaves the presenting page in the window and hittable.
+            wrapper.modalPresentationStyle = UIModalPresentationOverFullScreen;
+            [self presentViewController:wrapper animated:YES completion:^{
+                check(SGRSystemMenuHolds(wrapper), @"layout claimed the empty album sheet before wrapper completion");
+                sg_sheetCompletedAt = CACurrentMediaTime();
+            }];
+            return;
+        }
         if (is(@"legacy-reopen-late")) {
             [self presentViewController:wrapper animated:NO completion:^{ [wrapper attachSheet]; }];
             return;
@@ -1417,6 +1433,17 @@ static BOOL noIcons(UIMenuElement *item) {
     [self moreTapped];
 }
 
+- (UIButton *)addSongButtonTo:(UIView *)row {
+    UIButton *more = [_TtC19LegacyUI_ECMCoreKitP33_7AC6ABDB5A3E514EA5239D6986C3C90912EncoreButton buttonWithType:UIButtonTypeCustom];
+    more.frame = CGRectMake(row.bounds.size.width - 56, 8, 48, 48);
+    more.accessibilityIdentifier = @"Components.UI.ContextMenuButton";
+    more.accessibilityLabel = @"More options";
+    more.isAccessibilityElement = YES;
+    [more addTarget:self action:@selector(songTapped:) forControlEvents:UIControlEventTouchUpInside];
+    [row addSubview:more];
+    return more;
+}
+
 - (void)runSongs:(dispatch_block_t)finish {
     SGSetEnabled(SGKeySongMenuAlbum, is(@"songs"));
     BOOL artistLiked = is(@"songreuse") || is(@"songcredits");
@@ -1449,14 +1476,7 @@ static BOOL noIcons(UIMenuElement *item) {
             }
             row.accessibilityIdentifier = @"Track.Row";
         } else [self.view addSubview:row];
-        UIButton *more = [_TtC19LegacyUI_ECMCoreKitP33_7AC6ABDB5A3E514EA5239D6986C3C90912EncoreButton buttonWithType:UIButtonTypeCustom];
-        more.frame = CGRectMake(row.bounds.size.width - 56, 8, 48, 48);
-        more.accessibilityIdentifier = @"Components.UI.ContextMenuButton";
-        more.accessibilityLabel = @"More options";
-        more.isAccessibilityElement = YES;
-        [more addTarget:self action:@selector(songTapped:) forControlEvents:UIControlEventTouchUpInside];
-        [row addSubview:more];
-        [buttons addObject:more];
+        [buttons addObject:[self addSongButtonTo:row]];
     }
     UIButton *one = buttons[0], *two = buttons[1];
     UIView *(^target)(UIButton *) = ^UIView *(UIButton *button) {
@@ -1909,14 +1929,33 @@ static BOOL noIcons(UIMenuElement *item) {
         pinned.menuURI = @"spotify:album:0000000000000000000001";
         pinned.frame = CGRectMake(self.view.bounds.size.width - 60, 62, 44, 44);
         [self.view addSubview:pinned];
+        UIButton *track = nil;
+        if (is(@"pinned-icons")) {
+            UIView *row = [_TtCE16Encore_LayoutKitO16EncoreFoundation6Encore7ListRow new];
+            row.accessibilityLabel = @"Song 0";
+            row.frame = CGRectMake(0, 180, self.view.bounds.size.width, 64);
+            [self.view addSubview:row];
+            track = [self addSongButtonTo:row];
+            sg_rowsHeld = YES;
+        }
         sg_pinnedMore = pinned;
-        if (is(@"pinned-icons")) sg_rowsHeld = YES;
         CFTimeInterval tapped = CACurrentMediaTime();
         [self presentMenuSheet];
         if (is(@"pinned-icons")) HarnessWhen(@"album sheet presented without rows", ^BOOL {
-            return self.sheetWindow && !self.sheet.isBeingPresented;
+            return sg_sheetCompletedAt && self.sheetWindow && !self.presentedViewController.isBeingPresented && self.sheetAlpha == 0;
         }, ^{
             check(!openMenu(), @"album takeover does not present a short loading menu");
+            [self.mockSheet viewWillAppear:NO];
+            check(SGRSystemMenuHolds(self.presentedViewController), @"delayed appearance keeps the album owner while rows are pending");
+            CGPoint center = CGPointMake(24, 24);
+            UIView *front = [track hitTest:center withEvent:nil];
+            check([NSStringFromClass(front.class) isEqual:@"SGRMenuFront"], @"the track button hosts a menu front");
+            UINavigationController *album = self.sheet;
+            CGPoint point = [track convertPoint:center toView:nil];
+            UITouch *touch = SGHarnessTouchDown(track.window, point);
+            check(touch.view == front, @"the track front receives the tap under the hidden album sheet");
+            SGHarnessTouchUp(touch, point);
+            check(!self.song && self.sheet == album, @"a track tap cannot stack another sheet while the page menu waits for rows");
             [self.mockSheet giveRows];
         });
         waitFor(^BOOL { return openMenu() != nil; }, 3, ^{

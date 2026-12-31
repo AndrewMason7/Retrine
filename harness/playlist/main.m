@@ -2272,6 +2272,7 @@ static void tabletPlaylist(UIWindow *window, UIViewController *page, BOOL liked,
         [pinnedMore sendActionsForControlEvents:UIControlEventTouchUpInside];
         _TtC24ContextMenu_InternalImpl25ContextMenuViewController *menu =
             [_TtC24ContextMenu_InternalImpl25ContextMenuViewController new];
+        SGRPinnedMoreTaken(menu, menu);
         [page presentViewController:menu animated:NO completion:^{
             [menu.view setNeedsLayout];
             [menu.view layoutIfNeeded];
@@ -2298,10 +2299,12 @@ static void tabletPlaylist(UIWindow *window, UIViewController *page, BOOL liked,
                     check(sg_selectFired == (shown ? 0 : 1), [NSString stringWithFormat:@"Spotify's Select fired %ld times", (long)sg_selectFired]);
                     if (!select) return;
                     check(!sg_selectUnderSheet, @"it fired once the sheet had gone");
+                    SGRPinnedMoreEnded(menu, menu);
                     [pinnedMore sendActionsForControlEvents:UIControlEventTouchDown];
                     [pinnedMore sendActionsForControlEvents:UIControlEventTouchUpInside];
                     _TtC24ContextMenu_InternalImpl25ContextMenuViewController *again =
                         [_TtC24ContextMenu_InternalImpl25ContextMenuViewController new];
+                    SGRPinnedMoreTaken(again, again);
                     [page presentViewController:again animated:NO completion:^{
                         [again.view setNeedsLayout];
                         [again.view layoutIfNeeded];
