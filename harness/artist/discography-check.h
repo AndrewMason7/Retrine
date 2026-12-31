@@ -2484,15 +2484,23 @@ static void verifyReleaseFilters(UINavigationController *navigation, dispatch_bl
         HARNESS_CHECK(!projectedReleases(page));
         releaseSnapshot(page, native, @[@"Singles and EPs", kAlbumWonder]);
         releaseSnapshot(page, native, @[@"Albums", kAlbumShawn]);
-        [native layoutIfNeeded];
-        UICollectionViewCell *album = [native cellForItemAtIndexPath:discPath(1)];
-        HARNESS_CHECK(album.window);
-        box(album.contentView, UIImageView.class, CGRectMake(16, 8, 96, 96), @"Encore.ImageView");
-        dispatch_block_t resume = suspendedDetails;
-        suspendedDetails = nil;
-        resume();
+        __block UICollectionViewCell *album;
+        HarnessWhen(@"native Albums row attached during pending hydration", ^BOOL {
+            [native layoutIfNeeded];
+            HARNESS_CHECK(!projectedReleases(page));
+            album = [native cellForItemAtIndexPath:discPath(1)];
+            return album.window != nil;
+        }, ^{
+            box(album.contentView, UIImageView.class, CGRectMake(16, 8, 96, 96), @"Encore.ImageView");
+            dispatch_block_t resume = suspendedDetails;
+            suspendedDetails = nil;
+            resume();
+        });
     });
-    HarnessWhen(@"Albums pill survives pending hydration", ^BOOL { return native.hidden && projectedReleases(page).window; }, ^{
+    HarnessWhen(@"Albums pill survives pending hydration", ^BOOL {
+        UICollectionView *list = projectedReleases(page);
+        return native.hidden && list.window && [list cellForItemAtIndexPath:discPath(0)].window;
+    }, ^{
         UICollectionView *list = projectedReleases(page);
         UIView *view = list.superview;
         HARNESS_CHECK(CGRectGetMinY(view.frame) >= CGRectGetMaxY(pills.frame));
