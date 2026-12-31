@@ -123,6 +123,9 @@ static CGFloat sg_videoRadius;
 static __weak UIView *sg_progress;
 __weak UIView *sgr_hiddenBarProgress;
 static __weak UIViewController *sg_container;
+// One pass owns the final geometry, not each cell, marquee and slider as
+// Spotify lays them out at intermediate widths in the constraint solve.
+static __weak UIView *sg_sizingBar;
 // The container's view while it stands in the minimized tab bar's row, below the page that holds it.
 static __weak UIView *sg_inline;
 // The card is the iPad capsule (SGRPlayerIPadRegular; "the iPad capsule" below).
@@ -327,20 +330,6 @@ static BOOL eachOutsideStrip(UIView *view, UIView *root, BOOL (^visit)(UIView *)
     return NO;
 }
 
-// What holds the track on the bar: the title and artist block, else the artwork (a 36 to 48pt square that
-// is not a button), never anything in the strip. Nil when neither is there.
-static UIView *trackMarker(UIView *bar) {
-    __block UIView *info = nil, *artwork = nil;
-    eachOutsideStrip(bar, bar, ^BOOL(UIView *v) {
-        if (SGClassNamed(v.class, @"InformationContainer")) info = v;
-        CGSize size = v.bounds.size;
-        BOOL square = size.width >= 36 && size.width <= 48 && fabs(size.width - size.height) < 1;
-        if (!artwork && square && ![v isKindOfClass:UIControl.class]) artwork = v;
-        return info != nil;
-    });
-    return info ?: artwork;
-}
-
 // A card holds the track and has no strip in it; one with the strip in it only when there is no other.
 // Among equals the largest, which outside a Jam is the card it always was.
 static BOOL isGoodCard(UIView *card, UIView *bar, UIView *marker) {
@@ -409,7 +398,7 @@ static BOOL isTextOrControl(UIView *view) {
     return [view isKindOfClass:UILabel.class] || [view isKindOfClass:UIControl.class];
 }
 
-// Whether `view` holds text or a control, or sits under one, or under the title block (trackMarker), below `card`.
+// Whether `view` holds text or a control, or sits under one, or under the title block, below `card`.
 static BOOL touchesTextOrControl(UIView *view, UIView *card) {
     for (UIView *u = view.superview; u && u != card; u = u.superview) {
         if (isTextOrControl(u) || SGClassNamed(u.class, @"InformationContainer")) return YES;
@@ -1391,6 +1380,7 @@ static void followDuration(UIView *duration, UIView *glass) {
 }
 
 void SGRNowPlayingBarSliderLaidOut(UISlider *slider) {
+    if (sg_sizingBar && [slider isDescendantOfView:sg_sizingBar]) return;
     UIWindow *window = slider.window;
     if (!window || SGHidden(SGRHideBarProgress) || !barIsActiveForView(slider)) return;
     SGRDurationFollower *follower = sg_durationFollower;
@@ -2467,7 +2457,7 @@ static void placeText(UIView *page) {
     BOOL active = barIsActiveForView(page);
     BOOL foreground = active || sg_barEnteringForeground || [sg_barEnteringScenes containsObject:barWindowScene(page.window)];
     // The cell lays itself out before its content view places Spotify's text.
-    if (foreground) [page layoutIfNeeded];
+    if (foreground && !(sg_sizingBar && [page isDescendantOfView:sg_sizingBar])) [page layoutIfNeeded];
     placeBarChildren(page, page);
     if (!active) {
         if (!sg_dirtyPages) sg_dirtyPages = [NSHashTable weakObjectsHashTable];
@@ -2582,18 +2572,20 @@ static void placeText(UIView *page) {
         BOOL inlineArtist = SGHidden(SGRKeyBarInlineArtist);
         SGRBarTitleLines titleLines = SGInt(SGRKeyBarTitleLines, SGRBarTitleLinesOne);
         SGRBarArtistPosition artistPosition = SGInt(SGRKeyBarArtistPosition, SGRBarArtistUnder);
-        if (![text.title.text isEqual:title] || ![text.artists.text isEqual:artists ?: @""] ||
-            text.inRow != inRow || text.artistInRow != inlineArtist ||
-            text.titleLines != titleLines || text.artistPosition != artistPosition) {
+        BOOL creditsChanged = ![text.title.text isEqual:title] || ![text.artists.text isEqual:artists ?: @""];
+        if (creditsChanged) {
             text.title.text = title;
             text.wrappedTitle.text = title;
             text.artists.text = artists ?: @"";
+        }
+        if (creditsChanged || text.inRow != inRow || text.artistInRow != inlineArtist ||
+            text.titleLines != titleLines || text.artistPosition != artistPosition) {
             text.inRow = inRow;
             text.artistInRow = inlineArtist;
             text.titleLines = titleLines;
             text.artistPosition = artistPosition;
             [text setNeedsLayout];
-            [sg_swipe refreshCredits];
+            if (creditsChanged) [sg_swipe refreshCredits];
         }
         if (!moving) layoutBarText(text, frame);
     }];
@@ -2728,19 +2720,29 @@ CGFloat SGRNowPlayingCompactHeight(UIWindow *window, CGFloat available) {
 }
 
 @interface SGRBarBinding : NSObject
-@property(nonatomic, weak) UIView *card, *strip, *duration, *syncingBar;
+@property(nonatomic, weak) UIView *card, *strip, *duration;
 @property(nonatomic) CGRect stripFrame;
 @property(nonatomic, readonly) UIScrollView *pager;
 @end
 
 @implementation SGRBarBinding
 - (void)bind:(UIView *)bar {
-    __block UIView *strip = nil;
+    __block UIView *strip = nil, *info = nil, *artwork = nil;
+    UIView *preview = sg_swipe.preview, *metadata = sg_swipe.metadataPreview;
     SGForEachView(bar, ^(UIView *v) {
         if (!strip && visibleStrip(v, bar)) strip = v;
         if (SGIsVisibleColor(v.layer.backgroundColor) && !SGKeepsColor(v) && !SGIsGlassPane(v)) [sgr_nowPlayingPainted addObject:v];
+        // Prefer the title block over a square cover as the marker for the track card.
+        if (info) return;
+        BOOL isInfo = SGClassNamed(v.class, @"InformationContainer");
+        CGSize size = v.bounds.size;
+        if (!isInfo && (artwork || size.width < 36 || size.width > 48 || fabs(size.width - size.height) >= 1 ||
+                        [v isKindOfClass:UIControl.class])) return;
+        if (inStrip(v, bar) || (preview && [v isDescendantOfView:preview]) || (metadata && [v isDescendantOfView:metadata])) return;
+        if (isInfo) info = v;
+        else artwork = v;
     });
-    UIView *marker = trackMarker(bar);
+    UIView *marker = info ?: artwork;
     self.strip = strip;
     if (!_card || !isGoodCard(_card, bar, marker) || [_strip isDescendantOfView:_card])
         self.card = chooseCard(bar, marker, _strip);
@@ -2824,19 +2826,16 @@ void SGRNowPlayingBarFollowTabBar(void) {
     UIViewController *container = sg_container;
     if (!container.isViewLoaded) return;
     UIView *bar = container.childViewControllers.firstObject.viewIfLoaded;
-    SGRBarBinding *binding = bindingFor(container);
-    if (binding.syncingBar) return;
+    UIView *outer = sg_sizingBar;
+    if (outer && outer == bar) return;
     if (bar && !SGBarInSheet(container.view)) {
-        binding.syncingBar = bar;
+        sg_sizingBar = bar;
         positionBar(container, bar);
         // Edge changes invalidate Auto Layout themselves. Style the final size once, inside
         // the same spring, even when a preference change didn't invalidate any constraints.
         [container.view layoutIfNeeded];
-        if (bar == container.childViewControllers.firstObject.viewIfLoaded) {
-            styleNowPlayingBar(container);
-            placeTexts(bar);
-        }
-        binding.syncingBar = nil;
+        if (bar == container.childViewControllers.firstObject.viewIfLoaded) styleNowPlayingBar(container);
+        sg_sizingBar = outer;
     } else {
         [container.view setNeedsLayout];
         [container.view layoutIfNeeded];
@@ -2894,6 +2893,7 @@ static void styleNowPlayingBar(UIViewController *container) {
         return;
     }
     SGRBarBinding *binding = bindingFor(container);
+    BOOL laidOut = sg_sizingBar == bar;
     [binding bind:bar];
     UIView *strip = binding.strip, *card = binding.card, *duration = binding.duration;
     sg_card = card;
@@ -2902,7 +2902,7 @@ static void styleNowPlayingBar(UIViewController *container) {
     BOOL hideProgress = mini || SGHidden(SGRHideBarProgress);
     if (!hideProgress) {
         // The bar's first layout can precede the duration slot's own sizing of its track and slider.
-        [duration layoutIfNeeded];
+        if (!laidOut) [duration layoutIfNeeded];
         if (!duration.subviews.count) duration = nil;
     }
     UIView *line = duration ?: (card ? unnamedProgress(card) : nil);
@@ -2928,11 +2928,12 @@ static void styleNowPlayingBar(UIViewController *container) {
             else sg_barNeedsStyle = YES;
         });
     }
-    if (binding.syncingBar != bar) positionBar(container, bar);
-
-    // A Jam's autoresizing host can have its new width before its constrained card has it.
-    if (card.superview != bar && [card isDescendantOfView:bar]) [card.superview layoutIfNeeded];
-    if (binding.syncingBar != bar) placeTexts(bar);
+    if (!laidOut) {
+        positionBar(container, bar);
+        // A Jam's autoresizing host can have its new width before its constrained card has it.
+        if (card.superview != bar && [card isDescendantOfView:bar]) [card.superview layoutIfNeeded];
+    }
+    placeTexts(bar);
     CGRect frame = card ? SGFrameIn(card, container.view) : contentBounds(bar, container.view);
     if (CGRectIsNull(frame)) return;
     // The strip comes out of the card's glass from its side: all of it when the card is a view around both,
@@ -2970,7 +2971,7 @@ static void styleNowPlayingBar(UIViewController *container) {
     placeListeningBanner();
     SGShapeGlass(glass, radius, roundCard);
     if (duration) {
-        [duration layoutIfNeeded];
+        if (!laidOut) [duration layoutIfNeeded];
         followDuration(duration, glass);
     }
     SGRDarkenLegacyBarGlass(glass);
@@ -2998,7 +2999,7 @@ static void styleNowPlayingBar(UIViewController *container) {
 - (void)viewDidLayoutSubviews {
     %orig;
     UIViewController *container = (UIViewController *)self, *child = container.childViewControllers.firstObject;
-    if (child.viewIfLoaded && bindingFor(container).syncingBar == child.viewIfLoaded) return;
+    if (sg_sizingBar && sg_sizingBar == child.viewIfLoaded) return;
     if (!barIsActiveForView(container.viewIfLoaded)) {
         styleNowPlayingBar(container);
         return;
@@ -3055,14 +3056,14 @@ static void styleNowPlayingBar(UIViewController *container) {
 %hook _TtC18NowPlaying_BarImpl17InformationCellV2
 - (void)layoutSubviews {
     %orig;
-    if (sgr_nowPlayingRoot && [(UIView *)self isDescendantOfView:sgr_nowPlayingRoot]) placeText((UIView *)self);
+    if (sgr_nowPlayingRoot && sgr_nowPlayingRoot != sg_sizingBar && [(UIView *)self isDescendantOfView:sgr_nowPlayingRoot]) placeText((UIView *)self);
 }
 %end
 
 %hook _TtC18NowPlaying_BarImpl15InformationCell
 - (void)layoutSubviews {
     %orig;
-    if (sgr_nowPlayingRoot && [(UIView *)self isDescendantOfView:sgr_nowPlayingRoot]) placeText((UIView *)self);
+    if (sgr_nowPlayingRoot && sgr_nowPlayingRoot != sg_sizingBar && [(UIView *)self isDescendantOfView:sgr_nowPlayingRoot]) placeText((UIView *)self);
 }
 %end
 
@@ -3071,7 +3072,7 @@ static void styleNowPlayingBar(UIViewController *container) {
 - (void)layoutSubviews {
     %orig;
     UIView *root = sgr_nowPlayingRoot;
-    if (!root || ![(UIView *)self isDescendantOfView:root]) return;
+    if (!root || root == sg_sizingBar || ![(UIView *)self isDescendantOfView:root]) return;
     for (UIView *v = (UIView *)self; v && v != root; v = v.superview) {
         if ([v.accessibilityIdentifier isEqualToString:kPageId]) {
             placeText(v);
@@ -3086,7 +3087,7 @@ static void styleNowPlayingBar(UIViewController *container) {
     %orig;
     UIViewController *parent = ((UIViewController *)self).parentViewController;
     if ([NSStringFromClass(parent.class) containsString:@"NowPlayingBarContainer"]) {
-        if (bindingFor(parent).syncingBar != ((UIViewController *)self).viewIfLoaded) styleNowPlayingBar(parent);
+        if (sg_sizingBar != ((UIViewController *)self).viewIfLoaded) styleNowPlayingBar(parent);
     } else {
         UIView *bar = ((UIViewController *)self).view;
         if (SGBarInSheet(bar)) restoreSheetProgress(bar);
@@ -3102,7 +3103,8 @@ static SGRBarOptionsWatcher *sg_optionsWatcher;
 - (void)viewDidLayoutSubviews {
     %orig;
     UIView *duration = ((UIViewController *)self).viewIfLoaded;
-    if (sg_durationFollower.duration == duration && [duration isDescendantOfView:sg_container.viewIfLoaded])
+    if (sg_durationFollower.duration == duration && !(sg_sizingBar && [duration isDescendantOfView:sg_sizingBar]) &&
+        [duration isDescendantOfView:sg_container.viewIfLoaded])
         [sg_durationFollower follow:duration glass:sg_cardGlass];
 }
 %end
