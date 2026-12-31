@@ -247,6 +247,7 @@ void SGRPresentBulkTranslation(UIViewController *presenter, NSString *uri) {}
 static NSString *shownColors;
 void SGShowTrackColors(UIViewController *presenter, NSString *uri) { shownColors = uri; }
 void SGRPinnedMoreTaken(UIViewController *presented, UIViewController *sheet) {}
+void SGRPinnedMoreClosing(UIViewController *sheet) {}
 void SGRPinnedMoreEnded(UIViewController *presented, UIViewController *sheet) {}
 void SGRGlassGroupMenuOpened(UIView *source, id<UIContextMenuInteractionAnimating> animator) {}
 void SGRGlassGroupDropdownOpened(UIView *source, void (*hold)(UIView *, BOOL)) {}

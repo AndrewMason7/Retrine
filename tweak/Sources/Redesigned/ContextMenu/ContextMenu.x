@@ -291,6 +291,7 @@ static SGRMenuAnchor *anchorIn(UIView *host);
 @property (nonatomic, weak) UIViewController *presenter;
 @property (nonatomic, weak) UIViewController *presented;
 @property (nonatomic, weak) UIViewController *pageSheet;
+@property (nonatomic, weak) SGRMenuSession *pendingSong;
 @property (nonatomic, weak) UIPresentationController *showing;
 @property (nonatomic, weak) UIView *hiddenContainer;
 @property (nonatomic) BOOL boundPresentation;
@@ -318,6 +319,7 @@ static SGRMenuAnchor *anchorIn(UIView *host);
 - (void)menuEnded;
 - (UIView *)container;
 - (void)requestSheet;
+- (void)dispatchRequestedSheet;
 - (void)releaseRequest;
 - (void)bindPlayerButton:(UIControl *)button;
 - (void)adoptSheet:(UIViewController *)presented from:(UIViewController *)presenter completion:(void (^)(void))completion;
@@ -557,8 +559,9 @@ static void lightRow(SGRMenuSession *session, BOOL lit) {
 }
 
 - (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)interaction configurationForMenuAtLocation:(CGPoint)location {
+    SGRMenuSession *page = self.row && sg_page.anchor.window == self.window ? sg_page : nil;
     if (self.row && (sg_song || sg_requesting || SGRPinnedMoreRecentButton() ||
-                     (sg_page.anchor.window == self.window && sg_page.presented.presentingViewController))) return nil;
+                     (page && !page.ended && (!page.opened || page.presented.presentingViewController)))) return nil;
     if (!self.session) {
         [self beginSession];
         UIMenu *menu = [self.session menu];
@@ -658,6 +661,12 @@ static void retireOwner(UIViewController *controller, SGRMenuSession *session) {
             SGRPinnedMoreEnded(controller, sheet);
             SGRPlaylistMenuInstall(sheet);
         }
+        SGRMenuSession *song = session.pendingSong;
+        // UIKit still links the old presenter during viewDidDisappear:.
+        if (song) dispatch_async(dispatch_get_main_queue(), ^{
+            if (sg_page || SGRPinnedMoreRecentButton() || sg_requesting != song) [song menuEnded];
+            else [song dispatchRequestedSheet];
+        });
     }
     UIView *container = session.hiddenContainer;
     if (!session.revealed) {
@@ -836,6 +845,11 @@ static UIViewController *menuSource(UIView *button) {
 - (void)pauseRows {
     [_poll invalidate];
     _poll = nil;
+    if (self.song && !_dispatched && sg_requesting == self) {
+        [self releaseRequest];
+        [self menuEnded];
+        return;
+    }
     [self releaseUnshownSheet];
 }
 
@@ -1144,7 +1158,11 @@ static UIViewController *menuSource(UIView *button) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kRequestWindow * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         SGRMenuSession *session = weakSelf;
         // The sheet up in the mod's window, or a newer request, ended this one; its old timeout must do nothing.
-        if (!session || session->_arrived || (!session.libraryCreate && sg_requesting && sg_requesting != session)) return;
+        if (!session || session->_arrived) return;
+        if (!session.libraryCreate && sg_requesting && sg_requesting != session) {
+            if (session.song && !session.displayed && !session.presented) [session menuEnded];
+            return;
+        }
         if (session->_cancelled || session->_groups) {
             [session releaseRequest];
             return;
@@ -1196,9 +1214,14 @@ static BOOL sharesPlayerWindow(UIWindow *source, UIWindow *anchor) {
 
 - (void)dispatchRequestedSheet {
     if (_dispatched || sg_requesting != self || (self.ended && !_waiting && !self.pick)) return;
+    if (self.song && ![self continueRowWork]) return;
     if (self.song && ![self.song isEqual:songOf(self.spotify)]) {
         [self releaseRequest];
         [self menuEnded];
+        return;
+    }
+    if (self.song && sg_page.ended && sg_page.anchor.window == self.anchor.window && sg_page.presented.presentingViewController) {
+        sg_page.pendingSong = self;
         return;
     }
     if (![self acceptPlayerSheet]) {
@@ -2387,6 +2410,7 @@ static BOOL sameToggle(NSString *cached, NSString *live) {
 - (void)menuEnded {
     if (self.ended) return;
     self.ended = YES;
+    if (self.pageSheet) SGRPinnedMoreClosing(self.pageSheet);
     if (self.playerIdentity) [self expirePlayerCredits];
     if (sg_expiredPlayer == self) sg_expiredPlayer = nil;
     if (sg_song == self) sg_song = nil;

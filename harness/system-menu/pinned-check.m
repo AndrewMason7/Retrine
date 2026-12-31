@@ -102,9 +102,12 @@ static void checkFooterLayout(void);
                     [more sendActionsForControlEvents:UIControlEventTouchUpInside];
                     if (sg_spotifyTaps != 4 || SGRPinnedMoreRecentButton() != more) HARNESS_FAIL(@"the pinned ⋯ did not reopen after dismissal");
                     checkFooterLayout();
-                    printf("[harness] PASS pinned ⋯ claim\n");
-                    fflush(stdout);
-                    exit(0);
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        if (sg_spotifyTaps != 5 || SGRPinnedMoreRecentButton() != more) HARNESS_FAIL(@"a tap before UIKit started dismissal was lost");
+                        printf("[harness] PASS pinned ⋯ claim\n");
+                        fflush(stdout);
+                        exit(0);
+                    });
                 });
             }];
         });
@@ -190,6 +193,9 @@ static void checkFooterLayout(void) {
     [sheet viewDidLayoutSubviews];
     HARNESS_CHECK(table.footerAssignments == 1 && table.invalidations == 1);
     HARNESS_CHECK(table.tableFooterView == footer && CGRectEqualToRect(footer.frame, CGRectMake(0, 220, 430, 112)));
+    SGRPinnedMoreClosing(sheet);
+    [(UIControl *)sg_claimedButton sendActionsForControlEvents:UIControlEventTouchUpInside];
+    HARNESS_CHECK(sg_spotifyTaps == 4 && !SGRPinnedMoreRecentButton());
     SGRPinnedMoreEnded(sheet, sheet);
     SGRPlaylistMenuInstall(sheet);
     HARNESS_CHECK(table.tableHeaderView == header && !table.tableFooterView);

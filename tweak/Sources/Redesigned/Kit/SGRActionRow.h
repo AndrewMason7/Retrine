@@ -178,5 +178,6 @@ void SGRPinnedMoreNoteTap(UIView *button);
 SGRMirrorButton *SGRPinnedMoreRecentButton(void);
 // The outer presentation blocks repeat taps. Only its context menu child owns the page's rows.
 void SGRPinnedMoreTaken(UIViewController *presented, UIViewController *sheet);
+void SGRPinnedMoreClosing(UIViewController *sheet);
 void SGRPinnedMoreEnded(UIViewController *presented, UIViewController *sheet);
 UIView *SGRPinnedMorePageForSheet(UIViewController *sheet);
