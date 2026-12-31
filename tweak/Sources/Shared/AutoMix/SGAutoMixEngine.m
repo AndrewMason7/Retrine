@@ -337,8 +337,7 @@ OSStatus SGAutoMixEngineStage(UInt32 frames, AudioBufferList *data, UInt32 *soun
     for (int c = 0; c < 2; ++c) {
         float *out = lanes[c].mData;
         for (UInt32 i = 0; i < old; ++i) {
-            float sample = current.blend.technique && phase == SGAutoMixReady ?
-                dry(c, i) : deck[c][(readAt + i) % capacity];
+            float sample = deck[c][(readAt + i) % capacity];
             out[i] = i < fresh ? SGAutoMixBlend(sample, out[i], (float)(overlap - held + i + 1) / overlap) : sample;
         }
     }
@@ -346,7 +345,8 @@ OSStatus SGAutoMixEngineStage(UInt32 frames, AudioBufferList *data, UInt32 *soun
     if (silentTail > held) silentTail = held;
     readAt = (readAt + old) % capacity;
     UInt32 produced = old > fresh ? old : fresh;
-    if (phase == SGAutoMixDraining && old < frames) {
+    // An unanswered skip can exhaust the ready deck. Continue from the same decoder in this slice.
+    if ((phase == SGAutoMixDraining || phase == SGAutoMixReady) && old < frames) {
         struct { AudioBufferList list; AudioBuffer more; } tail;
         tail.list.mNumberBuffers = 2;
         for (int c = 0; c < 2; ++c)

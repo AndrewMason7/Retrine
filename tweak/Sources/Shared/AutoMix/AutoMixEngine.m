@@ -8,14 +8,14 @@
 #import "SGAutoMixEngine.h"
 #import "SGTransitionCommands.h"
 #import "Shared/Player/SpeedPitch.h"
+#import "Shared/Player/TrackPlayback.h"
 #import "Shared/Sing/Sing.h"
 #import "Shared/Lyrics/Lyrics.h"
 #import "Settings/SGPageStyle.h"
 #import "Shared/GlassNotice/SGGlassNotice.h"
 #import <stdatomic.h>
 
-static _Atomic(AudioUnit) previewOutput;
-static _Atomic double previewRate;
+static _Atomic uint64_t restartSerial;
 
 static double outputRate(void) {
     AudioStreamBasicDescription f;
@@ -42,8 +42,9 @@ static SGAutoMixDriver *driver;
 static void *phaseSignal;
 static BOOL issuing;
 
-static void commandIssued(void) {
-    if (!issuing) [driver reset];
+static void commandIssued(uint64_t serial) {
+    if (issuing) atomic_store(&restartSerial, serial);
+    else [driver reset];
 }
 
 static void finishMix(uint64_t bufferedFrames) {
@@ -72,9 +73,32 @@ static OSStatus mixStage(UInt32 frames, AudioBufferList *data, UInt32 *sounding,
     SGTransitionFacts *_facts;
 }
 
+#if SG_DRIVER
+- (NSDictionary *)diagnostics {
+    SPTPlayerState *state = SGPlayerState();
+    SGAutoMixPhase phase = SGAutoMixEnginePhase();
+    return @{
+        @"phase": @[@"Idle", @"Scheduled", @"Gathering", @"Ready", @"Mixing", @"Draining"][phase],
+        @"progress": @(phase == SGAutoMixMixing ? SGAutoMixEngineProgress() : -1),
+        @"technique": _key ? @[@"Fixed", @"Smooth", @"Bass", @"EQ", @"HighPass", @"LowPass", @"Wash", @"Build", @"Echo"][_plan.blend.technique] : @"none",
+        @"exit": @(_key ? _plan.pair.exit : 0), @"entry": @(_key ? _plan.pair.entry : 0),
+        @"length": @(_key ? _plan.seconds : 0), @"source": @(_key ? _plan.blend.sourceSeconds : 0),
+        @"aware": @(SGFlag(SGKeyAutoMixSongAware, YES)),
+        @"grid": @(SGAutoMixHasGrid(SGURIString(state.track.URI))),
+        @"nextGrid": @(SGAutoMixHasGrid(SGURIString(SGTransitionNext(state).URI))),
+        @"position": @(state.position), @"duration": @(state.duration), @"nextDuration": @(SGAutoMixNextDuration(state)),
+        @"rate": @(outputRate()), @"speed": @(SGPlayerSpeed()), @"player": @(SGPublishedPlayer() != nil),
+        @"repeat": @(state.options.repeatingTrack), @"paused": @(state.isPaused), @"loading": @(state.isLoading),
+        @"noSkip": @(SGPlayerRestricted(state, @"disallowSkippingNext")), @"noSeek": @(SGPlayerRestricted(state, @"disallowSeeking")),
+    };
+}
+
+NSDictionary *SGAutoMixDriverDiagnostics(void) { return [driver diagnostics]; }
+#endif
+
 - (void)reset {
     _key = _source = _destination = _sourceUID = _destinationUID = nil;
-    atomic_store(&previewOutput, NULL);
+    atomic_store(&restartSerial, 0);
     _preview = _awaitingLanding = _skipped = _seeking = _announced = NO;
     _facts = nil;
     SGAutoMixSetLocalActivity(nil, NULL);
@@ -126,10 +150,30 @@ static OSStatus mixStage(UInt32 frames, AudioBufferList *data, UInt32 *sounding,
         [self reset];
         return;
     }
-    if (phase == SGAutoMixIdle && _destination && !_awaitingLanding) [self reset];
+    if (phase == SGAutoMixIdle && _destination && !_awaitingLanding) {
+        if (_skipped && [self matchesPair:state key:SGAutoMixPairKey(state)]) {
+            // The decoder stayed on the source. Do not re-arm from a stale clock after draining.
+            atomic_store(&restartSerial, 0);
+            SGPlayerSetMixStage(NULL);
+            SGAutoMixSetLocalPlan(nil, NULL);
+            SGSingEndMix();
+            return;
+        }
+        [self reset];
+    }
     if (phase == SGAutoMixDraining) return;
     BOOL arriving = !_awaitingLanding && phase != SGAutoMixScheduled &&
         SGTransitionMatches(state.track, _destination, _destinationUID);
+#if SG_DRIVER
+    static SGAutoMixPhase lastPhase;
+    if (phase != lastPhase) {
+        lastPhase = phase;
+        NSDictionary *d = [self diagnostics];
+        SGLog(@"automix probe: phase %@ %@ exit %.2f entry %.2f length %.2f source %.2f eligible %d position %.2f",
+              d[@"phase"], d[@"technique"], _plan.pair.exit, _plan.pair.entry, _plan.seconds,
+              _plan.blend.sourceSeconds, eligible(state, arriving), state.position);
+    }
+#endif
     if (!eligible(state, arriving)) {
         SGAutoMixAskStructure(nil, nil);
         if ((phase == SGAutoMixGathering || phase == SGAutoMixReady) && SGPlayerPlaybackIsLocal()) {
@@ -143,6 +187,7 @@ static OSStatus mixStage(UInt32 frames, AudioBufferList *data, UInt32 *sounding,
         return;
     }
     if (phase == SGAutoMixMixing) {
+        if (report && SGSingSourceAsOf(state) > 0) atomic_store(&restartSerial, 0);
         if (!arriving) [self reset];
         else [self present:state];
         return;
@@ -154,6 +199,8 @@ static OSStatus mixStage(UInt32 frames, AudioBufferList *data, UInt32 *sounding,
             SGTransitionObserveActivityClock(state);
             [self issue:^{ [player seekTo:self->_plan.pair.entry]; }];
         } else if (!_seeking || SGTransitionCommandConfirmed(_intent, state, SGSingSourceAsOf(state), state.duration)) {
+            // A skip to zero can announce its start after Begin, before the incoming clock advances.
+            if (_seeking || SGSingSourceAsOf(state) > 0) atomic_store(&restartSerial, 0);
             SGAutoMixEngineBegin(_rate, _plan.blend.technique || SGSingHeldLead() > 0);
             if (SGAutoMixEnginePhase() == SGAutoMixMixing) [self present:state];
         }
@@ -177,7 +224,23 @@ static OSStatus mixStage(UInt32 frames, AudioBufferList *data, UInt32 *sounding,
                 return;
             }
             _skipped = YES;
-            [self issue:^{ [player skipToNextTrackWithOptions:nil]; }];
+            if (![player respondsToSelector:@selector(skipToNextTrackWithOptions:track:)]) {
+                SGAutoMixEngineCancel(false);
+                return;
+            }
+            // Read-ahead can reach EOF before Spotify receives the command. A relative skip would pass the destination.
+            SPTPlayerTrack *next = SGTransitionNext(live);
+            __block id<SGPlaybackCommand> task;
+            [self issue:^{ task = [player skipToNextTrackWithOptions:nil track:next]; }];
+            if ([task respondsToSelector:@selector(addErrorCallback:on:)]) {
+                uint64_t serial = _intent;
+                [task addErrorCallback:^(NSError *error) {
+                    if (self->_intent == serial && serial == SGTransitionLatestCommand() && SGAutoMixEnginePhase() == SGAutoMixReady) {
+                        atomic_store(&restartSerial, 0);
+                        SGAutoMixEngineCancel(false);
+                    }
+                } on:dispatch_get_main_queue()];
+            }
         }
         return;
     }
@@ -191,6 +254,7 @@ static OSStatus mixStage(UInt32 frames, AudioBufferList *data, UInt32 *sounding,
             !SGTransitionSeekMatches(_previewTarget, sourcePosition, elapsed * state.playbackSpeed)) return;
         _awaitingLanding = NO;
     }
+    if (_preview && sourcePosition > _previewTarget) atomic_store(&restartSerial, 0);
     if (key) SGAutoMixAskStructure(SGURIString(state.track.URI), SGURIString(SGTransitionNext(state).URI));
     if (!_key) _recent = SGAutoMixEngineRecent();
     double position = state.position + SGSingHeldLead();
@@ -222,7 +286,6 @@ static OSStatus mixStage(UInt32 frames, AudioBufferList *data, UInt32 *sounding,
         SGTransitionTrackLocalCommands(commandIssued);
         _intent = SGTransitionLatestCommand();
     }
-    atomic_store(&previewOutput, NULL);
     // Count upstream pulls: Sing can start reading ahead without another player report.
     uint64_t toExit = llround(until * rate);
     UInt32 overlap = (UInt32)llround(fmin(until, _plan.seconds) * rate);
@@ -246,10 +309,6 @@ static OSStatus mixStage(UInt32 frames, AudioBufferList *data, UInt32 *sounding,
     [self reset];
     _plan = draft;
     _preview = YES;
-    if (state.isPaused && !SGPlayerMusicOutputRunning()) {
-        atomic_store(&previewRate, rate);
-        atomic_store(&previewOutput, SGPlayerMusicOutput());
-    }
     [self capturePair:key state:state];
     SGTransitionTrackLocalCommands(commandIssued);
     id<SPTPlayer> player = SGPublishedPlayer();
@@ -275,8 +334,8 @@ BOOL SGAutoMixPlayTransition(NSString *key, SGAutoMixPair pair) {
 }
 
 static void outputChanged(AudioUnit unit) {
-    // A stopped connected output is announced again by startOutput on preview resume.
-    if (unit && unit == atomic_load(&previewOutput) && outputRate() == atomic_load(&previewRate)) return;
+    uint64_t serial = atomic_exchange(&restartSerial, 0);
+    if (unit && serial && serial == SGTransitionLatestCommand() && SGPlayerMusicOutputRestarting()) return;
     SGAutoMixEngineCancel(true);
     dispatch_async(dispatch_get_main_queue(), ^{
         [driver reset];

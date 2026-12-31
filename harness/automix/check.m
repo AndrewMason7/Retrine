@@ -57,7 +57,8 @@ static BOOL running;
 static double wall = 1000;
 double fixtureTime(void) { return wall; }
 static double seek;
-static BOOL skipped;
+static SPTPlayerTrack *skipped;
+static BOOL refuse;
 @interface SPTEsperantoPlayer : NSObject
 @end
 @implementation SPTEsperantoPlayer
@@ -67,9 +68,16 @@ static BOOL skipped;
     return nil;
 }
 - (void)seekTo:(double)seconds { [self seekTo:seconds relative:0 options:nil creatorTimestampPositionMs:0]; }
-- (id)skipToNextTrackWithOptions:(id)options track:(id)track loggingParams:(id)params { skipped = YES; return nil; }
+- (id)skipToNextTrackWithOptions:(id)options track:(id)track loggingParams:(id)params {
+    skipped = track;
+    return refuse ? self : nil;
+}
+- (id)addErrorCallback:(void (^)(NSError *))callback on:(dispatch_queue_t)queue {
+    callback([NSError errorWithDomain:@"player" code:1 userInfo:nil]);
+    return self;
+}
 - (id)skipToPreviousTrackWithOptions:(id)options track:(id)track loggingParams:(id)params { return nil; }
-- (id)skipToNextTrackWithOptions:(id)options { return [self skipToNextTrackWithOptions:options track:nil loggingParams:nil]; }
+- (id)skipToNextTrackWithOptions:(id)options track:(id)track { return [self skipToNextTrackWithOptions:options track:track loggingParams:nil]; }
 - (id)resume:(id)options {
     running = YES;
     state.isPaused = NO;
@@ -83,6 +91,7 @@ double SGPlayerSpeed(void) { return 1; }
 BOOL SGPlayerWatchMusicOutput(SGPlayerOutputWatcher watcher) { outputWatcher = watcher; return YES; }
 AudioUnit SGPlayerMusicOutput(void) { return (AudioUnit)(uintptr_t)1; }
 BOOL SGPlayerMusicOutputRunning(void) { return running; }
+BOOL SGPlayerMusicOutputRestarting(void) { return running; }
 static double heldLead;
 double SGSingHeldLead(void) { return heldLead; }
 void SGSingAfterMixPull(void (*finish)(uint64_t)) { finish(llround(heldLead * 48000)); }
@@ -258,7 +267,7 @@ static void fixture(void) {
 }
 static OSStatus pullTrack(void *context, UInt32 count, AudioBufferList *data, UInt32 *sounding) {
     for (int c = 0; c < 2; ++c) for (UInt32 i = 0; i < count; ++i)
-        ((float *)data->mBuffers[c].mData)[i] = skipped ? .5f : .25f;
+        ((float *)data->mBuffers[c].mData)[i] = skipped && !refuse ? .5f : .25f;
     *sounding = count;
     return noErr;
 }
@@ -268,6 +277,31 @@ static float renderSlices(int count) {
     struct { AudioBufferList list; AudioBuffer more; } buffers = {{2, {{1, sizeof l, l}}}, {1, sizeof r, r}};
     for (int i = 0; i < count; ++i) require(mixer && !mixer(480, &buffers.list, NULL, pullTrack, NULL), @"render transition audio");
     return r[479];
+}
+
+static void checkRefusal(void) {
+    refuse = YES;
+    [player seekTo:29];
+    state.position = 29;
+    wall += .05;
+    report();
+    renderSlices(1600);
+    report();
+    require(skipped == state.future.firstObject && SGAutoMixEnginePhase() == SGAutoMixDraining,
+            @"rejected song-aware skip drains the outgoing song");
+    skipped = nil;
+    renderSlices(1599);
+    float l[512], r[512];
+    struct { AudioBufferList list; AudioBuffer more; } buffers = {{2, {{1, sizeof l, l}}}, {1, sizeof r, r}};
+    UInt32 got = 0;
+    require(mixer && !mixer(512, &buffers.list, &got, pullTrack, NULL) && got == 512,
+            @"fill the slice after the last 480 buffered frames");
+    for (int i = 0; i < 512; i++)
+        require(l[i] == .25f && r[i] == .25f, @"no fade or silence at a refused skip");
+    report();
+    require(!skipped && !mixer, @"a stale report cannot arm a second skip");
+    refuse = NO;
+    [player seekTo:0];
 }
 
 static void checkFollowingPair(void) {
@@ -299,6 +333,7 @@ static void checkFollowingPair(void) {
     require(SGAutoMixCurrentTransition().inEnd == 1, @"returning third song restores fallback");
     SGAutoMixPairSave(key, NULL);
     require(SGAutoMixCurrentTransition().inEnd == 16, @"removing saved pair restores song-aware mixing");
+    checkRefusal();
     SGAutoMixPairSave(key, &(SGAutoMixPair){10, 1});
     state.position = 57;
     wall += 57;
@@ -312,12 +347,16 @@ static void checkFollowingPair(void) {
     wall += 3;
     state.position = 60;
     report();
-    require(skipped, @"fallback skips at source position 63");
+    require(skipped == middle, @"fallback targets the queued occurrence even if the decoder reaches EOF during the skip");
+    running = YES;
     state.track = middle;
     state.future = @[third];
     state.position = 0;
     report();
-    renderSlices(400);
+    outputWatcher(SGPlayerMusicOutput());
+    require(renderSlices(50) > .5f, @"same-output restart after skip retains the outgoing deck");
+    renderSlices(350);
+    running = NO;
     wall += 4;
     state.position = 1;
     report();
@@ -342,7 +381,7 @@ static void checkPreview(BOOL paused, BOOL duplicate) {
     settings = (SGTransitionSettings){NO, NO, 1000};
     state.isPlaying = YES;
     state.isPaused = paused;
-    skipped = NO;
+    skipped = nil;
     SGAutoMixPairSave(key, &(SGAutoMixPair){175, 20});
     state.restrictions.disallowSkippingNext = YES;
     require(!SGAutoMixPlayTransition(key, (SGAutoMixPair){150, 12}), @"cannot skip a restricted outgoing song");
@@ -384,7 +423,7 @@ static void checkPreview(BOOL paused, BOOL duplicate) {
     state.position = 150;
     wall += 1;
     report();
-    require(skipped, @"skip only after buffering the exit");
+    require(skipped == state.future.firstObject, @"skip only after buffering the exit");
     if (duplicate) {
         report();
         require(seek == 148 && !active && SGAutoMixEnginePhase() == SGAutoMixReady,
@@ -396,13 +435,18 @@ static void checkPreview(BOOL paused, BOOL duplicate) {
     state.restrictions.disallowSkippingNext = YES;
     report();
     require(seek == 12 && !active, @"wait for the incoming seek");
+    outputWatcher(SGPlayerMusicOutput());
     wall += .05;
     state.position = 12.05;
     report();
     require(SGAutoMixEnginePhase() == SGAutoMixMixing, @"advancing seek starts blend into a final track without visual observers");
     require(active && [active.toURI isEqual:duplicate ? @"spotify:track:a" : @"spotify:track:b"] &&
             [active.toUID isEqual:duplicate ? @"a2" : @"b1"], @"publish the arriving occurrence");
-    require(fabsf(renderSlices(100) - .5f) < .0001f, @"incoming audio takes over");
+    if (duplicate) {
+        renderSlices(10);
+        outputWatcher(SGPlayerMusicOutput());
+        require(SGAutoMixEnginePhase() == SGAutoMixIdle, @"a later same-output announcement cancels after landing");
+    } else require(fabsf(renderSlices(100) - .5f) < .0001f, @"incoming audio takes over");
     report();
     require(!active && !mixer, @"the local blend releases the player");
     SGAutoMixPair saved;
@@ -412,10 +456,29 @@ static void checkPreview(BOOL paused, BOOL duplicate) {
                   "PASS stale 20 s report rejected; preview lands at 148 s and blends at 150 s");
 }
 
+static void checkOffMainSeek(void) {
+    fixture();
+    settings = (SGTransitionSettings){NO, NO, 1000};
+    state.isPlaying = YES;
+    state.position = 198;
+    skipped = nil;
+    report();
+    renderSlices(100);
+    report();
+    require(skipped && SGAutoMixEnginePhase() == SGAutoMixReady, @"targeted skip awaiting its restart");
+    dispatch_group_t group = dispatch_group_create();
+    dispatch_group_async(group, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        [player seekTo:32];
+        outputWatcher(SGPlayerMusicOutput());
+    });
+    dispatch_group_wait(group, DISPATCH_TIME_FOREVER);
+    require(SGAutoMixEnginePhase() == SGAutoMixIdle, @"a newer off-main command revokes restart before main resets");
+}
+
 static void checkScheduledJump(double from, double to, int slices) {
     fixture();
     settings = (SGTransitionSettings){NO, NO, 1000};
-    skipped = NO;
+    skipped = nil;
     SGAutoMixPairSave(@"a>b", &(SGAutoMixPair){175, 20});
     state.isPlaying = YES;
     state.position = from;
@@ -609,6 +672,7 @@ int main(void) {
         checkPreview(NO, YES);
         checkScheduledJump(20, 173, 100);
         checkScheduledJump(173, 172, 200);
+        checkOffMainSeek();
         NSLog(@"PASS: AutoMix transition facts");
     }
     return 0;

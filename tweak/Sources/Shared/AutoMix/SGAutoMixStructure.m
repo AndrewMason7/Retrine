@@ -6,6 +6,9 @@
 #import "Shared/LyricsSources/LyricsSourceState.h"
 #import "Shared/SpotifyMetadata/SGSpotifyAlbumIdentity.h"
 #import "Shared/SpotifyMetadata/SGSpotifyMetadata.h"
+#if SG_DRIVER
+#import "Core/SGLog.h"
+#endif
 
 static double value(id number) {
     return [number isKindOfClass:NSNumber.class] ? [number doubleValue] : NAN;
@@ -90,6 +93,12 @@ SGAutoMixSongMap *SGAutoMixMap(NSString *uri) {
     return uri ? maps[uri].map : nil;
 }
 
+#if SG_DRIVER
+BOOL SGAutoMixHasGrid(NSString *uri) {
+    return uri && maps[uri].grid;
+}
+#endif
+
 static NSData *sung(NSArray *lines) {
     NSMutableData *ranges = [NSMutableData data];
     for (SGKaraokeLine *line in lines) {
@@ -122,10 +131,21 @@ static void requestGrids(NSArray<NSString *> *uris) {
     NSDictionary *pending = maps.copy;
     NSData *body = SGSpotifyExtensionRequest(uris, @[@(SGAutoMixGridKind), @(SGAutoMixAttributesKind), @(SGAutoMixWaveKind)]);
     SGSpotifyMetadataRequest(SGSpotifyExtendedMetadataPath, body, ^(NSData *data, NSInteger status, NSError *error) {
+#if SG_DRIVER
+        if (error || status != 200) SGLog(@"automix probe: metadata HTTP %ld error %ld", (long)status, (long)error.code);
+#endif
         if (error || status != 200) return;
         NSDictionary *values = SGAutoMixMetadataValues(data);
         NSMutableDictionary *grids = [NSMutableDictionary dictionary];
-        for (NSString *uri in uris) grids[uri] = [SGAutoMixGrid decode:values[uri]];
+        for (NSString *uri in uris) {
+            grids[uri] = [SGAutoMixGrid decode:values[uri]];
+#if SG_DRIVER
+            NSDictionary<NSNumber *, NSData *> *fields = values[uri];
+            SGLog(@"automix probe: metadata %@ 217=%lu 222=%lu 237=%lu grid=%d", uri,
+                  (unsigned long)fields[@(SGAutoMixGridKind)].length, (unsigned long)fields[@(SGAutoMixAttributesKind)].length,
+                  (unsigned long)fields[@(SGAutoMixWaveKind)].length, grids[uri] != nil);
+#endif
+        }
         dispatch_async(dispatch_get_main_queue(), ^{
             BOOL changed = NO;
             for (NSString *uri in grids) if (maps[uri] == pending[uri]) {
