@@ -3372,6 +3372,12 @@
 "settings.main.live_activity.title" = "Live Activity";
 "settings.main.lock_screen.title" = "Schermata di blocco";
 "settings.main.look.header" = "Aspetto e navigazione";
+"settings.music_preset.title" = "Preset Apple Music";
+"settings.music_preset.customized" = "Personalizzato";
+"settings.music_preset.reapply" = "Applica di nuovo";
+"settings.music_preset.restore" = "Ripristina le impostazioni precedenti";
+"settings.music_preset.confirm" = "Verranno sovrascritte le modifiche apportate a queste impostazioni dalla prima applicazione del preset.";
+"settings.music_preset.intro" = "Passa allo stile di Apple Music. Le impostazioni con il segno di spunta corrispondono già al preset. Alcune modifiche richiedono un riavvio. Puoi ripristinare le impostazioni originali in seguito.";
 "settings.main.lyrics.title" = "Testi";
 "settings.main.mod.title" = "Mod";
 "settings.main.outside.header" = "Fuori da Spotify e dispositivi";

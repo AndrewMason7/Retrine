@@ -3817,6 +3817,13 @@
 "settings.mod.version.title" = "Version";
 "settings.mod.whats_new.title" = "What's New";
 
+"settings.music_preset.confirm" = "This replaces any changes you made to these settings since first applying the preset.";
+"settings.music_preset.customized" = "Customized";
+"settings.music_preset.intro" = "Switch to the Apple Music look. Checkmarks show settings that already match. Some changes require a restart. You can restore your original settings later.";
+"settings.music_preset.reapply" = "Reapply";
+"settings.music_preset.restore" = "Restore previous settings";
+"settings.music_preset.title" = "Apple Music preset";
+
 "settings.nowplayingbar.animated_cover.subtitle" = "Plays once per album. Sends artist and album names to Apple Music and may use mobile data. Local-only animation takes priority.";
 "settings.nowplayingbar.animated_cover.title" = "Animated mini player cover";
 "settings.nowplayingbar.apple_tabbar.subtitle" = "iOS draws and shrinks the bar, not Retrine";

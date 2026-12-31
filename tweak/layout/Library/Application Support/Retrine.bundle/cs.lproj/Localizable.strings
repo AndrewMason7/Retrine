@@ -3113,6 +3113,12 @@
 "settings.main.live_activity.title" = "Živá aktivita";
 "settings.main.lock_screen.title" = "Zamykací obrazovka";
 "settings.main.look.header" = "Vzhled a navigace";
+"settings.music_preset.title" = "Předvolba Apple Music";
+"settings.music_preset.customized" = "Upraveno";
+"settings.music_preset.reapply" = "Použít znovu";
+"settings.music_preset.restore" = "Obnovit předchozí nastavení";
+"settings.music_preset.confirm" = "Tím se přepíšou všechny změny těchto nastavení od prvního použití předvolby.";
+"settings.music_preset.intro" = "Přepněte na vzhled Apple Music. Zaškrtnutá nastavení už odpovídají předvolbě. Některé změny vyžadují restart. Původní nastavení můžete později obnovit.";
 "settings.main.lyrics.title" = "Texty";
 "settings.main.mod.title" = "Mod";
 "settings.main.outside.header" = "Mimo Spotify a zařízení";

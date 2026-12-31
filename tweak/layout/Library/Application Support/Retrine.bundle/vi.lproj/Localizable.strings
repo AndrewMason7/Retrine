@@ -3097,6 +3097,12 @@
 "settings.main.live_activity.title" = "Live Activity";
 "settings.main.lock_screen.title" = "Màn hình khóa";
 "settings.main.look.header" = "Giao diện & điều hướng";
+"settings.music_preset.title" = "Cài đặt sẵn Apple Music";
+"settings.music_preset.customized" = "Đã tùy chỉnh";
+"settings.music_preset.reapply" = "Áp dụng lại";
+"settings.music_preset.restore" = "Khôi phục cài đặt trước đó";
+"settings.music_preset.confirm" = "Mọi thay đổi đối với các cài đặt này kể từ lần đầu áp dụng bộ cài đặt sẵn sẽ bị ghi đè.";
+"settings.music_preset.intro" = "Chuyển sang giao diện Apple Music. Các cài đặt có dấu tích đã khớp. Một số thay đổi yêu cầu khởi động lại ứng dụng. Bạn có thể khôi phục cài đặt ban đầu sau.";
 "settings.main.lyrics.title" = "Lời bài hát";
 "settings.main.mod.title" = "Mod";
 "settings.main.outside.header" = "Ngoài Spotify & thiết bị";

@@ -74,6 +74,7 @@
 #import "Redesigned/Artist/Artist.h"
 #import "Redesigned/Playlist/Playlist.h"
 #import "Pages.h"
+#import "MusicPreset.h"
 
 static const CGFloat kRowHeight = 56;
 static char kRowKey, kInsetKey;
@@ -312,6 +313,7 @@ static SGRootSettingsPage *modSettingsPage(void) {
     SGWithTile(power, @"battery.75percent", look);
     [sections addObject:SGNotedSection(SGL(@"settings.main.look.header", @"Look & navigation"), @[
         SGRedesignedUIRow(),
+        SGMusicPresetRow(),
         foundBy(layout, SGRKeyHomeLayout, [layouts componentsJoinedByString:@" "]),
         foundByLook(looked, pageRow(SGL(@"settings.main.appearance.title", @"Appearance"), @"paintpalette.fill", look, ^UIViewController *{ return SGAppearancePage(); }),
                 @"appearance",

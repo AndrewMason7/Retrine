@@ -3667,6 +3667,12 @@
 "settings.main.live_activity.title" = "Live-Aktivität";
 "settings.main.lock_screen.title" = "Sperrbildschirm";
 "settings.main.look.header" = "Optik & Navigation";
+"settings.music_preset.title" = "Apple Music-Vorlage";
+"settings.music_preset.customized" = "Angepasst";
+"settings.music_preset.reapply" = "Erneut anwenden";
+"settings.music_preset.restore" = "Vorherige Einstellungen wiederherstellen";
+"settings.music_preset.confirm" = "Alle Änderungen an diesen Einstellungen seit der ersten Anwendung der Vorlage werden überschrieben.";
+"settings.music_preset.intro" = "Wechsle zum Apple Music-Look. Einstellungen mit Häkchen stimmen bereits überein. Manche Änderungen erfordern einen Neustart. Du kannst deine ursprünglichen Einstellungen später wiederherstellen.";
 "settings.main.lyrics.title" = "Songtexte";
 "settings.main.mod.title" = "Mod";
 "settings.main.optimized.detail" = "Reduziert visuelle Effekte, wenn dein Gerät warm wird oder der Stromsparmodus aktiv ist. Musik und synchronisierte Songtexte laufen weiter.";

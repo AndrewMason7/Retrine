@@ -3176,6 +3176,12 @@
 "settings.main.live_activity.title" = "Live Activity";
 "settings.main.lock_screen.title" = "Экран блокировки";
 "settings.main.look.header" = "Вид и навигация";
+"settings.music_preset.title" = "Пресет Apple Music";
+"settings.music_preset.customized" = "Изменён";
+"settings.music_preset.reapply" = "Применить снова";
+"settings.music_preset.restore" = "Восстановить прежние настройки";
+"settings.music_preset.confirm" = "Все изменения этих настроек после первого применения пресета будут отменены.";
+"settings.music_preset.intro" = "Переключитесь на оформление Apple Music. Галочкой отмечены настройки, которые уже совпадают. Некоторые изменения требуют перезапуска. Позже можно восстановить исходные настройки.";
 "settings.main.lyrics.title" = "Текст песни";
 "settings.main.mod.title" = "Мод";
 "settings.main.outside.header" = "Вне Spotify и устройства";

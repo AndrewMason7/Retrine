@@ -2997,6 +2997,12 @@
 "settings.main.live_activity.title" = "Aktywność na żywo";
 "settings.main.lock_screen.title" = "Ekran blokady";
 "settings.main.look.header" = "Wygląd i nawigacja";
+"settings.music_preset.title" = "Profil Apple Music";
+"settings.music_preset.customized" = "Dostosowano";
+"settings.music_preset.reapply" = "Zastosuj ponownie";
+"settings.music_preset.restore" = "Przywróć poprzednie ustawienia";
+"settings.music_preset.confirm" = "Zmiany tych ustawień wprowadzone od pierwszego zastosowania profilu zostaną zastąpione.";
+"settings.music_preset.intro" = "Przełącz na wygląd Apple Music. Zaznaczone ustawienia są już zgodne z profilem. Niektóre zmiany wymagają ponownego uruchomienia aplikacji. Później możesz przywrócić pierwotne ustawienia.";
 "settings.main.lyrics.title" = "Tekst";
 "settings.main.mod.title" = "Mod";
 "settings.main.outside.header" = "Poza Spotify i urządzenia";

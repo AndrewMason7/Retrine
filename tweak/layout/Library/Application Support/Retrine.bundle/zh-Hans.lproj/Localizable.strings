@@ -3175,6 +3175,12 @@
 "settings.main.live_activity.title" = "实时活动";
 "settings.main.lock_screen.title" = "锁屏";
 "settings.main.look.header" = "外观与导航";
+"settings.music_preset.title" = "Apple Music 预设";
+"settings.music_preset.customized" = "已自定义";
+"settings.music_preset.reapply" = "重新应用";
+"settings.music_preset.restore" = "恢复之前的设置";
+"settings.music_preset.confirm" = "首次应用预设后对这些设置所做的更改将被覆盖。";
+"settings.music_preset.intro" = "切换为 Apple Music 风格。带勾的设置已与预设一致。部分更改需要重启应用才能生效。你可以稍后恢复原来的设置。";
 "settings.main.lyrics.title" = "歌词";
 "settings.main.mod.title" = "Mod";
 "settings.main.outside.header" = "Spotify 之外与设备";
