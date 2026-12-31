@@ -54,6 +54,7 @@
 #import "Redesigned/Kit/SGRAddChoice.h"
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
 #import "Redesigned/Podcast/Podcast.h"
+#import "Redesigned/Theme/SGRTheme.h"
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
 #import "Shared/Player/PlayerSettings.h"
 #import "Shared/Player/SGLastTrack.h"
@@ -352,12 +353,19 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
 }
 
 - (void)restyle {
-    self.backgroundColor = SGRNeutralField();
-    _cover.backgroundColor = _chip.backgroundColor = SGRSolidGlassFill();
-    _title.textColor = _chipLabel.textColor = SGRPrimary();
-    for (UILabel *label in @[_context, _elapsed, _remaining]) label.textColor = SGRSecondary();
-    _artist.textColor = SGRSecondary();
-    for (UIImageView *glyph in @[_chipGlyph, _more, _star, _shuffle, _previous, _play, _next, _repeat]) glyph.tintColor = SGRPrimary();
+    // The player's own palette, which a preset or a visual mode can set apart from the page's; nil without a theme.
+    SGRThemePalette *player = SGRThemeForPage(@"player");
+    UIColor *primary = player.primary ?: SGRPrimary(), *secondary = player.secondary ?: SGRSecondary();
+    self.backgroundColor = player.canvas ?: SGRNeutralField();
+    // A theme lays its canvas over whatever background is chosen, except in a visual mode (SGRTheme.x's coverPlate).
+    BOOL plain = player && !SGCurrentVisualMode();
+    _background.hidden = plain;
+    _still.alpha = plain ? 0 : 1;
+    _cover.backgroundColor = _chip.backgroundColor = player.glass ?: SGRSolidGlassFill();
+    _title.textColor = _chipLabel.textColor = primary;
+    for (UILabel *label in @[_context, _elapsed, _remaining]) label.textColor = secondary;
+    _artist.textColor = secondary;
+    for (UIImageView *glyph in @[_chipGlyph, _more, _star, _shuffle, _previous, _play, _next, _repeat]) glyph.tintColor = primary;
     _progress.backgroundColor = SGRPlayerBarTrack();
     _progressFill.backgroundColor = SGRPlayerBarFill(NO);
 }
@@ -628,8 +636,10 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
     _demoText = text;
     UIButtonConfiguration *look = on ? [UIButtonConfiguration filledButtonConfiguration] : [UIButtonConfiguration grayButtonConfiguration];
     look.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
-    look.baseBackgroundColor = on ? SGRPrimary() : SGRSolidGlassFill();
-    look.baseForegroundColor = on ? UIColor.blackColor : SGRPrimary();
+    SGRThemePalette *player = SGRThemeForPage(@"player");
+    UIColor *primary = player.primary ?: SGRPrimary();
+    look.baseBackgroundColor = on ? primary : player.glass ?: SGRSolidGlassFill();
+    look.baseForegroundColor = on ? player.canvas ?: UIColor.blackColor : primary;
     look.contentInsets = NSDirectionalEdgeInsetsMake(4, 10, 4, 10);
     look.titleLineBreakMode = NSLineBreakByTruncatingTail;
     look.attributedTitle = [[NSAttributedString alloc] initWithString:text
