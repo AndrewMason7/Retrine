@@ -691,8 +691,16 @@ static void checkPlaylistCard(void) {
 
 @interface SPTEncoreLabel : UIView
 @property (nonatomic, copy) NSArray *text;
+@property (nonatomic) CGFloat nativeWidth;
 @end
-@implementation SPTEncoreLabel @end
+@implementation SPTEncoreLabel
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    UILabel *line = (id)self.subviews.firstObject;
+    line.frame = CGRectMake(0, 0, self.nativeWidth, self.bounds.size.height);
+    line.lineBreakMode = NSLineBreakByClipping;
+}
+@end
 
 void checkCollapsedHeaderTitle(UIWindow *window) {
     if (!SGBelowiOS26()) return;
@@ -703,6 +711,7 @@ void checkCollapsedHeaderTitle(UIWindow *window) {
     [page addSubview:bar];
     CGRect original = CGRectMake(80, 36, 215, 64);
     SPTEncoreLabel *wrapper = [[SPTEncoreLabel alloc] initWithFrame:original];
+    wrapper.nativeWidth = original.size.width;
     wrapper.text = @[[[NSAttributedString alloc] initWithString:@"The Weeknd"]];
     [bar addSubview:wrapper];
     UILabel *text = label([wrapper.text.firstObject string], wrapper);
@@ -720,6 +729,8 @@ void checkCollapsedHeaderTitle(UIWindow *window) {
             for (NSNumber *pinned in @[pinnedFirst, @(!pinnedFirst.boolValue)]) {
                 if (pinned.boolValue) SGRLayoutPinnedTitle(page, wrapper, text);
                 else SGRLayoutCompactTitle(page, nil, text.text, bar);
+                [wrapper setNeedsLayout];
+                [wrapper layoutIfNeeded];
                 CGRect line = [text convertRect:text.bounds toView:window];
                 HARNESS_CHECK(CGRectGetMidX(line) == 187.5 && CGRectGetMaxX(line) <= 263 && line.size.width > 0);
                 HARNESS_CHECK(wrapper.alpha == progress.doubleValue && wrapper.accessibilityElementsHidden == !progress.boolValue);
@@ -727,8 +738,16 @@ void checkCollapsedHeaderTitle(UIWindow *window) {
             }
         }
     }
+    text.text = @"An artist whose full name cannot fit between the pinned controls";
+    SGRLayoutPinnedTitle(page, wrapper, text);
+    [wrapper setNeedsLayout];
+    [wrapper layoutIfNeeded];
+    HARNESS_CHECK(CGRectGetMaxX([text convertRect:text.bounds toView:window]) <= 263);
+    HARNESS_CHECK(text.lineBreakMode == NSLineBreakByTruncatingTail);
     SGRPinnedShare(page, @"Share", nil);
     SGRLayoutCompactTitle(page, nil, text.text, bar);
+    [wrapper setNeedsLayout];
+    [wrapper layoutIfNeeded];
     HARNESS_CHECK(CGRectEqualToRect([text convertRect:text.bounds toView:window], original));
     SGRSetPinnedTitleProgress(page, 0);
     UILabel *plain = label(@"New name", bar);
