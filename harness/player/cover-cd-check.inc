@@ -42,6 +42,12 @@ extern void SGRHarnessSetTransition(SGTransitionFacts *);
     __block UIView *cell, *next;
     __block UIImageView *nextHost;
     __block dispatch_block_t finishMix;
+    __block dispatch_block_t restorePower;
+    NSUserDefaults *store = NSUserDefaults.standardUserDefaults;
+    __block id priorOptimization;
+    BOOL (^cdMotion)(BOOL) = ^BOOL(BOOL live) {
+        return rotor(disc).speed == (live ? 1 : 0) && disc.subviews.lastObject.motionEffects.count == (live ? 1 : 0);
+    };
     __block UIView *stage;
     __block UICollectionView *mapped;
     __block SPTPlayerState *aState;
@@ -321,19 +327,46 @@ extern void SGRHarnessSetTransition(SGTransitionFacts *);
             HARNESS_CHECK(rotor(disc).speed == 1);
             SGRHarnessSetReduceMotion(YES);
         }],
-        @[PLAYER_GATE(rotor(disc).speed == 0), ^{
+        @[PLAYER_GATE(cdMotion(NO)), ^{
             SGRHarnessSetTrack(@"spotify:track:harnessA", imageURI(@"aaaa"), YES);
             HARNESS_CHECK(sleeve.alpha == 0.75 && disc.alpha == sleeve.alpha);
             SGRHarnessSetTrack(@"spotify:track:harnessA", imageURI(@"aaaa"), NO);
             SGRHarnessSetReduceMotion(NO);
         }],
-        @[PLAYER_GATE(rotor(disc).speed == 1), ^{
+        @[PLAYER_GATE(cdMotion(YES)), ^{
             [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationWillResignActiveNotification object:nil];
         }],
-        @[PLAYER_GATE(rotor(disc).speed == 0), ^{
+        @[PLAYER_GATE(cdMotion(NO)), ^{
             [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
         }],
-        @[PLAYER_GATE(rotor(disc).speed == 1 && SGRPlayerLyricsAvailable()), ^{ SGRPlayerToggleLyrics(); }],
+        @[PLAYER_GATE(cdMotion(YES)), ^{
+            priorOptimization = [store objectForKey:SGKeyOptimizeLowPower];
+            SGSetEnabled(SGKeyOptimizeLowPower, NO);
+            restorePower = reportPower();
+            sg_lowPower = YES;
+            [NSNotificationCenter.defaultCenter postNotificationName:NSProcessInfoPowerStateDidChangeNotification object:nil];
+        }],
+        @[PLAYER_GATE(cdMotion(NO)), ^{
+            sg_lowPower = NO;
+            [NSNotificationCenter.defaultCenter postNotificationName:NSProcessInfoPowerStateDidChangeNotification object:nil];
+        }],
+        @[PLAYER_GATE(cdMotion(YES)), ^{ setThermal(NSProcessInfoThermalStateCritical); }],
+        @[PLAYER_GATE(cdMotion(NO)), ^{ setThermal(NSProcessInfoThermalStateSerious); }],
+        @[PLAYER_GATE(cdMotion(YES)), ^{
+            SGSetEnabled(SGKeyOptimizeLowPower, YES);
+            [NSNotificationCenter.defaultCenter postNotificationName:SGOptimizedModeDidChange object:nil];
+        }],
+        @[PLAYER_GATE(cdMotion(NO)), ^{
+            SGSetEnabled(SGKeyOptimizeLowPower, NO);
+            [NSNotificationCenter.defaultCenter postNotificationName:SGOptimizedModeDidChange object:nil];
+        }],
+        @[PLAYER_GATE(cdMotion(YES)), ^{
+            restorePower();
+            [store setObject:priorOptimization forKey:SGKeyOptimizeLowPower];
+            SGPrefsChanged();
+            [NSNotificationCenter.defaultCenter postNotificationName:NSProcessInfoThermalStateDidChangeNotification object:nil];
+        }],
+        @[PLAYER_GATE(cdMotion(YES) && SGRPlayerLyricsAvailable()), ^{ SGRPlayerToggleLyrics(); }],
         @[PLAYER_GATE(pager.alpha == 0 && SGRPlayerLyricsOpen()), ^{
             HARNESS_CHECK(CGRectIsNull(SGRPlayerCoverCDFrameIn(self.window, NULL)));
             HARNESS_CHECK(rotor(disc).speed == 0);

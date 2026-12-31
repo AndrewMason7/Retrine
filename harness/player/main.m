@@ -326,7 +326,7 @@ NSUInteger SGRHarnessPlayerCommands(void);
 extern NSURL *SGRHarnessLastOpened;
 // Low Power Mode as the process reports it, once reportPower has made it report this.
 static BOOL sg_lowPower;
-static void reportPower(void);
+static dispatch_block_t reportPower(void);
 static void setThermal(NSProcessInfoThermalState state);
 
 static NSString *scenario(void) {
@@ -6520,17 +6520,28 @@ static CGFloat hillHeight(UIView *view, NSString *ivar) {
 #pragma mark - the Visualizer without a clip, shuffled styles, heat
 
 // What NSProcessInfo reports as the thermal state and Low Power Mode, which the simulator has neither of.
-static NSInteger sg_thermal;
-static BOOL sg_lowPower;
+static NSProcessInfoThermalState sg_thermal;
+static BOOL reportedPower(id process, SEL cmd) { return sg_lowPower; }
+static NSProcessInfoThermalState reportedThermal(id process, SEL cmd) { return sg_thermal; }
 
-static void reportPower(void) {
+static dispatch_block_t reportPower(void) {
     Class info = object_getClass(NSProcessInfo.processInfo);
-    for (NSString *name in @[@"isLowPowerModeEnabled", @"lowPowerModeEnabled"]) {
-        Method method = class_getInstanceMethod(info, NSSelectorFromString(name));
-        if (method) method_setImplementation(method, imp_implementationWithBlock(^BOOL(id process) { return sg_lowPower; }));
-    }
+    Method power = class_getInstanceMethod(info, @selector(isLowPowerModeEnabled));
+    Method alternate = class_getInstanceMethod(info, NSSelectorFromString(@"lowPowerModeEnabled"));
     Method thermal = class_getInstanceMethod(info, @selector(thermalState));
-    method_setImplementation(thermal, imp_implementationWithBlock(^NSInteger(id process) { return sg_thermal; }));
+    HARNESS_CHECK(power && thermal);
+    BOOL priorPower = sg_lowPower;
+    NSProcessInfoThermalState priorThermal = sg_thermal;
+    IMP originalPower = method_setImplementation(power, (IMP)reportedPower);
+    IMP originalAlternate = alternate ? method_setImplementation(alternate, (IMP)reportedPower) : NULL;
+    IMP originalThermal = method_setImplementation(thermal, (IMP)reportedThermal);
+    return ^{
+        method_setImplementation(thermal, originalThermal);
+        if (alternate) method_setImplementation(alternate, originalAlternate);
+        method_setImplementation(power, originalPower);
+        sg_lowPower = priorPower;
+        sg_thermal = priorThermal;
+    };
 }
 
 static void setThermal(NSProcessInfoThermalState state) {
