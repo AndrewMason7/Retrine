@@ -409,6 +409,9 @@ static void offscreenOptions(AlbumList *list, UIScrollView *overlay, UISearchTex
     [button sendAction:action];
     if (!above) {
         HARNESS_CHECK(!discs.opened && finishBatch && [table numberOfRowsInSection:0] == 500);
+        // Self-sizing moves the second disc beyond the initial estimated scroll range.
+        layout.itemSize = CGSizeMake(list.bounds.size.width, list.bounds.size.height / 2);
+        [layout invalidateLayout];
         finishBatch();
         finishBatch = nil;
     }
