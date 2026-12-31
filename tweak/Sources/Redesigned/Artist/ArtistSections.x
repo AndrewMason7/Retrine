@@ -559,7 +559,8 @@ static SGRArtistCell kindOf(UIView *content, CGFloat height, BOOL fitting, UIVie
             if (fitting) [v layoutIfNeeded];
             for (UIView *child in v.subviews) {
                 if (child.hidden || !child.alpha || ![child isKindOfClass:UICollectionReusableView.class] ||
-                    [child isKindOfClass:UICollectionViewCell.class]) continue;
+                    ([child isKindOfClass:UICollectionViewCell.class] &&
+                     ![child isKindOfClass:%c(_TtC12Element_List21SupplementaryItemView)])) continue;
                 UIView *heading = itemIdentifier(child, headingID);
                 if (!heading || !visibleHeadingPart(heading, v)) continue;
                 *headingView = heading;

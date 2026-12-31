@@ -206,8 +206,13 @@ static UIView *sectionArrow(UIView *heading) {
     return arrow;
 }
 
-@interface _TtC12Element_List21SupplementaryItemView : UICollectionReusableView @end
+@interface _TtC12Element_List21SupplementaryItemView : UICollectionViewCell @end
 @implementation _TtC12Element_List21SupplementaryItemView @end
+
+static UIView *shelfHeading(UICollectionViewCell *supplement) {
+    UIView *element = box(supplement.contentView, UIView.class, supplement.contentView.bounds, nil);
+    return box(element, UIView.class, element.bounds, @"Components.UI.SectionHeadingHome");
+}
 
 static BOOL deferFirstCarousel, keepFittedHeights;
 @interface DeferredCarouselCell : _TtC12Element_List18CollectionViewCell @end
@@ -220,7 +225,7 @@ static BOOL deferFirstCarousel, keepFittedHeights;
 
 @interface FeaturingShelfSource : SGRListSource
 @property (nonatomic) BOOL delayed;
-@property (nonatomic, weak) UIView *supplement;
+@property (nonatomic, weak) UICollectionViewCell *supplement;
 @end
 @implementation FeaturingShelfSource
 - (UICollectionViewCell *)collectionView:(UICollectionView *)list cellForItemAtIndexPath:(NSIndexPath *)path {
@@ -233,13 +238,13 @@ static BOOL deferFirstCarousel, keepFittedHeights;
     if (self.delayed) carousel.accessibilityIdentifier = @"Fixture.Carousel";
     UIView *cards = box(carousel, UIScrollView.class, CGRectMake(16, 39, 288, 188), nil);
     label(cards, cards.bounds, @"The Weeknd, Ariana Grande, Madonna", 13, UIColor.whiteColor, @"Encore.Label-internal");
-    UIView *supplement = box(carousel, _TtC12Element_List21SupplementaryItemView.class, CGRectMake(16, 0, 288, 23), nil);
+    UICollectionViewCell *supplement = (UICollectionViewCell *)box(carousel, _TtC12Element_List21SupplementaryItemView.class, CGRectMake(16, 0, 288, 23), nil);
     supplement.hidden = [item[2] boolValue];
     if (self.delayed && !supplement.hidden) {
         self.supplement = supplement;
         return cell;
     }
-    UIView *heading = box(supplement, UIView.class, supplement.bounds, @"Components.UI.SectionHeadingHome");
+    UIView *heading = shelfHeading(supplement);
     label(heading, heading.bounds, @"The Weeknd 피처링", 19, UIColor.whiteColor, @"Encore.Label-internal");
     return cell;
 }
@@ -287,8 +292,8 @@ static void verifyOffscreenSections(UIView *host) {
     list.contentOffset = CGPointZero;
     [list layoutIfNeeded];
     HARNESS_AWAIT(source.supplement.window);
-    UIView *supplement = source.supplement;
-    UIView *heading = box(supplement, UIView.class, supplement.bounds, @"Components.UI.SectionHeadingHome");
+    UICollectionViewCell *supplement = source.supplement;
+    UIView *heading = shelfHeading(supplement);
     label(heading, heading.bounds, @"The Weeknd 피처링", 20, UIColor.whiteColor, @"Encore.Label");
     [supplement setNeedsLayout];
     [supplement layoutIfNeeded];
@@ -431,9 +436,9 @@ static void verifyFeaturing(UIView *page, UIView *header, UILabel *barName) {
     [list layoutIfNeeded];
     HARNESS_AWAIT(list.contentSize.height == 505 && shelves.supplement);
     keepFittedHeights = YES;
-    UIView *supplement = shelves.supplement;
+    UICollectionViewCell *supplement = shelves.supplement;
     shelves.delayed = NO;
-    UIView *heading = box(supplement, UIView.class, supplement.bounds, @"Components.UI.SectionHeadingHome");
+    UIView *heading = shelfHeading(supplement);
     UIView *stack = box(heading, UIView.class, heading.bounds, nil);
     UIView *container = box(stack, UIView.class, stack.bounds, nil);
     UIView *button = box(container, _TtCOOOE11Home_ECMKitO19LegacyUI_ECMCoreKit10Components18SectionHeadingHome2UI7Private28NoIntrinsicContentSizeButton.class,
