@@ -1399,6 +1399,128 @@ static void checkStablePicture(UIView *host, UIView *tilt, UIImageView *bitmap, 
     }
 }
 
+static void checkCompactCover(UIView *host, UIView *tilt, UIView *preview, UIImageView *bitmap, dispatch_block_t retainStrip) {
+    UIView *sleeve = bitmap.superview.superview.superview;
+    UIView *plate = firstOfClass(tilt, @"SGRShadowPlate");
+    BOOL square = [scenario() hasSuffix:@"square"];
+    HARNESS_CHECK(plate && (sleeve.layer.cornerRadius == 0) == square);
+    __block NSUInteger frames = 0;
+    __block CGFloat expected = 327;
+    SGRHarnessFrameCheck *sample = [SGRHarnessFrameCheck new];
+    sample.check = ^BOOL {
+        CALayer *art = sleeve.layer.presentationLayer;
+        CALayer *shadow = plate.layer.presentationLayer;
+        HARNESS_CHECK(art && shadow && fabs(art.bounds.size.width - 327) < .5 &&
+                      fabs(art.bounds.size.height - 327) < .5 &&
+                      fabs(art.frame.size.width - shadow.frame.size.width) < .5);
+        for (UIView *v = bitmap; v != sleeve; v = v.superview)
+            HARNESS_CHECK(v && fabs(v.layer.presentationLayer.bounds.size.width - 327) < .5);
+        if (expected) HARNESS_CHECK(fabs(art.frame.size.width - expected) < .5);
+        frames++;
+        return NO;
+    };
+    CADisplayLink *link = [CADisplayLink displayLinkWithTarget:sample selector:@selector(frame:)];
+    [link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+    void (^check)(CGFloat) = ^(CGFloat width) {
+        CGRect slot = SGRPlayerCoverFrameIn(host);
+        HARNESS_CHECK(fabs(slot.size.width - width) < .5 && fabs(CGRectGetMidX(slot) - 187.5) < .5);
+        HARNESS_CHECK(CGRectEqualToRect(slot, [host convertRect:plate.bounds fromView:plate]));
+        HARNESS_CHECK(fabs(tilt.accessibilityFrame.size.width - width) < .5);
+        CGPoint edge = CGPointMake(CGRectGetMinX(slot) + 2, CGRectGetMidY(slot));
+        HARNESS_CHECK([tilt pointInside:[host convertPoint:edge toView:tilt] withEvent:nil]);
+        edge.x -= 4;
+        HARNESS_CHECK(![tilt pointInside:[host convertPoint:edge toView:tilt] withEvent:nil]);
+    };
+    void (^native)(CGFloat, BOOL) = ^(CGFloat size, BOOL showing) {
+        [UIView animateWithDuration:.25 animations:^{
+            tilt.frame = CGRectMake((327 - size) / 2, 0, size, size);
+            sleeve.frame = tilt.bounds;
+            preview.frame = CGRectMake(0, size + 8, 327, 64);
+            preview.hidden = !showing;
+            [preview layoutIfNeeded];
+            [tilt setNeedsLayout];
+            [tilt layoutIfNeeded];
+            bitmap.frame = tilt.bounds;
+        }];
+        HARNESS_CHECK(!showing || (preview.layer.mask && CGRectIsEmpty(preview.layer.mask.bounds)));
+        check(expected);
+        frames = 0;
+    };
+    runScript(@[
+        @[PLAYER_GATE(frames > 0), ^{
+            check(327);
+            [UIView animateWithDuration:.25 animations:^{ preview.alpha = 1; }];
+            native(251, YES);
+        }],
+        @[PLAYER_GATE(frames > 1 && !preview.layer.animationKeys.count), ^{
+            SGRHarnessSetTrack(@"spotify:track:harnessB", nil, NO);
+            [(_TtC28NowPlaying_ContentLayersImpl16CoverArtCellImpl *)firstOfClass(host, @"_TtC28NowPlaying_ContentLayersImpl16CoverArtCellImpl")
+                setCurrentTrack:SGPlayerState().track];
+            native(188, NO);
+        }],
+        @[PLAYER_GATE(frames > 1 && !preview.layer.animationKeys.count), ^{
+            expected = 0;
+            SGRHarnessSetTrack(@"spotify:track:harnessB", nil, YES);
+        }],
+        @[PLAYER_GATE(fabs(sleeve.layer.presentationLayer.frame.size.width - 238.71) < .5 && !sleeve.layer.animationKeys.count), ^{
+            expected = 238.71;
+            native(251, YES);
+        }],
+        @[PLAYER_GATE(frames > 1 && !preview.layer.animationKeys.count), ^{ native(188, NO); }],
+        @[PLAYER_GATE(frames > 1 && !preview.layer.animationKeys.count), ^{
+            expected = 0;
+            SGRHarnessSetTrack(@"spotify:track:harnessB", nil, NO);
+        }],
+        @[PLAYER_GATE(fabs(sleeve.layer.presentationLayer.frame.size.width - 327) < .5 && !sleeve.layer.animationKeys.count), ^{
+            [link invalidate];
+            check(327);
+            UIView *stack = SGRFindByIdentifier(host, @"npv.bottomStackView", NULL);
+            UIView *title = SGRFindByIdentifier(stack, @"now-playing-title-label", NULL);
+            HARNESS_CHECK(title && preview.hidden);
+            CGFloat top = CGRectGetMinY(SGRPlayerCoverFrameIn(host));
+            CGFloat delta = top + 280 - CGRectGetMinY([host convertRect:title.bounds fromView:title]);
+            for (UIView *moving in @[stack, title]) {
+                CGPoint home = moving.center;
+                moving.center = CGPointMake(home.x, home.y + delta);
+                [tilt layoutIfNeeded];
+                check(280);
+                moving.center = home;
+                [tilt layoutIfNeeded];
+                check(327);
+            }
+            stack.center = CGPointMake(stack.center.x, stack.center.y + delta);
+            tilt.frame = CGRectMake(38, 0, 251, 251);
+            [tilt layoutIfNeeded];
+            check(280);
+            SGSetEnabled(SGRKeyPlayerCoverCD, YES);
+            SGRPlayerCoverStyleChanged();
+            [tilt layoutIfNeeded];
+            UIView *disc = firstOfClass(tilt, @"SGRPlayerCoverCDView");
+            HARNESS_CHECK(disc && sleeve.bounds.size.width == 163 &&
+                          CGRectGetMaxY([host convertRect:CGRectUnion(disc.frame, sleeve.frame) fromView:tilt]) <= top + 280);
+            SGSetEnabled(SGRKeyPlayerCoverCD, NO);
+            SGSetInt(SGRKeyPlayerCoverShape, 2);
+            SGRPlayerCoverStyleChanged();
+            [tilt layoutIfNeeded];
+            HARNESS_CHECK(SGRPlayerCoverFills() && sleeve.bounds.size.width == 251 &&
+                          CGRectGetMaxY([host convertRect:sleeve.bounds fromView:sleeve]) <= top + 280);
+            retainStrip();
+            stack.center = CGPointMake(stack.center.x, stack.center.y + delta);
+            [tilt layoutIfNeeded];
+            HARNESS_CHECK(fabs(CGRectGetMinY([host convertRect:title.bounds fromView:title]) - top - 280) < .5 &&
+                          sleeve.bounds.size.width == 327);
+            SGSetInt(SGRKeyPlayerCoverShape, square ? 1 : 0);
+            SGSetEnabled(SGRKeyPlayerCoverCD, YES);
+            SGRPlayerCoverStyleChanged();
+            [tilt layoutIfNeeded];
+            HARNESS_CHECK(firstOfClass(tilt, @"SGRPlayerCoverCDView") && sleeve.bounds.size.width == 213 &&
+                          CGRectGetMaxY([host convertRect:sleeve.bounds fromView:sleeve]) <= top + 280);
+            NSLog(@"[harness] %@ checks: 1 of 1 right -- PASS", scenario());
+            exit(0);
+        }]
+    ], 0);
+}
+
 static void checkPreviewFade(UIView *host, UIView *tilt, UIImageView *bitmap) {
     UIView *wrapper = box(tilt.superview, _TtC25Lyrics_NPVElementsKitImpl24LyricsElementWrapperView.class, CGRectZero, nil);
     wrapper.hidden = YES;
@@ -1549,6 +1671,7 @@ static void checkPreviewFade(UIView *host, UIView *tilt, UIImageView *bitmap) {
         self.window.traitOverrides.displayScale = 2;
     }
     BOOL stripPreview = [scenario() isEqual:@"cover-strip-preview"];
+    BOOL compactCover = [scenario() hasPrefix:@"cover-375-"];
     BOOL placeholder = [scenario() hasPrefix:@"lyrics-placeholder"];
     BOOL progressLine = [scenario() isEqual:@"lyric-line-progress"];
     if (placeholder || progressLine || stripPreview || [scenario() isEqual:@"timerow"] || [scenario() isEqual:@"background-sheet"] || [scenario() isEqual:@"immersive"] ||
@@ -1558,6 +1681,7 @@ static void checkPreviewFade(UIView *host, UIView *tilt, UIImageView *bitmap) {
     BOOL stripCheck = stripPreview || emptyLine || [scenario() isEqual:@"cover-empty-strip"];
     BOOL ownerChip = stripCheck || [scenario() isEqual:@"lyric-line-owner"] || [scenario() isEqual:@"lyric-line-owner-clip"];
     if (ownerChip || placeholder || progressLine || [scenario() isEqual:@"lyric-line-compact"]) { W = 393; H = 852; }
+    if (compactCover || [scenario() isEqual:@"lyric-line-boundary"]) { W = 375; H = 812; self.window.traitOverrides.displayScale = 3; }
     // A quarter-page offset must land on a whole pixel even at 3x.
     if ([scenario() isEqual:@"artwork"]) W = 400;
     if ([scenario() isEqualToString:@"adaptive"] || [scenario() isEqualToString:@"lyrics-wide-offline"]) {
@@ -1657,6 +1781,7 @@ static void checkPreviewFade(UIView *host, UIView *tilt, UIImageView *bitmap) {
                        CGRectMake(0, round((inner.bounds.size.height - coverSide) / 2), coverSide, coverSide), nil);
     tilt.accessibilityLabel = @"Inspect cover art";
     if (placeholder) tilt.frame = CGRectMake(39, 0, 267, 267);
+    if (compactCover) tilt.frame = CGRectMake(69.5, 0, 188, 188);
     if ([scenario() isEqual:@"artwork"]) tilt.isAccessibilityElement = YES;
     _tilt = tilt;
     // The Encore.ImageView holding the picture (01.txt:40), which PlayerField.x reads the cover from.
@@ -1668,7 +1793,7 @@ static void checkPreviewFade(UIView *host, UIView *tilt, UIImageView *bitmap) {
     if (!mix) cover.image = picture;
     _cover = cover;
     cover.contentMode = UIViewContentModeScaleAspectFill;
-    if (padPanel || stripCheck || placeholder || progressLine || [@[@"lyric-line-compact", @"lyric-line-ownership", @"artwork-unowned", @"artwork", @"still", @"motion", @"cd", @"lyrics-open-offline", @"lyrics-wide-offline", @"renderer"] containsObject:scenario()]) {
+    if (padPanel || stripCheck || compactCover || placeholder || progressLine || [@[@"lyric-line-compact", @"lyric-line-ownership", @"artwork-unowned", @"artwork", @"still", @"motion", @"cd", @"lyrics-open-offline", @"lyrics-wide-offline", @"renderer"] containsObject:scenario()]) {
         UIView *proxy = box(coverElement, NSClassFromString(@"_TtC22NowPlaying_ElementsKitP33_1D6A1393FEB35D7207F503DA17E7748E14ImageViewProxy"), coverElement.bounds, nil);
         CGRect imageFrame = padPanel ? CGRectMake(0, 0, 183, 183) : proxy.bounds;
         UIView *image = box(proxy, NSClassFromString(@"_TtCE15Encore_MediaKitO16EncoreFoundation6Encore9ImageView"), imageFrame, @"Encore.ImageView");
@@ -1679,6 +1804,10 @@ static void checkPreviewFade(UIView *host, UIView *tilt, UIImageView *bitmap) {
             ((_TtC28NowPlaying_ContentLayersImpl16CoverArtCellImpl *)cell).coverArtView = coverElement;
     } else if (!mix) [coverElement addSubview:cover];
     UIView *previewShell = mix ? inner.subviews.lastObject : box(inner, _TtC22Lyrics_NPVContainerKit19LyricsContainerView.class, CGRectMake(0, inner.bounds.size.height, coverSide, 0), nil);
+    if (compactCover) {
+        previewShell.alpha = 0;
+        previewShell.hidden = YES;
+    }
     if (compactLyrics) {
         CGFloat previewHeight = 64, gap = 8;
         CGFloat side = inner.bounds.size.height - previewHeight - gap;
@@ -1749,7 +1878,7 @@ static void checkPreviewFade(UIView *host, UIView *tilt, UIImageView *bitmap) {
         other.hidden = YES; other.backgroundColor = UIColor.blackColor;
         [stack sendSubviewToBack:parent];
     }
-    UIView *chip = box(parent, ownerChip ? UIButton.class : UIView.class, ownerChip ? parent.bounds : CGRectMake(24,0,148,32), nil);
+    UIView *chip = box(parent, ownerChip || compactCover ? UIButton.class : UIView.class, ownerChip ? parent.bounds : CGRectMake(24,0,148,32), nil);
     chip.backgroundColor = [UIColor colorWithWhite:1 alpha:0.16];
     chip.layer.cornerRadius = 16;
     UILabel *chipLabel = [[UILabel alloc] initWithFrame:chip.bounds];
@@ -1949,9 +2078,23 @@ static void checkPreviewFade(UIView *host, UIView *tilt, UIImageView *bitmap) {
         floatingView.frame = CGRectMake(0,0,W,visible ? 32 : 0);
         for (UIView *v in bottom.subviews) if (v != floatingView) v.center = CGPointMake(v.center.x,v.center.y+shift);
     };
-    unitSpace(!ownerChip);
+    unitSpace(!ownerChip && !compactCover);
     if (emptyLine) SGKaraokeKeepLines(SGKaraokePlayingTrack(), nil);
     [self layOut];
+    if (compactCover) {
+        HarnessWhen(@"compact cover first frame", ^BOOL {
+            return UIApplication.sharedApplication.applicationState == UIApplicationStateActive && cover.layer.presentationLayer;
+        }, ^{
+            checkCompactCover(host, tilt, previewShell, cover, ^{
+                SGSetEnabled(SGKeyHideVideoSwitch, YES);
+                chip.accessibilityIdentifier = SGVideoSwitchIdentifier;
+                unitSpace(YES);
+                [floating viewDidLayoutSubviews];
+                HARNESS_CHECK(chip.layer.mask && CGRectIsEmpty(chip.layer.mask.bounds));
+            });
+        });
+        return YES;
+    }
     if (compactLyrics) {
         HarnessWhen(@"compact player with lyrics", ^BOOL {
             return host.window.windowScene && UIApplication.sharedApplication.applicationState == UIApplicationStateActive &&
@@ -2483,6 +2626,12 @@ static void checkPreviewFade(UIView *host, UIView *tilt, UIImageView *bitmap) {
                         dispatch_async(dispatch_get_main_queue(), ^{
                             [tilt layoutIfNeeded];
                             HARNESS_CHECK(SGRPlayerCoverFrameIn(host).size.width == 273);
+                            CGPoint origin = floatingView.center;
+                            floatingView.center = CGPointMake(origin.x, origin.y - 8);
+                            [floating viewDidLayoutSubviews];
+                            [tilt layoutIfNeeded];
+                            HARNESS_CHECK(SGRPlayerCoverFrameIn(host).size.width == 273);
+                            floatingView.center = origin;
                             [material removeFromSuperview];
                             dispatch_async(dispatch_get_main_queue(), ^{
                                 [tilt layoutIfNeeded];
@@ -2670,6 +2819,33 @@ static void checkPreviewFade(UIView *host, UIView *tilt, UIImageView *bitmap) {
               NSStringFromCGRect(text), NSStringFromCGRect(row), [line valueForKey:@"room"], SGRPlayerMotionShowing());
         dispatch_async(dispatch_get_main_queue(), ^{
             CGFloat native = 19.1;
+            if ([scenario() isEqual:@"lyric-line-boundary"]) {
+                NSArray *kept = SGKaraokeLinesForTrack(SGKaraokePlayingTrack());
+                SGKaraokeKeepLines(@"harness", nil);
+                inner.center = CGPointMake(inner.center.x, inner.center.y + 40);
+                tilt.frame = CGRectMake(69.5, 0, 188, 188);
+                previewShell.frame = CGRectMake(0, 196, 327, 64);
+                ((UILabel *)box(previewShell, UILabel.class, previewShell.bounds, nil)).text = @"Native preview";
+                SGRPlayerStackWithoutVolume(host, YES);
+                [floating viewDidLayoutSubviews];
+                [tilt layoutIfNeeded];
+                HARNESS_CHECK(!previewShell.layer.mask);
+                CGFloat top = CGRectGetMinY(SGRPlayerCoverFrameIn(host));
+                // One row fits here, but not if masking the native preview moves the top down 25 pt.
+                floatingView.frame = [bottom convertRect:CGRectMake(0, top + 267, W, 32) fromView:host];
+                chip.hidden = NO;
+                SGKaraokeKeepLines(@"harness", kept);
+                [floating viewDidLayoutSubviews];
+                CALayer *mask = previewShell.layer.mask;
+                HARNESS_CHECK(mask && CGRectIsEmpty(mask.bounds));
+                [tilt layoutIfNeeded];
+                [floating viewDidLayoutSubviews];
+                HARNESS_CHECK(previewShell.layer.mask == mask && line.userInteractionEnabled && words.numberOfLines == 1 &&
+                              fabs(CGRectGetMinY(SGRPlayerCoverFrameIn(host)) - top) < .5 &&
+                              fabs(CGRectGetMaxY(line.frame) - top - 259) < .5);
+                NSLog(@"[harness] %@ checks: 1 of 1 right -- PASS", scenario());
+                exit(0);
+            }
             if (barLine) {
                 UIView *artist = SGRFindByIdentifier(host, @"now-playing-subtitle-label", NULL);
                 UIView *slider = SGRFindByIdentifier(host, @"SPTNowPlayingSliderV2", NULL);
@@ -10438,6 +10614,12 @@ __attribute__((constructor(101))) static void sgr_harnessDefaults(void) {
     [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyLyricsBackground];
     [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyPlayerCoverSize];
     [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyPlayerCoverShape];
+    if ([scenario() hasPrefix:@"cover-375-"]) {
+        harnessMotion = allowMotion;
+        [NSUserDefaults.standardUserDefaults setInteger:[scenario() hasSuffix:@"square"] forKey:SGRKeyPlayerCoverShape];
+        [NSUserDefaults.standardUserDefaults setBool:YES forKey:SGRKeyPlayerShrinkOnPause];
+        [NSUserDefaults.standardUserDefaults setBool:NO forKey:SGRKeyPlayerTrackDepth];
+    }
     if ([scenario() isEqual:@"cover-strip-preview"] || [scenario() isEqual:@"lyric-line-progress"]) harnessMotion = allowMotion;
     if ([scenario() isEqual:@"adaptive"] && getenv("HARNESS_NO_LYRICS")) harnessMotion = allowMotion;
     if ([scenario() hasPrefix:@"cold-"] || [scenario() isEqual:@"background-sheet"] || [scenario() hasPrefix:@"sheet-photo"]) {

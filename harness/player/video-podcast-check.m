@@ -136,7 +136,7 @@ UIView *SGRFindByIdentifier(UIView *view, NSString *identifier, const void *key)
 }
 
 static BOOL vp_previewShown = NO;
-NSArray<CALayer *> *SGRPlayerPreviewLayers(UIView *column, BOOL *showing) {
+NSArray<CALayer *> *SGRPlayerPreviewLayers(UIView *column, BOOL includeMasked, BOOL *showing) {
     *showing = vp_previewShown;
     return @[];
 }
