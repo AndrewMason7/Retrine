@@ -5609,6 +5609,7 @@ Przeniesione z niego na stronę Premium, reklamy i prywatność: Ukryj reklamy (
 "updater.development" = "Development";
 "updater.enterprise" = "Enterprise";
 "updater.expired" = "Certyfikat podpisujący lub profil wygasł.";
+"updater.expires" = "Wygasa %@";
 "updater.files" = "Wybierz plik .p12 i odpowiadający mu .mobileprovision";
 "updater.import_access" = "Aplikacja nie ma dostępu do swojej prywatnej grupy w pęku kluczy. Sprawdź uprawnienia nadane przy podpisywaniu aplikacji.";
 "updater.import_certificate" = "Wybierz plik .p12 z jednym ważnym certyfikatem podpisu pasującym do tego profilu.";
@@ -5624,10 +5625,9 @@ Przeniesione z niego na stronę Premium, reklamy i prywatność: Ukryj reklamy (
 "updater.invalid" = "Użyj ID z kropkami, np. com.example.app. Każda część może zawierać tylko litery, cyfry i łączniki.";
 "updater.ipa_error" = "Wybierz czytelny, odszyfrowany plik .ipa Spotify.";
 "updater.mismatch" = "Tym certyfikatem nie można podpisać %@. Wybierz inne ID pakietu lub inny certyfikat.";
-"updater.newer" = "Dostępna aktualizacja · Spotify %@";
-"updater.notes" = "Informacje o wydaniu";
-"updater.older" = "Starsza wersja · Spotify %@";
-"updater.running" = "Zainstalowano · Działa w Spotify %@";
+"updater.newer" = "Dostępna aktualizacja · %@";
+"updater.older" = "Starsza wersja · %@";
+"updater.running" = "Zainstalowano · %@";
 "updater.no_release" = "Najpierw sprawdź wydania";
 "updater.package_error" = "Nie udało się otworzyć podpisanego IPA. Sprawdź wolne miejsce i spróbuj ponownie.";
 "updater.packaging" = "Pakowanie Retrine…";
@@ -5660,7 +5660,6 @@ Przeniesione z niego na stronę Premium, reklamy i prywatność: Ukryj reklamy (
 "updater.stage_error" = "Nie udało się przygotować tego wydania. Sprawdź połączenie i wolne miejsce lub wypróbuj inną wersję.";
 "updater.store" = "App Store";
 "updater.store_error" = "Profili App Store nie można instalować bezpośrednio.";
-"updater.whats_new" = "Nowości w %@";
 "updater.widgets" = "Widżety nie zostaną zachowane";
 "updater.continue" = "Kontynuuj bez tych funkcji";
 "updater.no_spotify_widget" = "Ta instalacja nie będzie zawierać widżetu Spotify.";

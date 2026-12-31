@@ -5745,6 +5745,7 @@ Copyright (c) GD Studio (у README рік не вказано)
 "updater.development" = "Development";
 "updater.enterprise" = "Enterprise";
 "updater.expired" = "Термін дії сертифіката підпису або профілю минув.";
+"updater.expires" = "Дійсний до %@";
 "updater.files" = "Виберіть файл .p12 і відповідний .mobileprovision";
 "updater.import_access" = "Програма не має доступу до своєї приватної групи у В’язці ключів. Перевірте права, надані під час підписання програми.";
 "updater.import_certificate" = "Виберіть файл .p12 з одним чинним сертифікатом підпису, що відповідає цьому профілю.";
@@ -5760,10 +5761,9 @@ Copyright (c) GD Studio (у README рік не вказано)
 "updater.invalid" = "Використовуйте ID з крапками, наприклад com.example.app. У кожній частині дозволені лише літери, цифри та дефіси.";
 "updater.ipa_error" = "Виберіть читабельний розшифрований .ipa Spotify.";
 "updater.mismatch" = "Цим сертифікатом не можна підписати %@. Виберіть інший Bundle ID або сертифікат.";
-"updater.newer" = "Доступне оновлення · Spotify %@";
-"updater.notes" = "Опис релізу";
-"updater.older" = "Старіша версія · Spotify %@";
-"updater.running" = "Встановлено · Працює в Spotify %@";
+"updater.newer" = "Доступне оновлення · %@";
+"updater.older" = "Старіша версія · %@";
+"updater.running" = "Встановлено · %@";
 "updater.no_release" = "Спочатку перевірте релізи";
 "updater.package_error" = "Не вдалося відкрити підписаний IPA. Перевірте вільне місце та спробуйте ще раз.";
 "updater.packaging" = "Пакування Retrine…";
@@ -5796,7 +5796,6 @@ Copyright (c) GD Studio (у README рік не вказано)
 "updater.stage_error" = "Не вдалося підготувати цей реліз. Перевірте з’єднання та вільне місце або спробуйте іншу версію.";
 "updater.store" = "App Store";
 "updater.store_error" = "Профілі App Store не можна встановлювати напряму.";
-"updater.whats_new" = "Що нового у %@";
 "updater.widgets" = "Віджети не збережуться";
 "updater.continue" = "Продовжити без цих функцій";
 "updater.no_spotify_widget" = "Це встановлення не включатиме віджет Spotify.";

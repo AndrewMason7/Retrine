@@ -6557,6 +6557,8 @@
 
 "updater.expired" = "The signing certificate or profile has expired.";
 
+"updater.expires" = "Expires %@";
+
 "updater.files" = "Choose a .p12 and its .mobileprovision file";
 
 "updater.import_access" = "This app cannot access its private Keychain group. Check the app’s signing entitlements.";
@@ -6587,15 +6589,13 @@
 
 "updater.mismatch" = "This certificate can’t sign %@. Choose another Bundle ID or certificate.";
 
-"updater.newer" = "Update available · Spotify %@";
+"updater.newer" = "Update available · %@";
 
 "updater.no_release" = "Check for releases first";
 
 "updater.no_spotify_widget" = "This installation will not include the Spotify widget.";
 
-"updater.notes" = "Release Notes";
-
-"updater.older" = "Older version · Spotify %@";
+"updater.older" = "Older version · %@";
 
 "updater.omitted" = "Extensions not included: %@";
 
@@ -6621,7 +6621,7 @@
 
 "updater.removing" = "Removing certificate…";
 
-"updater.running" = "Installed · Running on Spotify %@";
+"updater.running" = "Installed · %@";
 
 "updater.sign_error" = "Signing failed. Check the certificate, profile and bundle ID.";
 
@@ -6650,8 +6650,6 @@
 "updater.store" = "App Store";
 
 "updater.store_error" = "App Store profiles cannot install directly.";
-
-"updater.whats_new" = "%@ What’s New";
 
 "updater.widgets" = "Widgets will not be preserved";
 

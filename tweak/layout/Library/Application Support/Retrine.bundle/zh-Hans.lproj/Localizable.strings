@@ -5774,6 +5774,7 @@
 "updater.development" = "Development";
 "updater.enterprise" = "Enterprise";
 "updater.expired" = "签名证书或描述文件已过期。";
+"updater.expires" = "%@ 过期";
 "updater.files" = "选择 .p12 及其对应的 .mobileprovision 文件";
 "updater.import_access" = "此 App 无法访问其专用钥匙串访问组。请检查 App 签名时授予的权限。";
 "updater.import_certificate" = "请选择仅含一个与此描述文件匹配的有效签名证书的 .p12 文件。";
@@ -5789,10 +5790,9 @@
 "updater.invalid" = "请使用点分格式的 ID，例如 com.example.app。每部分仅允许字母、数字和连字符。";
 "updater.ipa_error" = "请选择可读且已解密的 Spotify .ipa。";
 "updater.mismatch" = "此证书无法为 %@ 签名。请选择其他 Bundle ID 或证书。";
-"updater.newer" = "有可用更新 · Spotify %@";
-"updater.notes" = "发行说明";
-"updater.older" = "旧版本 · Spotify %@";
-"updater.running" = "已安装 · 正在 Spotify %@ 上运行";
+"updater.newer" = "有可用更新 · %@";
+"updater.older" = "旧版本 · %@";
+"updater.running" = "已安装 · %@";
 "updater.no_release" = "请先检查版本更新";
 "updater.package_error" = "无法打开已签名的 IPA。请检查可用空间并重试。";
 "updater.packaging" = "正在打包 Retrine…";
@@ -5825,7 +5825,6 @@
 "updater.stage_error" = "无法准备此版本。请检查网络连接和可用空间，或尝试其他版本。";
 "updater.store" = "App Store";
 "updater.store_error" = "App Store 描述文件无法直接安装。";
-"updater.whats_new" = "%@ 的新功能";
 "updater.widgets" = "不会保留小组件";
 "updater.continue" = "不使用这些功能继续";
 "updater.no_spotify_widget" = "本次安装将不包含 Spotify 小组件。";

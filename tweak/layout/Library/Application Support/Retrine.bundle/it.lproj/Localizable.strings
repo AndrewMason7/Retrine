@@ -6093,6 +6093,8 @@
 
 "updater.expired" = "Il certificato di firma o il profilo è scaduto.";
 
+"updater.expires" = "Scade il %@";
+
 "updater.files" = "Scegli un file .p12 e il relativo .mobileprovision";
 
 "updater.import_access" = "L’app non può accedere al proprio gruppo privato del portachiavi. Controlla le autorizzazioni di firma dell’app.";
@@ -6122,10 +6124,9 @@
 "updater.ipa_error" = "Scegli un file .ipa di Spotify leggibile e decifrato.";
 
 "updater.mismatch" = "Questo certificato non può firmare %@. Scegli un altro ID bundle o certificato.";
-"updater.newer" = "Aggiornamento disponibile · Spotify %@";
-"updater.notes" = "Note di rilascio";
-"updater.older" = "Versione precedente · Spotify %@";
-"updater.running" = "Installato · In esecuzione su Spotify %@";
+"updater.newer" = "Aggiornamento disponibile · %@";
+"updater.older" = "Versione precedente · %@";
+"updater.running" = "Installato · %@";
 
 "updater.no_release" = "Controlla prima le versioni";
 
@@ -6182,8 +6183,6 @@
 "updater.store" = "App Store";
 
 "updater.store_error" = "I profili App Store non possono essere installati direttamente.";
-
-"updater.whats_new" = "Novità della versione %@";
 "updater.widgets" = "I widget non verranno mantenuti";
 
 "settings.home.card_style.auto" = "Segui il layout dell'app";

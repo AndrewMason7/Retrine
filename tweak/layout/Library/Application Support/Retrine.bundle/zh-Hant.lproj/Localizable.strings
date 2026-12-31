@@ -6144,6 +6144,8 @@
 
 "updater.expired" = "簽章憑證或描述檔案已過期。";
 
+"updater.expires" = "%@ 到期";
+
 "updater.files" = "選擇 .p12 及其對應的 .mobileprovision 檔案";
 
 "updater.import_access" = "此 App 無法存取其專用鑰匙圈存取組。請檢查 App 簽章時授予的權限。";
@@ -6174,15 +6176,13 @@
 
 "updater.mismatch" = "此憑證無法為 %@ 簽章。請選擇其他 Bundle ID 或憑證。";
 
-"updater.newer" = "有可用更新 · Spotify %@";
+"updater.newer" = "有可用更新 · %@";
 
 "updater.no_release" = "請先檢查版本更新";
 
 "updater.no_spotify_widget" = "本次安裝將不包含 Spotify 小工具。";
 
-"updater.notes" = "發行說明";
-
-"updater.older" = "舊版本 · Spotify %@";
+"updater.older" = "舊版本 · %@";
 
 "updater.omitted" = "未包含的延伸功能：%@";
 
@@ -6208,7 +6208,7 @@
 
 "updater.removing" = "正在移除憑證…";
 
-"updater.running" = "已安裝 · 正在 Spotify %@ 上執行";
+"updater.running" = "已安裝 · %@";
 
 "updater.sign_error" = "簽章失敗。請檢查憑證、描述檔案和 Bundle ID。";
 
@@ -6237,8 +6237,6 @@
 "updater.store" = "App Store";
 
 "updater.store_error" = "App Store 描述檔案無法直接安裝。";
-
-"updater.whats_new" = "%@ 的新功能";
 
 "updater.widgets" = "不會保留小工具";
 

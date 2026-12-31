@@ -5701,6 +5701,7 @@ Premium, 광고 및 개인정보 페이지에서 포팅된 기능: 광고 숨기
 "updater.development" = "Development";
 "updater.enterprise" = "Enterprise";
 "updater.expired" = "서명 인증서 또는 프로필이 만료되었습니다.";
+"updater.expires" = "%@ 만료";
 "updater.files" = ".p12 및 해당 .mobileprovision 파일을 선택하세요";
 "updater.import_access" = "앱 전용 키체인에 접근할 수 없습니다. 앱 서명 시 부여한 키체인 권한을 확인하세요.";
 "updater.import_certificate" = "이 프로필과 일치하는 유효한 서명 인증서가 하나만 들어 있는 .p12 파일을 선택하세요.";
@@ -5716,10 +5717,9 @@ Premium, 광고 및 개인정보 페이지에서 포팅된 기능: 광고 숨기
 "updater.invalid" = "com.example.app 같은 점으로 구분된 ID를 사용하세요. 각 부분에는 영문자, 숫자, 하이픈만 사용할 수 있습니다.";
 "updater.ipa_error" = "읽을 수 있는 복호화된 Spotify .ipa를 선택하세요.";
 "updater.mismatch" = "이 인증서로는 %@에 서명할 수 없습니다. 다른 번들 ID나 인증서를 선택하세요.";
-"updater.newer" = "업데이트 가능 · Spotify %@";
-"updater.notes" = "릴리스 노트";
-"updater.older" = "이전 버전 · Spotify %@";
-"updater.running" = "설치됨 · Spotify %@에서 실행 중";
+"updater.newer" = "업데이트 가능 · %@";
+"updater.older" = "이전 버전 · %@";
+"updater.running" = "설치됨 · %@";
 "updater.no_release" = "먼저 릴리스를 확인하세요";
 "updater.package_error" = "서명된 IPA를 열 수 없습니다. 여유 공간을 확인하고 다시 시도하세요.";
 "updater.packaging" = "Retrine 패키징 중…";
@@ -5752,7 +5752,6 @@ Premium, 광고 및 개인정보 페이지에서 포팅된 기능: 광고 숨기
 "updater.stage_error" = "이 릴리스를 준비할 수 없습니다. 연결과 여유 공간을 확인하거나 다른 버전을 시도하세요.";
 "updater.store" = "App Store";
 "updater.store_error" = "App Store 프로필로는 직접 설치할 수 없습니다.";
-"updater.whats_new" = "%@의 새로운 기능";
 "updater.widgets" = "위젯이 유지되지 않습니다";
 "updater.continue" = "이 기능 없이 계속";
 "updater.no_spotify_widget" = "이번 설치에는 Spotify 위젯이 포함되지 않습니다.";

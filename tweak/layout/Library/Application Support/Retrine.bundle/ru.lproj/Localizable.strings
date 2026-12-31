@@ -5779,6 +5779,7 @@
 "updater.development" = "Development";
 "updater.enterprise" = "Enterprise";
 "updater.expired" = "Срок действия сертификата подписи или профиля истёк.";
+"updater.expires" = "Истекает %@";
 "updater.files" = "Выберите файл .p12 и соответствующий .mobileprovision";
 "updater.import_access" = "У приложения нет доступа к своей частной группе в Связке ключей. Проверьте права, указанные при подписи приложения.";
 "updater.import_certificate" = "Выберите файл .p12 с одним действующим сертификатом подписи, соответствующим этому профилю.";
@@ -5794,10 +5795,9 @@
 "updater.invalid" = "Используйте ID с точками, например com.example.app. В каждой части допустимы только буквы, цифры и дефисы.";
 "updater.ipa_error" = "Выберите читаемый расшифрованный файл .ipa Spotify.";
 "updater.mismatch" = "Этим сертификатом нельзя подписать %@. Выберите другой Bundle ID или сертификат.";
-"updater.newer" = "Доступно обновление · Spotify %@";
-"updater.notes" = "Описание релиза";
-"updater.older" = "Старая версия · Spotify %@";
-"updater.running" = "Установлено · Работает в Spotify %@";
+"updater.newer" = "Доступно обновление · %@";
+"updater.older" = "Старая версия · %@";
+"updater.running" = "Установлено · %@";
 "updater.no_release" = "Сначала проверьте релизы";
 "updater.package_error" = "Не удалось открыть подписанный IPA. Проверьте свободное место и попробуйте снова.";
 "updater.packaging" = "Упаковка Retrine…";
@@ -5830,7 +5830,6 @@
 "updater.stage_error" = "Не удалось подготовить этот релиз. Проверьте подключение и свободное место или выберите другую версию.";
 "updater.store" = "App Store";
 "updater.store_error" = "Профили App Store нельзя установить напрямую.";
-"updater.whats_new" = "Что нового в %@";
 "updater.widgets" = "Виджеты не сохранятся";
 "updater.continue" = "Продолжить без этих функций";
 "updater.no_spotify_widget" = "В эту установку не войдёт виджет Spotify.";

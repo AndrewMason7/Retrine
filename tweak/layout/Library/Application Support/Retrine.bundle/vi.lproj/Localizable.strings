@@ -5696,6 +5696,7 @@
 "updater.development" = "Development";
 "updater.enterprise" = "Enterprise";
 "updater.expired" = "Chứng chỉ ký hoặc hồ sơ đã hết hạn.";
+"updater.expires" = "Hết hạn %@";
 "updater.files" = "Chọn tệp .p12 và tệp .mobileprovision tương ứng";
 "updater.import_access" = "Ứng dụng không thể truy cập nhóm Chuỗi khóa riêng. Hãy kiểm tra các quyền được cấp khi ký ứng dụng.";
 "updater.import_certificate" = "Chọn tệp .p12 có đúng một chứng chỉ ký hợp lệ khớp với hồ sơ này.";
@@ -5711,10 +5712,9 @@
 "updater.invalid" = "Dùng ID có dấu chấm như com.example.app. Mỗi phần chỉ được dùng chữ cái, số và dấu gạch nối.";
 "updater.ipa_error" = "Chọn tệp .ipa Spotify đã giải mã và đọc được.";
 "updater.mismatch" = "Không thể dùng chứng chỉ này để ký %@. Hãy chọn Bundle ID hoặc chứng chỉ khác.";
-"updater.newer" = "Có bản cập nhật · Spotify %@";
-"updater.notes" = "Ghi chú phát hành";
-"updater.older" = "Phiên bản cũ · Spotify %@";
-"updater.running" = "Đã cài đặt · Đang chạy trên Spotify %@";
+"updater.newer" = "Có bản cập nhật · %@";
+"updater.older" = "Phiên bản cũ · %@";
+"updater.running" = "Đã cài đặt · %@";
 "updater.no_release" = "Hãy kiểm tra bản phát hành trước";
 "updater.package_error" = "Không thể mở IPA đã ký. Kiểm tra dung lượng trống và thử lại.";
 "updater.packaging" = "Đang đóng gói Retrine…";
@@ -5747,7 +5747,6 @@
 "updater.stage_error" = "Không thể chuẩn bị bản phát hành này. Kiểm tra kết nối và dung lượng trống, hoặc thử phiên bản khác.";
 "updater.store" = "App Store";
 "updater.store_error" = "Không thể cài đặt trực tiếp bằng hồ sơ App Store.";
-"updater.whats_new" = "Điểm mới trong %@";
 "updater.widgets" = "Các tiện ích sẽ không được giữ lại";
 "updater.continue" = "Tiếp tục mà không có các tính năng này";
 "updater.no_spotify_widget" = "Bản cài đặt này sẽ không bao gồm tiện ích Spotify.";
