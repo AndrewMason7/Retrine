@@ -2,6 +2,8 @@
 // occurrence on the publishing player; a list edit can reconsider it, but never resend a command.
 #import "Core/SGCore.h"
 #import "ArtistBlock.h"
+#import "Shared/ArtistProfile/SGArtistAIBadge.h"
+#import "Shared/SpotifyMetadata/SGSpotifyDiscography.h"
 #import "Shared/Player/PlayerState.h"
 #import "Shared/Player/SongMenuURI.h"
 #import "Headers/SPTNowPlayingPlaybackController.h"
@@ -39,6 +41,38 @@ static BOOL blocked(SPTPlayerTrack *track, NSString *songEdit, NSString *artistE
     return NO;
 }
 
+static NSString *mainArtist(SPTPlayerTrack *track) {
+    if (!SGSpotifyValidURI(SGSongMenuCanonicalURI(SGURIString(track.URI)), @"track") || ![track respondsToSelector:@selector(artistURI)]) return nil;
+    NSString *uri = SGURIString(track.artistURI);
+    if (!uri && [track respondsToSelector:@selector(metadata)] && [track.metadata isKindOfClass:NSDictionary.class])
+        uri = SGURIString(track.metadata[@"artist_uri"]);
+    return SGSpotifyValidURI(uri, @"artist") ? uri : nil;
+}
+
+static NSNumber *artistDecision(NSString *uri) {
+    NSDictionary *overrides = [NSUserDefaults.standardUserDefaults dictionaryForKey:SGKeyArtistAIOverrides];
+    NSNumber *answer = SGArtistAIAnswer(uri);
+    if (!answer && !SGArtistAIOverrideValid(uri, overrides[uri])) return nil;
+    return @(SGArtistIsAI(uri, overrides, NO, answer.boolValue));
+}
+
+static NSNumber *artistDisclosure(NSData *data, NSString *artist) {
+    __block NSNumber *answer = nil;
+    NSString *failure = SGSpotifyVisitEntities(data, [NSSet setWithObject:artist], SGSpotifyArtistV4, @"Artist",
+        ^BOOL(NSString *uri, NSArray *fields) {
+            enum { kArtistBiography = 12, kBiographyText = 1 };
+            answer = @NO;
+            for (SGPBField *bio in SGTrackFields(fields, kArtistBiography, 2)) {
+                NSArray *message = SGPBParse(bio.payload);
+                if (!message) { answer = nil; break; }
+                NSString *text = SGPBText(SGPBFirst(message, kBiographyText));
+                if (SGArtistAIDisclosed(text)) { answer = @YES; break; }
+            }
+            return YES;
+        });
+    return failure ? nil : answer;
+}
+
 static NSString *instanceID(id object, NSString *name) {
     if (!SGWGMethodMatches(class_getInstanceMethod(object_getClass(object), NSSelectorFromString(name)), "@", @[])) return nil;
     id value = [object valueForKey:name];
@@ -56,19 +90,26 @@ enum { confirmURI = 1, confirmPlayback = 2, confirmUID = 4 };
     __weak id<SPTPlayer> _source;
     NSString *_uri, *_playback, *_uid;
     uint64_t _serial;
-    BOOL _sent, _hasBlocks;
+    BOOL _sent, _sentWithAI, _hasBlocks, _skipAI;
+    NSString *_mainArtist;
+    dispatch_block_t _cancelLookup;
     unsigned _needsConfirmation;
     NSSet<NSString *> *_credits;
     NSMutableArray<NSNumber *> *_times;
 }
 
+- (BOOL)shouldSkip:(SPTPlayerTrack *)track song:(NSString *)song artist:(NSString *)artist {
+    if (_hasBlocks && blocked(track, song, artist)) return YES;
+    return _skipAI && !song && !artist && _mainArtist && [_mainArtist isEqual:mainArtist(track)] && artistDecision(_mainArtist).boolValue;
+}
+
 - (void)considerSong:(NSString *)song artist:(NSString *)artist {
-    if (_sent || !_uri || !blocked(SGPlayerState().track, song, artist)) return;
+    if (_sent || !_uri || ![self shouldSkip:SGPlayerState().track song:song artist:artist]) return;
     uint64_t serial = _serial;
     dispatch_async(dispatch_get_main_queue(), ^{
         id<SPTPlayer> player = self->_source;
         if (serial != self->_serial || self->_sent || !player || player != SGPublishedPlayer()
-            || !blocked(SGPlayerState().track, song, artist)) return;
+            || ![self shouldSkip:SGPlayerState().track song:song artist:artist]) return;
         os_unfair_lock_lock(&controllerLock);
         SPTNowPlayingPlaybackControllerImplementation *controller = [controllers objectForKey:player];
         os_unfair_lock_unlock(&controllerLock);
@@ -95,7 +136,7 @@ enum { confirmURI = 1, confirmPlayback = 2, confirmUID = 4 };
         if (differs(uid, self->_uid)) self->_needsConfirmation |= confirmUID;
         else if ([uid isEqual:self->_uid]) self->_needsConfirmation &= ~confirmUID;
         if (self->_needsConfirmation) return;
-        if (!command || !blocked(live.track, song, artist)) return;
+        if (!command || ![self shouldSkip:live.track song:song artist:artist]) return;
         if (serial != self->_serial || self->_sent) return;
         NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
         if (!self->_times) self->_times = [NSMutableArray array];
@@ -103,20 +144,54 @@ enum { confirmURI = 1, confirmPlayback = 2, confirmUID = 4 };
             [self->_times removeObjectAtIndex:0];
         if (self->_times.count >= kMaxSkips) return;
         self->_sent = YES;
+        self->_sentWithAI = self->_skipAI;
         [self->_times addObject:@(now)];
         command();
     });
 }
 
+- (void)lookupArtist:(NSString *)artist {
+    if (_cancelLookup) _cancelLookup();
+    _cancelLookup = nil;
+    if (!artist || artistDecision(artist)) return;
+    uint64_t serial = _serial;
+    NSData *body = SGSpotifyExtensionRequest(@[artist], @[@(SGSpotifyArtistV4)]);
+    _cancelLookup = SGSpotifyMetadataRequest(SGSpotifyExtendedMetadataPath, body, ^(NSData *data, NSInteger status, NSError *error) {
+        NSNumber *answer = !error && status == 200 ? artistDisclosure(data, artist) : nil;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (!self->_skipAI || serial != self->_serial || ![self->_mainArtist isEqual:artist]) return;
+            self->_cancelLookup = nil;
+            if (!answer) return;
+            SGArtistRememberAI(artist, answer.boolValue);
+            if (answer.boolValue) [self considerSong:nil artist:nil];
+        });
+    });
+}
+
+- (void)aiChanged:(NSString *)artist {
+    _skipAI = SGFlag(SGKeyArtistAISkip, NO);
+    if (!_skipAI) {
+        if (_mainArtist) [self lookupArtist:nil];
+        _mainArtist = nil;
+        return;
+    }
+    if (!artist) {
+        _mainArtist = nil;
+        [self playerStateDidReport:SGPlayerState()];
+    }
+    else if ([artist isEqual:_mainArtist]) [self considerSong:nil artist:nil];
+}
+
 - (void)listsChangedForSong:(NSString *)song artist:(NSString *)artist {
     _hasBlocks = SGBlockedSongs().count || SGBlockedArtists().count;
     if (!_hasBlocks) return;
-    if (!_uri) [self playerStateDidReport:SGPlayerState()];
+    if (!_uri || _sentWithAI) [self playerStateDidReport:SGPlayerState()];
     else [self considerSong:song artist:artist];
 }
 
 - (void)playerStateDidReport:(SPTPlayerState *)state {
-    if (!_hasBlocks) {
+    if (!_hasBlocks && !_skipAI) {
+        if (_sentWithAI) return;
         if (_uri) {
             ++_serial;
             _uri = nil;
@@ -134,15 +209,26 @@ enum { confirmURI = 1, confirmPlayback = 2, confirmUID = 4 };
         _source = source;
         _uri = [uri copy];
         _uid = _playback = nil;
-        _sent = _needsConfirmation = NO;
+        _sent = _sentWithAI = _needsConfirmation = NO;
     }
-    if (!_uri.length) return;
+    if (!_uri.length) {
+        if (_mainArtist) [self lookupArtist:nil];
+        _mainArtist = nil;
+        return;
+    }
     if (playback) _playback = [playback copy];
     if (uid) _uid = [uid copy];
     if (_sent) return;
     NSSet *credits = eligibleCredits(track);
     BOOL changed = ![credits isEqual:_credits];
     _credits = credits;
+    if (_skipAI) {
+        NSString *main = mainArtist(track);
+        BOOL newArtist = main != _mainArtist && ![main isEqual:_mainArtist];
+        _mainArtist = [main copy];
+        if (boundary || newArtist) [self lookupArtist:main];
+        changed |= newArtist;
+    }
     if (boundary || changed || _needsConfirmation) {
         _needsConfirmation &= ~confirmURI;
         if (playback) _needsConfirmation &= ~confirmPlayback;
@@ -187,6 +273,10 @@ static void onMain(dispatch_block_t work) {
         observer = [SGSkipObserver new];
         SGAddPlayerStateObserver(observer);
         [observer listsChangedForSong:nil artist:nil];
+        [observer aiChanged:nil];
+        [NSNotificationCenter.defaultCenter addObserverForName:SGArtistAIChanged object:nil queue:nil usingBlock:^(NSNotification *note) {
+            onMain(^{ [observer aiChanged:note.object]; });
+        }];
         for (NSString *name in @[SGBlockedSongsDidChangeNotification, SGBlockedArtistsDidChangeNotification]) {
             [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *note) {
                 NSString *edit = [note.object copy];

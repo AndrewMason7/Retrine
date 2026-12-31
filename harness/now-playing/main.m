@@ -19,6 +19,8 @@
 #import "Shared/LyricsTranslation/LyricsTranslation.h"
 #import "Shared/LiveActivity/LiveActivity.h"
 #import "Shared/ArtistBlock/ArtistBlock.h"
+#import "Shared/ArtistProfile/SGArtistAIBadge.h"
+#import "Shared/SpotifyMetadata/SGSpotifyMetadata.h"
 #if SG_CLOVER
 #import "Shared/ShaderPort/SGShaderPort.h"
 void cloverChecks(void);
@@ -71,6 +73,7 @@ BOOL SGFlag(NSString *key, BOOL fallback) {
         return [NSUserDefaults.standardUserDefaults boolForKey:key];
 #endif
     if ([key isEqual:SGKeyArtistBlock]) return artistBlockOn;
+    if ([key isEqual:SGKeyArtistAISkip]) return [NSUserDefaults.standardUserDefaults objectForKey:key] ? [NSUserDefaults.standardUserDefaults boolForKey:key] : fallback;
     if ([key isEqual:SGKeyArtistBlockFeatured]) return featured;
     if ([key isEqual:SGKeyLiveActivity]) return harnessActivityOn;
     if ([key isEqual:SGKeyLiveActivityArtwork]) {
@@ -410,6 +413,78 @@ static void expectCommands(NSArray *expected, NSString *label) {
 }
 - (void)playerStateDidChange:(SPTPlayerState *)state {}
 @end
+
+static SGSpotifyMetadataReply artistReply;
+static NSString *requestedArtist;
+dispatch_block_t SGSpotifyMetadataRequest(NSString *path, NSData *body, SGSpotifyMetadataReply reply) {
+    NSArray *entity = SGPBParse(SGPBFirst(SGPBParse(body), 2).payload);
+    requestedArtist = SGPBText(SGPBFirst(entity, 1));
+    check([path isEqual:SGSpotifyExtendedMetadataPath] && SGPBFirst(SGPBParse(SGPBFirst(entity, 2).payload), 1).varint == 8,
+          @"artist lookup requests ARTIST_V4");
+    artistReply = reply;
+    return ^{};
+}
+
+static void answerArtist(NSString *uri, NSString *bio) {
+    HARNESS_CHECK([requestedArtist isEqual:uri] && artistReply);
+    SGSpotifyMetadataReply reply = artistReply;
+    artistReply = nil;
+    NSData *artist = SGPBSerialize(@[SGPBBytes(12, SGPBSerialize(@[SGPBString(1, bio ?: @"")]))]);
+    NSData *any = SGPBSerialize(@[SGPBString(1, @"type.googleapis.com/spotify.metadata.Artist"), SGPBBytes(2, artist)]);
+    NSData *entity = SGPBSerialize(@[SGPBBytes(1, SGPBSerialize(@[SGPBVarint(1, 200)])), SGPBString(2, uri), SGPBBytes(3, any)]);
+    NSData *array = SGPBSerialize(@[SGPBVarint(2, 8), SGPBBytes(3, entity)]);
+    reply(SGPBSerialize(@[SGPBBytes(2, array)]), bio ? 200 : 503, nil);
+    drainMain();
+}
+
+static void aiSkipOccurrences(void) {
+    harnessSkipUptime = 180;
+    artistBlockOn = NO;
+    ModernPlayer *p = [ModernPlayer new];
+    NSString *song = @"spotify:track:0000000000000000000001";
+    NSString *ai = @"spotify:artist:0000000000000000000001";
+    NSString *human = @"spotify:artist:0000000000000000000002";
+    NSString *unknown = @"spotify:artist:0000000000000000000003";
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    [defaults setBool:NO forKey:SGKeyArtistAIBadge];
+    SPTPlayerState *first = occurrence(song, @"first", nil);
+    first.track->_metadata = @{@"artist_uri": ai};
+    publishLive(p, first);
+    expectCommands(@[], @"AI skipping defaults off");
+    check(!artistReply, @"no artist request by default");
+    [defaults setBool:YES forKey:SGKeyArtistAISkip];
+    [NSNotificationCenter.defaultCenter postNotificationName:SGArtistAIChanged object:nil];
+    answerArtist(ai, @"AI-generated music.");
+    expectCommands(@[@[p, @"options", song, @"first", @""]], @"turning on skips a disclosed main artist without badges or artist blocking");
+    publishLive(p, first);
+    SGArtistSetAIOverride(ai, NO);
+    SGArtistSetAIOverride(ai, YES);
+    expectCommands(@[], @"marking again never resends");
+
+    SPTPlayerState *duet = occurrence(song, @"guest", nil);
+    duet.track->_metadata = @{@"artist_uri": human, @"artist_uri:1": ai};
+    publishLive(p, duet);
+    answerArtist(human, @"Live band.");
+    expectCommands(@[], @"a featured AI artist is not enough");
+    SGArtistSetAIOverride(ai, NO);
+    publishLive(p, first);
+    expectCommands(@[], @"manual unmark overrides disclosure");
+    check(!artistReply, @"known artist is not requested again");
+
+    SPTPlayerState *later = occurrence(song, @"later", nil);
+    later.track->_metadata = @{@"artist_uri": unknown};
+    publishLive(p, later);
+    answerArtist(unknown, nil);
+    expectCommands(@[], @"failed lookup keeps playing");
+    publishLive(p, duet);
+    check(!artistReply, @"negative answers are remembered");
+    publishLive(p, later);
+    publishLive(p, duet);
+    answerArtist(unknown, @"AI artist.");
+    expectCommands(@[], @"late disclosure after playback ID changed cannot skip");
+    SGArtistSetAIOverride(human, YES);
+    expectCommands(@[@[p, @"options", song, @"guest", @""]], @"manual mark applies during playback");
+}
 
 static void songBlockOccurrence(void) {
     NSString *a = @"spotify:track:A", *b = @"spotify:track:B";
@@ -1021,7 +1096,7 @@ int main(void) {
         cloverChecks();
         return failures != 0;
 #endif
-        if (getenv("ARTIST_SKIP")) { songBlockOccurrence(); return failures != 0; }
+        if (getenv("ARTIST_SKIP")) { songBlockOccurrence(); aiSkipOccurrences(); return failures != 0; }
         isolatedSession();
         if (lyrics) progressBar();
         if (lyrics) translation();
