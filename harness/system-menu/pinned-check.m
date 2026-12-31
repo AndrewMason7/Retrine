@@ -10,16 +10,22 @@
 #import "../harness-fail.h"
 #import "../album/motion-player-double.h"
 #import "Core/SGCore.h"
+#import "Shared/ContextMenu/MenuLayout.h"
 #import "Redesigned/Kit/SGRActionRow.h"
 #import "Redesigned/Kit/SGRHeaderInfo.h"
 #import "Redesigned/Playlist/Playlist.h"
 
 // Spotify's context menu sheet as PlaylistMenu.x finds it: its class, a table as its view.
 @interface _TtC24ContextMenu_InternalImpl25ContextMenuViewController : UIViewController
+@property (nonatomic, copy) dispatch_block_t onDismiss;
 @end
 @implementation _TtC24ContextMenu_InternalImpl25ContextMenuViewController
 - (void)loadView {
     self.view = [[UITableView alloc] initWithFrame:CGRectMake(0, 0, 390, 600) style:UITableViewStylePlain];
+}
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    if (self.isBeingDismissed && self.onDismiss) self.onDismiss();
 }
 @end
 
@@ -73,23 +79,33 @@ static void checkFooterLayout(void);
     sg_claimedButton = SGRPinnedMoreRecentButton();
     sg_claimedPage = SGRPinnedMoreRecentPage();
     if (!sg_presents) return;
-    sg_sheet = [_TtC24ContextMenu_InternalImpl25ContextMenuViewController new];
+    _TtC24ContextMenu_InternalImpl25ContextMenuViewController *sheet = [_TtC24ContextMenu_InternalImpl25ContextMenuViewController new];
+    sg_sheet = sheet;
     SGRPinnedMoreTaken(sg_sheet, sg_sheet);
     [sg_root presentViewController:sg_sheet animated:NO completion:^{
         dispatch_async(dispatch_get_main_queue(), ^{
             UIControl *more = (UIControl *)sg_claimedButton;
+            sheet.onDismiss = ^{
+                [more sendActionsForControlEvents:UIControlEventTouchUpInside];
+                [more sendActionsForControlEvents:UIControlEventTouchUpInside];
+                HARNESS_CHECK(sg_spotifyTaps == 2 && !SGRPinnedMoreRecentButton());
+            };
             [sg_root dismissViewControllerAnimated:NO completion:^{
                 SGRPinnedMoreEnded(sg_sheet, sg_sheet);
                 SGRPlaylistMenuInstall(sg_sheet);
                 [sg_sheet viewDidLayoutSubviews];
                 if (SGRPinnedMorePageForSheet(sg_sheet) || ((UITableView *)sg_sheet.view).tableHeaderView)
                     HARNESS_FAIL(@"a reused controller kept the previous presentation's playlist controls");
-                [more sendActionsForControlEvents:UIControlEventTouchUpInside];
-                if (sg_spotifyTaps != 3 || SGRPinnedMoreRecentButton() != more) HARNESS_FAIL(@"the pinned ⋯ did not reopen after dismissal");
-                checkFooterLayout();
-                printf("[harness] PASS pinned ⋯ claim\n");
-                fflush(stdout);
-                exit(0);
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (sg_spotifyTaps != 3 || SGRPinnedMoreRecentButton() != more) HARNESS_FAIL(@"taps during dismissal did not reopen the pinned ⋯ exactly once");
+                    SGRPinnedMoreTaken(nil, nil);
+                    [more sendActionsForControlEvents:UIControlEventTouchUpInside];
+                    if (sg_spotifyTaps != 4 || SGRPinnedMoreRecentButton() != more) HARNESS_FAIL(@"the pinned ⋯ did not reopen after dismissal");
+                    checkFooterLayout();
+                    printf("[harness] PASS pinned ⋯ claim\n");
+                    fflush(stdout);
+                    exit(0);
+                });
             }];
         });
     }];
@@ -271,6 +287,7 @@ static void runCheck(UIWindow *window) {
     [info addSubview:more];
     if (SGRPinnedMore(page, &key, spotify) != more || more.superview != info) HARNESS_FAIL(@"the pinned ⋯ left the header info");
     spotify.accessibilityIdentifier = @"Components.UI.ContextMenuButton-0000000000000000000001";
+    more.menuLayoutKey = SGRKeyAlbumMenuLayout;
     sg_presents = YES;
     [more sendActionsForControlEvents:UIControlEventTouchDown];
     [more sendActionsForControlEvents:UIControlEventTouchUpInside];

@@ -545,6 +545,7 @@ static BOOL indicatorOn(UIView *button, BOOL *found) {
 @property (nonatomic, weak) UIView *sgr_pinnedPage;
 @property (nonatomic, weak) UIViewController *sgr_pinnedSheet;
 @property (nonatomic, weak) UIViewController *sgr_pinnedChild;
+@property (nonatomic, weak) UIView *sgr_reopenSource;
 @end
 
 @interface SGRPinnedTitle : NSObject
@@ -1156,7 +1157,12 @@ void SGRSetPinnedTitleProgress(UIView *page, CGFloat progress) {
     if (!SGRSourceEnabled(self.source)) return;
     if (self.sgr_pinnedPage) {
         UIViewController *sheet = self.sgr_pinnedSheet;
-        if (SGRPinnedMoreRecentButton() == self || sheet.isBeingPresented || sheet.presentingViewController || sheet.isBeingDismissed) return;
+        if (sheet.isBeingDismissed) {
+            // The page is already tappable, but UIKit cannot present over its departing sheet.
+            if (self.menuLayoutKey) self.sgr_reopenSource = self.source;
+            return;
+        }
+        if (SGRPinnedMoreRecentButton() == self || sheet.isBeingPresented || sheet.presentingViewController) return;
         SGRPinnedMoreNoteTap(self);
     }
     if ([self.source.accessibilityIdentifier hasPrefix:SGAlbumQueueButtonPrefix]) SGAlbumQueueMarkSource(self.source);
@@ -1214,6 +1220,7 @@ void SGRPinnedMoreTaken(UIViewController *presented, UIViewController *sheet) {
     if (!button || (prior.sgr_pinnedSheet && prior.sgr_pinnedChild == sheet)) return;
     button.sgr_pinnedSheet = presented;
     button.sgr_pinnedChild = sheet;
+    button.sgr_reopenSource = nil;
     if (sheet) objc_setAssociatedObject(sheet, &kPinnedMenuButton, button, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     sg_moreButton = nil;
 }
@@ -1221,9 +1228,15 @@ void SGRPinnedMoreTaken(UIViewController *presented, UIViewController *sheet) {
 void SGRPinnedMoreEnded(UIViewController *presented, UIViewController *sheet) {
     SGRMirrorButton *button = objc_getAssociatedObject(sheet, &kPinnedMenuButton);
     if (button.sgr_pinnedSheet != presented || button.sgr_pinnedChild != sheet) return;
+    UIView *source = button.sgr_reopenSource;
+    button.sgr_reopenSource = nil;
     button.sgr_pinnedSheet = nil;
     button.sgr_pinnedChild = nil;
     objc_setAssociatedObject(sheet, &kPinnedMenuButton, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (source) dispatch_async(dispatch_get_main_queue(), ^{
+        if (button.window && !button.hidden && button.source == source && !button.sgr_pinnedSheet && !SGRPinnedMoreRecentButton())
+            [button sgr_tap];
+    });
 }
 
 UIView *SGRPinnedMorePageForSheet(UIViewController *sheet) {
