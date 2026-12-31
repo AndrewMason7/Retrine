@@ -4753,6 +4753,8 @@
 "settings.player.artwork_background.title" = "Cover-Hintergrund";
 "settings.player.audio_quality.footer" = "Gilt sofort. Tippe auf das Badge für die Abtastrate und die Quelle des Songs. Bei aktivierten Lossless-Dateien wird weiterhin gezeigt, was Spotify streamt, nicht deine Datei.";
 "settings.player.audio_quality.subtitle" = "Die Qualität, in der Spotify den Song abspielt, unter dem Fortschrittsbalken";
+"settings.player.audio_quality.stage.subtitle" = "Wenn Stage aktiv ist, wird statt der Audioqualität Dolby Atmos angezeigt. Nur die Beschriftung ändert sich.";
+"settings.player.audio_quality.stage.title" = "Dolby Atmos-Label";
 "settings.player.audio_quality.title" = "Audioqualität";
 "settings.player.background.a11y" = "Hintergrund";
 "settings.player.background.animated" = "Animiert";

@@ -77,6 +77,7 @@
 #import "Shared/TrackColors/TrackColors.h"
 #import "Shared/ContextMenu/MenuLayout.h"
 #import "Shared/Gestures/TapActions.h"
+#import "Shared/Player/AudioQuality.h"
 #import "Shared/Player/DJQueue.h"
 #import "Shared/Player/PlayerSettings.h"
 #import "Shared/Player/SGLastTrack.h"
@@ -506,7 +507,7 @@ static BOOL importable(NSString *key, id value, NSDictionary *registered, NSDict
         if (stagePresetKey(key)) return SGStageValidPreset(value);
         return SGStageValidField(key, value);
     }
-    if ([key isEqual:SGKeyDSPAutoSwitch]) return [value isEqual:@YES] || [value isEqual:@NO];
+    if ([key isEqual:SGKeyDSPAutoSwitch] || [key isEqual:SGKeyPlayerStageAtmos]) return [value isEqual:@YES] || [value isEqual:@NO];
     if ([key isEqual:SGKeyDSPTrackPresets] || [key isEqual:SGKeyDSPGenrePresets])
         return SGDSPValidPresetMap(value, [key isEqual:SGKeyDSPTrackPresets], catalog);
     if ([key hasPrefix:SGAccentWashKeyPrefix]) {

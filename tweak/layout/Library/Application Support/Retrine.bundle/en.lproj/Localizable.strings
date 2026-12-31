@@ -4760,6 +4760,8 @@
 "settings.player.artwork.header" = "Artwork";
 "settings.player.artwork_background.title" = "Artwork background";
 "settings.player.audio_quality.footer" = "Applies at once. Tap the badge for the sample rate and where the song comes from. With Lossless files on, it still shows what Spotify streams, not your file.";
+"settings.player.audio_quality.stage.subtitle" = "Show Dolby Atmos instead of the quality while Stage is active. Only the label changes.";
+"settings.player.audio_quality.stage.title" = "Dolby Atmos badge";
 "settings.player.audio_quality.subtitle" = "The quality Spotify plays the song in, under the progress bar";
 "settings.player.audio_quality.title" = "Audio quality";
 "settings.player.background.a11y" = "Background";

@@ -4446,6 +4446,8 @@
 "settings.player.artwork_background.title" = "封面圖背景";
 "settings.player.audio_quality.footer" = "立即生效。輕點音質標記可檢視取樣率和歌曲來源。開啟無損檔案時，此處仍顯示 Spotify 流式播放的內容，而非你的檔案。";
 "settings.player.audio_quality.subtitle" = "Spotify 播放歌曲的音質，顯示在進度條下方";
+"settings.player.audio_quality.stage.subtitle" = "舞台生效時，以 Dolby Atmos 取代音質等級。僅變更標籤文字。";
+"settings.player.audio_quality.stage.title" = "Dolby Atmos 標章";
 "settings.player.audio_quality.title" = "音質";
 "settings.player.background.a11y" = "背景";
 "settings.player.background.animated" = "動畫";

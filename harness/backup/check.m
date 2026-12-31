@@ -444,7 +444,7 @@ static void checkPresetBackups(NSUserDefaults *store, NSString *suite) {
     [store setPersistentDomain:counter forName:suite];
     importSettings(audio, store, counter);
     HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:localAudio]);
-    NSDictionary *mix = @{@"spotifyglass.sing.model": @3, @"spotifyglass.sing.part": @2,
+    NSDictionary *mix = @{SGKeyPlayerStageAtmos: @YES, @"spotifyglass.sing.model": @3, @"spotifyglass.sing.part": @2,
                           @"spotifyglass.sing.drums": @0.25, @"spotifyglass.sing.stage.venue": @0,
                           @"spotifyglass.sing.stage.head": @NO, @"spotifyglass.sing.stage.bass.angle": @42};
     [store removePersistentDomainForName:suite];
@@ -477,7 +477,8 @@ static void checkPresetBackups(NSUserDefaults *store, NSString *suite) {
     NSMutableDictionary *legacyStage = [presets mutableCopy];
     [legacyStage addEntriesFromDictionary:spatial];
     HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:legacyStage]);
-    for (NSDictionary *bad in @[@{voiceLevel: @YES}, @{voiceLevel: @"1"}, @{voiceLevel: @(NAN)}, @{voiceLevel: @2.1},
+    for (NSDictionary *bad in @[@{SGKeyPlayerStageAtmos: @2}, @{SGKeyPlayerStageAtmos: @"1"},
+                                @{voiceLevel: @YES}, @{voiceLevel: @"1"}, @{voiceLevel: @(NAN)}, @{voiceLevel: @2.1},
                                 @{SGKeyStageSeat: @5}, @{SGKeyStageVenue: @1.5}, @{SGKeyStageVoiceDistance: @0},
                                 @{SGKeyStageWidth: @201}, @{SGKeyStageRoom: @-1}, @{SGKeyStageReverb: @101},
                                 @{@"retrine.sing.stage.band.spread": @-1}, @{@"spotifyglass.sing.stage.voice.angle": @91},

@@ -1551,7 +1551,7 @@ static void checkPreviewFade(UIView *host, UIView *tilt, UIImageView *bitmap) {
     BOOL stripPreview = [scenario() isEqual:@"cover-strip-preview"];
     BOOL placeholder = [scenario() hasPrefix:@"lyrics-placeholder"];
     BOOL progressLine = [scenario() isEqual:@"lyric-line-progress"];
-    if (placeholder || progressLine || stripPreview || [scenario() isEqual:@"background-sheet"] || [scenario() isEqual:@"immersive"] ||
+    if (placeholder || progressLine || stripPreview || [scenario() isEqual:@"timerow"] || [scenario() isEqual:@"background-sheet"] || [scenario() isEqual:@"immersive"] ||
         [scenario() isEqual:@"controls"] || [scenario() isEqual:@"lyrics-open"] || [scenario() isEqual:@"artwork"] ||
         [scenario() isEqual:@"styled"] || [scenario() isEqual:@"landscape"]) self.window.traitOverrides.displayScale = 3;
     BOOL emptyLine = [scenario() isEqual:@"lyric-line-empty-strip"];
@@ -7773,7 +7773,11 @@ static id recordGlassStyle(id self, SEL _cmd, NSInteger style) {
         [s setMinimumTrackImage:preset forState:combined];
         [s setMaximumTrackImage:preset forState:combined];
     }
-    [NSUserDefaults.standardUserDefaults setBool:YES forKey:SGKeyPlayerAudioQuality];
+    extern void SGRHarnessStageSounds(BOOL active);
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:SGKeyPlayerStageAtmos];
+    SGPrefsChanged();
+    SGRHarnessStageSounds(YES);
+    SGSetEnabled(SGKeyPlayerAudioQuality, YES);
     SGAudioQualitySettingChanged();
     SPTPlayerState *state = SGPlayerState();
     SGRHarnessQuality *quality = [SGRHarnessQuality new];
@@ -7843,6 +7847,30 @@ static id recordGlassStyle(id self, SEL _cmd, NSInteger style) {
     [self expect:CGRectGetMinY(badge.frame) - track >= 8 step:@"the badge clear of the bar"
           detail:[NSString stringWithFormat:@"%.1f pt under it (want 8 or more)", CGRectGetMinY(badge.frame) - track]];
     [self expect:[badge.accessibilityLabel isEqualToString:@"Audio quality, High Quality"] step:@"the badge's words" detail:badge.accessibilityLabel];
+    [UIView performWithoutAnimation:^{
+        SGSetEnabled(SGKeyPlayerStageAtmos, YES);
+        SGAudioQualityRefresh();
+        [unit layoutIfNeeded];
+        HARNESS_CHECK(SGAudioQualityShownBadge(unit) == badge && [[badge valueForKey:@"text"] isEqual:@"Dolby Atmos"]);
+        HARNESS_CHECK([badge.accessibilityLabel isEqual:@"Audio quality, Dolby Atmos"] && ((UIButton *)badge).showsMenuAsPrimaryAction);
+        HARNESS_CHECK(SGAudioQualityCurrentTier() == SGAudioTierHigh);
+        HARNESS_CHECK(drawnAlphas(badge, @[[NSValue valueWithCGPoint:CGPointMake(30, 4)]]).firstObject.intValue > 0);
+        SGRHarnessStageSounds(NO);
+        [unit layoutIfNeeded];
+        HARNESS_CHECK([badge.accessibilityLabel isEqual:@"Audio quality, High Quality"]);
+        SGRHarnessStageSounds(YES);
+        [unit layoutIfNeeded];
+        HARNESS_CHECK([badge.accessibilityLabel isEqual:@"Audio quality, Dolby Atmos"]);
+        SGSetEnabled(SGKeyPlayerAudioQuality, NO);
+        SGAudioQualitySettingChanged();
+        HARNESS_CHECK(!SGAudioQualityShownBadge(unit));
+        SGSetEnabled(SGKeyPlayerAudioQuality, YES);
+        SGAudioQualitySettingChanged();
+        SGSetEnabled(SGKeyPlayerStageAtmos, NO);
+        SGAudioQualityRefresh();
+        [unit layoutIfNeeded];
+        HARNESS_CHECK([SGAudioQualityShownBadge(unit).accessibilityLabel isEqual:@"Audio quality, High Quality"]);
+    }];
     // Issue #27, the Music app's (iOS 26, 3x): 55 px tall, corners of a 14 px circle (the pixel 4 px in from a corner
     // inside, as a capsule's is not), a fill of 17 of 255 at the pixel 4 px from the top. Increase Contrast fills more.
     NSArray<NSValue *> *probes = @[[NSValue valueWithCGPoint:CGPointMake(4, 4)], [NSValue valueWithCGPoint:CGPointMake(30, 4)]];
@@ -8072,6 +8100,10 @@ static id recordGlassStyle(id self, SEL _cmd, NSInteger style) {
                      && fabs(CGRectGetMidY(nativeBadge.frame) - CGRectGetMidY(time.frame)) <= 0.5
                 step:@"the native look's badge as it was" detail:[NSString stringWithFormat:@"%@, %@, times at %@", nativeBadge.accessibilityLabel,
                                                                   NSStringFromCGRect(nativeBadge.frame), NSStringFromCGRect(time.frame)]];
+        SGSetEnabled(SGKeyPlayerStageAtmos, YES);
+        SGAudioQualityRefresh();
+        SGAudioQualityPlaceBadge(native);
+        HARNESS_CHECK([SGAudioQualityShownBadge(native).accessibilityLabel isEqual:@"Audio quality, Dolby Atmos"]);
         [nativeBadge accessibilityActivate];
     }],
     // The native look's details keep the system's popover, over any backdrop.
@@ -8086,7 +8118,12 @@ static id recordGlassStyle(id self, SEL _cmd, NSInteger style) {
                 step:@"the native look's details in the system's dark popover"
               detail:[NSString stringWithFormat:@"background %@%@, style %ld", NSStringFromClass(backgroundClass) ?: @"system's",
                       ours ? @" (the redesign's glass)" : @"", (long)panel.traitCollection.userInterfaceStyle]];
+        HARNESS_CHECK([panel.view isKindOfClass:UIStackView.class]);
+        NSArray *rows = [(UIStackView *)panel.view arrangedSubviews];
+        HARNESS_CHECK([[rows valueForKey:@"accessibilityLabel"] containsObject:@"Quality, High"]);
         [panel dismissViewControllerAnimated:NO completion:nil];
+        SGRHarnessStageSounds(NO);
+        [NSUserDefaults.standardUserDefaults removeObjectForKey:SGKeyPlayerStageAtmos];
         [native removeFromSuperview];
         [NSUserDefaults.standardUserDefaults removeObjectForKey:SGKeyPlayerAudioQuality];
         NSLog(@"[harness] timerow checks: %lu of %lu right -- %@", (unsigned long)(self->_checks - self->_failures), (unsigned long)self->_checks,

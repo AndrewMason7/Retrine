@@ -4224,6 +4224,8 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.player.artwork_background.title" = "Pozadí z cover artu";
 "settings.player.audio_quality.footer" = "Projeví se hned. Klepnutím na štítek zjistíš vzorkovací frekvenci a odkud skladba pochází. Se zapnutými Bezeztrátovými soubory dál ukazuje, co streamuje Spotify, ne tvůj soubor.";
 "settings.player.audio_quality.subtitle" = "Kvalita, ve které Spotify skladbu hraje, pod ukazatelem průběhu";
+"settings.player.audio_quality.stage.subtitle" = "Když je Pódium aktivní, místo kvality se zobrazí Dolby Atmos. Změní se jen popisek.";
+"settings.player.audio_quality.stage.title" = "Štítek Dolby Atmos";
 "settings.player.audio_quality.title" = "Kvalita zvuku";
 "settings.player.background.a11y" = "Pozadí";
 "settings.player.background.animated" = "Animované";

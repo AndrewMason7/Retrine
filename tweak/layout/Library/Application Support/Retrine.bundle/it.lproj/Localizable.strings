@@ -4481,6 +4481,8 @@
 "settings.player.artwork_background.title" = "Sfondo copertina";
 "settings.player.audio_quality.footer" = "Si applica subito. Tocca il badge per la frequenza di campionamento e la provenienza del brano. Con File lossless attivo, mostra comunque ciò che Spotify trasmette in streaming, non il tuo file.";
 "settings.player.audio_quality.subtitle" = "La qualità con cui Spotify riproduce il brano, sotto la barra di avanzamento";
+"settings.player.audio_quality.stage.subtitle" = "Quando Palco è attivo, mostra Dolby Atmos al posto della qualità audio. Cambia solo l’etichetta.";
+"settings.player.audio_quality.stage.title" = "Etichetta Dolby Atmos";
 "settings.player.audio_quality.title" = "Qualità audio";
 "settings.player.background.a11y" = "Sfondo";
 "settings.player.background.animated" = "Animato";

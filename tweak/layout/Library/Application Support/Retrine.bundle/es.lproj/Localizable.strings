@@ -4278,6 +4278,8 @@ Portado de él, en la página Premium, anuncios y privacidad: Ocultar anuncios (
 "settings.player.artwork_background.title" = "Fondo con portada";
 "settings.player.audio_quality.footer" = "Se aplica al instante. Toca la insignia para ver la frecuencia de muestreo y de dónde viene la canción. Con Archivos sin pérdida activado, sigue mostrando lo que transmite Spotify, no tu archivo.";
 "settings.player.audio_quality.subtitle" = "La calidad con la que Spotify reproduce la canción, bajo la barra de progreso";
+"settings.player.audio_quality.stage.subtitle" = "Cuando Escenario esté activo, se mostrará Dolby Atmos en lugar de la calidad de audio. Solo cambia la etiqueta.";
+"settings.player.audio_quality.stage.title" = "Etiqueta de Dolby Atmos";
 "settings.player.audio_quality.title" = "Calidad de audio";
 "settings.player.queue_toast.title" = "Aviso de «Añadido a la cola»";
 "settings.player.queue_toast.compact" = "Compacto";

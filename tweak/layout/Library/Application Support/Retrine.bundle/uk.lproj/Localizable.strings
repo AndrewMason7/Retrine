@@ -4181,6 +4181,8 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.player.artwork_background.title" = "Фон з обкладинки";
 "settings.player.audio_quality.footer" = "Діє одразу. Торкніться значка, щоб побачити частоту дискретизації та звідки походить пісня. З увімкненими «Файлами без втрат» він усе одно показує те, що транслює Spotify, а не ваш файл.";
 "settings.player.audio_quality.subtitle" = "Якість, у якій Spotify відтворює пісню, під смугою прогресу";
+"settings.player.audio_quality.stage.subtitle" = "Коли активна «Сцена», замість якості звуку відображається Dolby Atmos. Змінюється лише напис.";
+"settings.player.audio_quality.stage.title" = "Значок Dolby Atmos";
 "settings.player.audio_quality.title" = "Якість звуку";
 "settings.player.background.a11y" = "Фон";
 "settings.player.background.animated" = "Анімований";

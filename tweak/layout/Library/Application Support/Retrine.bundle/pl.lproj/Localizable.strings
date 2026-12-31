@@ -4098,6 +4098,8 @@ Przeniesione z niego na stronę Premium, reklamy i prywatność: Ukryj reklamy (
 "settings.player.artwork_background.title" = "Tło z okładki";
 "settings.player.audio_quality.footer" = "Działa od razu. Dotknij plakietki, aby zobaczyć częstotliwość próbkowania i źródło utworu. Gdy włączone są pliki bezstratne, nadal pokazuje strumień Spotify, a nie Twój plik.";
 "settings.player.audio_quality.subtitle" = "Jakość, w jakiej Spotify odtwarza utwór, pod paskiem postępu";
+"settings.player.audio_quality.stage.subtitle" = "Gdy Scena jest aktywna, zamiast jakości dźwięku wyświetla się Dolby Atmos. Zmienia się tylko etykieta.";
+"settings.player.audio_quality.stage.title" = "Etykieta Dolby Atmos";
 "settings.player.audio_quality.title" = "Jakość dźwięku";
 "settings.player.background.a11y" = "Tło";
 "settings.player.background.animated" = "Z animacją";

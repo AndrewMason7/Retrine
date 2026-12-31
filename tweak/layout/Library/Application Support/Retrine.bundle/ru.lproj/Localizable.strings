@@ -4281,6 +4281,8 @@
 "settings.player.artwork_background.title" = "Фон обложки";
 "settings.player.audio_quality.footer" = "Применяется сразу. Нажмите на значок, чтобы увидеть частоту дискретизации и источник звука. При включённых файлах Lossless значок всё равно показывает поток Spotify, а не ваш файл.";
 "settings.player.audio_quality.subtitle" = "Качество воспроизведения песни в Spotify под шкалой прогресса";
+"settings.player.audio_quality.stage.subtitle" = "Когда активна «Сцена», вместо качества звука отображается Dolby Atmos. Меняется только надпись.";
+"settings.player.audio_quality.stage.title" = "Значок Dolby Atmos";
 "settings.player.audio_quality.title" = "Качество звука";
 "settings.player.queue_toast.title" = "Уведомление «Добавлено в очередь»";
 "settings.player.queue_toast.compact" = "Компактное";
