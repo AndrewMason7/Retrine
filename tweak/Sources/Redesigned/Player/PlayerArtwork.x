@@ -1963,15 +1963,7 @@ static void retirePlaceholderTilt(UIView *tilt) {
     }
     // A cell pass can reset just the bitmap. Matching outer frames do not
     // imply its descendants were laid out. Size all three in this transaction.
-    for (UIView *proxy in cover.subviews) {
-        if (placeholder && ![proxy isKindOfClass:imageProxyClass]) continue;
-        if (!fillsPlayerImage(tilt)) {
-            // The ordinary issue #21 layout: only re-place a proxy whose own frame is stale.
-            if (!CGRectEqualToRect(proxy.frame, cover.bounds)) { proxy.bounds = proxy.bounds; proxy.center = proxy.center; }
-            continue;
-        }
-        fillImageProxy(proxy, cover);
-    }
+    for (UIView *proxy in cover.subviews) fillImageProxy(proxy, cover);
     SGRPlayerMotionCoverLaidOut(); // The square clip reads the final cover bounds.
 
     cover.layer.cornerCurve = kCACornerCurveContinuous;

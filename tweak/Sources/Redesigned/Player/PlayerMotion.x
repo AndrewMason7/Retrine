@@ -79,6 +79,7 @@
 #import "Shared/Player/SGPlayingArtwork.h"
 #if SG_CLOVER
 #import "Shared/ShaderPort/SGShaderPort.h"
+#import "Redesigned/ShaderPort/SGRShaderElements.h"
 #endif
 #import "Shared/Player/PlayerEvents.h"
 #import "Shared/Player/PlayerState.h"
@@ -488,6 +489,12 @@ static void fadeCoverMask(CALayer *covers, CALayer *mask, float opacity, BOOL an
 
 static __weak UIView *sg_openingOverlay;
 
+@interface SGRCoverPagerMask : CALayer
+@property(nonatomic, strong) CALayer *prior;
+@end
+@implementation SGRCoverPagerMask
+@end
+
 // A mask rather than alpha: the covers still take the swipe that changes track, and the lyrics, which fade
 // the list by its alpha as they come and go, cannot bring the cover back.
 typedef NS_ENUM(NSInteger, SGRCoverMaskUpdate) {
@@ -507,7 +514,7 @@ static void setCoverShown(BOOL shown, SGRCoverMaskUpdate update) {
         if (update != SGRCoverImmediate && mask.opacity == 1 && SGRPlayerBackgroundFromArtwork(SGRPlayerBackground())) return;
         fadeCoverMask(covers, mask, 1, update == SGRCoverFade, ^{
             if (covers.mask == mask && mask.opacity == 1) {
-                covers.mask = nil;
+                covers.mask = ((SGRCoverPagerMask *)mask).prior;
                 if (sg_maskedCovers == covers) sg_maskedCovers = nil;
             }
         });
@@ -517,11 +524,17 @@ static void setCoverShown(BOOL shown, SGRCoverMaskUpdate update) {
         if (update == SGRCoverImmediate) [mask removeAnimationForKey:@"opacity"];
         return;
     }
-    if (mask && !ours) return;
+    if (mask && !ours && !sg_motion.fullWidth) return;
     if (sg_maskedCovers != covers && sg_coverMask && sg_maskedCovers.mask == sg_coverMask)
-        sg_maskedCovers.mask = nil;
-    if (!mask) {
-        mask = [CALayer layer];
+        sg_maskedCovers.mask = ((SGRCoverPagerMask *)sg_coverMask).prior;
+#if SG_CLOVER
+    // Clover already hides this pager and must still find its mask when it relinquishes the field.
+    if ([mask isKindOfClass:SGRShaderCoverMask.class]) return;
+#endif
+    if (!ours) {
+        SGRCoverPagerMask *replacement = [SGRCoverPagerMask layer];
+        replacement.prior = mask;
+        mask = replacement;
         mask.backgroundColor = UIColor.blackColor.CGColor;
         covers.mask = mask;
         sg_coverMask = mask;
@@ -1055,6 +1068,7 @@ static void restFullWidth(void) {
     if (sg_motion.fullWidth) {
         sg_shown = playing;
         [sg_motion showFullWidth:cover animated:seen(sg_motion)];
+        setCoverShown(NO, SGRCoverLayout);
         return;
     }
     clear(YES);

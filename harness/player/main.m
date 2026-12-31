@@ -3843,6 +3843,18 @@ static void logLandscape(NSString *step, BOOL wantAlone) {
     @[PLAYER_GATE(draws(@"red")), ^{
         [self check:@"1 first track" want:@"red"];
         UIView *proxy = self->_cover.superview.superview;
+        UIView *plate = firstOfClass(self->_tilt, @"SGRShadowPlate");
+        SGRPlayerSetCoverHidden(YES);
+        self->_cover.frame = CGRectMake(0, 0, 264, 264);
+        [self->_tilt setNeedsLayout];
+        [self->_tilt layoutIfNeeded];
+        SGRPlayerSetCoverHidden(NO);
+        [plate layoutIfNeeded];
+        HARNESS_CHECK(plate.layer.shadowPath && plate.alpha > 0 && self->_cover.frame.size.width > 264);
+        CGRect shadow = [plate convertRect:CGPathGetBoundingBox(plate.layer.shadowPath) toView:self->_tilt];
+        CGRect picture = [self->_cover convertRect:self->_cover.bounds toView:self->_tilt];
+        [self expect:CGRectEqualToRect(shadow, picture) step:@"reopened sleeve fills its shadow"
+              detail:[NSString stringWithFormat:@"%@ vs %@", NSStringFromCGRect(picture), NSStringFromCGRect(shadow)]];
         CGRect nativeFrame = CGRectInset(proxy.bounds, 4, 4);
         UIView *part = [[UIView alloc] initWithFrame:nativeFrame];
         NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
