@@ -2138,9 +2138,10 @@ static void checkLiveAccent(void) {
 SGRPlayerBackgroundKind SGRPlayerBackground(void) { return SGRPlayerBackgroundStill; }
 void SGRPlayerBackgroundDraw(SGRPlayerBackgroundKind kind, CGSize size) {}
 NSNotificationName const SGRPlayerMotionDidChangeNotification = @"fixture.motion";
-static BOOL motionShowing;
+static BOOL motionShowing, fullWidthCover;
 static SGRLyricsBackgroundKind lyricsBackground;
 BOOL SGRPlayerMotionShowing(void) { return motionShowing; }
+BOOL SGRPlayerCoverReplaced(void) { return motionShowing || fullWidthCover; }
 SGRLyricsBackgroundKind SGRActiveLyricsBackground(void) { return lyricsBackground; }
 
 static UIView *playerField(UIViewController *plane) {
@@ -2296,6 +2297,26 @@ static void checkPlayerControls(UIWindow *window) {
     changed(SGRPlayerMotionDidChangeNotification);
     HARNESS_CHECK(pagePixel(player.view, 100) == 0xF2F4F8 && rgb(title.textColor) == 0x15171A);
     HARNESS_CHECK(container.preferredStatusBarStyle == UIStatusBarStyleDarkContent);
+    picture.frame = CGRectMake(0, 0, 390, 390);
+    fullWidthCover = YES;
+    changed(SGRPlayerMotionDidChangeNotification);
+    HARNESS_CHECK(pagePixel(player.view, 100) == 0xFF0000);
+    HARNESS_CHECK(SGRThemeSelect(@"dark") && SGRThemeSelect(@"light"));
+    HARNESS_CHECK(pagePixel(player.view, 100) == 0xFF0000 && rgb(title.textColor) == 0xFFFFFF);
+    for (NSNumber *choice in @[@(SGRLyricsBackgroundStill), @(SGRLyricsBackgroundColours)]) {
+        lyricsBackground = choice.integerValue;
+        fullWidthCover = NO;
+        changed(SGRPlayerMotionDidChangeNotification);
+        HARNESS_CHECK(pagePixel(player.view, 100) == 0xF2F4F8 && rgb(title.textColor) == 0x15171A);
+        HARNESS_CHECK(SGRThemeSelect(@"dark") && SGRThemeSelect(@"light"));
+        lyricsBackground = SGRLyricsBackgroundPlayer;
+        fullWidthCover = YES;
+        changed(SGRPlayerMotionDidChangeNotification);
+        HARNESS_CHECK(pagePixel(player.view, 100) == 0xFF0000 && rgb(title.textColor) == 0xFFFFFF);
+    }
+    fullWidthCover = NO;
+    changed(SGRPlayerMotionDidChangeNotification);
+    HARNESS_CHECK(pagePixel(player.view, 100) == 0xF2F4F8 && rgb(title.textColor) == 0x15171A);
     [pager removeFromSuperview];
     [band.view removeFromSuperview];
     [plane.view removeFromSuperview];
@@ -3531,6 +3552,7 @@ static void checkWarningRow(UIWindow *window) {
 }
 
 static void checkLive(UIView *home, UICollectionView *search) {
+    HARNESS_CHECK(home.window && !home.window.backgroundColor);
     HARNESS_CHECK(!SGPageColors && !SGRThemeForView && [SGRPrimary() isEqual:UIColor.whiteColor]);
     HARNESS_CHECK([SGRPlayerBarFill(YES) isEqual:UIColor.whiteColor] && !SGRThemeEnabled());
     HARNESS_CHECK([SGRSecondary() isEqual:[UIColor colorWithWhite:1 alpha:.65]]);
@@ -3571,7 +3593,9 @@ static void checkLive(UIView *home, UICollectionView *search) {
     changed(UIAccessibilityDarkerSystemColorsStatusDidChangeNotification);
     options.sections.firstObject.rows[0].action();
     HARNESS_CHECK(rgb([UIColor colorWithCGColor:home.layer.backgroundColor]) == 0xF2F4F8);
+    HARNESS_CHECK(home.window.backgroundColor && rgb(home.window.backgroundColor) == 0xF2F4F8);
     HARNESS_CHECK(SGRThemeSelect(@"dark"));
+    HARNESS_CHECK(home.window && !home.window.backgroundColor);
     [NSUserDefaults.standardUserDefaults removeObjectForKey:SGKeyAppBackgroundMode];
     [NSUserDefaults.standardUserDefaults removeObjectForKey:SGKeyAppBackgroundRGB];
     puts("background: Appearance selection, Light canvas, AMOLED and theme restoration passed");
@@ -4048,6 +4072,40 @@ static void checkVisualPlayer(UIWindow *window) {
     home.accessibilityIdentifier = @"HomePageView";
     home.backgroundColor = UIColor.blackColor;
     [self.window makeKeyAndVisible];
+    if (themedLaunch()) {
+        HARNESS_CHECK(self.window.backgroundColor != nil);
+        HARNESS_CHECK(rgb(self.window.backgroundColor) == 0xF2F4F8);
+        HARNESS_CHECK(home.backgroundColor != nil);
+        HARNESS_CHECK(rgb(home.backgroundColor) == 0xF2F4F8);
+        UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:[UIViewController new]];
+        nav.traitOverrides.displayScale = 1;
+        nav.view.frame = self.window.bounds;
+        nav.view.backgroundColor = UIColor.blackColor;
+        [self.window addSubview:nav.view];
+        [nav.view layoutIfNeeded];
+        HARNESS_CHECK(rgb(nav.view.backgroundColor) == 0xF2F4F8);
+        for (NSString *uri in @[@"spotify:home", @"spotify:collection", @"spotify:search", @"spotify:search:test",
+                                @"spotify:find", @"spotify:browse", @"spotify:settings",
+                                @"spotify:user:u:folder:0123456789abcdef", @"spotify:folder:0123456789abcdef",
+                                @"spotify:album:0000000000000000000001", @"spotify:artist:0000000000000000000002",
+                                @"spotify:playlist:0000000000000000000001", @"spotify:collection:tracks",
+                                @"spotify:collection:artist:0000000000000000000002", @"spotify:collection:your-episodes",
+                                @"spotify:user:_:collection:artist:0000000000000000000002",
+                                @"spotify:show:0000000000000000000003", @"spotify:user:u:playlist:0000000000000000000004",
+                                @"spotify:episode:0000000000000000000005", @"spotify:local-files", @"spotify:unclassified"]) {
+            _TtC33Navigation_PageAPIIntegrationImpl35IdentifiedPageHostingViewController *host =
+                [_TtC33Navigation_PageAPIIntegrationImpl35IdentifiedPageHostingViewController new];
+            host.URI = [NSURL URLWithString:uri];
+            UIView *loading = [[UIView alloc] initWithFrame:host.view.bounds];
+            host.view.backgroundColor = loading.backgroundColor = UIColor.blackColor;
+            [host.view addSubview:loading];
+            [nav pushViewController:host animated:NO];
+            [nav.view layoutIfNeeded];
+            NSInteger expected = [uri isEqual:@"spotify:unclassified"] ? 0x000000 : 0xF2F4F8;
+            HARNESS_CHECK(host.view.window && rgb(host.view.backgroundColor) == expected && pagePixel(host.view, 300) == expected);
+        }
+        [nav.view removeFromSuperview];
+    }
     dispatch_async(dispatch_get_main_queue(), ^{
         if ([NSProcessInfo.processInfo.arguments containsObject:@"drawer-mode"]) {
             HARNESS_CHECK(SGCurrentVisualMode() == SGModeAeroDay);

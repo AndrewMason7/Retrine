@@ -360,12 +360,17 @@ BOOL SGRPlayerMotionShowing(void) {
     return sg_motion && !sg_motion.fullWidth;
 }
 
+BOOL SGRPlayerCoverReplaced(void) {
+    return sg_motion != nil;
+}
+
 static void setClip(NSURL *file, UIImage *poster, BOOL canvas) {
-    // Entering or leaving a full-screen still changes the presentation even with no clip file or poster.
-    static BOOL showing;
-    BOOL next = SGRPlayerMotionShowing();
-    if (showing == next && sg_motionFile == file && sg_motionPoster == poster && sg_motionCanvas == canvas) return;
-    showing = next;
+    // Both still presentations replace the sleeve without a clip file or poster.
+    static BOOL replaced, fullWidth;
+    if (replaced == SGRPlayerCoverReplaced() && fullWidth == sg_motion.fullWidth &&
+        sg_motionFile == file && sg_motionPoster == poster && sg_motionCanvas == canvas) return;
+    replaced = SGRPlayerCoverReplaced();
+    fullWidth = sg_motion.fullWidth;
     sg_motionCanvas = canvas;
     sg_motionFile = file;
     sg_motionPoster = poster;
@@ -618,7 +623,7 @@ void SGRPlayerLyricStageTakesCover(BOOL takes) {
 
 void SGRPlayerMotionFieldLaidOut(void) {
     static BOOL misfit;
-    BOOL fits = stillFits(SGRPlayerField());
+    BOOL fits = !SGRActiveLyricsBackground() && stillFits(SGRPlayerField());
     // Also a cover that came in while the player was closed and had no size to be judged by.
     if (SGRPlayerCoverFills() && (fits == misfit || (!fits && sg_motion.fullWidth) || (fits && !sg_motion && !sg_coverClip && consumerVisible()))) {
         misfit = !fits;
@@ -655,10 +660,6 @@ static void attachCoverClip(void) {
     }
     if (!CGRectEqualToRect(clip.frame, holder.bounds)) clip.frame = holder.bounds;
     startSelectedClipIfNeeded();
-}
-
-BOOL SGRPlayerCoverReplaced(void) {
-    return sg_motion != nil;
 }
 
 BOOL SGRPlayerMotionMoving(void) {
@@ -1079,6 +1080,7 @@ static void restFullWidth(void) {
     sg_motion = [[SGRPlayerMotionView alloc] initWithFrame:CGRectZero];
     sg_shown = playing;
     [sg_motion showFullWidth:cover animated:NO];
+    setClip(nil, nil, NO);
     layOut();
     SGRPlayerVisualiserUpdate();   // its hills stay in front
     [sg_motion setBlurred:SGRPlayerPageOpen() animated:NO];
@@ -1094,6 +1096,10 @@ void SGRPlayerMotionFollowCover(void) {
     BOOL current = [playing isEqualToString:sg_shown];
     // This song's clip (full-screen or square) or full-screen still stays, and so does the last song's picture while beginTrack waits for this one's clip or cover.
     if ((current && sg_motionFile) || (sg_coverClip && (current || sg_walking))) return;
+    if (sg_motion.fullWidth && SGRActiveLyricsBackground()) {
+        clear(YES);
+        return;
+    }
     if (sg_motion && (current ? !sg_motion.fullWidth : sg_walking || (fullWidthWanted() && !fullWidthCover()))) return;
     restFullWidth();
 }
