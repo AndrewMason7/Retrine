@@ -34,11 +34,15 @@ NSArray<NSString *> *SGLyricsWritersFromLRC(NSString *lrc);
 NSArray<NSString *> *SGLyricsWritersFromLines(NSArray *lines);
 NSArray<NSString *> *SGLyricsWritersFromCredits(NSArray<NSString *> *rows, NSRange sung);
 @class SGKaraokeLine;
-NSArray<SGKaraokeLine *> *SGTTMLDocument(NSString *xml, BOOL importing, NSArray **lyricists, NSArray **songwriters);
+typedef NS_OPTIONS(NSUInteger, SGTTMLOptions) {
+    SGTTMLImport = 1 << 0,
+    SGTTMLCleanBacking = 1 << 1,
+};
+NSArray<SGKaraokeLine *> *SGTTMLDocument(NSString *xml, SGTTMLOptions options, NSArray **lyricists, NSArray **songwriters);
 // Standalone TTML readers don't need the provider credit parser.
-static inline NSArray<SGKaraokeLine *> *SGTTMLRead(NSString *xml, BOOL importing, id metadata, NSArray<NSString *> **writers) {
+static inline NSArray<SGKaraokeLine *> *SGTTMLRead(NSString *xml, SGTTMLOptions options, id metadata, NSArray<NSString *> **writers) {
     NSArray *explicitNames = nil, *songwriters = nil;
-    NSArray *lines = SGTTMLDocument(xml, importing, &explicitNames, &songwriters);
+    NSArray *lines = SGTTMLDocument(xml, options, &explicitNames, &songwriters);
     if (!lines) { *writers = nil; return nil; }
     NSArray *names = explicitNames.count ? explicitNames : SGLyricsMetadataWriters(metadata);
     if (!names.count) names = SGLyricsWritersFromLines(lines);

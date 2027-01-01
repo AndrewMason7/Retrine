@@ -863,6 +863,26 @@ static void checkNewSources(void) {
             @{@"text":@"ted ", @"time":@1500, @"duration":@200, @"isBackground":@YES}]}]});
     CHECK([SGKaraokeLineText(background.karaokeLines.firstObject) isEqual:@"Go now"]);
     CHECK([SGKaraokeLineText(background.karaokeLines.firstObject.backing) isEqual:@"wanted"]);
+    SGLyricsResult *wrapped = SGLyricsPlusResult(@{@"type": @"Word", @"lyrics": @[
+        @{@"time": @1000, @"duration": @1100, @"text": @"(Lead)", @"syllabus": @[
+            @{@"text": @"(Lead)", @"time": @1000, @"duration": @400},
+            @{@"text": @"（", @"time": @1100, @"duration": @100, @"isBackground": @YES},
+            @{@"text": @"(Ba", @"time": @1200, @"duration": @100, @"isBackground": @YES},
+            @{@"text": @"ck) ", @"time": @1300, @"duration": @200, @"isBackground": @YES},
+            @{@"text": @"vocal", @"time": @1500, @"duration": @500, @"isBackground": @YES},
+            @{@"text": @"）", @"time": @2000, @"duration": @100, @"isBackground": @YES}]}]});
+    SGKaraokeLine *echoLine = wrapped.karaokeLines.firstObject.backing;
+    CHECK([SGKaraokeLineText(wrapped.karaokeLines.firstObject) isEqual:@"(Lead)"]);
+    CHECK([SGKaraokeLineText(echoLine) isEqual:@"(Back) vocal"] && echoLine.words.count == 3);
+    CHECK(!echoLine.words.firstObject.joined && echoLine.words.firstObject.start == 1200 &&
+        echoLine.words[1].joined && !echoLine.words.lastObject.joined && echoLine.words.lastObject.end == 2000);
+    for (NSArray *pair in @[@[@"((echo))", @"(echo)"], @[@"(（echo）)", @"（echo）"],
+                            @[@"(a) (b)", @"(a) (b)"], @[@"(echo)", @"(echo)"], @[@"((oops)", @"((oops)"]]) {
+        SGLyricsResult *only = SGLyricsPlusResult(@{@"type": @"Word", @"lyrics": @[
+            @{@"time": @1000, @"duration": @500, @"text": pair[0], @"syllabus": @[
+                @{@"text": pair[0], @"time": @1000, @"duration": @500, @"isBackground": @YES}]}]});
+        CHECK([SGKaraokeLineText(only.karaokeLines.firstObject) isEqual:pair[1]]);
+    }
     NSMutableDictionary *wordPlus = [plus mutableCopy];
     wordPlus[@"type"] = @"Word";
     CHECK(SGLyricsPlusResult(wordPlus).wordTimed);
@@ -1072,7 +1092,7 @@ static void checkNewSources(void) {
         CHECK([headers[@"User-Agent"] containsString:@"Macintosh"]);
         if ([url.host isEqualToString:@"www.genie.co.kr"]) return @"<tr class='list' songid='1'><a class='title ellipsis' title='Made up'>x</a></tr>"
             "<tr class='list' songid='2'><a class='title ellipsis' title='Other'>x</a><a class='artist ellipsis'>Singer</a></tr>"
-            "<TR class='list' songid='3'><A class='title ellipsis' title='Made&#32;up'>x</A ><a class='artist ellipsis'>\n<span>Singer</span></a></TR >";
+            "<TR class='list' songid='3'><A class='title ellipsis' title='&nbsp;Made&#32;up ' >x</A ><a class='artist ellipsis'>\n<span>Sing&#X65;r</span></a></TR >";
         CHECK([param(url, @"songid") isEqualToString:@"3"] && [headers[@"Referer"] isEqualToString:@"https://www.genie.co.kr/"]);
         return @"null({\"8700\":\"Made up\"})";
     };

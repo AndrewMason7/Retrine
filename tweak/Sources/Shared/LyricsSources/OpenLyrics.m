@@ -1,4 +1,6 @@
 #import "LyricsSources.h"
+#import "LyricsEntities.h"
+#import "LyricsBacking.h"
 #import "LyricsWriters.h"
 #import "Shared/Haptics/Haptics.h"
 
@@ -37,6 +39,7 @@ static BOOL credit(NSString *text) {
 }
 
 static SGLyricsResult *plainResult(NSString *plain) {
+    plain = SGLyricsDecodeEntities(plain);
     NSArray *rows = [plain componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet];
     if (!rows.count || rows.count > 4000) return nil;
     NSArray *writers = SGLyricsWritersFromLRC(plain);
@@ -57,7 +60,7 @@ static SGKaraokeLine *wordLine(NSArray *pieces, NSString *text, BOOL apple) {
     BOOL part = NO;
     SGKaraokeLine *line = [SGKaraokeLine new];
     for (NSDictionary *piece in pieces) {
-        NSString *raw = SGLyricsString(SGLyricsField(piece, @"text"), 1024);
+        NSString *raw = SGLyricsDecodeEntities(SGLyricsString(SGLyricsField(piece, @"text"), 1024));
         NSString *token = [raw stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
         if (!raw) return nil;
         if (!token.length) continue;
@@ -106,6 +109,7 @@ static SGLyricsResult *rowsResult(NSArray *rows, NSString *level, BOOL apple, id
         NSString *text = SGLyricsString(row[@"text"], 4096);
         if (apple && [pieces isKindOfClass:NSArray.class] && pieces.count == 1)
             text = SGLyricsString(SGLyricsField(pieces.firstObject, @"text"), 4096);
+        text = SGLyricsDecodeEntities(text);
         if (text && !lines.count && !texts.count && credit(text)) {
             [headers addObject:text];
             continue;
@@ -139,8 +143,10 @@ static SGLyricsResult *rowsResult(NSArray *rows, NSString *level, BOOL apple, id
             continue;
         }
         line.voice = voice;
-        if (apple) line.backing = wordLine(row[@"backgroundText"], nil, YES);
-        if ([row[apple ? @"background" : @"isBackground"] isEqual:@YES] && lines.count && !lines.lastObject.backing)
+        if (apple) line.backing = SGLyricsCleanBacking(wordLine(row[@"backgroundText"], nil, YES));
+        BOOL background = [row[apple ? @"background" : @"isBackground"] isEqual:@YES];
+        if (background) SGLyricsCleanBacking(line);
+        if (background && lines.count && !lines.lastObject.backing)
             lines.lastObject.backing = line;
         else [lines addObject:line];
     }
@@ -201,8 +207,19 @@ static id decode(SGLyricsQuery *query, SGOpenEndpoint endpoint, NSDictionary *ro
             if (!SGLyricsNumber(length, &duration)) return nil;
             if (query.seconds > 0 && fabs(duration / 1000 - query.seconds) > kLengthSlackSeconds) return @(RejectedCandidate);
         }
+        id metadata = root[@"metadata"];
+        id writers = SGLyricsField(metadata, @"lyricists") ?: SGLyricsField(metadata, @"lyricist");
+        if ([writers isKindOfClass:NSString.class]) {
+            writers = SGLyricsDecodeEntities(writers);
+        } else if ([writers isKindOfClass:NSArray.class]) {
+            NSMutableArray *names = [NSMutableArray array];
+            for (id name in writers)
+                if ([name isKindOfClass:NSString.class]) [names addObject:SGLyricsDecodeEntities(name)];
+            writers = names;
+        }
+        NSDictionary *credits = writers ? @{@"lyricists": writers} : nil;
         NSArray<NSString *> *lyricists = nil;
-        NSArray *ttml = SGTTMLRead(root[@"ttmlContent"], NO, root[@"metadata"], &lyricists);
+        NSArray *ttml = SGTTMLRead(root[@"ttmlContent"], SGTTMLCleanBacking, credits, &lyricists);
         SGLyricsResult *result = nil;
         if (ttml.count) {
             NSUInteger first = 0;
@@ -217,7 +234,7 @@ static id decode(SGLyricsQuery *query, SGOpenEndpoint endpoint, NSDictionary *ro
         if (result) return result;
         result = rowsResult(root[@"content"], SGLyricsString(root[@"type"], 32).lowercaseString, YES, agents)
             ?: plainResult(SGLyricsString(root[@"plain"], 262144));
-        NSArray *names = SGLyricsMetadataWriters(root[@"metadata"]);
+        NSArray *names = SGLyricsMetadataWriters(credits);
         if (names.count) result.lyricists = names;
         return result;
     }

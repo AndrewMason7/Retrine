@@ -21,6 +21,7 @@
 #import <xlocale.h>
 #import "LyricsSources.h"
 #import "LyricsWriters.h"
+#import "LyricsBacking.h"
 
 static NSString *translationLanguage(NSArray<NSString *> *languages, BOOL any);
 
@@ -132,6 +133,7 @@ typedef NS_ENUM(NSInteger, SGTTMLPart) {
 };
 
 @interface SGTTMLReader : NSObject <NSXMLParserDelegate>
+@property (nonatomic) BOOL cleanBacking;
 @property (nonatomic) BOOL exhausted;
 @property (nonatomic, strong) NSMutableSet<NSString *> *groups;
 @property (nonatomic, strong) NSMutableArray<SGKaraokeLine *> *lines;
@@ -450,6 +452,7 @@ static NSString *attributeEnding(NSDictionary<NSString *, NSString *> *attribute
             line.backing.timing = line.timing;
         }
     }
+    if (_cleanBacking) SGLyricsCleanBacking(main == _stack.firstObject ? line.backing : line);
     [main applyAnnotations:line];
     [_backing applyAnnotations:line.backing];
     [_lines addObject:line];
@@ -723,7 +726,7 @@ void SGLyricsApplyAgents(NSArray<SGKaraokeLine *> *lines, id agents) {
     SGKaraokeAlignVoices(lines);
 }
 
-static SGTTMLReader *readerOf(NSString *xml, BOOL anyTranslation) {
+static SGTTMLReader *readerOf(NSString *xml, SGTTMLOptions options, BOOL anyTranslation) {
     const NSUInteger maxBytes = 4 * 1024 * 1024;
     if (![xml isKindOfClass:NSString.class] || !xml.length || xml.length > maxBytes ||
         [xml lengthOfBytesUsingEncoding:NSUTF8StringEncoding] > maxBytes ||
@@ -732,6 +735,7 @@ static SGTTMLReader *readerOf(NSString *xml, BOOL anyTranslation) {
     NSData *data = [xml dataUsingEncoding:NSUTF8StringEncoding];
     if (!data) return nil;
     SGTTMLReader *reader = [SGTTMLReader new];
+    reader.cleanBacking = (options & SGTTMLCleanBacking) != 0;
     reader.anyTranslation = anyTranslation;
     NSXMLParser *parser = [[NSXMLParser alloc] initWithData:data];
     parser.delegate = reader;
@@ -758,11 +762,11 @@ static SGTTMLReader *readerOf(NSString *xml, BOOL anyTranslation) {
     return reader;
 }
 
-NSArray<SGKaraokeLine *> *SGTTMLDocument(NSString *xml, BOOL importing, NSArray **lyricists, NSArray **songwriters) {
-    SGTTMLReader *reader = readerOf(xml, NO);
+NSArray<SGKaraokeLine *> *SGTTMLDocument(NSString *xml, SGTTMLOptions options, NSArray **lyricists, NSArray **songwriters) {
+    SGTTMLReader *reader = readerOf(xml, options, NO);
     // The listener chose this file: a translation in a language that is not the iPhone's is better than none of its own.
-    if (importing && reader.translated && !SGLyricsTranslationLanguage() && !SGLyricsHasTranslations(reader.lines))
-        reader = readerOf(xml, YES);
+    if ((options & SGTTMLImport) && reader.translated && !SGLyricsTranslationLanguage() && !SGLyricsHasTranslations(reader.lines))
+        reader = readerOf(xml, options, YES);
     if (lyricists) *lyricists = reader.lyricists;
     if (songwriters) *songwriters = reader.songwriters;
     return reader.lines;
@@ -773,5 +777,5 @@ NSArray<SGKaraokeLine *> *SGTTMLLines(NSString *xml) {
 }
 
 NSArray<SGKaraokeLine *> *SGTTMLLinesForImport(NSString *xml) {
-    return SGTTMLDocument(xml, YES, NULL, NULL);
+    return SGTTMLDocument(xml, SGTTMLImport, NULL, NULL);
 }

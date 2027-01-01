@@ -383,7 +383,7 @@ static NSString *tagless(NSString *xml) {
 static SGImportedLyrics *sheetFromText(NSString *text) {
     if (looksLikeTTML(text)) {
         NSArray<NSString *> *lyricists = nil;
-        NSArray<SGKaraokeLine *> *lines = SGTTMLRead(text, YES, nil, &lyricists);
+        NSArray<SGKaraokeLine *> *lines = SGTTMLRead(text, SGTTMLImport, nil, &lyricists);
         if (lines.count) {
             if (lines.count > SGFileLyricsMaxLines) return nil;
             NSUInteger chars = 0;
