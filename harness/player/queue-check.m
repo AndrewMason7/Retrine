@@ -2153,7 +2153,15 @@ static void checkPillTouch(QueueSnapshot *snapshot) {
     check(findReorderControl(queued) && findReorderControl([table cellForRowAtIndexPath:row(2,0)]),
           @"both queued rows have grips after the added occurrence is reported");
     check(dragRow(list, queued, -195, 0) && rowButton(queued) && !player.skippedTo, @"the newly queued occurrence reveals Remove without playing");
-    [rowButton(queued) sendActionsForControlEvents:UIControlEventTouchUpInside];
+    UIButton *removal = rowButton(queued);
+    [CATransaction flush];
+    until(@"Remove reveal animation settles", ^BOOL { return !removal.layer.animationKeys.count && !queued.contentView.layer.animationKeys.count; });
+    point = [removal convertPoint:CGPointMake(CGRectGetMidX(removal.bounds), CGRectGetMidY(removal.bounds)) toView:window];
+    hit = [window hitTest:point withEvent:nil];
+    check(findReorderControl(queued) && [hit isDescendantOfView:removal], @"Remove receives its tap on a row with a grip");
+    touch = SGHarnessTouchDown(window, point);
+    SGHarnessTouchUp(touch, point);
+    drainMainQueue();
     check([player.sentNextTracks isEqual:snapshot.nextTracks], @"Remove leaves the original album occurrence in place");
     [table removeFromSuperview];
     reduceMotion = YES;

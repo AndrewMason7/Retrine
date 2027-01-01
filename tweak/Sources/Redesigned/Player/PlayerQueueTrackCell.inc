@@ -58,6 +58,12 @@ static UIView *rowGrip(UIView *view) {
     CGFloat x = _revealOffset > 0 ? offset - width : CGRectGetWidth(self.bounds) + offset;
     _pill.frame = CGRectMake(x, CGRectGetMidY(self.bounds) - height / 2, width, height);
 }
+// An editing cell gives its reorder control every touch on the trailing side, even one on the pill in front of it.
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    UIView *hit = [super hitTest:point withEvent:event];
+    UIView *pill = hit && _pill ? [_pill hitTest:[self convertPoint:point toView:_pill] withEvent:event] : nil;
+    return pill ?: hit;
+}
 - (void)slideTo:(CGFloat)offset animated:(BOOL)animated {
     UIButton *pill = _pill;
     if (!pill) return;
