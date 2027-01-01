@@ -1,6 +1,6 @@
 #!/bin/sh
-# The playlist row checks (rows-check.m), run as an app in a simulator of its own, made for
-# the run and deleted after it. Exits nonzero on a failed check.
+# The playlist row checks (rows-check.m), run as an app in a simulator.
+# Exits nonzero on a failed check.
 #     THEOS=$HOME/theos ./rows-check.sh
 set -eu
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -110,10 +110,8 @@ if [ "$platform" = catalyst ]; then
 fi
 TYPE=$(xcrun simctl list devicetypes | sed -n 's/.*(\(com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro\))$/\1/p' | head -1)
 RUNTIME=$(xcrun simctl list runtimes available | sed -n 's/.* - \(com.apple.CoreSimulator.SimRuntime.iOS-[0-9-]*\)$/\1/p' | tail -1)
-UDID=$(xcrun simctl create "PlaylistRows-$$" "$TYPE" "$RUNTIME")
-trap 'xcrun simctl shutdown "$UDID" >/dev/null 2>&1; xcrun simctl delete "$UDID" >/dev/null 2>&1' EXIT
-xcrun simctl boot "$UDID"
-xcrun simctl bootstatus "$UDID" >/dev/null
+UDID=$(python3 "$HERE/../sim-pool.py" create "PlaylistRows-$$" "$TYPE" "$RUNTIME")
+trap 'python3 "$HERE/../sim-pool.py" release "$UDID"' EXIT
 # PlaylistHeader can cache the launch mode before any initializer in rows-check.m.
 xcrun simctl install "$UDID" "$APP"
 xcrun simctl launch --console-pty "$UDID" app.retrine.harness.playlistrows -spotifyglass.redesign YES > "$OUT/run.log" 2>&1 || { cat "$OUT/run.log"; exit 1; }
