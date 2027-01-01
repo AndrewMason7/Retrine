@@ -278,7 +278,7 @@ static void reload(void) {
     [cache removeAllObjects];
     [loading removeAllObjects];
     refreshAll();
-    if (!scope) return;
+    if (!scope) { SGArtistImagesWanted(NO); return; }
     NSArray *framed = SGImageFramingArtists();
     dispatch_async(worker, ^{
         NSDictionary *local = [SGArtistProfile avatarOverridesForAccount:scope] ?: @{};
@@ -292,6 +292,7 @@ static void reload(void) {
             [portraits removeObjectsForKeys:removed.allObjects];
             overrides = local;
             choices = uris;
+            SGArtistImagesWanted(uris.count > 0);
             refreshAll();
             resolve(0, NO);
         });
