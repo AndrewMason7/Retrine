@@ -5440,6 +5440,18 @@ static NSString *stillName(void) {
             [self expect:stillView() && [stillName() isEqualToString:@"cyan 600 px"] && ![motionView() valueForKey:@"_player"] && ticketsStarted == ticketsBefore
                     step:@"Low Power Mode replaces an active clip with the full-screen still"
                   detail:[NSString stringWithFormat:@"%@, tickets %lu", stillName(), (unsigned long)(ticketsStarted - ticketsBefore)]];
+            SGRPlayerToggleLyrics();
+        }],
+        @[PLAYER_GATE(SGRPlayerLyricsOpen() && !HarnessLyricsMoving()), ^{
+            UIImageView *cover = [lyricsOverlay(self->_host) valueForKey:@"cover"];
+            CGRect frame = [cover convertRect:cover.bounds toView:self.window];
+            HARNESS_CHECK(!stillView() && cover.window && cover.image == SGRNowPlayingArtwork(NULL, NULL));
+            HARNESS_CHECK(!CGRectIsEmpty(frame) && CGRectGetMaxX(frame) < CGRectGetMidX(self.window.bounds) &&
+                          CGRectGetMaxY(frame) < CGRectGetMidY(self.window.bounds));
+            SGHarnessTap(self.window, CGPointMake(CGRectGetMidX(frame), CGRectGetMidY(frame)));
+        }],
+        @[PLAYER_GATE(!SGRPlayerLyricsOpen() && !HarnessLyricsMoving() && stillView() && fieldCovered()), ^{
+            HARNESS_CHECK([stillName() isEqualToString:@"cyan 600 px"] && ticketsStarted == ticketsBefore);
             setStill(NO);
         }],
         @[PLAYER_GATE(ordinary() && !scrimShown()), ^{

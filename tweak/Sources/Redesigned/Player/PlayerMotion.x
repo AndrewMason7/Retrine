@@ -1160,6 +1160,7 @@ static BOOL showStill(void) {
 }
 
 void SGRPlayerStillChanged(void) {
+    SGRSyncLyricsBackground();
     if (SGRActiveLyricsBackground()) return;
     BOOL reserved = sg_mix.reserved;
     if (sg_mix) SGRPlayerMixStageLostCover();
