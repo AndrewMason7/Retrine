@@ -3674,6 +3674,62 @@ static void checkLive(UIView *home, UICollectionView *search) {
     puts("theme: stock AMOLED, Light, live views, settings, accessibility and custom presets passed");
 }
 
+static void automaticCovers(NSArray<UIImage *> *samples, NSUInteger index) {
+    cover = samples[index];
+    SGRAccentPreferencesChanged();
+    // The serial palette queue completes the context's read first, even for consecutive neutral covers.
+    [SGRPalette paletteForImage:cover request:(SGRPaletteRequest){.mainColor=YES} completion:^(SGRPalette *result) {
+        HARNESS_CHECK(result);
+        if (index == 0) {
+            CGFloat h, s;
+            HARNESS_CHECK([SGRAccent() getHue:&h saturation:&s brightness:NULL alpha:NULL] && fabs(h-.5) < .02 && s > .45);
+        } else {
+            HARNESS_CHECK(SGRAccentRGB() == 0xEEEEEE && brightness(SGRAccent()) / .12 >= 7);
+            for (NSNumber *increased in @[@NO, @YES]) {
+                contrast = increased.boolValue;
+                for (NSString *base in @[SGRThemeDark, SGRThemeLight]) {
+                    SGRThemePalette *palette = SGRThemeResolve(@{@"base":base}, nil, nil, contrast);
+                    checkContrast(palette);
+                    CGFloat saturation;
+                    HARNESS_CHECK([palette.accent getHue:NULL saturation:&saturation brightness:NULL alpha:NULL] && saturation < .01);
+                    double y = brightness(palette.accent);
+                    double glyph = [base isEqual:SGRThemeLight] ? 1.05 / y : y / .05;
+                    HARNESS_CHECK(glyph >= (contrast ? 7 : 4.5));
+                }
+            }
+        }
+        cover = nil;
+        SGRAccentPreferencesChanged();
+        HARNESS_CHECK(SGRAccentRGB() == SGRPickedAccentRGB());
+        if (index + 1 < samples.count) automaticCovers(samples, index + 1);
+        else {
+            [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyAccentAuto];
+            puts("theme: Automatic cover bitmaps, neutral ink and contrast passed");
+            exit(0);
+        }
+    }];
+}
+
+static void checkAutomaticCovers(void) {
+    CGSize size = CGSizeMake(64, 64);
+    UIGraphicsImageRendererFormat *format = UIGraphicsImageRendererFormat.defaultFormat;
+    format.scale = 1;
+    format.preferredRange = UIGraphicsImageRendererFormatRangeStandard;
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:size format:format];
+    UIImage *portrait = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        [UIColor.whiteColor setFill];
+        [context fillRect:(CGRect){CGPointZero, size}];
+        [UIColor.blackColor setFill];
+        [context fillRect:CGRectMake(44, 18, 20, 46)];
+        [[UIColor colorWithRed:.72 green:.48 blue:.38 alpha:1] setFill];
+        [context fillRect:CGRectMake(48, 20, 12, 16)];
+    }];
+    UIColor *ivory = [UIColor colorWithRed:1 green:.98 blue:.94 alpha:1];
+    [NSUserDefaults.standardUserDefaults setBool:YES forKey:SGRKeyAccentAuto];
+    automaticCovers(@[solidImage(UIColor.cyanColor, size), solidImage(UIColor.whiteColor, size), solidImage(ivory, size),
+                      solidImage(UIColor.grayColor, size), solidImage(UIColor.blackColor, size), portrait], 0);
+}
+
 static void artwork(NSArray<UIColor *> *samples, NSUInteger index, NSInteger empty, NSString *key, UIView *pane) {
     __block NSInteger changes = 0;
     id observer = [NSNotificationCenter.defaultCenter addObserverForName:SGPageThemeDidChange object:nil queue:nil
@@ -3701,7 +3757,7 @@ static void artwork(NSArray<UIColor *> *samples, NSUInteger index, NSInteger emp
                 [NSNotificationCenter.defaultCenter removeObserver:observer];
                 [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyTheme];
                 puts("theme: bright, dark, saturated, coverless, cleared and stale artwork passed");
-                exit(0);
+                checkAutomaticCovers();
             }];
         }];
         return;
