@@ -173,14 +173,14 @@ static void checkBadge(void) {
         stage = YES;
         [NSNotificationCenter.defaultCenter postNotificationName:SGSingChangedNotification object:nil];
         [redesigned layoutIfNeeded];
-        REQUIRE([badge.text isEqual:@"Dolby Atmos"]);
+        REQUIRE([badge.text isEqual:@"Dolby Atmos"] && badge.dolbyAtmos);
         SGAudioQualitySetRedesignedMenu(NULL, nextText, NULL, NULL);
         pending = @"Next: High";
         SGAudioQualityRefresh();
         [redesigned layoutIfNeeded];
-        REQUIRE([badge.text isEqual:@"Next: High"]);
+        REQUIRE([badge.text isEqual:@"Next: High"] && !badge.dolbyAtmos);
         phase(SGTransitionCrossfading);
-        REQUIRE(SGAudioQualityShownBadge(redesigned) == badge && [badge.text isEqual:@"Crossfading"] && [badge glyphIn:badge.font]);
+        REQUIRE(SGAudioQualityShownBadge(redesigned) == badge && [badge.text isEqual:@"Crossfading"] && [badge glyphIn:badge.font] && !badge.dolbyAtmos);
         REQUIRE(!badge.tap.enabled && !badge.accessibilityActivate && badge.accessibilityTraits == UIAccessibilityTraitStaticText);
         REQUIRE([badge pointInside:CGPointMake(2, 2) withEvent:nil] && !badge.accessibilityHint);
         fixture.URI = @"spotify:track:b";
@@ -189,11 +189,16 @@ static void checkBadge(void) {
         pending = @"Next: A quality label far wider than the space between the two times";
         reduced = YES;
         phase(SGTransitionIdle);
-        REQUIRE([badge.text isEqual:@"Dolby Atmos"]);
+        REQUIRE([badge.text isEqual:@"Dolby Atmos"] && badge.dolbyAtmos);
+        pending = nil;
+        phase(SGTransitionCrossfading);
+        REQUIRE([badge.text isEqual:@"Crossfading"] && !badge.dolbyAtmos);
+        phase(SGTransitionIdle);
+        REQUIRE([badge.text isEqual:@"Dolby Atmos"] && badge.dolbyAtmos);
         stage = NO;
         [NSNotificationCenter.defaultCenter postNotificationName:SGSingChangedNotification object:nil];
         [redesigned layoutIfNeeded];
-        REQUIRE([badge.text isEqual:@"High Quality"] && badge.tap.enabled && badge.accessibilityTraits == UIAccessibilityTraitButton);
+        REQUIRE([badge.text isEqual:@"High Quality"] && !badge.dolbyAtmos && badge.tap.enabled && badge.accessibilityTraits == UIAccessibilityTraitButton);
         REQUIRE([badge.accessibilityHint isEqual:@"Shows the details"]);
         dispatch_block_t dismissed = ^{
             REQUIRE(!presenter.presentedViewController);

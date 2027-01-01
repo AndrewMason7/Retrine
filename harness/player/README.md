@@ -361,7 +361,8 @@ come late, out of order, or not at all.
   checks the digits at least 12pt under the bar and the badge at least 8pt under it with its text on the times'
   baseline (the Music app's player: 14pt and 9.5pt), the badge's words (High Quality), its shape and fill as the
   Music app's (18.33pt tall, circular corners a capsule's are not, light 17 of 255; issue #27, 12 of 13 before it)
-  and a more opaque fill under Increase Contrast, the bar's fill and track
+  and a more opaque fill under Increase Contrast, Stage's Dolby Atmos in both looks (no fill, the double-D as tall as
+  the capitals and on the times' baseline) and the pill back after it, the bar's fill and track
   translucent (opacity 0.5–0.7 and 0.15–0.25), the fill lit whole and the times a step lower while a finger scrubs
   (the badge staying put) and back after, the details (glyph, tier, About 160 kbps, a sentence, the footnote naming
   Spotify's High) always in dark glass — on iOS 26+ without Reduce Transparency via `SGAudioQualityGlassBackground`

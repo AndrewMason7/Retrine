@@ -8229,6 +8229,50 @@ static NSArray<NSNumber *> *drawnAlphas(UIView *view, NSArray<NSValue *> *points
     return alphas;
 }
 
+// Checks `badge`'s drawing, at 3 pixels per point, is the Music app's Dolby Atmos: nothing behind it, the double-D, then
+// the words with their capitals as tall and on the same baseline. Returns that baseline from the badge's top.
+static CGFloat checkAtmosLockup(UIView *badge) {
+    int width = (int)round(badge.bounds.size.width * 3), height = (int)round(badge.bounds.size.height * 3);
+    NSMutableArray<NSValue *> *points = [NSMutableArray array];
+    for (int y = 0; y < height; y++)
+        for (int x = 0; x < width; x++) [points addObject:[NSValue valueWithCGPoint:CGPointMake(x, y)]];
+    NSArray<NSNumber *> *alphas = drawnAlphas(badge, points);
+    int (^ink)(int, int) = ^(int x, int y) { return alphas[y * width + x].intValue; };
+    // The rows of a column more opaque than `over`: none is an empty range.
+    NSRange (^rows)(int, int) = ^(int x, int over) {
+        NSRange found = NSMakeRange(0, 0);
+        for (int y = 0; y < height; y++)
+            if (ink(x, y) > over) found = found.length ? NSUnionRange(found, NSMakeRange(y, 1)) : NSMakeRange(y, 1);
+        return found;
+    };
+    for (int x = 0; x < width; x++) HARNESS_CHECK(!ink(x, 0) && !ink(x, height - 1));
+    for (int y = 0; y < height; y++) HARNESS_CHECK(!ink(0, y) && !ink(width - 1, y));
+    HARNESS_CHECK(!ink(4, 4) && !ink(30, 4));
+
+    int left = 0;
+    while (left < width / 2 && !rows(left, 0).length) left++;
+    NSRange mark = rows(left + 1, 0);
+    int tall = (int)mark.length, top = (int)mark.location, middle = top + tall / 2;
+    HARNESS_CHECK(abs(tall - 26) <= 1); // 12.5 pt type's capitals, 8.8 pt
+    int solid = ink(left + 1, middle);
+    HARNESS_CHECK(solid > 0 && ink(left + tall / 4, middle) == solid && ink(left + (int)(tall * 1.15), middle) == solid);
+    BOOL split = NO;
+    for (int x = left + (int)(tall * 0.6); x < left + tall * 0.8; x++) split |= !rows(x, 0).length;
+    HARNESS_CHECK(split && !ink(left + (int)(tall * 0.6), top) && !ink(left + (int)(tall * 0.8), top));
+
+    int right = left + (int)(tall * 1.15);
+    while (right < width - 1 && rows(right, 0).length) right++;
+    int letter = right;
+    while (letter < width - 2 && ink(letter, middle) <= solid / 2) letter++;
+    HARNESS_CHECK(fabs((right - left) / (double)tall - 1.4) < 0.06 && letter - right >= 6 && letter - right <= 11);
+    NSRange capital = rows(letter + 1, solid / 2);
+    HARNESS_CHECK(labs((long)capital.location - top) <= 1 && labs((long)NSMaxRange(capital) - (long)NSMaxRange(mark)) <= 1);
+    BOOL ends = NO;
+    for (int x = width - 15; x < width; x++) ends |= rows(x, solid / 2).length > 0;
+    HARNESS_CHECK(ends);
+    return NSMaxRange(mark) / 3.0;
+}
+
 static UIView *heldRail(UISlider *slider);
 
 // Sample the played and remaining ink of spotifyBar's 30%-played fixture.
@@ -8436,13 +8480,18 @@ static id recordGlassStyle(id self, SEL _cmd, NSInteger style) {
         HARNESS_CHECK(SGAudioQualityShownBadge(unit) == badge && [[badge valueForKey:@"text"] isEqual:@"Dolby Atmos"]);
         HARNESS_CHECK([badge.accessibilityLabel isEqual:@"Audio quality, Dolby Atmos"] && ((UIButton *)badge).showsMenuAsPrimaryAction);
         HARNESS_CHECK(SGAudioQualityCurrentTier() == SGAudioTierHigh);
-        HARNESS_CHECK(drawnAlphas(badge, @[[NSValue valueWithCGPoint:CGPointMake(30, 4)]]).firstObject.intValue > 0);
+        HARNESS_CHECK([[badge valueForKey:@"dolbyAtmos"] boolValue]);
+        HARNESS_CHECK(fabs(CGRectGetMinY(badge.frame) + checkAtmosLockup(badge) - baseline) <= 0.5);
+        HARNESS_CHECK(CGRectGetMinY(badge.frame) - track >= 8);
         SGRHarnessStageSounds(NO);
         [unit layoutIfNeeded];
-        HARNESS_CHECK([badge.accessibilityLabel isEqual:@"Audio quality, High Quality"]);
+        HARNESS_CHECK([badge.accessibilityLabel isEqual:@"Audio quality, High Quality"] && ![[badge valueForKey:@"dolbyAtmos"] boolValue]);
+        HARNESS_CHECK(fabs(badge.bounds.size.height - 55 / 3.0) < 0.2 && fabs(badgeBaseline() - baseline) <= 0.5);
+        HARNESS_CHECK(abs(drawnAlphas(badge, @[[NSValue valueWithCGPoint:CGPointMake(30, 4)]]).firstObject.intValue - 17) <= 2);
         SGRHarnessStageSounds(YES);
         [unit layoutIfNeeded];
         HARNESS_CHECK([badge.accessibilityLabel isEqual:@"Audio quality, Dolby Atmos"]);
+        checkAtmosLockup(badge);
         SGSetEnabled(SGKeyPlayerAudioQuality, NO);
         SGAudioQualitySettingChanged();
         HARNESS_CHECK(!SGAudioQualityShownBadge(unit));
@@ -8452,6 +8501,7 @@ static id recordGlassStyle(id self, SEL _cmd, NSInteger style) {
         SGAudioQualityRefresh();
         [unit layoutIfNeeded];
         HARNESS_CHECK([SGAudioQualityShownBadge(unit).accessibilityLabel isEqual:@"Audio quality, High Quality"]);
+        HARNESS_CHECK(![[badge valueForKey:@"dolbyAtmos"] boolValue]);
     }];
     // Issue #27, the Music app's (iOS 26, 3x): 55 px tall, corners of a 14 px circle (the pixel 4 px in from a corner
     // inside, as a capsule's is not), a fill of 17 of 255 at the pixel 4 px from the top. Increase Contrast fills more.
@@ -8683,9 +8733,12 @@ static id recordGlassStyle(id self, SEL _cmd, NSInteger style) {
                 step:@"the native look's badge as it was" detail:[NSString stringWithFormat:@"%@, %@, times at %@", nativeBadge.accessibilityLabel,
                                                                   NSStringFromCGRect(nativeBadge.frame), NSStringFromCGRect(time.frame)]];
         SGSetEnabled(SGKeyPlayerStageAtmos, YES);
-        SGAudioQualityRefresh();
-        SGAudioQualityPlaceBadge(native);
+        [UIView performWithoutAnimation:^{
+            SGAudioQualityRefresh();
+            SGAudioQualityPlaceBadge(native);
+        }];
         HARNESS_CHECK([SGAudioQualityShownBadge(native).accessibilityLabel isEqual:@"Audio quality, Dolby Atmos"]);
+        checkAtmosLockup(nativeBadge);
         [nativeBadge accessibilityActivate];
     }],
     // The native look's details keep the system's popover, over any backdrop.
