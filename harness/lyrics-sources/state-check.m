@@ -1975,6 +1975,8 @@ static void checkRecoveryLosesLastOwner(void) {
     sg_testApplication.applicationState = UIApplicationStateActive;
     SGLyricsResumeDeferred();
     [f advance];
+    // Retiring the walk can cancel an unpublished fallback; the virtual recovery clock doesn't drain the store.
+    CHECK([recoveryDisk(f.track)[@"text"] isEqual:@"Lines"]);
     f.owner.retired = YES;
     [f reply:@"musixmatch" track:f.track result:madeUpLyrics(@"Ownerless words", SGKaraokeTimingWords) failed:NO];
     CHECK(!sg_walks[f.track] && [[SGLyricsKeptAnswer(f.track) provider] isEqual:@"Lines"]);
