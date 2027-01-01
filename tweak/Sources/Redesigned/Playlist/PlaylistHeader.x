@@ -596,7 +596,11 @@ static NSUInteger playlistHeaderPrefsMask(void) {
 }
 
 - (void)bindContainer:(UIView *)container requestedCard:(BOOL)card playlistURI:(NSString *)uri {
-    if (_container != container) _mixCover = [container isKindOfClass:mixHeaderClass()];
+    if (_container != container) {
+        BOOL wasMix = _mixCover;
+        _mixCover = [container isKindOfClass:mixHeaderClass()];
+        if (wasMix != _mixCover) [self setNeedsLayout];
+    }
     _container = container;
     _requestedCard = card;
     self.playlistURI = uri;
