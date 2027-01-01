@@ -89,11 +89,13 @@ static void preservePlatters(UINavigationController *nav, UIView *host, UIView *
         [nav.view layoutIfNeeded];
         if (![button isDescendantOfView:host] || ![host isDescendantOfView:bar]) return;
         CGFloat delta = center - buttonCenter(button, bar);
-        if (!delta) return;
         // UIKit rewrites the host's frame and bounds while sliding. Its glass
         // and controls share a layer coordinate space independent of that layout.
         CATransform3D current = host.layer.sublayerTransform;
         NSValue *prior = objc_getAssociatedObject(host, &restoreKey);
+        // A reused platter may already be aligned by the previous transition.
+        // Take over its restoration even if we need no further translation.
+        if (!delta && !prior) return;
         restore = [NSValue valueWithCATransform3D:prior ? prior.CATransform3DValue : current];
         objc_setAssociatedObject(host, &restoreKey, restore, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [UIView performWithoutAnimation:^{
@@ -108,23 +110,28 @@ static void preservePlatters(UINavigationController *nav, UIView *host, UIView *
 
 %hook SPNavigationController
 
-- (void)navigationController:(UINavigationController *)controller willShowViewController:(UIViewController *)page animated:(BOOL)animated {
+// Spotify can hide the outgoing bar before willShow, then ask to hide it again
+// inside willShow. Measure only the visible-to-hidden edge of the transition.
+- (void)setNavigationBarHidden:(BOOL)hidden animated:(BOOL)animated {
     UINavigationController *nav = (UINavigationController *)self;
     UIView *button = nil, *host = nil;
     CGFloat center = 0;
     if (@available(iOS 26.0, *)) {
-        if (animated && !nav.navigationBarHidden) {
+        if (hidden && !nav.navigationBarHidden && nav.transitionCoordinator.isAnimated) {
             button = leadingPlatterButton(nav.navigationBar, &host);
             if (button) center = buttonCenter(button, nav.navigationBar);
         }
     }
     %orig;
-    if (!nav.navigationBarHidden) {
-        if (!wantsNoBar(page)) return;
-        SGLog(@"page transition: %@ wants no bar, taking it now rather than at the end", NSStringFromClass(page.class));
-        [nav setNavigationBarHidden:YES animated:animated];
-    }
-    if (button) preservePlatters(nav, host, button, center);
+    if (button && nav.navigationBarHidden) preservePlatters(nav, host, button, center);
+}
+
+- (void)navigationController:(UINavigationController *)controller willShowViewController:(UIViewController *)page animated:(BOOL)animated {
+    %orig;
+    UINavigationController *nav = (UINavigationController *)self;
+    if (nav.navigationBarHidden || !wantsNoBar(page)) return;
+    SGLog(@"page transition: %@ wants no bar, taking it now rather than at the end", NSStringFromClass(page.class));
+    [nav setNavigationBarHidden:YES animated:animated];
 }
 
 %end
