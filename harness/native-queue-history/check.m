@@ -333,19 +333,31 @@ static NSInteger gBaseWillBeginReorderCalls = 0;
 static NSInteger gQueueDidSelectCalls = 0;
 static NSInteger gQueueWillBeginDragCalls = 0;
 static NSInteger gQueueDidScrollCalls = 0;
-static IMP gStockOffset, gStockAnimatedOffset, gStockHidden, gStockLayout, gStockHit;
+static IMP gStockOffset, gStockAnimatedOffset, gStockLayout, gStockHit;
+static Method gStockHidden;
 
 @interface FakeQueueBaseVC : UIViewController <UIScrollViewDelegate, UITableViewDelegate>
+@property (nonatomic) BOOL sawHeaderChange;
+@property (nonatomic) NSUInteger hiddenChanges;
+@property (nonatomic) BOOL lastHidden;
 @property (nonatomic) BOOL superReordering;
 @property (nonatomic) CGFloat lastSuperTargetY;
 @end
 
 @implementation FakeQueueBaseVC
+- (void)observeValueForKeyPath:(NSString *)key ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
+    if ([key isEqual:@"tableHeaderViewSetCount"]) self.sawHeaderChange = YES;
+    if ([key isEqual:@"hidden"]) {
+        self.hiddenChanges++;
+        self.lastHidden = [change[NSKeyValueChangeNewKey] boolValue];
+    }
+}
 + (void)load {
     Class table = objc_getClass("UITableView");
     gStockOffset = class_getMethodImplementation(table, @selector(setContentOffset:));
     gStockAnimatedOffset = class_getMethodImplementation(table, @selector(setContentOffset:animated:));
-    gStockHidden = class_getMethodImplementation(table, @selector(setHidden:));
+    // Accessibility replaces UIView's inherited setter after +load; keep the original method slot.
+    gStockHidden = class_getInstanceMethod(table, @selector(setHidden:));
     gStockLayout = class_getMethodImplementation(table, @selector(layoutSubviews));
     gStockHit = class_getMethodImplementation(objc_getClass("UIStackView"), @selector(hitTest:withEvent:));
 }
@@ -510,9 +522,32 @@ static NSString *actionTitlesJoined(NSArray<NSArray<UIAction *> *> *groups) {
 static BOOL stockViews(UITableView *table, UIStackView *stack) {
     return [table methodForSelector:@selector(setContentOffset:)] == gStockOffset &&
            [table methodForSelector:@selector(setContentOffset:animated:)] == gStockAnimatedOffset &&
-           [table methodForSelector:@selector(setHidden:)] == gStockHidden &&
+           [table methodForSelector:@selector(setHidden:)] == method_getImplementation(gStockHidden) &&
            [table methodForSelector:@selector(layoutSubviews)] == gStockLayout &&
            [stack methodForSelector:@selector(hitTest:withEvent:)] == gStockHit;
+}
+
+static void checkUnrelatedViews(UITableView *table, UIStackView *stack) {
+    check(!SGNativeQueueHistorySessionForTable(table) && !SGNativeQueueHistorySessionForStack(stack),
+          @"unrelated views never acquire a session");
+    table.frame = CGRectMake(0, 0, 200, 200);
+    table.tableHeaderView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 200, 600)];
+    table.hidden = YES;
+    check(table.hidden, @"unrelated table accepts setHidden:YES");
+    table.hidden = NO;
+    [table layoutSubviews];
+    check(!table.hidden && table.contentSize.height == 600, @"unrelated table unhides and lays out its own header");
+    [table setContentOffset:CGPointMake(0, 83) animated:NO];
+    check(CGPointEqualToPoint(table.contentOffset, CGPointMake(0, 83)), @"unrelated table receives the requested offset");
+    table.contentOffset = CGPointZero;
+    check(CGPointEqualToPoint(table.contentOffset, CGPointZero), @"unrelated reset to zero is not remapped");
+    stack.frame = CGRectMake(0, 0, 200, 200);
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    button.frame = CGRectMake(20, 20, 60, 60);
+    [stack addSubview:button];
+    check([stack hitTest:CGPointMake(30, 30) withEvent:nil] == button &&
+          ![stack hitTest:CGPointMake(-1, 0) withEvent:nil], @"unrelated stack preserves inside and outside hit tests");
+    [button removeFromSuperview];
 }
 
 static void checkRejectedClass(Class cls) {
@@ -530,7 +565,7 @@ static void checkRejectedClass(Class cls) {
 
 static void runChecks(UIWindow *window) {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    [defaults removeObjectForKey:SGKeyPlayerQueueHistory];
+    [defaults setBool:NO forKey:SGKeyPlayerQueueHistory];
     [defaults removeObjectForKey:SGKeyHideExplicit];
     [defaults removeObjectForKey:SGKeyImageFraming];
     gArtworkFileURLs = [NSMutableDictionary dictionary];
@@ -596,8 +631,6 @@ static void runChecks(UIWindow *window) {
     snap.nextTracks = @[u1, u2];
     player.snapshot = snap;
 
-    [defaults setBool:NO forKey:SGKeyPlayerQueueHistory];
-    firePrefChange();
     UITableView *unrelated = [UITableView new];
     UIStackView *otherStack = [UIStackView new];
     _TtC14Queue_ViewImpl19QueueViewController *vc = [_TtC14Queue_ViewImpl19QueueViewController new];
@@ -612,17 +645,27 @@ static void runChecks(UIWindow *window) {
     [vc viewDidAppear:NO];
     [vc.view layoutIfNeeded];
 
-    check(player.fetchCount == 0 && stockViews(vc.tableView, vc.queueHeaderStackView) &&
-          stockViews(unrelated, otherStack) && !SGNativeQueueHistorySessionForTable(vc.tableView),
-          @"opening a disabled queue intercepts no table or stack and makes no fetch");
+    check(player.fetchCount == 0, @"opening a disabled queue makes no fetch");
+    check(stockViews(vc.tableView, vc.queueHeaderStackView), @"disabled queue leaves its table and stack stock");
+    check(stockViews(unrelated, otherStack), @"disabled queue leaves unrelated views stock");
+    check(!SGNativeQueueHistorySessionForTable(vc.tableView) && !SGNativeQueueHistorySessionForStack(vc.queueHeaderStackView),
+          @"disabled queue associates no view sessions");
+    vc.tableTopConstraint.active = NO;
     [defaults setBool:YES forKey:SGKeyPlayerQueueHistory];
     firePrefChange();
-    check(stockViews(unrelated, otherStack) && !stockViews(vc.tableView, vc.queueHeaderStackView) &&
-          [vc.tableView isKindOfClass:TrackingQueueTableView.class],
-          @"only the queue instances are intercepted and the Spotify table subclass survives");
+    check(stockViews(unrelated, otherStack) && stockViews(vc.tableView, vc.queueHeaderStackView),
+          @"enabled preference alone does not install hooks before a valid queue pair exists");
+    [vc.tableView addObserver:vc forKeyPath:@"tableHeaderViewSetCount" options:0 context:NULL];
+    vc.tableTopConstraint.active = YES;
+    [vc viewDidLayoutSubviews];
+    check(!stockViews(unrelated, otherStack), @"eligible queue installs the lazy UIKit hooks");
+    IMP hookedOffset = [unrelated methodForSelector:@selector(setContentOffset:)];
+    checkUnrelatedViews(unrelated, otherStack);
     SGNativeQueueHistorySession *session = SGNativeQueueHistorySessionForController(vc, NO);
     check(session != nil, @"real Logos viewDidLoad attaches session lazily");
     check(session.isActive, @"activates via real Logos hooks when pref ON and history non-empty");
+    check(vc.sawHeaderChange && vc.tableView.class == TrackingQueueTableView.class,
+          @"live ON preserves the existing observation and reported table class");
     check(SGNativeQueueHistorySessionForTable(vc.tableView) == session, @"tags Spotify tableView");
     check(!hasNestedTableView(vc.view, vc.tableView), @"adds zero nested UITableView instances");
     check(vc.tableView.tableHeaderView != nil, @"installs tableHeaderView container");
@@ -1007,9 +1050,19 @@ static void runChecks(UIWindow *window) {
     check(session.isActive, @"re-activates via real tableView layoutSubviews hook after exiting edit mode");
     check(fabs(vc.tableTopConstraint.constant - (-72.0)) < 1.0, @"re-shifts tableTopConstraint after exiting edit mode");
 
+    TrackingQueueTableView *peer = [TrackingQueueTableView new];
+    [peer addObserver:vc forKeyPath:@"hidden" options:NSKeyValueObservingOptionNew context:NULL];
+    peer.hidden = YES;
+    check(vc.hiddenChanges == 1 && vc.lastHidden, @"a peer using the same notifying class still delivers KVO");
+    check(session.isActive && !SGNativeQueueHistorySessionForTable(peer), @"peer visibility never changes queue state");
+    [peer removeObserver:vc forKeyPath:@"hidden"];
+    [vc.tableView addObserver:vc forKeyPath:@"hidden" options:NSKeyValueObservingOptionNew context:NULL];
     vc.tableView.hidden = YES;
+    check(vc.hiddenChanges == 2 && vc.lastHidden, @"queue observer added after activation receives the hide");
     check(!session.isActive, @"real setHidden: hook deactivates when tableView is hidden");
     vc.tableView.hidden = NO;
+    check(vc.hiddenChanges == 3 && !vc.lastHidden, @"queue observer receives the unhide exactly once");
+    [vc.tableView removeObserver:vc forKeyPath:@"hidden"];
     check(session.isActive, @"real setHidden: hook re-activates when tableView becomes visible again");
     check(fabs(vc.tableTopConstraint.constant - (-72.0)) < 1.0, @"re-shifts tableTopConstraint after table unhide");
 
@@ -1056,11 +1109,16 @@ static void runChecks(UIWindow *window) {
     CGFloat totalHeaderBeforeDeactivate = session.historyHeight + session.nowPlayingSlotHeight;
     vc.tableView.contentOffset = CGPointMake(0, offsetBeforeDeactivate);
     [vc scrollViewDidScroll:vc.tableView];
+    vc.sawHeaderChange = NO;
     [defaults setBool:NO forKey:SGKeyPlayerQueueHistory];
     firePrefChange();
     check(!session.isActive, @"deactivates live when SGKeyPlayerQueueHistory toggles OFF");
-    check(stockViews(vc.tableView, vc.queueHeaderStackView) && !SGNativeQueueHistorySessionForTable(vc.tableView) &&
-          !SGNativeQueueHistorySessionForStack(vc.queueHeaderStackView), @"OFF detaches both instance hooks");
+    check(!SGNativeQueueHistorySessionForTable(vc.tableView) &&
+          !SGNativeQueueHistorySessionForStack(vc.queueHeaderStackView), @"OFF detaches both views");
+    check(vc.sawHeaderChange && vc.hiddenChanges == 3, @"OFF preserves only the remaining observer");
+    check([unrelated methodForSelector:@selector(setContentOffset:)] == hookedOffset, @"OFF leaves UIKit hooks installed");
+    checkUnrelatedViews(unrelated, otherStack);
+    [vc.tableView removeObserver:vc forKeyPath:@"tableHeaderViewSetCount"];
     check(vc.tableView.tableHeaderView == nil, @"clears tableHeaderView when toggled OFF");
     check(pinnedBeforeOff.superview == nil, @"removes _pinnedHeaderView from tableView.subviews on deactivate");
     check(vc.tableView.decelerationRate == UIScrollViewDecelerationRateNormal, @"restores decelerationRate to Normal on deactivate");
@@ -1087,22 +1145,11 @@ static void runChecks(UIWindow *window) {
 
     [defaults setBool:YES forKey:SGKeyPlayerQueueHistory];
     firePrefChange();
-    check(session.isActive && !stockViews(vc.tableView, vc.queueHeaderStackView) && stockViews(unrelated, otherStack),
-          @"ON re-attaches to the open queue only");
-    Class observedBase = object_getClass(vc.tableView);
-    Class observed = objc_allocateClassPair(observedBase, "SGNQObservationLayer", 0);
-    check(observed != Nil, @"create observation layer");
-    objc_registerClassPair(observed);
-    object_setClass(vc.tableView, observed);
-    [vc.tableView layoutSubviews];
-    [defaults setBool:NO forKey:SGKeyPlayerQueueHistory];
-    firePrefChange();
-    check(object_getClass(vc.tableView) == observed && !SGNativeQueueHistorySessionForTable(vc.tableView),
-          @"OFF does not unwind an observation layer owned by another framework");
-    object_setClass(vc.tableView, observedBase);
-    [defaults setBool:YES forKey:SGKeyPlayerQueueHistory];
-    firePrefChange();
-    check(object_getClass(vc.tableView) == observedBase && session.isActive, @"ON never stacks duplicate hooks");
+    check(session.isActive && SGNativeQueueHistorySessionForTable(vc.tableView) == session &&
+          SGNativeQueueHistorySessionForStack(vc.queueHeaderStackView) == session &&
+          [unrelated methodForSelector:@selector(setContentOffset:)] == hookedOffset,
+          @"ON reattaches the open queue without reinstalling the hooks");
+    checkUnrelatedViews(unrelated, otherStack);
 
     // 14. 10-track sheet expansion (460 -> 844), 1- & 2-track slow drag snap, 10-track gentle upward flick
     NSArray<FakeTrack *> *tenTracks = makeHistoryTracks(10);
@@ -1629,9 +1676,11 @@ static void runChecks(UIWindow *window) {
         [NSFileManager.defaultManager removeItemAtURL:altCoverURL error:nil];
     }
 
-    // 25. Weak association box clears to nil after session/controller dealloc
     UITableView *ephemeralTable = nil;
     UIStackView *ephemeralStack = nil;
+    _TtC14Queue_ViewImpl19QueueViewController *liveVC = (id)window.rootViewController;
+    SGNativeQueueHistorySession *liveSession = SGNativeQueueHistorySessionForController(liveVC, NO);
+    check(liveSession != nil, @"visible queue has a session before opening another queue");
     @autoreleasepool {
         _TtC14Queue_ViewImpl19QueueViewController *tempVC = [_TtC14Queue_ViewImpl19QueueViewController new];
         tempVC.view.frame = CGRectMake(0, 0, 390, 844);
@@ -1639,12 +1688,14 @@ static void runChecks(UIWindow *window) {
         ephemeralTable = tempVC.tableView;
         ephemeralStack = tempVC.queueHeaderStackView;
         SGNativeQueueHistorySession *tempSession = SGNativeQueueHistorySessionForController(tempVC, NO);
-        check(tempSession != nil, @"real viewDidLoad attaches ephemeral session");
-        check(SGNativeQueueHistorySessionForTable(ephemeralTable) == tempSession, @"associates ephemeral table via weak box");
-        check(SGNativeQueueHistorySessionForStack(ephemeralStack) == tempSession, @"associates ephemeral stack via weak box");
+        check(tempSession != nil && tempSession != liveSession, @"real viewDidLoad attaches a distinct ephemeral session");
+        check(SGNativeQueueHistorySessionForTable(ephemeralTable) == tempSession &&
+              SGNativeQueueHistorySessionForTable(liveVC.tableView) == liveSession, @"two live queue tables route to their own sessions");
+        check(SGNativeQueueHistorySessionForStack(ephemeralStack) == tempSession &&
+              SGNativeQueueHistorySessionForStack(liveVC.queueHeaderStackView) == liveSession, @"two live queue stacks route to their own sessions");
     }
-    check(SGNativeQueueHistorySessionForTable(ephemeralTable) == nil, @"weak box clears table session after VC dealloc");
-    check(SGNativeQueueHistorySessionForStack(ephemeralStack) == nil, @"weak box clears stack session after VC dealloc");
+    check(SGNativeQueueHistorySessionForTable(ephemeralTable) == nil, @"table session clears after VC dealloc");
+    check(SGNativeQueueHistorySessionForStack(ephemeralStack) == nil, @"stack session clears after VC dealloc");
 
     [NSFileManager.defaultManager removeItemAtURL:tmpCoverURL error:nil];
 

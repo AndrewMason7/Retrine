@@ -35,8 +35,6 @@
 @end
 
 static const void *kSessionForControllerKey = &kSessionForControllerKey;
-static const void *kSessionForTableKey = &kSessionForTableKey;
-static const void *kSessionForStackKey = &kSessionForStackKey;
 static const CGFloat kPinnedZPosition = 100.0;
 static const CGFloat kMinimumTableHeightForHistory = 120.0;
 static const CFTimeInterval kReturnFailsafeSeconds = 1.0;
@@ -48,6 +46,7 @@ static NSString *const kEditCloseButtonIdentifier = @"queue-close-edit-button";
 static SGQueueHistoryTracker *sSharedTracker;
 static BOOL (^sPendingPick)(SPTPlayerState *);
 static NSHashTable<SGNativeQueueHistorySession *> *sSessions;
+static NSMapTable<UIView *, SGNativeQueueHistorySession *> *sAttachedViews;
 static BOOL sStarted;
 static BOOL sLastHistoryEnabled;
 static BOOL sLastHideExplicit;
@@ -300,7 +299,10 @@ static void broadcastPreferencesChanged(void) {
     sLastHistoryEnabled = enabled;
     sLastHideExplicit = hideExplicit;
     if (!enabledChanged && !explicitChanged) return;
-    if (!enabled) sPendingPick = nil;
+    if (!enabled) {
+        sPendingPick = nil;
+        sAttachedViews = nil;
+    }
 
     for (SGNativeQueueHistorySession *session in sSessions.allObjects) {
         if (enabledChanged && !enabled) {
@@ -448,29 +450,12 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForController(UIViewCont
     return session;
 }
 
-@interface SGNativeQueueHistorySessionBox : NSObject
-@property (nonatomic, weak, nullable) SGNativeQueueHistorySession *session;
-@end
-
-@implementation SGNativeQueueHistorySessionBox
-@end
-
-static SGNativeQueueHistorySessionBox *boxForSession(SGNativeQueueHistorySession *session) {
-    SGNativeQueueHistorySessionBox *box = [SGNativeQueueHistorySessionBox new];
-    box.session = session;
-    return box;
-}
-
 SGNativeQueueHistorySession *SGNativeQueueHistorySessionForTable(UITableView *tableView) {
-    if (!tableView) return nil;
-    SGNativeQueueHistorySessionBox *box = objc_getAssociatedObject(tableView, kSessionForTableKey);
-    return box.session;
+    return [sAttachedViews objectForKey:tableView];
 }
 
 SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *stackView) {
-    if (!stackView) return nil;
-    SGNativeQueueHistorySessionBox *box = objc_getAssociatedObject(stackView, kSessionForStackKey);
-    return box.session;
+    return [sAttachedViews objectForKey:stackView];
 }
 
 @implementation SGNativeQueueHistorySession {
@@ -553,11 +538,6 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     return self;
 }
 
-- (void)dealloc {
-    SGNativeQueueHistoryDetachView(_tableView);
-    SGNativeQueueHistoryDetachView(_stackView);
-}
-
 - (void)disableHistory {
     [self deactivateRestoringOffset:YES];
     [self clearUpcomingCache];
@@ -567,10 +547,8 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     ++_fetchGeneration;
     _reordering = NO;
     _deferredApply = NO;
-    if (_tableView) objc_setAssociatedObject(_tableView, kSessionForTableKey, nil, OBJC_ASSOCIATION_ASSIGN);
-    if (_stackView) objc_setAssociatedObject(_stackView, kSessionForStackKey, nil, OBJC_ASSOCIATION_ASSIGN);
-    SGNativeQueueHistoryDetachView(_tableView);
-    SGNativeQueueHistoryDetachView(_stackView);
+    if (_tableView && SGNativeQueueHistorySessionForTable(_tableView) == self) [sAttachedViews removeObjectForKey:_tableView];
+    if (_stackView && SGNativeQueueHistorySessionForStack(_stackView) == self) [sAttachedViews removeObjectForKey:_stackView];
     _tableView = nil;
     _stackView = nil;
     _currentTrackContainerView = nil;
@@ -682,7 +660,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
 
 - (void)discoverViewsIfNeeded {
     UIViewController *controller = _controller;
-    if (!controller.isViewLoaded || _unsupportedViews || !historyFeatureEnabled()) return;
+    if (!sStarted || !controller.isViewLoaded || _unsupportedViews || !historyFeatureEnabled()) return;
     UIView *root = controller.view;
     if ((_tableView || _stackView) &&
         (![_tableView isDescendantOfView:root] || _tableView.delegate != (id)controller ||
@@ -698,15 +676,19 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
             if (stack.axis != UILayoutConstraintAxisVertical || stack.arrangedSubviews.count < 2) continue;
             NSLayoutConstraint *top = findTopConstraint(table, stack, root, &_tableTopIsFirstItem);
             if (!top) continue;
-            if (!SGNativeQueueHistoryAttachViews(table, stack)) {
+            if (!SGNativeQueueHistoryInstallViewHooks()) {
                 _unsupportedViews = YES;
                 return;
             }
             _tableTopConstraint = top;
             _tableView = table;
             _stackView = stack;
-            objc_setAssociatedObject(table, kSessionForTableKey, boxForSession(self), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            objc_setAssociatedObject(stack, kSessionForStackKey, boxForSession(self), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            if (!sAttachedViews) {
+                sAttachedViews = [NSMapTable mapTableWithKeyOptions:NSPointerFunctionsWeakMemory | NSPointerFunctionsObjectPointerPersonality
+                                                       valueOptions:NSPointerFunctionsWeakMemory];
+            }
+            [sAttachedViews setObject:self forKey:table];
+            [sAttachedViews setObject:self forKey:stack];
             break;
         }
     }

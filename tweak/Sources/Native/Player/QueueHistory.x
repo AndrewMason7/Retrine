@@ -169,60 +169,49 @@ static void sg_queueDidCancelReordering(id self, SEL _cmd, UITableView *tableVie
 
 #pragma mark - Scoped UITableView & UIStackView hooks
 
-static char sg_subclassKey, sg_baseKey;
+%group SGNativeQueueHistoryViewHooks
+%hook UITableView
 
-static Class sg_baseClass(Class cls) {
-    for (; cls; cls = class_getSuperclass(cls)) {
-        Class base = objc_getAssociatedObject(cls, &sg_baseKey);
-        if (base) return base;
-    }
-    return Nil;
-}
-
-static IMP sg_super(id view, SEL sel) {
-    return class_getMethodImplementation(sg_baseClass(object_getClass(view)), sel);
-}
-
-static void sg_offset(UITableView *self, SEL cmd, CGPoint contentOffset) {
+- (void)setContentOffset:(CGPoint)contentOffset {
     SGNativeQueueHistorySession *session = SGNativeQueueHistorySessionForTable(self);
     if (session) {
         contentOffset = [session remappedContentOffsetForTable:self requestedOffset:contentOffset animated:NO];
     }
-    ((void (*)(id, SEL, CGPoint))sg_super(self, cmd))(self, cmd, contentOffset);
+    %orig(contentOffset);
 }
 
-static void sg_animatedOffset(UITableView *self, SEL cmd, CGPoint contentOffset, BOOL animated) {
+- (void)setContentOffset:(CGPoint)contentOffset animated:(BOOL)animated {
     SGNativeQueueHistorySession *session = SGNativeQueueHistorySessionForTable(self);
     if (session) {
         contentOffset = [session remappedContentOffsetForTable:self requestedOffset:contentOffset animated:animated];
     }
-    ((void (*)(id, SEL, CGPoint, BOOL))sg_super(self, cmd))(self, cmd, contentOffset, animated);
+    %orig(contentOffset, animated);
 }
 
-static void sg_hidden(UITableView *self, SEL cmd, BOOL hidden) {
-    ((void (*)(id, SEL, BOOL))sg_super(self, cmd))(self, cmd, hidden);
-    SGNativeQueueHistorySession *session = SGNativeQueueHistorySessionForTable(self);
-    if (session) {
-        [session tableDidChangeHidden:hidden];
-    }
+- (void)setHidden:(BOOL)hidden {
+    %orig;
+    [SGNativeQueueHistorySessionForTable(self) tableDidChangeHidden:hidden];
 }
 
-static void sg_layout(UITableView *self, SEL cmd) {
-    ((void (*)(id, SEL))sg_super(self, cmd))(self, cmd);
-    SGNativeQueueHistorySession *session = SGNativeQueueHistorySessionForTable(self);
-    if (session) {
-        [session tableDidLayoutSubviews];
-    }
+- (void)layoutSubviews {
+    %orig;
+    [SGNativeQueueHistorySessionForTable(self) tableDidLayoutSubviews];
 }
 
-static UIView *sg_hit(UIStackView *self, SEL cmd, CGPoint point, UIEvent *event) {
-    UIView *hit = ((UIView *(*)(id, SEL, CGPoint, UIEvent *))sg_super(self, cmd))(self, cmd, point, event);
+%end
+%hook UIStackView
+
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    UIView *hit = %orig;
     SGNativeQueueHistorySession *session = SGNativeQueueHistorySessionForStack(self);
     if (session) {
         return [session hitTestStackView:self point:point withEvent:event defaultHit:hit];
     }
     return hit;
 }
+
+%end
+%end
 
 static BOOL sg_validateViews(Class table, Class stack) {
     return sg_required(table, @selector(setContentOffset:), "v", @[@(@encode(CGPoint))]) &&
@@ -232,53 +221,13 @@ static BOOL sg_validateViews(Class table, Class stack) {
            sg_required(stack, @selector(hitTest:withEvent:), "@", @[@(@encode(CGPoint)), @"@"]);
 }
 
-static BOOL sg_override(Class cls, SEL sel, IMP impl) {
-    return class_addMethod(cls, sel, impl, method_getTypeEncoding(class_getInstanceMethod(class_getSuperclass(cls), sel)));
-}
-
-static Class sg_viewClass(Class original, BOOL table) {
-    if (sg_baseClass(original)) return original;
-    Class cached = objc_getAssociatedObject(original, &sg_subclassKey);
-    if (cached) return cached;
-    const char *base = class_getName(original);
-    // KVO must be able to restore its own isa when observation ends.
-    if (!strncmp(base, "NSKVONotifying_", 15)) return Nil;
-    NSString *name = [NSString stringWithFormat:@"SGNQ_%s", base];
-    Class cls = objc_allocateClassPair(original, name.UTF8String, 0);
-    if (!cls) return Nil;
-    BOOL ok = table ?
-        sg_override(cls, @selector(setContentOffset:), (IMP)sg_offset) &&
-        sg_override(cls, @selector(setContentOffset:animated:), (IMP)sg_animatedOffset) &&
-        sg_override(cls, @selector(setHidden:), (IMP)sg_hidden) &&
-        sg_override(cls, @selector(layoutSubviews), (IMP)sg_layout) :
-        sg_override(cls, @selector(hitTest:withEvent:), (IMP)sg_hit);
-    if (!ok) {
-        objc_disposeClassPair(cls);
-        return Nil;
-    }
-    objc_registerClassPair(cls);
-    objc_setAssociatedObject(cls, &sg_baseKey, original, OBJC_ASSOCIATION_ASSIGN);
-    objc_setAssociatedObject(original, &sg_subclassKey, cls, OBJC_ASSOCIATION_ASSIGN);
-    return cls;
-}
-
-BOOL SGNativeQueueHistoryAttachViews(UITableView *table, UIStackView *stack) {
-    Class tableClass = object_getClass(table), stackClass = object_getClass(stack);
-    if (!sg_validateViews(tableClass, stackClass)) return NO;
-    Class nextTable = sg_viewClass(tableClass, YES), nextStack = sg_viewClass(stackClass, NO);
-    if (!nextTable || !nextStack) {
-        SGLog(@"native queue history: cannot subclass %s", class_getName(!nextTable ? tableClass : stackClass));
-        return NO;
-    }
-    if (nextTable != tableClass) object_setClass(table, nextTable);
-    if (nextStack != stackClass) object_setClass(stack, nextStack);
+BOOL SGNativeQueueHistoryInstallViewHooks(void) {
+    static BOOL installed;
+    if (installed) return YES;
+    if (!sg_validateViews(UITableView.class, UIStackView.class)) return NO;
+    %init(SGNativeQueueHistoryViewHooks);
+    installed = YES;
     return YES;
-}
-
-void SGNativeQueueHistoryDetachView(UIView *view) {
-    Class current = object_getClass(view);
-    Class original = objc_getAssociatedObject(current, &sg_baseKey);
-    if (original) object_setClass(view, original);
 }
 
 BOOL SGNativeQueueHistoryInstall(Class queueClass) {

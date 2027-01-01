@@ -4,8 +4,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 BOOL SGNativeQueueHistoryInstall(Class _Nullable controller);
-BOOL SGNativeQueueHistoryAttachViews(UITableView *table, UIStackView *stack);
-void SGNativeQueueHistoryDetachView(UIView * _Nullable view);
+BOOL SGNativeQueueHistoryInstallViewHooks(void);
 NSString * _Nullable SGNativeQueueHistoryRawTitle(SPTPlayerTrack *track);
 NSString * _Nullable SGNativeQueueHistoryRawArtist(SPTPlayerTrack *track);
 

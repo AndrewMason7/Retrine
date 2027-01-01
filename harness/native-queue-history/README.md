@@ -17,7 +17,7 @@ It defines a minimal `_TtC14Queue_ViewImpl19QueueViewController` (inheriting fro
 Coverage includes:
 
 - All-or-nothing ABI checks on `_TtC14Queue_ViewImpl19QueueViewController` and its optional delegates, real Logos hooks, and superclass forwarding
-- Instance overrides only on the queue table (`setContentOffset:`, `setContentOffset:animated:`, `setHidden:`, `layoutSubviews`) and header stack (`hitTest:withEvent:`); stock implementations on unrelated views and on live OFF, reattachment on live ON
+- Lazy Logos hooks on `UITableView` (`setContentOffset:`, `setContentOffset:animated:`, `setHidden:`, `layoutSubviews`) and `UIStackView` (`hitTest:withEvent:`). Implementations stay stock until history is enabled and an eligible queue pair exists. OFF clears weak view-to-session mappings; ON reattaches without reinstalling hooks. Checks cover unrelated views, multiple controllers, deallocation and KVO delivery before and after activation.
 - Activation/deactivation gates, zero nested `UITableView`, `tableTopConstraint` fail-closed & non-clobbering inactive restoration, and `_baseBottomInset` preservation when Spotify resets `contentInset.bottom`
 - `CGPointZero` offset remapping vs animated status-bar `scrollsToTop`, sheet expansion (`460pt` -> `844pt`), 1-/2-track slow drag snap, Upcoming downward flick clamp, and 10-track gentle upward flick
 - Reorder drag autoscroll clamping (`>= restOffset`) and Edit mode detection via `tableDidLayoutSubviews`
