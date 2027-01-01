@@ -422,17 +422,20 @@ BOOL SGSpotifySplitReleaseBatch(NSMutableArray *pending, NSArray *batch, NSError
     }
     NSArray *result = uniqueReleases(_items, required, _hidden, &_limited);
     NSMutableSet *available = [NSMutableSet set];
+    NSMutableSet *overflowGuests = [NSMutableSet set];
     NSUInteger counts[SGCompilations - SGAlbums + 1] = {};
     for (SGSpotifyRelease *item in result) {
         if (item.featured && (!_include || !complete(item) || !item.date.length)) continue;
-        // uniqueReleases orders primaries before guests. Overflow stays in result for search.
+        // The category cap does not limit Latest or search.
         if (![item hiddenBy:_hidden] && counts[item.kind - SGAlbums]++ >= SGReleaseShelfLimit && ![required containsObject:item.uri]) {
+            if (item.featured) [overflowGuests addObject:item.uri];
             _limited = YES;
             continue;
         }
         [available unionSet:item.editions];
     }
     BOOL ready = [required isSubsetOfSet:available];
+    if (ready) _overflowGuests = overflowGuests;
     _albums = ready ? available : [NSSet set];
     _finished(ready ? result : nil);
 }
