@@ -399,6 +399,7 @@ static Method gStockHidden;
 @property (nonatomic, copy) NSArray<FakeTrack *> *upcoming;
 @property (nonatomic) NSInteger sectionCount;
 @property (nonatomic) BOOL skipTopConstraintOnLoad;
+@property (nonatomic, copy) dispatch_block_t onSelect;
 @end
 
 @implementation _TtC14Queue_ViewImpl19QueueViewController
@@ -489,6 +490,7 @@ static Method gStockHidden;
     (void)tableView;
     (void)indexPath;
     gQueueDidSelectCalls++;
+    if (self.onSelect) self.onSelect();
 }
 - (void)scrollViewWillBeginDragging:(UIScrollView *)scrollView {
     (void)scrollView;
@@ -561,6 +563,109 @@ static void checkRejectedClass(Class cls) {
               @"incompatible selector was not replaced");
     }
     free(methods);
+}
+
+typedef NS_ENUM(NSUInteger, ReturnOrder) {
+    ReturnBeforeReload, ReloadBeforeReport, ReloadDuringReturn, ReloadAfterReturn, ReplayBeforeReload, InterruptReturn, NaturalChange
+};
+
+static void checkShortQueueReturn(UIViewController *host, ReturnOrder order) {
+    SGNativeQueueHistoryResetForTesting();
+    NSArray *past = makeHistoryTracks(4);
+    FakeTrack *now = makeTrack(@"now", @"Too Late", @"Artist", nil);
+    FakeTrack *pick = makeTrack(@"pick", @"Escape From LA", @"Artist", nil);
+    NSArray *tail = [makeHistoryTracks(12) subarrayWithRange:NSMakeRange(4, 8)];
+    NSArray *upcoming = [@[past[1], past[2], past[3], pick] arrayByAddingObjectsFromArray:tail];
+    FakeState *state = [FakeState new];
+    state.contextURI = [NSURL URLWithString:[@"spotify:album:" stringByAppendingString:pad22(@"album")]];
+    FakeQueueSnapshot *snap = [FakeQueueSnapshot new];
+    state.track = snap.track = now;
+    state.reverse = snap.prevTracks = past;
+    state.future = snap.nextTracks = upcoming;
+    FakePlayer *player = [FakePlayer new];
+    player.syncFetch = YES;
+    player.snapshot = snap;
+    gActivePlayer = player;
+    gActiveState = state;
+    _TtC14Queue_ViewImpl19QueueViewController *vc = [_TtC14Queue_ViewImpl19QueueViewController new];
+    vc.upcoming = upcoming;
+    [host addChildViewController:vc];
+    vc.view.frame = CGRectMake(0, 0, 390, 730);
+    UITableView *table = vc.tableView;
+    table.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+    table.contentInset = UIEdgeInsetsZero;
+    table.estimatedRowHeight = 0;
+    [host.view addSubview:vc.view];
+    [vc didMoveToParentViewController:host];
+    [vc.view layoutIfNeeded];
+    [table layoutIfNeeded];
+    SGNativeQueueHistorySession *session = SGNativeQueueHistorySessionForController(vc, NO);
+    check(CGSizeEqualToSize(table.bounds.size, CGSizeMake(390, 630)) && session.nowPlayingSlotHeight == 72 &&
+          session.restOffset == 316 && [table numberOfRowsInSection:0] == 12,
+          @"expanded sheet has 4 history rows, a 72pt slot and 12 upcoming rows");
+    table.contentOffset = CGPointMake(0, 80);
+    table.contentOffset = CGPointZero;
+    check(table.contentOffset.y == 0, @"pick starts with history fully open");
+    BOOL replay = order == ReplayBeforeReload;
+    void (^report)(void) = ^{
+        state.track = snap.track = replay ? past[1] : pick;
+        state.reverse = snap.prevTracks = replay ? @[past[0]] : [past arrayByAddingObject:now];
+        state.future = snap.nextTracks = tail;
+        dispatchStateReport(state, NO);
+    };
+    void (^reload)(void) = ^{
+        vc.upcoming = tail;
+        table.contentInset = UIEdgeInsetsZero;
+        [table reloadData];
+        [table layoutIfNeeded];
+    };
+    if (order == NaturalChange) {
+        table.contentOffset = CGPointMake(0, 80);
+        [table layoutIfNeeded];
+        report();
+        dispatchStateReport(state, YES);
+        reload();
+        check(!session.returning && session.restOffset == 380 && table.contentOffset.y == 80,
+              @"external track change preserves the reader's visible history row");
+        return;
+    }
+    if (replay) {
+        [session handleTapTrack:past[1]];
+        report();
+    } else {
+        vc.onSelect = order == ReturnBeforeReload ? report : ^{ dispatch_async(dispatch_get_main_queue(), report); };
+        [vc tableView:table didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:3 inSection:0]];
+        vc.onSelect = nil;
+        if (order == ReloadBeforeReport) reload();
+        check(waitForCondition(^BOOL{ return state.track == pick; }, 2), @"Spotify publishes the tapped fourth occurrence");
+    }
+    check(session.returning, @"the accepted selection starts a glide from open History");
+    if (order != ReturnBeforeReload) dispatchStateReport(state, YES);
+    if (order == InterruptReturn) {
+        table.contentOffset = CGPointMake(0, 120);
+        [vc scrollViewWillBeginDragging:table];
+        [vc scrollViewDidEndScrollingAnimation:table];
+        reload();
+        check(!session.returning && fabs(table.contentOffset.y - 120) < 0.5,
+              @"drag takeover cancels the return even if the old animation completion arrives");
+        return;
+    }
+    if (order != ReloadDuringReturn && order != ReloadBeforeReport) {
+        check(waitForCondition(^BOOL{ return !session.returning; }, 2), @"return animation completes before queue reload");
+    }
+    if (order != ReloadBeforeReport) reload();
+    if (order == ReturnBeforeReload) dispatchStateReport(state, YES);
+    check(waitForCondition(^BOOL{ return !session.returning; }, 2), @"return completes after the queue update");
+    [table layoutIfNeeded];
+    if (order == ReloadAfterReturn) {
+        table.contentInset = UIEdgeInsetsZero;
+        [table setNeedsLayout];
+        [table layoutIfNeeded];
+    }
+    check(fabs(table.contentInset.bottom - 46) < 0.5 && [table numberOfRowsInSection:0] == 8,
+          @"eight remaining rows need 46pt of bottom padding to reach rest");
+    check(session.restOffset == (replay ? 316 : 188) && fabs(table.contentOffset.y - session.restOffset) < 0.5,
+          @"accepted selection settles at the current rest offset after the queue shrinks");
 }
 
 static void runChecks(UIWindow *window) {
@@ -1698,6 +1803,17 @@ static void runChecks(UIWindow *window) {
     check(SGNativeQueueHistorySessionForStack(ephemeralStack) == nil, @"stack session clears after VC dealloc");
 
     [NSFileManager.defaultManager removeItemAtURL:tmpCoverURL error:nil];
+
+    for (ReturnOrder order = ReturnBeforeReload; order <= NaturalChange; ++order) {
+        @autoreleasepool {
+            UIViewController *host = window.rootViewController;
+            checkShortQueueReturn(host, order);
+            UIViewController *testVC = host.childViewControllers.lastObject;
+            [testVC willMoveToParentViewController:nil];
+            [testVC.view removeFromSuperview];
+            [testVC removeFromParentViewController];
+        }
+    }
 
     fprintf(stdout, "native queue history checks: %lu of %lu right -- %s\n",
             (unsigned long)gPassed, (unsigned long)gTotal, gPassed == gTotal ? "PASS" : "FAIL");

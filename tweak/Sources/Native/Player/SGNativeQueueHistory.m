@@ -854,7 +854,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
 - (void)controllerWillDisappear:(BOOL)animated {
     (void)animated;
     _isVisible = NO;
-    [self endReturning];
+    [self finishReturningAtRest:YES];
 }
 
 - (void)controllerDidDisappear:(BOOL)animated {
@@ -865,7 +865,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     _lastFetchedUpcoming = nil;
     _lastFetchedUpcomingKey = nil;
     ++_fetchGeneration;
-    [self endReturning];
+    [self finishReturningAtRest:YES];
     [[SGNativeQueueHistoryMediaStore sharedStore] cancelLoadsForToken:self];
 }
 
@@ -882,6 +882,14 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     _hasResizeState = YES;
 }
 
+- (BOOL)restClampedByContentShrink {
+    UITableView *table = _tableView;
+    if (!_hasResizeState || !_wasAtRestBeforeResize || _returning || _reordering ||
+        table.dragging || table.decelerating) return NO;
+    CGFloat lastReachable = MAX([self leastOffset], table.contentSize.height + table.adjustedContentInset.bottom - table.bounds.size.height);
+    return lastReachable < [self restOffset] - 0.5 && fabs(table.contentOffset.y - lastReachable) < 0.5;
+}
+
 - (void)reconcileResizeFromHeight:(CGFloat)prevHeight toHeight:(CGFloat)newHeight {
     UITableView *table = _tableView;
     if (!_active || !table) return;
@@ -892,10 +900,11 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     CGFloat rest = [self restOffset];
     CGFloat least = [self leastOffset];
 
-    // Always recompute bottom inset BEFORE restoring offset after a height change.
+    // A reload can clamp the offset before the padding grows, even when the sheet didn't resize.
+    BOOL clampedAtRest = [self restClampedByContentShrink];
     [self updateBottomInsetPadding];
 
-    if (heightChanged && idle && !_reordering && !_returning) {
+    if (clampedAtRest || (heightChanged && idle && !_reordering && !_returning)) {
         CGFloat currentY = table.contentOffset.y;
         BOOL clampedBelowRest = (prevOffset >= rest - 1.5) && (currentY < rest - 1.5);
         if (wasAtRest || clampedBelowRest) {
@@ -980,7 +989,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
         } else {
             strongSelf->_completedFetchStateKey = nil;
         }
-        [strongSelf applyTracksFromTracker];
+        [strongSelf applyTracksFromTrackerAnchoring:YES];
     } on:dispatch_get_main_queue()];
 }
 
@@ -1010,7 +1019,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
                ![_completedFetchStateKey isEqual:sig]) {
         [self syncQueueFromPlayer];
     }
-    [self applyTracksFromTracker];
+    [self applyTracksFromTrackerAnchoring:YES];
 }
 
 - (void)logDiagnosticStateWithTrackCount:(NSUInteger)count editMode:(BOOL)editMode {
@@ -1041,7 +1050,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     return nil;
 }
 
-- (void)applyTracksFromTracker {
+- (void)applyTracksFromTrackerAnchoring:(BOOL)anchor {
     if (_reordering) {
         _deferredApply = YES;
         return;
@@ -1064,8 +1073,9 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     BOOL tracksChanged = !wasActive || ![self tracks:_displayedTracks matchTracks:tracks];
     CGFloat prevRest = wasActive ? [self restOffset] : 0.0;
     CGFloat prevOffset = _tableView ? _tableView.contentOffset.y : 0.0;
-    BOOL wasReadingHistory = wasActive && prevOffset < prevRest - 1.5;
-    BOOL wasInUpcoming = wasActive && prevOffset > prevRest + 1.5;
+    BOOL clampedAtRest = wasActive && [self restClampedByContentShrink];
+    BOOL wasReadingHistory = anchor && wasActive && !clampedAtRest && prevOffset < prevRest - 1.5;
+    BOOL wasInUpcoming = anchor && wasActive && prevOffset > prevRest + 1.5;
     NSString *anchorKey = wasReadingHistory ? [self topVisibleHistoryTrackKey] : nil;
     CGFloat anchorOffsetInRow = 0.0;
     if (anchorKey) {
@@ -1079,7 +1089,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
 
     _displayedTracks = [tracks copy];
     _active = YES;
-    [self applyContainerAndConstraintsForTracks:tracks forcePlace:!wasActive];
+    [self applyContainerAndConstraintsForTracks:tracks forcePlace:!wasActive || clampedAtRest];
 
     if (tracksChanged) {
         [self configureRowViewsForTracks:tracks];
@@ -1692,7 +1702,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(timeout * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         typeof(self) strongSelf = weakSelf;
         if (strongSelf && strongSelf->_returnGeneration == generation) {
-            [strongSelf endReturning];
+            [strongSelf finishReturningAtRest:YES];
         }
     });
 }
@@ -1725,7 +1735,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     if (targetsTop) {
         if (animated && fabs(tableView.contentOffset.y - rest) >= 0.5 && tableView.window && !reduceMotionEnabled()) {
             // Defer track-count height changes until Spotify's animated scroll-to-rest finishes so
-            // endReturning settles cleanly on the updated restOffset without leaking History.
+            // the glide settles on the updated restOffset without leaking History.
             [self armReturnFailsafe:kReturnFailsafeSeconds];
         }
         return CGPointMake(offset.x, rest);
@@ -1781,7 +1791,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     }
     if (_deferredApply) {
         _deferredApply = NO;
-        [self applyTracksFromTracker];
+        [self applyTracksFromTrackerAnchoring:YES];
     }
 }
 
@@ -1794,13 +1804,14 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     }
     if (_deferredApply) {
         _deferredApply = NO;
-        [self applyTracksFromTracker];
+        [self applyTracksFromTrackerAnchoring:YES];
     }
 }
 
 - (void)scrollViewWillBeginDragging:(UIScrollView *)scrollView {
     if (!_active || scrollView != _tableView) return;
-    [self endReturning];
+    _hasResizeState = NO;
+    [self finishReturningAtRest:NO];
     _dragStart = scrollView.contentOffset.y;
     _hapticArmed = YES;
     SGPrepareFeedback(SGFeedbackDetent);
@@ -1867,18 +1878,19 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
 }
 
 - (void)scrollViewDidEndScrollingAnimation:(UIScrollView *)scrollView {
-    if (scrollView == _tableView) [self endReturning];
+    if (scrollView == _tableView) [self finishReturningAtRest:YES];
 }
 
-- (void)endReturning {
+- (void)finishReturningAtRest:(BOOL)settle {
     if (!_returning) return;
     BOOL wasClearing = _clearingReturn;
     _returning = NO;
     _clearingReturn = NO;
     if (_containerView) _containerView.userInteractionEnabled = YES;
-    [self applyTracksFromTracker];
+    // Mid-glide rows are not a reading anchor, particularly if the finger takes over a skipped row.
+    [self applyTracksFromTrackerAnchoring:NO];
     UITableView *table = _tableView;
-    if (!wasClearing && _active && table && !table.tracking && !table.dragging) {
+    if (settle && !wasClearing && _active && table && !table.dragging) {
         CGFloat rest = [self restOffset];
         if (fabs(table.contentOffset.y - rest) > 0.5) {
             [self setTableOffsetY:rest animated:NO];
@@ -1900,7 +1912,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     if (fabs(table.contentOffset.y - rest) < 0.5) {
         _clearingReturn = NO;
         if (_containerView) _containerView.userInteractionEnabled = YES;
-        [self applyTracksFromTracker];
+        [self applyTracksFromTrackerAnchoring:NO];
         return;
     }
     if (!table.window || reduceMotionEnabled()) {
@@ -1908,7 +1920,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
         _clearingReturn = NO;
         if (_containerView) _containerView.userInteractionEnabled = YES;
         [self updateVisualState];
-        [self applyTracksFromTracker];
+        [self applyTracksFromTrackerAnchoring:NO];
         return;
     }
     [self armReturnFailsafe:timeout];
