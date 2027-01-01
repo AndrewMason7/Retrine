@@ -4679,7 +4679,7 @@
 "settings.player.queue.autoplaying" = "正在自動播放相似音樂";
 "settings.player.queue.blend.crossfade" = "淡入淡出，%ld 秒";
 "settings.player.queue.blend.spotify" = "Spotify AutoMix";
-"settings.player.queue.clear" = "透明";
+"settings.player.queue.clear" = "清除";
 "settings.player.queue.clear_history.message" = "隱藏此頁面顯示的歷史紀錄？你的 Spotify 歷史紀錄和接下來要播放的歌曲不會改變。";
 "settings.player.queue.continue" = "繼續播放";
 "settings.player.queue.empty" = "接下來沒有待播放內容。";

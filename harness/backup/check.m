@@ -1616,6 +1616,26 @@ static void runChecks(UIWindowScene *scene) {
             HARNESS_CHECK(!exportSettings(bad).count);
         }
         [store removePersistentDomainForName:suite];
+        for (NSString *qhKey in @[SGKeyPlayerQueueHistory, SGRKeyPlayerQueueHistory]) {
+            for (id valid in @[@0, @1, @NO, @YES]) {
+                NSDictionary *qhValid = @{qhKey:valid};
+                NSData *qhJSON = [NSJSONSerialization dataWithJSONObject:exportSettings(qhValid) options:0 error:nil];
+                [store removePersistentDomainForName:suite];
+                importSettings([NSJSONSerialization JSONObjectWithData:qhJSON options:0 error:nil], store, @{});
+                HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:qhValid]);
+            }
+            NSDictionary *qhSaved = @{qhKey:@NO};
+            [store setPersistentDomain:qhSaved forName:suite];
+            for (id invalid in @[@2, @0.5, @(-1), @"1"]) {
+                NSDictionary *bad = @{qhKey:invalid};
+                HARNESS_CHECK(!exportSettings(bad).count);
+                importSettings(bad, store, qhSaved);
+                HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:qhSaved]);
+            }
+        }
+        HARNESS_CHECK(![SGRedactDiagnostics(@"played spotify:track:0123456789abcdef and spotify:episode:xyz987", @{}) containsString:@"spotify:"]);
+        HARNESS_CHECK([SGRedactDiagnostics(@"played spotify:track:0123456789abcdef and spotify:episode:xyz987", @{}) isEqual:@"played [redacted] and [redacted]"]);
+        [store removePersistentDomainForName:suite];
         owner = [ExportPresenter new];
         exportDirectory = [NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
         HARNESS_CHECK([NSFileManager.defaultManager createDirectoryAtPath:exportDirectory withIntermediateDirectories:NO attributes:nil error:nil]);
