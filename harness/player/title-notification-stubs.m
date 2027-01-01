@@ -88,7 +88,8 @@ NSString *SGLyricsTranslatedTitle(NSString *track, NSString *title, NSString *ar
     return answer.firstObject;
 }
 SGAppFont SGAppFontDrawn(void) { return SGAppFontSystem; }
-BOOL SGRPlayerTwoColumns(void) { return NO; }
+BOOL SGTitleHarnessTwoColumns;
+BOOL SGRPlayerTwoColumns(void) { return SGTitleHarnessTwoColumns; }
 BOOL SGRStarAddOn(void) { return NO; }
 BOOL SGRPlainCheckOn(void) { return SGRSavedMarkChosen() == SGRSavedMarkPlainCheck; }
 UIView *SGRFindByIdentifier(UIView *root, NSString *identifier, const void *key) { return SGFindIdentifier(root, identifier, key); }
@@ -210,7 +211,8 @@ UIView *SGRPlayerFooterGlyph(SGRGlyphButton *button, NSString *name) { return bu
 void SGRPlayerOpenConnect(void) {}
 void SGRPlayerShowRoute(SGRGlyphView *glyph) {}
 NSString *SGRPlayerRouteName(void) { return nil; }
-UIColor *SGRPlayerLitColor(void) { return UIColor.systemGreenColor; }
+UIColor *SGTitleHarnessLit;
+UIColor *SGRPlayerLitColor(void) { return SGTitleHarnessLit ?: UIColor.magentaColor; }
 CGFloat SGRPlayerCoverScale(void) {
     return [[NSUserDefaults.standardUserDefaults objectForKey:SGRKeyPlayerCoverSize] ?: @100 doubleValue] / 100;
 }
@@ -326,7 +328,15 @@ NSNotificationName const SGRFieldColorDidChangeNotification = @"harness.fieldCol
 - (void)holdPage:(UIView *)page {}
 - (void)showPage {}
 @end
+#include "edge-fade.inc"
+@interface SGRKaraokeView () {
+    SGRLyricsAnchor _anchor;
+    UIFont *_font;
+    BOOL _plain;
+}
+@end
 @implementation SGRKaraokeView
+#include "resting-anchor.inc"
 - (instancetype)initWithSampleLines:(NSArray *)lines length:(NSInteger)length { return [self initWithFrame:CGRectZero]; }
 - (void)syncSiblings {}
 @end

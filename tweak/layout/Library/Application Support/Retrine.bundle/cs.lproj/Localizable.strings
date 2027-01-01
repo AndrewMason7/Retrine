@@ -435,6 +435,7 @@
 "home.welcome.back" = "Vítej zpátky";
 "home.welcome.evening" = "Dobrý večer";
 "home.welcome.morning" = "Dobré ráno";
+"library.filter.singles" = "Singly";
 "library.pin.move_earlier" = "Posunout dopředu";
 "library.pin.move_later" = "Posunout dozadu";
 "liked.added" = "Přidáno do Oblíbených skladeb";
@@ -445,8 +446,31 @@
 "liked.confirm" = "Odebrat z Oblíbených skladeb? (%lu)";
 
 "liked.failed" = "Vybrané skladby se nepodařilo změnit.";
+"liked.filters" = "Vlastní filtry";
+"liked.filters.add" = "Přidat filtr";
+"liked.filters.cached" = "Zobrazit uložené výsledky";
+"liked.filters.cloud" = "Odeslat název tohoto filtru službě %@ s názvy a interprety %lu skladeb? Poskytovatel může účtovat poplatek.";
+"liked.filters.detail" = "Při příštím otevření Oblíbených skladeb přidej vlastní filtry žánrů a nálad.";
+"liked.filters.example" = "např. rage rap";
+"liked.filters.hint" = "Zadej žánr nebo náladu (max. %d znaků). Změna názvu smaže uložené shody.";
+"liked.filters.invalid" = "AI vrátila nečitelnou odpověď. Klepnutím na filtr pokračuj.";
+"liked.filters.local" = "%@ zkontroluje %lu skladeb v tomto zařízení. Nic se neodesílá službě AI.";
+"liked.filters.manage" = "Spravovat filtry";
+"liked.filters.privacy" = "Apple Intelligence pracuje v tomto zařízení. Cloudové služby obdrží název filtru, názvy skladeb a interprety jen po potvrzení skenování. Klíče spravuj v Nastavení modu › Klíče API.";
+"liked.filters.progress" = "Zkontrolováno %lu z %lu skladeb";
+"liked.filters.rename" = "Přejmenovat filtr";
+"liked.filters.rescan" = "Skenovat znovu";
+"liked.filters.scan" = "Skenovat skladby";
+"liked.filters.service" = "Služba AI";
+"liked.filters.settings" = "Nastavení filtrů";
+"liked.filters.storage" = "Výsledky filtru se nepodařilo uložit.";
+"liked.filters.unavailable" = "V nastavení filtrů vyber dostupnou službu AI. Cloudové služby vyžadují klíč v Nastavení modu › Klíče API.";
 
 "liked.follow" = "Podle zvýraznění";
+"liked.index" = "Rejstřík názvů skladeb";
+"liked.index.hint" = "Klepnutím nebo tažením po abecedě přejdeš na skladbu. Projeví se při příštím otevření seznamu.";
+"liked.index.liked" = "Rejstřík názvů v Oblíbených";
+"liked.index.playlist" = "Rejstřík názvů v playlistech";
 
 "liked.none" = "Zrušit výběr";
 
@@ -748,6 +772,9 @@
 "settings.album.hide.more_by_artist.title" = "Více od interpreta";
 "settings.album.hide.related_videos.title" = "Související videoklipy";
 "settings.album.hide.you_might_like.title" = "Mohlo by se ti líbit";
+"settings.album.recommendations" = "Doporučená alba";
+"settings.album.recommendations.subtitle" = "Místo doporučení Spotify zobrazit alba a EP.";
+"album.recommendations.heading" = "Mohlo by se ti líbit";
 "settings.album.hide_track_artists.title" = "Opakovaní interpreti skladeb";
 "settings.album.neutral_playing_track.subtitle" = "Zvýrazní řádek hrající skladby bez barvy zvýraznění a ukazatele přehrávání";
 "settings.album.neutral_playing_track.title" = "Neutrální hrající skladba";
@@ -1036,6 +1063,7 @@
 "settings.artist.disc.hide_local" = "Vydání ze Spotify se na této stránce skryjí. Místní alba se odpojí bez smazání souborů.";
 "settings.artist.disc.later" = "Posunout ke konci";
 "settings.artist.disc.link" = "Propojit místní alba";
+"settings.artist.disc.link_button" = "Tlačítko „Propojit místní alba“";
 "settings.artist.disc.loading" = "Vyhledávají se skladby a spolupráce…";
 "settings.artist.disc.missing" = "Soubory nejsou dostupné";
 "settings.artist.disc.mixtape" = "Mixtape";
@@ -1166,6 +1194,19 @@
 "settings.artist.releases.scope" = "Jen pro úplnou diskografii a sekci Objevuje se na. V náhledu na profilu interpreta zůstane datum vydání.";
 "settings.artist.releases.type_year" = "Typ • Rok";
 "settings.artist.releases.latest" = "Nejnovější vydání";
+"settings.artist.review.duplicates" = "Duplicity";
+"settings.artist.review.empty" = "Zatím žádné výsledky";
+"settings.artist.review.exclusive" = "Exkluzivní";
+"settings.artist.review.limited" = "Příliš mnoho požadavků. Zkus to později.";
+"settings.artist.review.none" = "Žádné exkluzivní skladby";
+"settings.artist.review.ordinary" = "Vybrat bez exkluzivních";
+"settings.artist.review.progress" = "Hledání… Dokončené požadavky: %lu";
+"settings.artist.review.remaining" = "Zbývá zkontrolovat: %lu";
+"settings.artist.review.same" = "Stejné nahrávky";
+"settings.artist.review.similar" = "Podobné · zkontroluj verze";
+"settings.artist.review.title" = "Zkontrolovat duplicity a kompilace";
+"settings.artist.review.unchecked" = "Nepodařilo se zkontrolovat: %lu";
+"settings.artist.review.unknown" = "Exkluzivita neznámá";
 "settings.artist.share_in_header.title" = "Tlačítko sdílení v záhlaví";
 "settings.artist.spotify_own.header" = "Funkce samotného Spotify";
 "settings.artist.title" = "Interpreti";
@@ -1456,6 +1497,17 @@
 "settings.automix.title" = "AutoMix";
 "menu.automix_transition" = "Přechod AutoMix";
 "settings.automix.local" = "V zařízení";
+"settings.automix.best" = "Nejlepší mix";
+"settings.automix.best_note" = "Seřadí další skladby podle tempa a tóniny. Ručně přidané skladby zůstanou na začátku fronty.";
+"settings.automix.songaware" = "Přechody podle skladeb";
+"settings.automix.songaware_note" = "Rytmus, tónina a zpěv určují začátek, délku a efekt přechodu. Délka prolnutí platí jen bez údajů o skladbě. Uložené přechody mají přednost.";
+"settings.automix.failed" = "Pořadí ve frontě se nepodařilo změnit. Zkus to znovu.";
+"settings.automix.insufficient" = "Málo skladeb s údaji o tempu.";
+"settings.automix.reordered" = "Fronta je seřazená podle tempa a tóniny.";
+"settings.automix.unavailable" = "Pusť si na tomto zařízení playlist nebo album mimo Jam a režim DJ.";
+"settings.automix.unchanged" = "Fronta už je v nejlepším pořadí.";
+"settings.automix.unsupported" = "Nejlepší mix není v této verzi Spotify k dispozici.";
+"settings.mod.licenses.oxify.subtitle" = "AutoMix · Licence MIT";
 "settings.automix.edit_note" = "Vyber V zařízení, přidej do fronty dvě skladby a přehrávej je rychlostí 1×. Pak jde přechod upravit.";
 "settings.automix.time" = "%ld:%02ld,%ld";
 "settings.automix.pair" = "%@ → %@";
@@ -1532,6 +1584,9 @@
 "settings.dj.retrine.no_preview" = "Ukázka není k dispozici. Zkontroluj kredity, denní limit a připojení.";
 "settings.dj.retrine.phone" = "iPhone";
 "settings.dj.retrine.play_next" = "Přehrát jako další";
+"settings.dj.retrine.not_picked_again" = "Nebude znovu vybrána";
+"settings.dj.retrine.skipped" = "Přeskočeno: %@";
+"settings.dj.retrine.tap_to_undo" = "Klepnutím vrátíte zpět";
 "settings.dj.retrine.preview" = "Ukázka hlasu";
 "settings.dj.retrine.previous" = "Předchozí set";
 "settings.dj.retrine.restore" = "Obnovit a sloučit";
@@ -2859,8 +2914,6 @@
 "settings.lyricssources.deezer.field.placeholder" = "Tvoje cookie ARL";
 "settings.lyricssources.deezer.row.subtitle" = "Texty s vlastní přihlašovací cookie z Deezeru";
 "settings.lyricssources.deezer.row.title" = "Deezer ARL";
-"settings.lyricssources.deezer.status.off" = "Vypnuto";
-"settings.lyricssources.deezer.status.set" = "Nastaveno";
 "settings.lyricssources.deezer.subtitle" = "Časování slov i řádků, vlastní ARL";
 "settings.lyricssources.genie.subtitle" = "Časování řádků, korejský katalog";
 "settings.lyricssources.genius.subtitle" = "Bez časování, když text nemá nikdo jiný";
@@ -3058,6 +3111,12 @@
 "settings.main.live_activity.title" = "Živá aktivita";
 "settings.main.lock_screen.title" = "Zamykací obrazovka";
 "settings.main.look.header" = "Vzhled a navigace";
+"settings.music_preset.title" = "Předvolba Apple Music";
+"settings.music_preset.customized" = "Upraveno";
+"settings.music_preset.reapply" = "Použít znovu";
+"settings.music_preset.restore" = "Obnovit předchozí nastavení";
+"settings.music_preset.confirm" = "Tím se přepíšou všechny změny těchto nastavení od prvního použití předvolby.";
+"settings.music_preset.intro" = "Přepněte na vzhled Apple Music. Zaškrtnutá nastavení už odpovídají předvolbě. Některé změny vyžadují restart. Původní nastavení můžete později obnovit.";
 "settings.main.lyrics.title" = "Texty";
 "settings.main.mod.title" = "Mod";
 "settings.main.outside.header" = "Mimo Spotify a zařízení";
@@ -4180,6 +4239,8 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.player.artwork_background.title" = "Pozadí z cover artu";
 "settings.player.audio_quality.footer" = "Projeví se hned. Klepnutím na štítek zjistíš vzorkovací frekvenci a odkud skladba pochází. Se zapnutými Bezeztrátovými soubory dál ukazuje, co streamuje Spotify, ne tvůj soubor.";
 "settings.player.audio_quality.subtitle" = "Kvalita, ve které Spotify skladbu hraje, pod ukazatelem průběhu";
+"settings.player.audio_quality.stage.subtitle" = "Když je Pódium aktivní, místo kvality se zobrazí Dolby Atmos. Změní se jen popisek.";
+"settings.player.audio_quality.stage.title" = "Štítek Dolby Atmos";
 "settings.player.audio_quality.title" = "Kvalita zvuku";
 "settings.player.background.a11y" = "Pozadí";
 "settings.player.background.animated" = "Animované";
@@ -4212,6 +4273,8 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.player.bg_desc.visualizer" = "Zvuk skladby ve stylech Kopce, Sloupce, Mlhovina nebo Halo, nebo její synchronizovaný text ve stylech Text, Plakát nebo Střih, přes nehybné Tekuté pozadí. Styl vyber níže; při pozastavení nebo tichu se uklidní.";
 "settings.player.bg_suffix" = " pozadí";
 "settings.player.bg_visualizer.format" = "Pozadí Vizualizér, %@";
+"settings.player.ai_skip.subtitle" = "U hlavního interpreta se bere v úvahu označení ze Spotify, životopis nebo tvoje označení. Některá hudba vytvořená AI se může přesto přehrát.";
+"settings.player.ai_skip.title" = "Přeskakovat hudbu vytvořenou AI";
 "settings.player.blocked_artists.title" = "Blokovaní interpreti";
 "settings.player.bottom_sheets.header" = "Spodní okna";
 "settings.player.buttons.footer" = "Přehrávač zobrazí vybraná tlačítka. Projeví se po restartu Spotify.";
@@ -4620,7 +4683,7 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.search.pip.keywords" = "PiP plovoucí text video";
 "settings.search.placeholder" = "Hledat";
 "settings.search.plan_label.keywords" = "tarif spotify free premium postranní panel odznak pozadí označení účet barva textu kontrast skrýt";
-"settings.search.playback.keywords" = "časovač spánku blokovaní interpreti skladby bezeztrátový import načítat napřed";
+"settings.search.playback.keywords" = "časovač spánku blokovaní interpreti skladby bezeztrátový import načítat napřed přeskakovat hudbu AI";
 "settings.search.player.keywords" = "právě hraje náhodně opakovat gesta fronta";
 "settings.search.playlists.keywords" = "playlist stránka album obal cover art";
 "settings.search.premium_ads_privacy.keywords" = "reklamy blokovat telemetrie sledování soukromí sponzoři";
@@ -5056,7 +5119,6 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.translation.deepl.error.unreadable" = "Odpověď DeepL se nepodařilo přečíst. Zkus to znovu.";
 "settings.translation.deeplkey.message" = "Přeložit přes DeepL odesílá text skladby do DeepL s tvým klíčem z deepl.com/your-account/keys. Klíč zůstává v tomto iPhonu.";
 "settings.translation.deeplkey.placeholder" = "Klíč API";
-"settings.translation.deeplkey.set" = "Nastaveno";
 "settings.translation.deeplkey.subtitle" = "Přeloží každou skladbu s tvým klíčem DeepL";
 "settings.translation.deeplkey.title" = "Klíč API pro DeepL";
 "settings.translation.download.message" = "Stáhni jazyk skladby a jazyk překladu v Nastavení > Aplikace > Překladač > Jazyky a zkus to znovu.";
@@ -5082,7 +5144,6 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.translation.geminikey.alert.message" = "Přeložit přes Gemini odesílá text skladby do Googlu s tvým klíčem z Google AI Studio. Klíč zůstává v tomto iPhonu.";
 "settings.translation.geminikey.alert.title" = "Klíč API pro Gemini";
 "settings.translation.geminikey.placeholder" = "Klíč API";
-"settings.translation.geminikey.status.set" = "Nastaveno";
 "settings.translation.google.error.busy" = "Překladač Google je teď vytížený. Zkus to za minutu.";
 "settings.translation.google.error.disabled" = "Nejdřív zapni Překladač Google v Texty › Překlad a AI.";
 "settings.translation.google.error.language" = "Vyber platný jazyk pro Překladač Google.";
@@ -5198,7 +5259,6 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.translation.openaikey.baseurl" = "Základní URL";
 "settings.translation.openaikey.key" = "Klíč API";
 "settings.translation.openaikey.model" = "Model";
-"settings.translation.openaikey.set" = "Nastaveno";
 "settings.translation.partial.title" = "Přeloženo částečně";
 "settings.translation.prompt.default" = "Výchozí";
 "settings.translation.prompt.edited" = "Upraveno";
@@ -5624,6 +5684,7 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.stage.right" = "%ld° vpravo";
 "settings.stage.shared" = "Tento model používá i karaoke.";
 "settings.stage.status" = "Stav";
+"settings.stage.status.low_power" = "Pozastaveno v režimu nízké spotřeby";
 "settings.stage.studio" = "Studio";
 "settings.stage.subtitle" = "Rozmístí zpěv a nástroje kolem tebe";
 "settings.stage.swipe" = "Přejetím nahoru nebo dolů ho posuneš doprava nebo doleva.";
@@ -5656,6 +5717,7 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.stage.note.hot" = "Pódium se znovu spustí, až iPhone vychladne. Do té doby se skladba přehrává beze změn.";
 "settings.stage.note.loading" = "Během načítání modelu pro Neural Engine používá Pódium procesor.";
 "settings.stage.note.low" = "Pro model pro Neural Engine není dost paměti. Pódium používá procesor.";
+"settings.stage.note.low_power" = "Pódium se znovu spustí po vypnutí režimu nízké spotřeby. Do té doby se skladba přehrává beze změn.";
 "settings.stage.note.memory" = "Pódium se zastavilo kvůli uvolnění paměti. Pokud jí bude dost, zkusí to znovu u další skladby.";
 "settings.stage.note.model" = "Hlasový model (%@) stáhneš na stránce Pódium.";
 "settings.stage.note.neural" = "Pódium používá Neural Engine.";
@@ -5774,6 +5836,7 @@ Copyright (c) GD Studio (README neuvádí rok)
 "updater.development" = "Development";
 "updater.enterprise" = "Enterprise";
 "updater.expired" = "Platnost podpisového certifikátu nebo profilu vypršela.";
+"updater.expires" = "Vyprší %@";
 "updater.files" = "Vyber soubor .p12 a k němu .mobileprovision";
 "updater.import_access" = "Aplikace nemá přístup ke své soukromé skupině v Klíčence. Zkontroluj oprávnění v podpisu aplikace.";
 "updater.import_certificate" = "Vyber soubor .p12 s jediným platným podpisovým certifikátem, který odpovídá tomuto profilu.";
@@ -5789,10 +5852,9 @@ Copyright (c) GD Studio (README neuvádí rok)
 "updater.invalid" = "Použij ID s tečkami, například com.example.app. Každá část smí obsahovat jen písmena, číslice a spojovníky.";
 "updater.ipa_error" = "Vyber čitelnou dešifrovanou .ipa Spotify.";
 "updater.mismatch" = "Tímto certifikátem nelze podepsat %@. Vyber jiné ID balíčku nebo jiný certifikát.";
-"updater.newer" = "Dostupná aktualizace · Spotify %@";
-"updater.notes" = "Poznámky k vydání";
-"updater.older" = "Starší verze · Spotify %@";
-"updater.running" = "Nainstalováno · Běží ve Spotify %@";
+"updater.newer" = "Dostupná aktualizace · %@";
+"updater.older" = "Starší verze · %@";
+"updater.running" = "Nainstalováno · %@";
 "updater.no_release" = "Nejdřív zkontroluj vydání";
 "updater.package_error" = "Podepsanou IPA se nepodařilo otevřít. Zkontroluj volné místo a zkus to znovu.";
 "updater.packaging" = "Balení Retrine…";
@@ -5825,7 +5887,6 @@ Copyright (c) GD Studio (README neuvádí rok)
 "updater.stage_error" = "Toto vydání se nepodařilo připravit. Zkontroluj připojení a volné místo, nebo zkus jinou verzi.";
 "updater.store" = "App Store";
 "updater.store_error" = "Profily App Store nelze instalovat přímo.";
-"updater.whats_new" = "Novinky ve verzi %@";
 "updater.widgets" = "Widgety se nezachovají";
 "updater.continue" = "Pokračovat bez těchto funkcí";
 "updater.no_spotify_widget" = "Tato instalace nebude obsahovat widget Spotify.";
@@ -6237,6 +6298,8 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.library.show_local_files.title" = "Místní soubory";
 "settings.library.show_your_episodes.subtitle" = "Zobrazí Tvoje epizody v Tvojí knihovně";
 "settings.library.show_your_episodes.title" = "Tvoje epizody";
+"settings.library.singles.subtitle" = "Když je vybráno Stažené, přidá vedle Playlistů a Alb filtr Singly";
+"settings.library.singles.title" = "Stažené singly";
 "settings.library.under_name.creator" = "Tvůrce";
 "settings.library.under_name.nothing" = "Nic";
 "settings.library.under_name.subtitle" = "Vyber, co se zobrazí pod názvem každé položky";

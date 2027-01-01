@@ -16,7 +16,7 @@
 //
 // The clip holds still when the moving field does (SGRField.m): out of a window, with the app not in front,
 // while the player opens or closes automatically, and while the song is paused. Under Reduce Motion, Low Power Mode or
-// serious heat the clip goes away: the cover stays over Fluid until the clip can be looked up again.
+// a heat hold the clip goes away: the cover stays over Fluid until the clip can be looked up again.
 // While a clip is showing, the Fluid field under it is held still too, and once the clip has faded in it is
 // hidden (the field's covered): the field's color is what shows above the clip on the pull that dismisses.
 //
@@ -58,7 +58,7 @@
 // square clips play full-screen behind the player at least kStillLeastAspect tall instead.
 //
 // With the full-screen cover on (SGRKeyPlayerAnimatedStill, off until switched on), a track without a playable clip
-// (lookup miss, poster/playback failure, or video motion held off by Reduce Motion, Low Power Mode or serious heat)
+// (lookup miss, poster/playback failure, or video motion held off by Reduce Motion, Low Power Mode or a heat hold)
 // shows its cover the way a clip is shown, as a still: the same view (its foot, the blur under the controls, the dim
 // and the lyrics' blur), at least kStillLeastAspect tall, so a square cover fills the top of the screen cut at its
 // sides, with a scrim of its own under the status bar and the header's controls (kStillScrimTop). The cover is the
@@ -79,6 +79,7 @@
 #import "Shared/Player/SGPlayingArtwork.h"
 #if SG_CLOVER
 #import "Shared/ShaderPort/SGShaderPort.h"
+#import "Redesigned/ShaderPort/SGRShaderElements.h"
 #endif
 #import "Shared/Player/PlayerEvents.h"
 #import "Shared/Player/PlayerState.h"
@@ -355,8 +356,21 @@ static UIImage *sg_motionPoster;
 NSNotificationName const SGRPlayerMotionDidChangeNotification = @"SGRPlayerMotionDidChange";
 static BOOL sg_motionCanvas;
 
+BOOL SGRPlayerMotionShowing(void) {
+    return sg_motion && !sg_motion.fullWidth;
+}
+
+BOOL SGRPlayerCoverReplaced(void) {
+    return sg_motion != nil;
+}
+
 static void setClip(NSURL *file, UIImage *poster, BOOL canvas) {
-    if (sg_motionFile == file && sg_motionPoster == poster && sg_motionCanvas == canvas) return;
+    // Both still presentations replace the sleeve without a clip file or poster.
+    static BOOL replaced, fullWidth;
+    if (replaced == SGRPlayerCoverReplaced() && fullWidth == sg_motion.fullWidth &&
+        sg_motionFile == file && sg_motionPoster == poster && sg_motionCanvas == canvas) return;
+    replaced = SGRPlayerCoverReplaced();
+    fullWidth = sg_motion.fullWidth;
     sg_motionCanvas = canvas;
     sg_motionFile = file;
     sg_motionPoster = poster;
@@ -488,6 +502,12 @@ static void fadeCoverMask(CALayer *covers, CALayer *mask, float opacity, BOOL an
 
 static __weak UIView *sg_openingOverlay;
 
+@interface SGRCoverPagerMask : CALayer
+@property(nonatomic, strong) CALayer *prior;
+@end
+@implementation SGRCoverPagerMask
+@end
+
 // A mask rather than alpha: the covers still take the swipe that changes track, and the lyrics, which fade
 // the list by its alpha as they come and go, cannot bring the cover back.
 typedef NS_ENUM(NSInteger, SGRCoverMaskUpdate) {
@@ -507,7 +527,7 @@ static void setCoverShown(BOOL shown, SGRCoverMaskUpdate update) {
         if (update != SGRCoverImmediate && mask.opacity == 1 && SGRPlayerBackgroundFromArtwork(SGRPlayerBackground())) return;
         fadeCoverMask(covers, mask, 1, update == SGRCoverFade, ^{
             if (covers.mask == mask && mask.opacity == 1) {
-                covers.mask = nil;
+                covers.mask = ((SGRCoverPagerMask *)mask).prior;
                 if (sg_maskedCovers == covers) sg_maskedCovers = nil;
             }
         });
@@ -517,11 +537,17 @@ static void setCoverShown(BOOL shown, SGRCoverMaskUpdate update) {
         if (update == SGRCoverImmediate) [mask removeAnimationForKey:@"opacity"];
         return;
     }
-    if (mask && !ours) return;
+    if (mask && !ours && !sg_motion.fullWidth) return;
     if (sg_maskedCovers != covers && sg_coverMask && sg_maskedCovers.mask == sg_coverMask)
-        sg_maskedCovers.mask = nil;
-    if (!mask) {
-        mask = [CALayer layer];
+        sg_maskedCovers.mask = ((SGRCoverPagerMask *)sg_coverMask).prior;
+#if SG_CLOVER
+    // Clover already hides this pager and must still find its mask when it relinquishes the field.
+    if ([mask isKindOfClass:SGRShaderCoverMask.class]) return;
+#endif
+    if (!ours) {
+        SGRCoverPagerMask *replacement = [SGRCoverPagerMask layer];
+        replacement.prior = mask;
+        mask = replacement;
         mask.backgroundColor = UIColor.blackColor.CGColor;
         covers.mask = mask;
         sg_coverMask = mask;
@@ -597,7 +623,7 @@ void SGRPlayerLyricStageTakesCover(BOOL takes) {
 
 void SGRPlayerMotionFieldLaidOut(void) {
     static BOOL misfit;
-    BOOL fits = stillFits(SGRPlayerField());
+    BOOL fits = !SGRActiveLyricsBackground() && stillFits(SGRPlayerField());
     // Also a cover that came in while the player was closed and had no size to be judged by.
     if (SGRPlayerCoverFills() && (fits == misfit || (!fits && sg_motion.fullWidth) || (fits && !sg_motion && !sg_coverClip && consumerVisible()))) {
         misfit = !fits;
@@ -634,14 +660,6 @@ static void attachCoverClip(void) {
     }
     if (!CGRectEqualToRect(clip.frame, holder.bounds)) clip.frame = holder.bounds;
     startSelectedClipIfNeeded();
-}
-
-BOOL SGRPlayerMotionShowing(void) {
-    return sg_motion && !sg_motion.fullWidth;
-}
-
-BOOL SGRPlayerCoverReplaced(void) {
-    return sg_motion != nil;
 }
 
 BOOL SGRPlayerMotionMoving(void) {
@@ -738,7 +756,7 @@ BOOL SGRPlayerVideoShowing(void) {
     return sg_customVideo || SGCustomVideos().fullscreen || SGRPlayerNativeVideoShowing();
 }
 
-// Reduce Motion asks for no looping clip; low power or serious heat spares the video decoding.
+// Reduce Motion asks for no looping clip; power and heat holds spare the video decoding.
 static BOOL motionAllowed(void) {
     return !SGRReduceMotion() && !SGRMotionHeldForPowerOrHeat();
 }
@@ -1055,12 +1073,14 @@ static void restFullWidth(void) {
     if (sg_motion.fullWidth) {
         sg_shown = playing;
         [sg_motion showFullWidth:cover animated:seen(sg_motion)];
+        setCoverShown(NO, SGRCoverLayout);
         return;
     }
     clear(YES);
     sg_motion = [[SGRPlayerMotionView alloc] initWithFrame:CGRectZero];
     sg_shown = playing;
     [sg_motion showFullWidth:cover animated:NO];
+    setClip(nil, nil, NO);
     layOut();
     SGRPlayerVisualiserUpdate();   // its hills stay in front
     [sg_motion setBlurred:SGRPlayerPageOpen() animated:NO];
@@ -1076,6 +1096,10 @@ void SGRPlayerMotionFollowCover(void) {
     BOOL current = [playing isEqualToString:sg_shown];
     // This song's clip (full-screen or square) or full-screen still stays, and so does the last song's picture while beginTrack waits for this one's clip or cover.
     if ((current && sg_motionFile) || (sg_coverClip && (current || sg_walking))) return;
+    if (sg_motion.fullWidth && SGRActiveLyricsBackground()) {
+        clear(YES);
+        return;
+    }
     if (sg_motion && (current ? !sg_motion.fullWidth : sg_walking || (fullWidthWanted() && !fullWidthCover()))) return;
     restFullWidth();
 }
@@ -1142,6 +1166,7 @@ static BOOL showStill(void) {
 }
 
 void SGRPlayerStillChanged(void) {
+    SGRSyncLyricsBackground();
     if (SGRActiveLyricsBackground()) return;
     BOOL reserved = sg_mix.reserved;
     if (sg_mix) SGRPlayerMixStageLostCover();
@@ -1447,7 +1472,7 @@ static void prepareOpeningFrame(NSString *track) {
 
 // A skip on screen leaves the last clip a moment for the next one's to cross over, and the same track
 // walked again (its Canvas came late) keeps its clip until the new one does. Otherwise the clip goes: at
-// once where it cannot be seen, with a fade for Spotify's video, under Reduce Motion, Low Power Mode or serious heat, and
+// once where it cannot be seen, with a fade for Spotify's video, under Reduce Motion, Low Power Mode or a heat hold, and
 // when the background is not Animated.
 static BOOL beginTrack(NSString *track) {
     sg_track = track;
@@ -1523,7 +1548,10 @@ void SGRPlayerBackgroundDidChange(void) {
     BOOL keep = (animatedSelected() && sg_motion && sg_motionFile && alreadyShowing(sg_track, sg_motionFile))
         || (sg_motion.fullWidth && fullWidthWanted());
     if (!keep && (sg_motion || sg_coverClip || sg_motionFile)) clear(SGRActiveLyricsBackground() || SGRPlayerBackgroundFromArtwork(SGRPlayerBackground()));
-    if (keep) [sg_motion setBlurred:SGRPlayerPageOpen() || SGRActiveLyricsBackground() animated:seen(sg_motion)];
+    if (keep) {
+        [sg_motion setBlurred:SGRPlayerPageOpen() || SGRActiveLyricsBackground() animated:seen(sg_motion)];
+        if (SGRPlayerMotionShowing()) [NSNotificationCenter.defaultCenter postNotificationName:SGRPlayerMotionDidChangeNotification object:nil];
+    }
     if (!animatedSelected()) sg_follower = nil;
     else if (!sg_follower) startFollower();
     [sg_follower restart];
@@ -1713,7 +1741,7 @@ static void lifecycleChanged(NSNotificationName name) {
                 if (nowAllowed != allowed || fieldChanged) {
                     optimized = nowOptimized;
                     allowed = nowAllowed;
-                    SGLog(@"redesign player: animated artwork %@", allowed ? @"allowed again, the clip looked up" : @"held off by Reduce Motion, Low Power Mode or serious heat, Fluid shows");
+                    SGLog(@"redesign player: animated artwork %@", allowed ? @"allowed again, the clip looked up" : @"held off by Reduce Motion, Low Power Mode or heat, Fluid shows");
                     SGRLyricsBackgroundKind previous = SGRActiveLyricsBackground();
                     SGRSyncLyricsBackground();
                     if (previous == SGRActiveLyricsBackground()) [sg_follower restart];

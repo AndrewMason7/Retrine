@@ -67,6 +67,24 @@ NSArray<SGSpotifyRelease *> *SGSpotifyLatestReleases(NSArray<SGSpotifyRelease *>
     }];
 }
 
+NSArray<NSString *> *SGSpotifyReleaseTrackIDs(NSArray *fields, BOOL *incomplete) {
+    NSMutableArray *tracks = [NSMutableArray array];
+    BOOL missing = NO;
+    for (SGPBField *disc in fields) {
+        if (disc.number != 11) continue;
+        NSArray *entries = SGPBParse(disc.payload);
+        if (!entries.count) missing = YES;
+        for (SGPBField *track in entries) {
+            if (track.number != 3) continue;
+            NSString *uri = SGSpotifyEntityURI(SGPBParse(track.payload), @"track");
+            if (uri) [tracks addObject:uri];
+            else missing = YES;
+        }
+    }
+    if (incomplete) *incomplete = missing || !tracks.count;
+    return tracks;
+}
+
 static SGSpotifyRelease *record(NSArray *fields, SGReleaseKind group, BOOL includeTracks) {
     NSString *uri = SGSpotifyEntityURI(fields, @"album");
     if (!uri) return nil;
@@ -91,14 +109,7 @@ static SGSpotifyRelease *record(NSArray *fields, SGReleaseKind group, BOOL inclu
     }
     if (includeTracks) {
         [release readArtists:SGTrackFields(fields, 3, 2)];
-        NSMutableOrderedSet *tracks = [NSMutableOrderedSet orderedSet];
-        for (SGPBField *disc in SGTrackFields(fields, 11, 2)) {
-            for (SGPBField *track in SGTrackFields(SGPBParse(disc.payload), 3, 2)) {
-                NSString *trackURI = SGSpotifyEntityURI(SGPBParse(track.payload), @"track");
-                if (trackURI) [tracks addObject:trackURI];
-            }
-        }
-        release.tracks = tracks.array;
+        release.tracks = [NSOrderedSet orderedSetWithArray:SGSpotifyReleaseTrackIDs(fields, NULL)].array;
     }
     return release;
 }

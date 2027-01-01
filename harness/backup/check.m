@@ -444,7 +444,7 @@ static void checkPresetBackups(NSUserDefaults *store, NSString *suite) {
     [store setPersistentDomain:counter forName:suite];
     importSettings(audio, store, counter);
     HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:localAudio]);
-    NSDictionary *mix = @{@"spotifyglass.sing.model": @3, @"spotifyglass.sing.part": @2,
+    NSDictionary *mix = @{SGKeyPlayerStageAtmos: @YES, @"spotifyglass.sing.model": @3, @"spotifyglass.sing.part": @2,
                           @"spotifyglass.sing.drums": @0.25, @"spotifyglass.sing.stage.venue": @0,
                           @"spotifyglass.sing.stage.head": @NO, @"spotifyglass.sing.stage.bass.angle": @42};
     [store removePersistentDomainForName:suite];
@@ -477,7 +477,8 @@ static void checkPresetBackups(NSUserDefaults *store, NSString *suite) {
     NSMutableDictionary *legacyStage = [presets mutableCopy];
     [legacyStage addEntriesFromDictionary:spatial];
     HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:legacyStage]);
-    for (NSDictionary *bad in @[@{voiceLevel: @YES}, @{voiceLevel: @"1"}, @{voiceLevel: @(NAN)}, @{voiceLevel: @2.1},
+    for (NSDictionary *bad in @[@{SGKeyPlayerStageAtmos: @2}, @{SGKeyPlayerStageAtmos: @"1"},
+                                @{voiceLevel: @YES}, @{voiceLevel: @"1"}, @{voiceLevel: @(NAN)}, @{voiceLevel: @2.1},
                                 @{SGKeyStageSeat: @5}, @{SGKeyStageVenue: @1.5}, @{SGKeyStageVoiceDistance: @0},
                                 @{SGKeyStageWidth: @201}, @{SGKeyStageRoom: @-1}, @{SGKeyStageReverb: @101},
                                 @{@"retrine.sing.stage.band.spread": @-1}, @{@"spotifyglass.sing.stage.voice.angle": @91},
@@ -603,6 +604,7 @@ static void checkHiddenReleaseBackups(NSUserDefaults *store, NSString *suite) {
     NSDictionary *retrine = @{SGRKeyFollowingHideNonReleases: @YES,
                               SGRKeyFollowingHiddenReleases: @{album: @[@"Live Killers", @"Queen"]},
                               SGKeyArtistAIBadge: @NO,
+                              SGKeyArtistAISkip: @YES,
                               SGKeyArtistAIOverrides: @{artist: @YES}};
     NSDictionary *retrineExported = exportSettings(retrine);
     HARNESS_CHECK([retrineExported isEqual:retrine]);
@@ -614,6 +616,7 @@ static void checkHiddenReleaseBackups(NSUserDefaults *store, NSString *suite) {
                                 @{SGRKeyFollowingHiddenReleases: @{artist: @[@"Live Killers", @"Queen"]}},
                                 @{SGRKeyFollowingHiddenReleases: @{album: @[@"Only Title"]}},
                                 @{SGKeyArtistAIBadge: @"yes"},
+                                @{SGKeyArtistAISkip: @1},
                                 @{SGKeyArtistAIOverrides: @{album: @YES}},
                                 @{SGKeyArtistAIOverrides: @{artist: @1}}]) {
         NSString *badKey = bad.allKeys.firstObject;
@@ -624,6 +627,8 @@ static void checkHiddenReleaseBackups(NSUserDefaults *store, NSString *suite) {
         HARNESS_CHECK([[store objectForKey:badKey] isEqual:retrine[badKey]] && [[store objectForKey:SGKeySponsorBlock] isEqual:@YES]);
         HARNESS_CHECK(!exportSettings(bad)[badKey]);
     }
+    importSettings(@{SGKeyArtistAISkip: @NO}, store, retrine);
+    HARNESS_CHECK([[store objectForKey:SGKeyArtistAISkip] isEqual:@NO]);
     [store removePersistentDomainForName:suite];
     puts("backup: hidden releases round-trip; a malformed list is skipped alone");
 }
@@ -954,6 +959,7 @@ static void checkPlayerPreferenceBackups(NSUserDefaults *store, NSString *suite)
         SGRKeyAlbumHeaderStyle:@0, SGRKeyPlaylistHeaderStyle:@0, SGRKeyAlbumDiscPrint:@0, SGRKeyArtistPhotoStyle:@0, SGRKeyArtistLogoEffect:@0,
         SGRKeyReleaseLayout:@0, SGRKeyReleaseDetails:@0,
         SGRKeyAlbumDiscEntrance:@0, SGRKeyAlbumDiscShine:@0, SGRKeyAlbumDiscVideo:@0, SGRKeyAlbumLogoEffect:@0, SGRKeyAlbumNeutralPlayingTrack:@0, SGRKeyArtistLogoTilt:@0,
+        SGRKeyAlbumRecommendations:@NO,
         SGRKeyTabTintAccent:@NO, SGRKeyTabTintTranslucent:@NO, SGRKeyTabTintCustom:@0, SGRKeyDiscVinyl:@0, SGRKeyPlaylistDisc:@0, SGRKeyRestingCovers:@NO,
         SGKeyPictureInPicture:@0, SGKeySponsorBlockContribute:@0,
         SGKeyQueueToastSwipe:@NO, SGKeyLiveActivityExplicitBadge:@0, SGRKeyPlayerHideDislike:@NO,
@@ -967,6 +973,7 @@ static void checkPlayerPreferenceBackups(NSUserDefaults *store, NSString *suite)
         SGRKeyAlbumHeaderStyle:@2, SGRKeyPlaylistHeaderStyle:@2, SGRKeyAlbumDiscPrint:@3, SGRKeyArtistPhotoStyle:@2, SGRKeyArtistLogoEffect:@13,
         SGRKeyReleaseLayout:@2, SGRKeyReleaseDetails:@3,
         SGRKeyAlbumDiscEntrance:@1, SGRKeyAlbumDiscShine:@YES, SGRKeyAlbumDiscVideo:@1, SGRKeyAlbumLogoEffect:@YES, SGRKeyAlbumNeutralPlayingTrack:@YES, SGRKeyArtistLogoTilt:@YES,
+        SGRKeyAlbumRecommendations:@YES,
         SGRKeyTabTintAccent:@1, SGRKeyTabTintTranslucent:@1, SGRKeyTabTintCustom:@0xFFFFFF, SGRKeyDiscVinyl:@YES, SGRKeyPlaylistDisc:@2, SGRKeyRestingCovers:@1,
         SGKeyPictureInPicture:@1, SGKeySponsorBlockContribute:@YES,
         SGKeyQueueToastSwipe:@1, SGKeyLiveActivityExplicitBadge:@YES, SGRKeyPlayerHideDislike:@1,
@@ -1008,6 +1015,7 @@ static void checkPlayerPreferenceBackups(NSUserDefaults *store, NSString *suite)
         SGRKeyAlbumHeaderStyle:@3, SGRKeyPlaylistHeaderStyle:@3, SGRKeyAlbumDiscPrint:@4, SGRKeyArtistPhotoStyle:@3, SGRKeyArtistLogoEffect:@14,
         SGRKeyReleaseLayout:@3, SGRKeyReleaseDetails:@4,
         SGRKeyAlbumDiscEntrance:@2, SGRKeyAlbumDiscShine:@2, SGRKeyAlbumDiscVideo:@2, SGRKeyAlbumLogoEffect:@2, SGRKeyAlbumNeutralPlayingTrack:@2, SGRKeyArtistLogoTilt:@2,
+        SGRKeyAlbumRecommendations:@2,
         SGRKeyTabTintAccent:@2, SGRKeyTabTintTranslucent:@2, SGRKeyTabTintCustom:@0x1000000, SGRKeyDiscVinyl:@2, SGRKeyPlaylistDisc:@3, SGRKeyRestingCovers:@2,
         SGKeyPictureInPicture:@2, SGKeySponsorBlockContribute:@2,
         SGKeyQueueToastSwipe:@2, SGKeyLiveActivityExplicitBadge:@2, SGRKeyPlayerHideDislike:@2,

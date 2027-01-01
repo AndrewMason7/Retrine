@@ -16,6 +16,7 @@ if [ -n "$CACHE_KEY" ] && [ -d "$CACHE_KEY" ]; then
     exit 0
 fi
 mkdir -p "$OUT/gen" "$OUT/PlayerHarness.app"
+sh "$(dirname "$0")/../prefs/mode-source.sh" "$SRC" > "$OUT/gen/SGUIMode.m"
 
 for f in Redesigned/Player/PlayerLyrics.x Redesigned/Player/PlayerLyricLine.x Redesigned/Player/PlayerArtwork.x Redesigned/Player/PlayerCoverSlot.x Redesigned/Player/PlayerMorph.x Redesigned/Player/PlayerFooter.x \
          Redesigned/Theme/PlayerSkin.x Redesigned/Player/PlayerQualityMenu.x \
@@ -115,6 +116,7 @@ compile -target $(uname -m)-apple-ios17.0-simulator -fobjc-arc -g -O0 -DSG_DRIVE
     "$SRC"/Redesigned/Player/ShareCards.m "$SRC"/Core/SGImageContext.m "$SRC"/Redesigned/Lyrics/LyricCardPicker.m \
     "$SRC"/Redesigned/Player/PlayerQueue.m "$SRC"/Shared/AutoMix/AutoMixSettings.m "$SRC"/Shared/AutoMix/AutoMixPreview.m \
     "$SRC"/Shared/AutoMix/AutoMixEditor.m "$SRC"/Shared/AutoMix/SGAutoMixPairs.m "$SRC"/Shared/AutoMix/SGAutoMixStructure.m \
+    "$SRC"/Shared/AutoMix/SGAutoMixPlanner.m "$SRC"/Shared/AutoMix/SGAutoMixAttributes.m \
     "$SRC"/Shared/AutoMix/SGTransitionActivity.m "$SRC"/Shared/AutoMix/SGTransitionGlow.m "$SRC"/Redesigned/Kit/SGRMotionPolicy.m \
     "$SRC/Redesigned/Kit/SGRPlayingBarsView.m" "$SRC/Redesigned/Player/PlayerRouteModel.m" -framework CoreBluetooth \
     "$OUT"/gen/*.m "$SRC/Shared/Navigation/TabIcons.m" "$OUT/gen/fields.o" -L"$(dirname "$(xcrun --find swiftc)")/../lib/swift/iphonesimulator" -L"$SDK/usr/lib/swift" \
@@ -122,7 +124,7 @@ compile -target $(uname -m)-apple-ios17.0-simulator -fobjc-arc -g -O0 -DSG_DRIVE
     "$SRC"/Core/SGLog.m "$SRC"/Core/SGPrefs.m "$SRC"/Core/SGViewTree.m "$SRC"/Core/SG*Glass*.m "$SRC"/Core/SGBackdropLuma.m "$SRC"/Core/SGLocalize.m \
     "$SRC/Shared/ImageFraming/SGImageFraming.m" \
     "$SRC/Core/SGVisualMode.m" "$SRC/Redesigned/Kit/SGRModeCover.m" "$SRC/Redesigned/Kit/SGRModeThumb.m" \
-    "$SRC"/Core/SGBackdrop.m "$SRC"/Core/SGFlagForce.m "$SRC"/Core/SGUIMode.m "$SRC"/Core/SGFileHash.m "$SRC"/Core/SGOptionalWork.m \
+    "$SRC"/Core/SGBackdrop.m "$SRC"/Core/SGFlagForce.m -iquote "$SRC/Core" "$SRC"/Core/SGFileHash.m "$SRC"/Core/SGOptionalWork.m \
     "$SRC"/Shared/Gestures/GestureHold.m \
     "$SRC"/Redesigned/Player/PlayerLandscapeCover.m "$SRC"/Redesigned/Player/PlayerScrubber.m \
     "$SRC"/Shared/Player/SGPlayingArtwork.m \

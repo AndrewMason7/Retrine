@@ -29,7 +29,9 @@
 #import "Settings/SGPageStyle.h"
 #import <CoreText/SFNTLayoutTypes.h>
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
+#import "Shared/ArtistBlock/ArtistBlock.h"
 #import "Shared/Flags/Flags.h"
+#import "Shared/Player/AudioQuality.h"
 
 static BOOL hasDenserRows;
 SGFlagCatalog SGGetFlagCatalog(void) {
@@ -233,6 +235,9 @@ static NSUInteger searchPlacesChecks(void) {
         NSArray *jamPlace = @[look.boolValue ? @"page.player.redesigned" : @"page.player.native", SGKeyHideJam];
         check([[[index hitsForQuery:@"Jam"] valueForKey:@"place"] containsObject:jamPlace],
               @"Disable Jam is searchable under Player in either look");
+        NSArray *atmosPlace = @[jamPlace.firstObject, SGKeyPlayerStageAtmos];
+        check([[[index hitsForQuery:@"Dolby Atmos"] valueForKey:@"place"] containsObject:atmosPlace],
+              @"Dolby Atmos is searchable under Player in either look");
         NSArray *place = look.boolValue ? @[@"page.appearance.redesigned"] : @[@"page.appearance.native"];
         check([hits.firstObject.place isEqualToArray:place], @"the Appearance row's place names the stored look");
         NSString *venue = [NSString stringWithFormat:@"%@ %@", SGL(@"settings.main.sing.title", @"Karaoke"), SGL(@"settings.stage.venue", @"Venue")];
@@ -725,13 +730,48 @@ static NSString *styleName(UIUserInterfaceStyle style) {
 }
 @end
 
+static void artistBlockRows(UINavigationController *nav) {
+    NSUserDefaults *store = NSUserDefaults.standardUserDefaults;
+    id saved = [store objectForKey:SGKeyArtistBlock];
+    SGSetEnabled(SGKeyArtistBlock, NO);
+    UITableViewController *artists = (id)SGArtistBlockSettingsPage();
+    [nav pushViewController:artists animated:NO];
+    [nav.view layoutIfNeeded];
+    UITableView *table = artists.tableView;
+    for (NSInteger step = 0; step < 3; step++) {
+        [table layoutIfNeeded];
+        UITableViewCell *cell = [table cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:2]];
+        [cell layoutIfNeeded];
+        UILabel *label = (id)SGFirstView(cell.contentView, ^BOOL(UIView *view) {
+            return [view isKindOfClass:UILabel.class] && ((UILabel *)view).text.length && !view.hidden;
+        });
+        UIButton *menu = (id)SGFirstView(cell, ^BOOL(UIView *view) {
+            return [view isKindOfClass:UIButton.class] && ((UIButton *)view).showsMenuAsPrimaryAction;
+        });
+        BOOL enabled = step == 1;
+        CGFloat alpha = enabled ? 1 : 0.4;
+        HARNESS_CHECK(label.window && menu.window && menu.menu && !menu.hidden);
+        HARNESS_CHECK(cell.userInteractionEnabled == enabled && menu.enabled == enabled);
+        HARNESS_CHECK(fabs(label.alpha * cell.contentView.alpha - alpha) < 0.001);
+        HARNESS_CHECK(fabs(menu.alpha - alpha) < 0.001);
+        UISwitch *toggle = (id)[table cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]].accessoryView;
+        HARNESS_CHECK([toggle isKindOfClass:UISwitch.class] && toggle.on == enabled);
+        if (step == 2) break;
+        toggle.on = !enabled;
+        [toggle sendActionsForControlEvents:UIControlEventValueChanged];
+    }
+    [nav popViewControllerAnimated:NO];
+    [store setObject:saved forKey:SGKeyArtistBlock];
+    SGPrefsChanged();
+}
+
 static void rowChecks(SGModPage *root) {
     NSUInteger look = [root.sections indexOfObjectPassingTest:^BOOL(SGModSection *section, NSUInteger idx, BOOL *stop) {
         return [section.title isEqual:SGL(@"settings.main.look.header", @"Look & navigation")];
     }];
     HARNESS_CHECK(look != NSNotFound);
     NSArray<SGModRow *> *rows = root.sections[look].rows;
-    HARNESS_CHECK(rows.count == 5);
+    HARNESS_CHECK(rows.count == 6);
     SGModRow *power = nil;
     for (SGModRow *row in rows) {
         HARNESS_CHECK([row.tint isEqual:UIColor.systemIndigoColor]);
@@ -787,6 +827,7 @@ static void rowChecks(SGModPage *root) {
         HARNESS_CHECK(card.contextMenuInteractionEnabled && remove.actionHandler(remove));
     }
     HARNESS_CHECK(deleted == 1);
+    artistBlockRows(root.navigationController);
 }
 
 static void pageStyleChecks(void) {
@@ -1222,6 +1263,9 @@ static void addBars(UIWindow *window) {
         [self runRainbow];
     } else if ([verb isEqualToString:@"gated"]) {
         [self.nav pushViewController:gatedPage() animated:NO];
+    } else if ([verb isEqualToString:@"preset"]) {
+        extern void SGCheckMusicPreset(UINavigationController *nav);
+        SGCheckMusicPreset(self.nav);
     } else if ([verb isEqualToString:@"row-checks"]) {
         rowChecks((SGModPage *)self.nav.topViewController);
     } else if ([verb isEqualToString:@"alerts"]) {

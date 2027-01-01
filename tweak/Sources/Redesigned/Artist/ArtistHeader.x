@@ -107,6 +107,7 @@ static char kPageHeaderKey, kBarFootKey;
 @interface SGRArtistHeaderReference : NSObject
 @property (nonatomic, weak) UIView *header;
 @property (nonatomic, copy) NSString *artist;   // what the last pass found, for SGRArtistPageArtistDidChange
+@property (nonatomic, copy) NSString *displayName;
 @property (nonatomic) BOOL disclosed;
 @end
 @implementation SGRArtistHeaderReference @end
@@ -115,6 +116,7 @@ static char kPageHeaderKey, kBarFootKey;
 @property (nonatomic, weak) UIView *owner;
 @property (nonatomic, weak) UIView *tabs;
 @property (nonatomic, weak) UIView *container;
+@property (nonatomic, weak) UIView *foreground;
 @property (nonatomic, weak) SGRHeaderInfo *info;
 @property (nonatomic) BOOL active;
 @property (nonatomic) BOOL disabledContainer;
@@ -122,6 +124,18 @@ static char kPageHeaderKey, kBarFootKey;
 - (void)restoreTabs;
 - (void)teardown;
 @end
+
+%group SGRArtistBarTouches
+%hook SGRArtistBarContainer
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    UIView *hit = %orig;
+    SGRArtistTabsShift *state = objc_getAssociatedObject(self, &kTabsShiftKey);
+    UIView *bar = state.foreground;
+    return bar && ![hit isDescendantOfView:bar] ? nil : hit;
+}
+%end
+%end
+
 @implementation SGRArtistTabsShift
 - (void)setStackHosted:(BOOL)stackHosted {
     // PCFF forwards touches to HeaderContainer before hit-testing the stack that now owns the controls.
@@ -142,6 +156,7 @@ static char kPageHeaderKey, kBarFootKey;
 }
 - (void)teardown {
     [self setStackHosted:NO];
+    _foreground = nil;
     [self restoreTabs];
     UIView *container = _container;
     SGRHeaderInfo *info = _info;
@@ -967,6 +982,7 @@ void SGRArtistSupplyBiography(UIView *page, NSString *biography) {
     SGRArtistHeaderReference *reference = objc_getAssociatedObject(page, &kPageHeaderKey);
     if (![reference.artist isEqual:SGRArtistPageArtist(page, NULL)]) return;
     BOOL disclosed = SGArtistAIDisclosed(biography);
+    if (disclosed) SGArtistPageDetectedAI(reference.artist);
     if (disclosed == reference.disclosed) return;
     reference.disclosed = disclosed;
     [reference.header setNeedsLayout];
@@ -1049,7 +1065,16 @@ static void applyHeader(UIView *header, BOOL full) {
         objc_setAssociatedObject(container, &kContainerHeightKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     });
     SGRArtistTabsShift *shiftState = tabsShiftState(header, container, info);
-    [shiftState setStackHosted:host != container];
+    // Before iOS 26 Back lives under HeaderContainer. PCFF must still pass
+    // the rest of the header through to the stack's actions and title.
+    shiftState.foreground = host != container && SGBelowiOS26() ? bar : nil;
+    if (shiftState.foreground) {
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
+            %init(SGRArtistBarTouches, SGRArtistBarContainer = container.class);
+        });
+    }
+    [shiftState setStackHosted:host != container && !shiftState.foreground];
     mountInfo(info, container, host, tabs);
     CGRect room = SGRHeaderRoom(container);
     if (sideways) {
@@ -1072,6 +1097,10 @@ static void applyHeader(UIView *header, BOOL full) {
         reference.disclosed = NO;
         full = YES;
         [NSNotificationCenter.defaultCenter postNotificationName:SGRArtistPageArtistDidChange object:page];
+    }
+    if (name != reference.displayName && ![name isEqual:reference.displayName]) {
+        reference.displayName = name;
+        [NSNotificationCenter.defaultCenter postNotificationName:SGRArtistPageNameDidChange object:page];
     }
     BOOL wantHeaderLiked = !SGHidden(SGRKeyArtistHideLikedPill) && SGRArtistLikedStyleNow() == SGRArtistLikedStyleHeader;
     NSString *likedHeaderLabel = wantHeaderLiked ? SGRArtistLikedLabelForPage(page) : nil;
@@ -1119,9 +1148,10 @@ static void applyHeader(UIView *header, BOOL full) {
     full |= !info.rowFound;
     if (full) {
         BOOL enabled = SGEnabled(SGKeyArtistAIBadge);
-        BOOL nativeBadge = enabled && SGFirstView(header, ^BOOL(UIView *part) {
+        BOOL nativeBadge = SGFirstView(header, ^BOOL(UIView *part) {
             return SGArtistAINativeMarker(part.accessibilityIdentifier) || SGArtistAINativeMarker(part.accessibilityLabel);
         }) != nil;
+        if (nativeBadge) SGArtistPageDetectedAI(pageArtist);
         info.showsArtistAI = enabled && SGArtistIsAI(pageArtist, [NSUserDefaults.standardUserDefaults dictionaryForKey:SGKeyArtistAIOverrides],
             nativeBadge, reference.disclosed);
         if (enabled && info.chooseLogo && !info.titleMenu) {

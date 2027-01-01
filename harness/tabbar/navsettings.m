@@ -276,13 +276,15 @@ void SGHarnessInstallRail(void) {
     HARNESS_AWAIT(!SGShaderPortLibraryLoading());
 }
 
+extern void SGHarnessAnimateBar(UITabBar *bar, BOOL minimized);
+
 static void adjustBackdrop(UITableView *table, UIView *preview, UIView *root, UINavigationController *nav) {
     UIView *live = backdrop(root), *sample = backdrop(preview);
     CGFloat liveHeight = live.bounds.size.height, sampleHeight = sample.bounds.size.height;
     checkBackdrop(live, 0.5, 0);
     checkBackdrop(sample, 0.5, 0);
     NSIndexPath *shaderPath = [NSIndexPath indexPathForRow:5 inSection:3];
-    HARNESS_CHECK([table.dataSource tableView:table cellForRowAtIndexPath:shaderPath].accessoryType == UITableViewCellAccessoryDisclosureIndicator);
+    HARNESS_CHECK([table.dataSource tableView:table cellForRowAtIndexPath:shaderPath].accessibilityTraits & UIAccessibilityTraitButton);
     HARNESS_CHECK(!plateIn(root,SGPlateBehind));
     SGHarnessInstallRail();
     HARNESS_AWAIT(!nav.transitionCoordinator);
@@ -300,9 +302,21 @@ static void adjustBackdrop(UITableView *table, UIView *preview, UIView *root, UI
     ambientHost = plateIn(root,SGPlateBehind);
     HARNESS_CHECK(ambientHost && ambientHost.superview == live && !ambientHost.userInteractionEnabled);
     SGHarnessCheckRail(root,NO);
-    SGRSetTabBarMinimized(YES,NO);
+    UITabBar *main = barIn(root);
+    SGHarnessAnimateBar(main, YES);
     SGHarnessCheckRail(root,YES);
-    SGRSetTabBarMinimized(NO,NO);
+    UIView *circle = SGFirstView(main.superview, ^BOOL(UIView *view) {
+        return view != main && [view isKindOfClass:UITabBar.class] && !view.hidden;
+    });
+    UIView *secondary = SGFirstView(live, ^BOOL(UIView *view) {
+        return view != ambientHost && [view conformsToProtocol:@protocol(SGPortRailHost)]
+            && [(id<SGPortRailHost>)view plate] == SGPlateBehind;
+    });
+    HARNESS_CHECK(circle && secondary.superview == live);
+    SGHarnessAnimateBar(main, NO);
+    // A zero-length hold hides the circle at launch; handoff returns its touches at settlement.
+    HARNESS_AWAIT(circle.hidden && circle.userInteractionEnabled);
+    HARNESS_CHECK(!secondary.superview && ambientHost.superview == live);
     SGHarnessCheckRail(root,NO);
     checkTints(table, preview, root, nav);
     NSArray *keys = @[SGRKeyNavbarBlur, SGRKeyNavbarStrength, SGRKeyNavbarRange];
@@ -446,6 +460,12 @@ static void checkCollapsedPreview(UIView<SGHarnessTabPreview> *preview) {
         HARNESS_CHECK(fabs(lead.center.x - (rtl ? width - 52 : 52)) < .5 &&
                       fabs(trail.center.x - (rtl ? 52 : width - 52)) < .5);
         HARNESS_CHECK(fabs(CGRectGetMinX(mini.frame) - 91) < .5 && fabs(CGRectGetMaxX(mini.frame) - (width - 91)) < .5);
+        for (UITabBar *bar in @[lead, trail]) {
+            UIView *circle = SGFirstView(bar, ^BOOL(UIView *v) {
+                return !v.hidden && [NSStringFromClass(v.class) hasSuffix:@"PlatterView"];
+            });
+            HARNESS_CHECK(circle && fabs(CGRectGetMidY(SGFrameIn(circle, preview)) - mini.center.y) < .5);
+        }
         [preview showGroups:@[@[library], @[]]];
         [preview layoutIfNeeded];
         HARNESS_CHECK(trail.hidden && fabs(CGRectGetMinX(mini.frame) - (rtl ? 21 : 91)) < .5 &&

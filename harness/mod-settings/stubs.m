@@ -135,6 +135,7 @@ void SGShareDiagnostics(UIViewController *presenter) {}
 void SGAutoMixApply(BOOL on) {}
 void SGLosslessLowerQuality(BOOL lower) {}
 void SGAudioQualitySettingChanged(void) {}
+void SGAudioQualityRefresh(void) {}
 BOOL SGGeminiForgetKey(void) { return YES; }
 BOOL SGClaudeForgetKey(void) { return YES; }
 NSURL *SGHarnessStorageURI;
@@ -193,7 +194,7 @@ NSArray<SGModRow *> *SGOnDeviceTranslatorRows(void) {
     for (SGModRow *row in rows) row.changed = ^(BOOL on) {};
     return rows;
 }
-SGModSection *SGPlaybackRulesSection(SGModRow *artists, SGModRow *songs) { return SGSection(nil, @[artists, songs]); }
+SGModSection *SGPlaybackRulesSection(SGModRow *artists, SGModRow *songs, SGModRow *skipAI) { return SGSection(nil, @[artists, songs, skipAI]); }
 SGModSection *SGDJSettingsSection(void) { return SGSection(nil, @[]); }
 SGModSection *SGVitrineDJSettingsSection(void) { return SGSection(nil, @[]); }
 NSArray *SGDJMatchSettingsSections(void) { return @[]; }

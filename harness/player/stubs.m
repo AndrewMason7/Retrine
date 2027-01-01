@@ -21,6 +21,7 @@
 
 // No Spotify audio unit in the UI mock.
 static NSUInteger spectrumReaders;
+void SGAutoMixBestMix(void) {}
 NSNotificationName const SGDJQueueDidChangeNotification = @"fixture.djQueue";
 SGDJPlayableSnapshot *SGDJQueuePlayableSnapshot(void) { return nil; }
 BOOL SGDJQueueSelectOccurrence(SGDJPlayableSnapshot *snapshot, NSUInteger index) { return NO; }
@@ -173,6 +174,7 @@ void SGRHarnessSetTrack(NSString *uri, NSString *imageURI, BOOL paused) {
     SPTPlayerTrack *track = [SPTPlayerTrack new];
     [track setValue:uri forKey:@"URI"];
     NSMutableDictionary *metadata = [@{@"title": uri} mutableCopy];
+    if ([uri isEqual:@"spotify:track:nativePreview"]) metadata[@"has_lyrics"] = @"true";
     BOOL settings = [NSProcessInfo.processInfo.environment[@"HARNESS_SCENARIO"] isEqualToString:@"settings"];
     if (settings && [uri isEqualToString:@"spotify:track:harnessA"]) metadata[@"title"] = @"Loose Canon";
     [track setValue:metadata[@"title"] forKey:@"trackTitle"];
@@ -432,6 +434,8 @@ UIImage *SGLocalFileFallbackCover(SPTPlayerTrack *track, BOOL *isMetadata) {
 // The lyrics source chain and its settings page (LyricsSources.m): no provider is asked here, the
 // harness feeds SGRKaraokeView its lines itself.
 #import "Shared/LyricsSources/LyricsSources.h"
+NSInteger SGLyricsSpotifyHas(NSString *trackID) { return -1; }
+BOOL SGLyricsFetching(NSString *trackID) { return NO; }
 NSNotificationName const SGLyricsSourceChosenNotification = @"spotifyglass.lyricsSourceChosen";
 NSNotificationName const SGLyricsDidReloadNotification = @"harness.lyricsDidReload";
 NSNotificationName const SGLyricsOffsetsDidChangeNotification = @"harness.lyricsOffsetsDidChange";
@@ -593,6 +597,12 @@ void SGAudioSetOutputReader(SGAudioOutputReader reader) {
 #import "Shared/Sing/Sing.h"
 #import "Core/SGPrefs.h"
 NSString *const SGSingChangedNotification = @"harness.singChanged";
+static BOOL stageSounds;
+BOOL SGStageSounds(void) { return stageSounds; }
+void SGRHarnessStageSounds(BOOL active) {
+    stageSounds = active;
+    [NSNotificationCenter.defaultCenter postNotificationName:SGSingChangedNotification object:nil];
+}
 NSString *const SGSingButtonDidChangeNotification = @"harness.singButtonDidChange";
 BOOL SGSingButtonShown(void) { return SGFlag(SGKeySingButton, NO); }
 SGSingState SGSingCurrentState(void) { return SGSingStateUnavailable; }
