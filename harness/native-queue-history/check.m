@@ -641,8 +641,8 @@ static void checkAdvance(UIViewController *host, AdvanceOrder order, BOOL compac
     check(!session.active && table.bounds.size.height == (compact ? 286 : 558), @"empty history occupies no space");
     table.contentOffset = CGPointMake(0, initial);
     [table layoutIfNeeded];
-    FakeTrack *reference = future[6];
-    CGFloat referenceY = upcomingRowY(vc, reference);
+    __block FakeTrack *reference = future[6];
+    __block CGFloat referenceY = upcomingRowY(vc, reference);
     void (^verify)(NSString *, CGFloat, CGFloat) = ^(NSString *phase, CGFloat history, CGFloat depth) {
         [vc.view layoutIfNeeded];
         [table layoutIfNeeded];
@@ -740,6 +740,33 @@ static void checkAdvance(UIViewController *host, AdvanceOrder order, BOOL compac
             table.scrollPhase = ScrollIdle;
             [table layoutSubviews];
             check(table.contentOffset.y == moving && table.placements == prior, @"ending motion never replays a stale row anchor");
+        }
+        FakeTrack *played = makeTrack(@"held", @"Held", @"Artist", nil);
+        for (ScrollPhase phase = ScrollTracking; phase <= ScrollDecelerating; ++phase) {
+            for (NSUInteger deep = 0; deep < 2; ++deep) {
+                CGFloat depth = deep ? 128 : 0;
+                state.reverse = snap.prevTracks = @[];
+                dispatchStateReport(state, YES);
+                table.contentOffset = CGPointMake(0, depth);
+                [table layoutIfNeeded];
+                reference = (FakeTrack *)vc.upcoming[6];
+                referenceY = upcomingRowY(vc, reference);
+                table.scrollPhase = phase;
+                for (NSUInteger rows = 1; rows <= 2; ++rows) {
+                    state.reverse = snap.prevTracks = rows == 1 ? @[played] : @[makeTrack(@"older-held", @"Older", @"Artist", nil), played];
+                    dispatchStateReport(state, YES);
+                    verify(@"history changes under a finger", 60 + 64 * rows, depth);
+                }
+                table.scrollPhase = ScrollIdle;
+                [table layoutSubviews];
+                verify(@"finger lifts without a drag", 188, depth);
+                table.scrollPhase = phase;
+                state.reverse = snap.prevTracks = @[];
+                dispatchStateReport(state, YES);
+                table.scrollPhase = ScrollIdle;
+                [table layoutSubviews];
+                verify(@"history empties under a finger", 0, depth);
+            }
         }
     }
     [vc willMoveToParentViewController:nil];

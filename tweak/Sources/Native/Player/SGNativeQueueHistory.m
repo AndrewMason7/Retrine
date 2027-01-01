@@ -1117,7 +1117,6 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     CGFloat prevRest = wasActive ? [self restOffset] : 0.0;
     CGFloat prevOffset = _tableView ? _tableView.contentOffset.y : 0.0;
     BOOL clampedAtRest = wasActive && [self restClampedByContentShrink];
-    anchor = anchor && !userOwnsScroll(_tableView);
     BOOL wasReadingHistory = anchor && wasActive && !clampedAtRest && prevOffset < prevRest - 1.5;
     BOOL wasInUpcoming = anchor && wasActive && prevOffset > prevRest + 1.5;
     NSString *anchorKey = wasReadingHistory ? [self topVisibleHistoryTrackKey] : nil;
@@ -1278,7 +1277,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
 
         if (forcePlace || !_placed) {
             _placed = YES;
-            if (!userOwnsScroll(table)) [self setTableOffsetY:[self restOffset] + stockDepth animated:NO];
+            [self setTableOffsetY:[self restOffset] + stockDepth animated:NO];
             [self updateBottomInsetPadding];
         }
         _hasVisualStateMemo = NO;
@@ -1332,7 +1331,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
         _displayedTracks = nil;
         [[SGNativeQueueHistoryMediaStore sharedStore] cancelLoadsForToken:self];
         [self restoreLayoutState];
-        if (restoreOffset && wasPlaced && table && !userOwnsScroll(table)) {
+        if (restoreOffset && wasPlaced && table) {
             CGFloat adjusted = MAX([self leastOffset], oldOffset - oldHistory);
             [self setTableOffsetY:adjusted animated:NO];
         }
