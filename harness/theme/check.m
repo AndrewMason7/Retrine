@@ -236,8 +236,10 @@ static BOOL solid, contrast;
 static UIImage *cover;
 static NSString *playing = @"track-a", *coverOwner = @"track-a";
 static UIColor *drawerTint;
+static NSInteger tabArtwork = -1;
 @implementation SGRPalette (PlayingColour)
 + (UIColor *)playingColour { return drawerTint; }
++ (NSInteger)playingArtworkRGB { return tabArtwork; }
 @end
 BOOL SGRHomeLook(void) { return YES; }
 BOOL SGRPlayerIsVisible(void) { return NO; }
@@ -555,10 +557,31 @@ static void checkTranslucentTabs(void) {
     HARNESS_CHECK(blur.effect && (!blur.contentView.backgroundColor || CGColorGetAlpha(blur.contentView.backgroundColor.CGColor) == 0));
     BarPixel red = barPixel(blur.contentView.subviews.lastObject);
     HARNESS_CHECK(red.a == 56 && red.r == 56 && !red.g && !red.b && [bar.tintColor isEqual:UIColor.blackColor]);
+    SGSetEnabled(SGRKeyTabTintAccent, YES);
+    SGSetEnabled(SGRKeyTabTintArtwork, YES);
+    tabArtwork = 0x0000FF;
+    SGRStyleTabBar(bar);
+    [legacy layoutForBar:bar];
+    BarPixel blue = barPixel(blur.contentView.subviews.lastObject);
+    HARNESS_CHECK(blue.a == 56 && blue.b == 56 && !blue.r && !blue.g);
+    HARNESS_CHECK([bar.tintColor isEqual:UIColor.blackColor] && [bar.unselectedItemTintColor isEqual:UIColor.blackColor]);
     solid = YES;
+    SGRStyleTabBar(bar);
     SGRTintTabPane(pane, YES);
-    HARNESS_CHECK(barPixel(pane.subviews.firstObject).a == 255);
+    HARNESS_CHECK(barPixel(pane.subviews.firstObject).a == 255 && [bar.tintColor isEqual:UIColor.blackColor]);
     solid = NO;
+    NSString *dark = SGRThemeDuplicate(@"dark", @"Tab artwork");
+    HARNESS_CHECK(dark && SGRThemeEnabled());
+    tabArtwork = 0xFFFF00;
+    SGRStyleTabBar(bar);
+    SGRTintTabPane(pane, YES);
+    BarPixel yellow = barPixel(pane.subviews.firstObject);
+    HARNESS_CHECK(yellow.a == 56 && yellow.r == 56 && yellow.g == 56 && !yellow.b);
+    HARNESS_CHECK([bar.tintColor isEqual:UIColor.whiteColor] && [bar.unselectedItemTintColor isEqual:UIColor.whiteColor]);
+    tabArtwork = -1;
+    HARNESS_CHECK(SGRTabTintRGB() == -1 && SGRThemeSelect(@"light") && SGRThemeDelete(dark));
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyTabTintArtwork];
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyTabTintAccent];
     [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyTabTint];
     [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyTabTintTranslucent];
     SGPrefsChanged();

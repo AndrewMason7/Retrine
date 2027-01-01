@@ -35,6 +35,7 @@ BOOL SGRPlayerIsVisible(void) { return NO; }
 BOOL SGRPlayerLandscapeCovers(UIWindow *window) { return NO; }
 @implementation SGRPalette (PlayingColour)
 + (UIColor *)playingColour { return UIColor.blueColor; }
++ (NSInteger)playingArtworkRGB { return 0x0000FF; }
 @end
 UIViewController *SGRArtworkManager(void) { return nil; }
 UIViewController *SGRFolderCoverManager(void) { return nil; }

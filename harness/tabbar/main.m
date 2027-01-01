@@ -2175,6 +2175,16 @@ static void runSystemTabs(UIWindow *window) {
             HARNESS_CHECK(([[controller.tabs valueForKey:@"identifier"] isEqual:@[@"spotify:home", @"custom", @"spotify:find"]]));
             HARNESS_CHECK([search.title isEqual:@"Find"] && search.image && !sgHarnessSelections);
             HARNESS_CHECK([controller.tabs[1].title isEqual:@"Q"] && controller.tabs[1].image);
+            extern void SGHarnessSetCover(UIImage *image);
+            SGSetEnabled(SGRKeyTabTintArtwork, YES);
+            [NSNotificationCenter.defaultCenter postNotificationName:SGRKeyTabTint object:nil];
+            SGHarnessSetCover(SGRBarTintImage(UIColor.blueColor));
+            HARNESS_AWAIT([controller.tabBar.tintColor isEqual:UIColor.whiteColor] &&
+                          [controller.tabBar.unselectedItemTintColor isEqual:UIColor.whiteColor]);
+            HARNESS_CHECK(controller.selectedTab == search);
+            SGHarnessSetCover(nil);
+            [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyTabTintArtwork];
+            SGPrefsChanged();
             SGSetEnabled(SGRKeyNavbarHideLabels, YES);
             SGRRefreshTabBar();
             HARNESS_CHECK(!search.title.length && [search.accessibilityLabel isEqual:@"Find"]);

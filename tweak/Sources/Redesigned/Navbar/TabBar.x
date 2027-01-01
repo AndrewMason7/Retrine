@@ -585,7 +585,7 @@ static void syncBarSoon(UIView *stockBar, dispatch_block_t then) {
 }
 
 - (void)refreshTint:(NSNotification *)note {
-    if ([note.name isEqual:SGRAccentDidChangeNotification] && !SGHidden(SGRKeyTabTintAccent)) return;
+    if (!SGRTabTintChanged(note)) return;
     SGRStyleTabBar(self);
     [self setNeedsLayout];
 }
@@ -1083,7 +1083,7 @@ static SGRSystemTabBar *makeBar(UIView *stockBar, CGRect frame) {
     SGRSystemTabBar *bar = [[SGRSystemTabBar alloc] initWithFrame:frame];
     SGRStyleTabBar(bar);
     bar.delegate = bar;
-    for (NSString *name in @[SGRKeyTabTint, SGRAccentDidChangeNotification, UIAccessibilityReduceTransparencyStatusDidChangeNotification,
+    for (NSString *name in @[SGRKeyTabTint, SGRAccentDidChangeNotification, SGRPlayingColourDidChangeNotification, UIAccessibilityReduceTransparencyStatusDidChangeNotification,
                              UIAccessibilityDarkerSystemColorsStatusDidChangeNotification, SGPageThemeDidChange])
         [NSNotificationCenter.defaultCenter addObserver:bar selector:@selector(refreshTint:) name:name object:nil];
     bar.stockBar = stockBar;
