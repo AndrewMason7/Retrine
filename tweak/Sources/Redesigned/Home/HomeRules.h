@@ -42,15 +42,6 @@ static inline BOOL sgr_homeIsBuiltInTarget(NSString *target) {
            [target isEqualToString:SGRHomeShortcutTargetRadio];
 }
 
-// NSCharacterSet.controlCharacterSet also rejects format characters, including the joiner in emoji.
-static inline BOOL SGRHomeHasControlCharacter(NSString *text) {
-    for (NSUInteger i = 0; i < text.length; i++) {
-        unichar c = [text characterAtIndex:i];
-        if (c < 0x20 || (c >= 0x7F && c < 0xA0)) return YES;
-    }
-    return NO;
-}
-
 static inline BOOL SGRHomeSectionOrderValid(id value) {
     if (![value isKindOfClass:NSArray.class]) return NO;
     NSArray *list = (NSArray *)value;
@@ -61,7 +52,7 @@ static inline BOOL SGRHomeSectionOrderValid(id value) {
         NSString *name = (NSString *)item;
         NSString *trimmed = [name stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
         if (!trimmed.length || name.length > 256 ||
-            SGRHomeHasControlCharacter(name) ||
+            [name rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound ||
             [seen containsObject:name]) return NO;
         [seen addObject:name];
     }
@@ -346,7 +337,7 @@ static inline BOOL SGRHomeCustomShortcutsValid(id value) {
             [seenIDs containsObject:identifier]) return NO;
         NSString *trimmedTitle = [title stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
         if (!trimmedTitle.length || title.length > 120 ||
-            SGRHomeHasControlCharacter(title)) return NO;
+            [title rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound) return NO;
         if (!SGRHomeNormalizeShortcutTarget(target)) return NO;
         if (!symbol.length || symbol.length > 80 ||
             !sgr_homeMatchesPattern(symbol, @"\\A[A-Za-z0-9._-]+\\z")) return NO;

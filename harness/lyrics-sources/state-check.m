@@ -431,7 +431,6 @@ void SGPlaybackLyricsFetch(NSString *track, NSString *path, void (^done)(SGLyric
 double SGSingHeldLead(void) { return 0; }
 double SGSingLeadOf(SPTPlayerState *state) { return 0; }
 BOOL SGSingOn(void) { return SGHidden(SGKeySing); }
-BOOL SGLiveActivityAllowedByInstall(void) { return YES; }
 
 @interface HarnessPlayer : NSObject
 @property (nonatomic) double sought;
@@ -1976,8 +1975,6 @@ static void checkRecoveryLosesLastOwner(void) {
     sg_testApplication.applicationState = UIApplicationStateActive;
     SGLyricsResumeDeferred();
     [f advance];
-    // Retiring the walk can cancel an unpublished fallback; the virtual recovery clock doesn't drain the store.
-    CHECK([recoveryDisk(f.track)[@"text"] isEqual:@"Lines"]);
     f.owner.retired = YES;
     [f reply:@"musixmatch" track:f.track result:madeUpLyrics(@"Ownerless words", SGKaraokeTimingWords) failed:NO];
     CHECK(!sg_walks[f.track] && [[SGLyricsKeptAnswer(f.track) provider] isEqual:@"Lines"]);
@@ -3359,11 +3356,6 @@ static void checkAskModeMigration(void) {
     CHECK(!bini.status().length);
     for (NSUInteger i = 0; i < 3; i++) [context noteResponse:healthy error:nil URL:url elapsed:2.1];
     CHECK(SGLyricsHostHealth(url.host) == SGLyricsHostDegraded && !SGLyricsSkipRateLimitedHost(SGLyricsRequestContext.new, url));
-    NSError *dropped = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorCancelled userInfo:nil];
-    SGLyricsRequestContext *skipped = SGLyricsRequestContext.new;
-    [skipped cancelRequests];
-    for (NSUInteger i = 0; i < 3; i++) [skipped noteResponse:nil error:dropped URL:url elapsed:2.1];
-    CHECK(!SGLyricsSkipRateLimitedHost(SGLyricsRequestContext.new, url));
     for (NSUInteger i = 0; i < 3; i++) [context noteResponse:nil error:timeout URL:url elapsed:5];
     CHECK([bini.status() isEqual:@"Temporarily disabled · lrc.red"] && SGLyricsSkipRateLimitedHost(SGLyricsRequestContext.new, url));
     pageActions.firstObject.action();

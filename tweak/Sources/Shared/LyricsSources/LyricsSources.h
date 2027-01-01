@@ -735,7 +735,7 @@ NSArray<NSDictionary *> *SGLyricsBestFirst(NSArray<NSDictionary *> *records, SGL
 // the track is an instrumental or karaoke version, since Genius files the words under the song.
 #define SGGeniusSearchURL @"https://genius.com/api/search/song"
 NSDictionary<NSString *, NSString *> *SGGeniusSearchQuery(NSString *title, NSString *artist);
-NSNumber *SGGeniusSongIn(NSDictionary *response, NSString *title, NSString *artist, BOOL *unreadable);
+NSNumber *SGGeniusSongIn(NSDictionary *response, NSString *title, NSString *artist);
 
 // SpicyLyrics.m. Its key in the order; whether the user's own API key is in the Keychain; what keeps
 // it from answering, for its row on the sources page ("Needs a key", why the key was refused), nil

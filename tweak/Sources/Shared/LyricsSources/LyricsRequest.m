@@ -213,8 +213,7 @@ BOOL SGLyricsReplyFailed(NSURLResponse *response, NSError *error) {
 }
 - (void)noteResponse:(NSURLResponse *)response error:(NSError *)error URL:(NSURL *)url elapsed:(NSTimeInterval)seconds {
     if (self.cancelled) {
-        // A late mirror waits less than the full deadline; earlier skips are not server timeouts.
-        if (self.batch != SGLyricsBatchPixie && seconds >= SGLyricsRequestTimeoutSeconds - 1.5 &&
+        if (self.batch != SGLyricsBatchPixie && seconds >= SGLyricsHedgeDelaySeconds &&
             [error.domain isEqual:NSURLErrorDomain] && error.code == NSURLErrorCancelled)
             noteHostOutcome(url.host, YES, YES, 0, NO);
         return;

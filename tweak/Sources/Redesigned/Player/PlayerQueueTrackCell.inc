@@ -20,7 +20,6 @@ static UIView *rowGrip(UIView *view) {
 - (void)slideTo:(CGFloat)offset animated:(BOOL)animated;
 @property(nonatomic, weak) UIImageView *modeImage;
 @property(nonatomic, weak) SGRPlayerQueueController *motionSheet;
-@property(nonatomic, strong) UIImage *originalCover;
 - (UILayoutGuide *)artGuide;
 @property (nonatomic, strong) SPTPlayerTrack *currentOccurrence;
 @property (nonatomic, copy) NSArray<UIAccessibilityCustomAction *> *(^accessibilityActionsProvider)(void);
@@ -139,7 +138,6 @@ static UIView *rowGrip(UIView *view) {
     [self.swipeOwner forgetSwipeCell:self];
     [self slideTo:0 animated:NO];
     self.motionSheet = nil;
-    self.originalCover = nil;
     [SGRExtraCovers() forget:self];
     SGRForgetBarsRow(self, SGRBarsQueue);
     self.currentOccurrence = nil;

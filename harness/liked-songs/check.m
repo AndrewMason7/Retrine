@@ -135,9 +135,6 @@ BOOL SGFlag(NSString *key, BOOL fallback) {
     return [key isEqual:SGRKeyAccentAuto] || (value ? value.boolValue : fallback);
 }
 void SGPrefsChanged(void) {}
-void SGObservePrefs(void (^changed)(void)) {
-    [NSNotificationCenter.defaultCenter addObserverForName:NSUserDefaultsDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *note) { changed(); }];
-}
 NSString *SGURIString(id uri) { return [uri isKindOfClass:NSURL.class] ? [uri absoluteString] : uri; }
 UIWindow *SGAppWindow(void) { return nil; }
 UIViewController *SGTopControllerInWindow(UIWindow *window, NSMutableArray *path, NSMutableArray *presented) { return front; }

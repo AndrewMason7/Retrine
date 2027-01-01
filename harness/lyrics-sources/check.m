@@ -605,16 +605,6 @@ static void checkQQWordsAndArtists(void) {
         return @{@"status": @404};
     };
     CHECK(!sourceAnswer(SGKuGouAsk, query));
-    NSDictionary *other = @{@"id": @1, @"accesskey": @"k", @"song": @"Another", @"singer": @"IU"};
-    NSDictionary *missing = @{@"id": @2, @"accesskey": @"k", @"song": @"Fixture"};
-    NSDictionary *badTime = @{@"id": @3, @"accesskey": @"k", @"song": @"Fixture", @"singer": @"IU", @"duration": @"bad"};
-    NSDictionary *upload = @{@"product_from": @"ugc", @"singer": @""};
-    for (NSArray *row in @[@[@[missing], @NO], @[@[other, badTime], @NO], @[@[other, upload], @YES]]) {
-        query.requestContext = SGLyricsRequestContext.new;
-        sg_answer = ^id(NSURL *url, id body) { return @{@"candidates": row[0]}; };
-        CHECK(!sourceAnswer(SGKuGouAsk, query));
-        CHECK(query.requestContext.definiteMiss == [row[1] boolValue] && !query.requestContext.failed && !query.requestContext.emptyNameSearch);
-    }
 }
 
 static NSString *param(NSURL *url, NSString *name) {
@@ -688,11 +678,7 @@ static NSString *const kKRC = @"﻿[id:$00000000]\r\n[ar:Someone]\r\n"
     "[7000,100]<0,300,0>late\r\n";
 
 // Every line's words read back as its text, the spaces aside, and start in order inside it.
-static NSDictionary *kuGouRecording(id title, NSNumber *duration) {
-    return @{@"id": @"9", @"accesskey": @"k", @"song": title, @"singer": @"林俊杰", @"duration": duration};
-}
-
-static void checkKuGouSpelling(NSString *title, NSArray *keywords, NSArray *replies, BOOL fits, BOOL miss) {
+static void checkKuGouSpelling(NSString *title, NSString *catalogTitle, NSArray *keywords, NSNumber *duration, BOOL fits) {
     SGLyricsQuery *query = [SGLyricsQuery new];
     query.artist = @"JJ Lin"; query.title = title; query.seconds = 200;
     query.requestContext = [SGLyricsRequestContext new];
@@ -702,13 +688,13 @@ static void checkKuGouSpelling(NSString *title, NSArray *keywords, NSArray *repl
         if ([url.host isEqual:@"krcs.kugou.com"]) {
             NSString *key = param(url, @"keyword");
             [asked addObject:key];
-            CHECK(asked.count <= replies.count);
-            return @{@"candidates": replies[asked.count - 1]};
+            if (![key isEqual:keywords.lastObject]) return @{@"candidates": @[]};
+            return @{@"candidates": @[@{@"id": @"9", @"accesskey": @"k", @"song": catalogTitle,
+                @"singer": @"林俊杰", @"duration": duration}]};
         }
         return @{@"status": @200, @"content": packed(kKRC, @"krc1")};
     };
     CHECK(sourceAnswer(SGKuGouAsk, query).wordTimed == fits);
-    CHECK(!query.requestContext.failed && !query.requestContext.emptyNameSearch && query.requestContext.definiteMiss == miss);
     CHECK([asked isEqual:keywords]);
     sg_answer = saved;
 }
@@ -1949,15 +1935,9 @@ int main(int argc, char **argv) {
         checkQQMixedCredit(@"JJ Lin", @[@{@"name": @"別人", @"id": @99}], @200, NO);
         checkQQMixedCredit(@"林俊杰", @[], @206.1, NO);
         checkQQMixedCredit(@"林俊杰", @[], @0, NO);
-        NSArray *spellings = @[@"JJ Lin - 擱淺", @"JJ Lin - 搁浅"];
-        NSArray *matching = @[kuGouRecording(@"搁浅", @208000)];
-        NSArray *tooLong = @[kuGouRecording(@"搁浅", @208001)];
-        checkKuGouSpelling(@"擱淺", spellings, @[@[], matching], YES, NO);
-        checkKuGouSpelling(@"擱淺", spellings, @[@[@{}], matching], YES, NO);
-        checkKuGouSpelling(@"擱淺", spellings, @[tooLong, @[@{}]], NO, NO);
-        checkKuGouSpelling(@"愛の歌", @[@"JJ Lin - 愛の歌"], @[@[kuGouRecording(@"愛の歌", @200000)]], YES, NO);
-        checkKuGouSpelling(@"1989", @[@"JJ Lin - 1989"], @[@[@{}, kuGouRecording(@1989, @200000)]], YES, NO);
-        checkKuGouSpelling(@"搁浅", @[@"JJ Lin - 搁浅"], @[tooLong], NO, YES);
+        checkKuGouSpelling(@"擱淺", @"搁浅", @[@"JJ Lin - 擱淺", @"JJ Lin - 搁浅"], @208000, YES);
+        checkKuGouSpelling(@"愛の歌", @"愛の歌", @[@"JJ Lin - 愛の歌"], @200000, YES);
+        checkKuGouSpelling(@"搁浅", @"搁浅", @[@"JJ Lin - 搁浅"], @208001, NO);
         // Thai, Lao, Khmer and Burmese, long lines with no space, and Thai among Latin and brackets.
         checkSplit(@"ฉันรักเธอมากกว่าสิ่งใดในโลกนี้และจะอยู่เคียงข้างเธอตลอดไป", YES);
         checkSplit(@"วันนี้อากาศดีมากเราไปเดินเล่นที่สวนสาธารณะด้วยกันไหมนะที่รัก", YES);

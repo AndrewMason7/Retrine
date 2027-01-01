@@ -2457,19 +2457,11 @@ static void refreshBlankBarTexts(SPTPlayerTrack *track) {
 }
 
 static void placeText(UIView *page) {
-    // A marquee laid out by layoutIfNeeded asks for the very page whose children we are about to place.
-    static __weak UIView *layingOut;
-    if (page && page == layingOut) return;
     ensureBarActivityObserver();
     BOOL active = barIsActiveForView(page);
     BOOL foreground = active || sg_barEnteringForeground || [sg_barEnteringScenes containsObject:barWindowScene(page.window)];
     // The cell lays itself out before its content view places Spotify's text.
-    if (foreground && !(sg_sizingBar && [page isDescendantOfView:sg_sizingBar])) {
-        UIView *outer = layingOut;
-        layingOut = page;
-        [page layoutIfNeeded];
-        layingOut = outer;
-    }
+    if (foreground && !(sg_sizingBar && [page isDescendantOfView:sg_sizingBar])) [page layoutIfNeeded];
     placeBarChildren(page, page);
     if (!active) {
         if (!sg_dirtyPages) sg_dirtyPages = [NSHashTable weakObjectsHashTable];

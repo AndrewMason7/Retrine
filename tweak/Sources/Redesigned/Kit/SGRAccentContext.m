@@ -216,14 +216,10 @@ void SGRAccentTrackTransition(id<UIViewControllerTransitionCoordinator> transiti
     if (!registered && owner().transition == transition) owner().transition = nil;
 }
 
-static void preferencesChanged(void) {
-    [owner() apply];
-    [owner() artwork];
-}
-
 void SGRAccentPreferencesChanged(void) {
     SGPrefsChanged();
-    preferencesChanged();
+    [owner() apply];
+    [owner() artwork];
 }
 
 void SGRAccentStart(void) {
@@ -246,7 +242,7 @@ void SGRAccentStart(void) {
     [center addObserverForName:SGRNowPlayingArtworkDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
         [accent artwork];
     }];
-    SGObservePrefs(^{
-        dispatch_async(dispatch_get_main_queue(), ^{ preferencesChanged(); });
-    });
+    [center addObserverForName:NSUserDefaultsDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
+        dispatch_async(dispatch_get_main_queue(), ^{ SGRAccentPreferencesChanged(); });
+    }];
 }

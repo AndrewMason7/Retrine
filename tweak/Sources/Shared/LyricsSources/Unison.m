@@ -11,24 +11,19 @@ static NSString *const kAPI = @"https://unison.boidu.dev/lyrics";
 static const NSInteger kLengthSlack = 4;
 
 SGLyricsAsk SGUnisonAsk = ^(SGLyricsQuery *query, void (^done)(SGLyricsResult *result)) {
-    if (!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(), ^{ SGUnisonAsk(query, done); }); return; }
-    if (query.requestContext.cancelled) return;
-    NSString *title = [query.title copy], *lead = [query.artist copy];
-    NSInteger seconds = query.seconds;
-    if (!title.length || !lead.length) {
+    if (!query.title.length || !query.artist.length) {
         SGLog(@"unison: no names to search");
         done(nil);
         return;
     }
     // song and artist alone answer with the highest scored match; album and duration narrow it.
     NSMutableDictionary<NSString *, NSString *> *search = [NSMutableDictionary dictionaryWithDictionary:@{
-        @"song": title,
-        @"artist": lead,
+        @"song": query.title,
+        @"artist": query.artist,
     }];
-    if (seconds > 0) search[@"duration"] = @(seconds).stringValue;
+    if (query.seconds > 0) search[@"duration"] = @(query.seconds).stringValue;
     if (query.album.length) search[@"album"] = query.album;
     SGLyricsGetJSONReplyIn(query.requestContext, SGLyricsURL(kAPI, search), nil, ^(id root, NSHTTPURLResponse *response) {
-        if (query.requestContext.cancelled) return;
         id data = [root isKindOfClass:NSDictionary.class] ? root[@"data"] : nil;
         BOOL structured404 = response.statusCode == 404 && [root isKindOfClass:NSDictionary.class] &&
             [root[@"success"] isEqual:@NO] && [root[@"code"] isEqual:@"NOT_FOUND"];
@@ -48,26 +43,29 @@ SGLyricsAsk SGUnisonAsk = ^(SGLyricsQuery *query, void (^done)(SGLyricsResult *r
             done(nil);
             return;
         }
-        SGLyricsTransform(^id {
-            NSString *song = data[@"song"], *artist = data[@"artist"];
-            if (!SGLyricsRecordFit([song isKindOfClass:NSString.class] ? @[song] : @[], [artist isKindOfClass:NSString.class] ? @[artist] : @[], title, lead))
-                return @"another song";
-            double duration;
-            NSInteger length = SGLyricsNumber(data[@"duration"], &duration) ? (NSInteger)duration : 0;
-            if (seconds > 0 && length > 0 && labs(length - seconds) > kLengthSlack) return @"duration mismatch";
-            return SGTTMLResult(data[@"lyrics"], [data[@"syncType"] isEqual:@"richsync"], data[@"metadata"]);
-        }, ^(id read) {
-            if (query.requestContext.cancelled) return;
-            if ([read isKindOfClass:NSString.class]) {
-                query.requestContext.definiteMiss = YES;
-                SGLog(@"unison: %@", read);
-                done(nil);
-                return;
-            }
-            SGLyricsResult *result = read;
-            if (!result) [query.requestContext noteFailure:YES];
-            else SGLog(@"unison: %lu %@ lines", (unsigned long)result.karaokeLines.count, result.wordTimed ? @"word timed" : @"line timed");
-            done(result);
-        });
+        NSString *song = data[@"song"], *artist = data[@"artist"];
+        if (!SGLyricsRecordFit([song isKindOfClass:NSString.class] ? @[song] : @[], [artist isKindOfClass:NSString.class] ? @[artist] : @[], query.title, query.artist)) {
+            query.requestContext.definiteMiss = YES;
+            SGLog(@"unison: another song");
+            done(nil);
+            return;
+        }
+        // A length of null, or one that is not a number, is none to go on.
+        double duration;
+        NSInteger length = SGLyricsNumber(data[@"duration"], &duration) ? (NSInteger)duration : 0;
+        if (query.seconds > 0 && length > 0 && labs(length - query.seconds) > kLengthSlack) {
+            query.requestContext.definiteMiss = YES;
+            SGLog(@"unison: duration mismatch");
+            done(nil);
+            return;
+        }
+        SGLyricsResult *result = SGTTMLResult(data[@"lyrics"], [data[@"syncType"] isEqual:@"richsync"], data[@"metadata"]);
+        if (!result) {
+            [query.requestContext noteFailure:YES];
+            done(nil);
+            return;
+        }
+        SGLog(@"unison: %lu %@ lines", (unsigned long)result.karaokeLines.count, result.wordTimed ? @"word timed" : @"line timed");
+        done(result);
     });
 };

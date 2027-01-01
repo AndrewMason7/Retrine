@@ -1,7 +1,6 @@
 #import <UIKit/UIKit.h>
 
 void SGObserveArtistImages(void (^update)(UIImageView *, NSString *));
-void SGArtistImagesWanted(BOOL wanted);
 void SGBindStatsArtist(UICollectionViewCell *cell, NSString *uri);
 
 static inline NSString *SGArtistPortraitKey(NSString *identifier) {

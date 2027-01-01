@@ -200,7 +200,6 @@ static const SGPartyPositionReader position = {SGSingSourcePosition, SGSingLeadO
 
 - (void)handle:(NSDictionary *)packet {
     NSString *type = packet[@"type"];
-    if (_connected && [type isEqual:@"error"] && [packet[@"code"] isEqual:@"rate_limited"]) return;
     if ([type isEqual:@"error"]) { [self stop:packet[@"code"]]; return; }
     if ([type isEqual:@"closed"]) { [self stop:packet[@"reason"]]; return; }
     if ([type isEqual:@"welcome"] && !_connected) {

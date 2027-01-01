@@ -278,12 +278,14 @@ static void layoutHeader(UIStackView *row) {
     if (!SGRedesignedUI()) return;
     SGRMigrateSearchKeyboard();
     sg_browseGlows = [NSHashTable weakObjectsHashTable];
-    SGObservePrefs(^{
+    [NSNotificationCenter.defaultCenter addObserverForName:NSUserDefaultsDidChangeNotification object:nil queue:nil
+                                                usingBlock:^(NSNotification *note) {
         dispatch_async(dispatch_get_main_queue(), ^{
+            SGPrefsChanged();
             for (SGRSearchGlowView *glow in sg_browseGlows.allObjects) [glow refreshAppearance];
             [sg_row.superview.superview setNeedsLayout];
         });
-    });
+    }];
     %init;
     SGRequireClasses(@[
         @"_TtC21Browse_BrowsePageImpl24BrowsePageViewController",

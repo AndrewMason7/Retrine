@@ -374,7 +374,7 @@ static void updateResultGlow(UICollectionView *list, UIColor *color) {
     CGFloat h = MAX(listTop + 60, host.safeAreaInsets.top + 160);
     CGRect frame = CGRectMake(0, 0, host.bounds.size.width, h);
     if (!CGRectEqualToRect(glow.frame, frame)) glow.frame = frame;
-    glow.glowColor = sg_color ? color : nil;
+    glow.glowColor = color;
     [glow refreshAppearance];
 }
 
@@ -1243,7 +1243,7 @@ static NSHashTable<UICollectionView *> *resultLists;
     if (!row) {
         if (none) clear(list);
         else if (wash.refreshing) detachRow(wash);
-        updateResultGlow(list, none || wash.refreshing ? nil : wash.color);
+        updateResultGlow(list, nil);
         return;
     }
     if (wash.row == row && !wash.refreshing) {

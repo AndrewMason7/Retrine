@@ -254,9 +254,8 @@ static void removeTracks(NSSet *ids, BOOL all) {
     removeProjection(all ? nil : tracks,nil);
 }
 static void budget(unsigned long long room) {
-    if (room > writableBytes && (!writableBytes || capacity.count)) {
-        // Only a zero budget prevented even trying tracks not already marked for capacity.
-        [pending addObjectsFromArray:writableBytes ? capacity.allObjects : verified.allObjects];
+    if (room > writableBytes) {
+        [pending addObjectsFromArray:verified.allObjects];
         [capacity removeAllObjects];
     }
     writableBytes = room;
@@ -577,14 +576,9 @@ static void pump(void) {
     }
 }
 
-static void update(BOOL defaultsWrite) {
-    static NSArray *last;
+static void update(void) {
     NSArray *selected = lookupOptions();
-    BOOL on = enabled(), paused = SGFlag(SGKeyPixieLyricsPaused,NO);
-    NSArray *now = @[@(on), @(paused), @(SGEnabled(SGKeyLoadAhead)), selected];
-    if (defaultsWrite && [now isEqualToArray:last]) return;
-    last = now;
-    if (on && ![selected isEqual:options]) {
+    if (enabled() && ![selected isEqual:options]) {
         retireJob(); [marks removeAllObjects]; [providerUntil removeAllObjects]; [pending addObjectsFromArray:verified.allObjects];
         if (SGPixieLyricsPatched()) {
             refreshAfterRead = YES;
@@ -593,21 +587,18 @@ static void update(BOOL defaultsWrite) {
         }
         options = selected; persist();
     }
-    BOOL want = on && !storageFailed;
-    if (!want || paused) { waitReason = Ready; requestedBatch = NO; }
+    BOOL want = enabled() && !storageFailed;
+    if (!want || SGFlag(SGKeyPixieLyricsPaused,NO)) { waitReason = Ready; requestedBatch = NO; }
     if (active != want) {
         active = want; observe(active); retireJob(); [verified removeAllObjects]; [pending removeAllObjects]; [present removeAllObjects];
         catalogKnown = NO;
         if (active) reconcile(NO,NO); else if (!takingDeletionSnapshot) stopScan();
-    } else if (paused) retireJob();
+    } else if (SGFlag(SGKeyPixieLyricsPaused,NO)) retireJob();
     schedule(0); notify();
 }
-static void settingsChanged(BOOL defaultsWrite) {
-    if (!SGPixieLyricsAvailable() || (!loaded && !loading && !enabled())) return;
-    load(^{ update(defaultsWrite); });
-}
 void SGPixieLyricsSettingsChanged(void) {
-    settingsChanged(NO);
+    if (!SGPixieLyricsAvailable() || (!loaded && !loading && !enabled())) return;
+    load(^{ update(); });
 }
 void SGPixieLyricsDownloadMissing(void) {
     if (!active) return;
@@ -761,9 +752,9 @@ __attribute__((constructor)) static void install(void) {
                 });
             });
         }];
-        SGObservePrefs(^{
-            dispatch_async(dispatch_get_main_queue(), ^{ settingsChanged(YES); });
-        });
+        [nc addObserverForName:NSUserDefaultsDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *n) {
+            dispatch_async(dispatch_get_main_queue(), ^{ SGPrefsChanged(); SGPixieLyricsSettingsChanged(); });
+        }];
         for (NSString *name in @[SGLyricsPinDidChangeNotification,SGLyricsSourceChosenNotification,SGLyricsDidReloadNotification]) {
             [nc addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *n) {
                 if ([working isEqual:n.object]) { retireJob(); schedule(0); }

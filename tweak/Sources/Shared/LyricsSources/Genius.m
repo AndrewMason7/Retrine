@@ -101,25 +101,23 @@ SGLyricsAsk SGGeniusAsk = ^(SGLyricsQuery *query, void (^done)(SGLyricsResult *r
         SGLyricsTransform(^id {
             id response = SGLyricsField(root, @"response"), sections = SGLyricsField(response, @"sections");
             BOOL malformed = root && ![sections isKindOfClass:NSArray.class];
-            BOOL hasHits = NO;
-            for (id section in [sections isKindOfClass:NSArray.class] ? sections : @[]) {
+            BOOL empty = [sections isKindOfClass:NSArray.class];
+            for (id section in empty ? sections : @[]) {
                 id hits = SGLyricsField(section, @"hits");
-                if (![hits isKindOfClass:NSArray.class]) malformed = YES;
-                else if ([hits count]) hasHits = YES;
+                if (![hits isKindOfClass:NSArray.class] || [hits count]) empty = NO;
             }
-            BOOL unreadable;
-            NSNumber *song = SGGeniusSongIn(response, title, artist, &unreadable);
-            if (song) return @{@"song": song};
-            if (malformed) return @{@"malformed": @YES};
-            if (!sections || unreadable) return nil;
-            return hasHits ? @{@"miss": @YES} : @{@"empty": @YES};
+            NSNumber *song = SGGeniusSongIn(response, title, artist);
+            NSMutableDictionary *parsed = [NSMutableDictionary dictionaryWithCapacity:3];
+            if (malformed) parsed[@"malformed"] = @YES;
+            if (empty) parsed[@"empty"] = @YES;
+            if (song) parsed[@"song"] = song;
+            return [parsed copy];
         }, ^(NSDictionary *parsed) {
             if ([parsed[@"malformed"] boolValue]) [query.requestContext noteFailure:YES];
             if ([parsed[@"empty"] boolValue]) query.requestContext.emptyNameSearch = SGGeniusAsk;
             NSNumber *song = parsed[@"song"];
             if (!song) {
                 SGLog(@"genius: no matching song");
-                if (!query.requestContext.failed && [parsed[@"miss"] boolValue]) query.requestContext.definiteMiss = YES;
                 done(nil);
                 return;
             }

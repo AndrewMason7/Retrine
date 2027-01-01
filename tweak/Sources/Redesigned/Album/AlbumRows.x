@@ -2414,10 +2414,8 @@ static void rowLaidOut(UIView *view) {
         CGRect more = controlBox(menu, row), target = controlBox(download.saved, row);
         BOOL rtl = row.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
         if (!CGRectEqualToRect(more, download.menuBox) || !CGRectEqualToRect(target, download.savedBox) ||
-            !CGRectEqualToRect(download.slot, downloadSlot(row, download.icon, more, target, rtl))) {
+            !CGRectEqualToRect(download.slot, downloadSlot(row, download.icon, more, target, rtl)))
             [cell setNeedsLayout];
-            return;
-        }
     }
     UILabel *counted = objc_getAssociatedObject(cell, &kCountChangeKey);
     SGRCreditChange *applied = objc_getAssociatedObject(cell, &kChangeKey);
@@ -2425,9 +2423,9 @@ static void rowLaidOut(UIView *view) {
     if (!container || ![container isDescendantOfView:row]) return;
     UIView *subtitle = applied.subtitle ?: ([container.accessibilityIdentifier isEqual:@"EncoreConsumerMobile.View.Granular.Subtitle"] ? container
         : SGRFindByIdentifier(container, @"RetrievalRowElementUI.Subtitle.Label", &kSubtitleLabelKey));
-    if (subtitle && SGRAlbumLocalLineChanged(subtitle)) { [cell setNeedsLayout]; return; }
+    if (subtitle && SGRAlbumLocalLineChanged(subtitle)) [cell setNeedsLayout];
     UIView *icon = SGRFindByIdentifier(row, kDownloadID, &kDownloadSource);
-    if (icon != download.icon) { [cell setNeedsLayout]; return; }
+    if (icon != download.icon) [cell setNeedsLayout];
     UIView *loadedContainer = container == subtitle ? nil : container;
     UIView *badge = nil, *other = nil;
     SGRExplicitBadgeStyle style = SGRExplicitBadgeStyleNow();

@@ -228,8 +228,7 @@ static UIStackView *sheetStack(UIView *view) {
 @implementation SGRLyricsSyncSheet {
     NSString *_track;
     UIStackView *_stack;
-    SGROffsetControl *_song, *_route;
-    NSString *_routeName;
+    SGROffsetControl *_song;
     UIView *_routeCard;
     UILabel *_footer;
 }
@@ -286,34 +285,25 @@ static UIStackView *sheetStack(UIView *view) {
     [_routeCard removeFromSuperview];
     [_footer removeFromSuperview];
     NSString *name = SGLyricsRouteName();
-    _routeName = [name copy];
-    _route = nil;
     if (name) {
-        _route = [[SGROffsetControl alloc] initWithTitle:name symbol:@"headphones"
+        SGROffsetControl *route = [[SGROffsetControl alloc] initWithTitle:name symbol:@"headphones"
                                                                       get:^NSInteger { return SGLyricsRouteOffsetMs(); }
                                                                       set:^(NSInteger ms) { SGLyricsSetRouteOffsetMs(ms); }];
-        _routeCard = card(_route);
+        _routeCard = card(route);
     } else {
         UILabel *note = label(UIFontTextStyleFootnote, UIFontWeightRegular, SGRSecondary());
         note.text = SGL(@"settings.lyricstools.sync.route.none", @"Playing on this iPhone. Connect headphones or a speaker to give them an offset of their own, kept for every song.");
         _routeCard = card(note);
     }
     [_stack addArrangedSubview:_routeCard];
-    [self showFooter];
-    [_stack addArrangedSubview:_footer];
-}
-
-- (void)showFooter {
     _footer.text = [NSString stringWithFormat:SGL(@"settings.lyricstools.sync.footer.format",
-        @"A positive offset shows the lines later. Both add to the Delay on the Lyrics page, now %@."), offsetText(SGLyricsDelayMs())];
+        @"A positive offset shows the lines later. Both add to the Delay on the Lyrics page, now %@."), offsetText(SGInt(SGKeyLyricsDelay, 0))];
+    [_stack addArrangedSubview:_footer];
 }
 
 - (void)offsetsChanged {
     [_song reload];
-    NSString *name = SGLyricsRouteName();
-    if (name != _routeName && ![name isEqualToString:_routeName]) { [self showRoute]; return; }
-    [_route reload];
-    [self showFooter];
+    [self showRoute];
 }
 @end
 
