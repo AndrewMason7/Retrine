@@ -460,6 +460,12 @@ static void checkCollapsedPreview(UIView<SGHarnessTabPreview> *preview) {
         HARNESS_CHECK(fabs(lead.center.x - (rtl ? width - 52 : 52)) < .5 &&
                       fabs(trail.center.x - (rtl ? 52 : width - 52)) < .5);
         HARNESS_CHECK(fabs(CGRectGetMinX(mini.frame) - 91) < .5 && fabs(CGRectGetMaxX(mini.frame) - (width - 91)) < .5);
+        for (UITabBar *bar in @[lead, trail]) {
+            UIView *circle = SGFirstView(bar, ^BOOL(UIView *v) {
+                return !v.hidden && [NSStringFromClass(v.class) hasSuffix:@"PlatterView"];
+            });
+            HARNESS_CHECK(circle && fabs(CGRectGetMidY(SGFrameIn(circle, preview)) - mini.center.y) < .5);
+        }
         [preview showGroups:@[@[library], @[]]];
         [preview layoutIfNeeded];
         HARNESS_CHECK(trail.hidden && fabs(CGRectGetMinX(mini.frame) - (rtl ? 21 : 91)) < .5 &&

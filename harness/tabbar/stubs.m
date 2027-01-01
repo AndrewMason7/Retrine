@@ -36,6 +36,7 @@ BOOL sgHarnessTabBarRefreshedOffMain = NO;
 
 #ifndef HARNESS_COMPOSED
 BOOL SGRSystemTabBarOn(void) { return NO; }
+void SGRUpdateSystemTabProminence(void) {}
 NSArray *SGRSystemTabGroups(NSArray *visible) { return visible; }
 UIImage *SGRSystemTabGlyph(NSString *title, BOOL active) { return nil; }
 NSDictionary *SGRTabPresentation(UIView *source) { return nil; }

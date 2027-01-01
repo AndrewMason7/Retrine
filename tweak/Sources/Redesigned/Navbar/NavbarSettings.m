@@ -69,23 +69,6 @@ static NSArray<NSDictionary *> *tapActionTabs(void) {
     return [shown arrayByAddingObject:@{SGBarTabKeyID: SGRRadioTabID, SGBarTabKeyTitle: SGL(@"radio.title", @"Radio")}];
 }
 
-static NSString *collapsedEntryID(NSDictionary *entry) {
-    NSString *ident = entry[SGRNavbarID], *uri = entry[SGRNavbarURI];
-    if (!ident) return nil;
-    if (uri || [ident isEqualToString:SGRRadioTabID]) return ident;
-    return SGBarStockTabID(ident, SGStockNavbarPage(ident));
-}
-
-static NSDictionary *previewTrailingEntry(NSArray<NSDictionary *> *main, NSArray<NSDictionary *> *apart) {
-    return SGRCollapsedTrailing([main arrayByAddingObjectsFromArray:apart], apart, ^BOOL(NSDictionary *entry, NSString *picked) {
-        return [collapsedEntryID(entry) isEqualToString:picked] || [entry[SGRNavbarID] isEqualToString:picked];
-    }, ^SGRCollapsedSearch(NSDictionary *entry) {
-        NSString *uri = entry[SGRNavbarURI] ?: SGStockNavbarPage(entry[SGRNavbarID]);
-        if (![uri isEqualToString:@"spotify:search"] && ![uri isEqualToString:@"spotify:find"]) return SGRCollapsedNotSearch;
-        return entry[SGRNavbarURI] ? SGRCollapsedCustomSearch : SGRCollapsedStockSearch;
-    });
-}
-
 #pragma mark - the preview
 
 // Drawn for a tab neither its own glyph nor a preset's draws.
@@ -472,7 +455,7 @@ static NSArray<UITabBarItem *> *itemsFor(NSArray<NSDictionary *> *entries, BOOL 
     BOOL names = !SGHidden(SGRKeyNavbarHideLabels);
     NSArray *main = groups[0], *apart = groups[1];
     if (_collapsed) {
-        NSDictionary *trailing = previewTrailingEntry(main, apart);
+        NSDictionary *trailing = SGRCollapsedTrailingEntry(main, apart);
         NSDictionary *leading = SGRCollapsedLeading(main, apart, nil, trailing);
         NSArray *leadItems = leading ? @[leading] : @[];
         NSArray *trailItems = (trailing && trailing != leading) ? @[trailing] : @[];
@@ -552,11 +535,13 @@ static NSArray<UITabBarItem *> *itemsFor(NSArray<NSDictionary *> *entries, BOOL 
         _main.frame = frames.leading;
         _apart.frame = frames.trailing;
         CGFloat capH = MIN(barHeight - 4, 48);
-        _miniCapsule.frame = CGRectMake(frames.slot.origin.x, CGRectGetMidY(bars) - capH / 2, MAX(40, frames.slot.size.width), capH);
         for (UITabBar *bar in @[_main, _apart]) {
             [bar layoutIfNeeded];
             SGRShrinkTabTitles(bar);
         }
+        UIView *plate = SGFirstView(_main, ^BOOL(UIView *v) { return !v.hidden && SGClassNamed(v.class, @"PlatterView"); });
+        CGFloat middle = CGRectGetMidY(plate ? SGFrameIn(plate, self) : bars);
+        _miniCapsule.frame = CGRectMake(frames.slot.origin.x, middle - capH / 2, MAX(40, frames.slot.size.width), capH);
         return;
     }
     CGRect main, apart;
