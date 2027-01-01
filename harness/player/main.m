@@ -8229,9 +8229,12 @@ static NSArray<NSNumber *> *drawnAlphas(UIView *view, NSArray<NSValue *> *points
     return alphas;
 }
 
-// Checks `badge`'s drawing, at 3 pixels per point, is the Music app's Dolby Atmos: nothing behind it, the double-D, then
-// the words with their capitals as tall and on the same baseline. Returns that baseline from the badge's top.
+// Checks `badge`'s drawing, at 3 pixels per point, is the Music app's Dolby Atmos: nothing behind it, Avenir geometric
+// type, the double-D, then the words with their capitals as tall and on the same baseline. Returns that baseline from
+// the badge's top.
 static CGFloat checkAtmosLockup(UIView *badge) {
+    UIFont *font = [badge valueForKey:@"badgeFont"];
+    HARNESS_CHECK([font.fontName isEqualToString:@"Avenir-Medium"]);
     int width = (int)round(badge.bounds.size.width * 3), height = (int)round(badge.bounds.size.height * 3);
     NSMutableArray<NSValue *> *points = [NSMutableArray array];
     for (int y = 0; y < height; y++)
@@ -8253,12 +8256,12 @@ static CGFloat checkAtmosLockup(UIView *badge) {
     while (left < width / 2 && !rows(left, 0).length) left++;
     NSRange mark = rows(left + 1, 0);
     int tall = (int)mark.length, top = (int)mark.location, middle = top + tall / 2;
-    HARNESS_CHECK(abs(tall - 26) <= 1); // 12.5 pt type's capitals, 8.8 pt
+    HARNESS_CHECK(abs(tall - 28) <= 1); // 13 pt Avenir's capitals, 9.3 pt
     int solid = ink(left + 1, middle);
     HARNESS_CHECK(solid > 0 && ink(left + tall / 4, middle) == solid && ink(left + (int)(tall * 1.15), middle) == solid);
-    BOOL split = NO;
-    for (int x = left + (int)(tall * 0.6); x < left + tall * 0.8; x++) split |= !rows(x, 0).length;
-    HARNESS_CHECK(split && !ink(left + (int)(tall * 0.6), top) && !ink(left + (int)(tall * 0.8), top));
+    int splitColumns = 0;
+    for (int x = left + (int)(tall * 0.6); x < left + tall * 0.8; x++) splitColumns += !rows(x, 0).length;
+    HARNESS_CHECK(splitColumns >= 2 && splitColumns <= 4 && !ink(left + (int)(tall * 0.6), top) && !ink(left + (int)(tall * 0.8), top));
 
     int right = left + (int)(tall * 1.15);
     while (right < width - 1 && rows(right, 0).length) right++;
@@ -8267,9 +8270,11 @@ static CGFloat checkAtmosLockup(UIView *badge) {
     HARNESS_CHECK(fabs((right - left) / (double)tall - 1.4) < 0.06 && letter - right >= 6 && letter - right <= 11);
     NSRange capital = rows(letter + 1, solid / 2);
     HARNESS_CHECK(labs((long)capital.location - top) <= 1 && labs((long)NSMaxRange(capital) - (long)NSMaxRange(mark)) <= 1);
-    BOOL ends = NO;
-    for (int x = width - 15; x < width; x++) ends |= rows(x, solid / 2).length > 0;
-    HARNESS_CHECK(ends);
+    int lastInk = -1;
+    for (int x = width - 1; x >= 0; x--) {
+        if (rows(x, solid / 2).length > 0) { lastInk = x; break; }
+    }
+    HARNESS_CHECK(lastInk >= width - 15 && abs((lastInk - left + 1) - 263) <= 5);
     return NSMaxRange(mark) / 3.0;
 }
 

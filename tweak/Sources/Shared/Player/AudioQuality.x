@@ -15,11 +15,14 @@ static const CGFloat kFontSize = 11, kFontMax = 15, kPadX = 7, kPadY = 2, kGlyph
 // semibold, the times' too: the two read alike. Over a light backdrop the redesign raises both again, and draws them
 // plain where plusL cannot see what is behind (SGAudioQualitySetRedesignedInk).
 static const CGFloat kRedesignPadY = 2.6, kRedesignCornerShare = 0.25, kRedesignFillLight = 17 / 255.0, kRedesignInkLight = 0.40;
-// Stage's Dolby Atmos in either look, measured on the Music app's player: no fill, the double-D as tall as the capitals
-// and on their baseline, medium type a shade larger than the times' (kTimeFontSize, SGRRestyle.m). The shares are of
-// the mark's height, the gap's of the capitals'; the D of Dolby brings about a point of its own to the gap.
-static const CGFloat kAtmosFontSize = 12.5, kAtmosFontMax = 18, kAtmosPadX = 2, kAtmosPadY = 1, kAtmosGapShare = 0.2;
-static const CGFloat kAtmosStubShare = 1 / 6.0, kAtmosSplitShare = 0.08;
+// Stage's Dolby Atmos in either look, measured on the Music app's player (3x): no fill, the double-D as tall as the
+// capitals (28 px) and on their baseline, Avenir geometric type (Medium "Dolby", Roman "Atmos") slightly tighter than
+// default tracking and word spacing so the lockup matches the brand wordmark. The shares are of the mark's height, the
+// gap's of the capitals', and the kerns' of the font's point size.
+static NSString *const kAtmosFontName = @"Avenir-Medium", *const kAtmosSecondaryFontName = @"Avenir-Roman";
+static const CGFloat kAtmosFontSize = 13, kAtmosFontMax = 18, kAtmosPadX = 2, kAtmosPadY = 1, kAtmosGapShare = 0.2;
+static const CGFloat kAtmosStubShare = 1 / 7.0, kAtmosSplitShare = 0.11;
+static const CGFloat kAtmosKernShare = -0.016, kAtmosWordSpaceKernShare = -0.10;
 // Kept clear between the badge and either time, and around the badge for a finger.
 static const CGFloat kTimeGap = 8, kTouchOutset = 4;
 static const NSTimeInterval kFade = 0.25;
@@ -481,6 +484,25 @@ static void addAtmosMark(CGContextRef context, SGAtmosMark mark, CGPoint origin)
     CGContextClosePath(context);
 }
 
+static NSAttributedString *atmosAttributedText(NSString *text, UIFont *font, UIColor *ink) {
+    NSString *string = text ?: @"";
+    NSMutableDictionary *attributes = [NSMutableDictionary dictionaryWithObject:font forKey:NSFontAttributeName];
+    if (ink) attributes[NSForegroundColorAttributeName] = ink;
+    NSMutableAttributedString *attributed = [[NSMutableAttributedString alloc] initWithString:string attributes:attributes];
+    CGFloat kern = font.pointSize * kAtmosKernShare;
+    if (string.length > 1) [attributed addAttribute:NSKernAttributeName value:@(kern) range:NSMakeRange(0, string.length - 1)];
+    NSRange space = [string rangeOfString:@" "];
+    if (space.location != NSNotFound && NSMaxRange(space) < string.length) {
+        [attributed addAttribute:NSKernAttributeName value:@(kern + font.pointSize * kAtmosWordSpaceKernShare) range:space];
+        UIFont *secondary = [font.fontName isEqualToString:kAtmosFontName]
+            ? [UIFont fontWithName:kAtmosSecondaryFontName size:font.pointSize]
+            : [UIFont systemFontOfSize:font.pointSize weight:UIFontWeightRegular];
+        if (secondary) [attributed addAttribute:NSFontAttributeName value:secondary
+                                          range:NSMakeRange(NSMaxRange(space), string.length - NSMaxRange(space))];
+    }
+    return attributed;
+}
+
 @class SGAudioQualityBadge;
 
 // The badge's tap. The unit after the times (the controls) overlaps the bottom of their row and lies over it, so a
@@ -611,16 +633,20 @@ static void addAtmosMark(CGContextRef context, SGAtmosMark mark, CGPoint origin)
 
 - (CGFloat)widthForText:(NSString *)text dolbyAtmos:(BOOL)dolbyAtmos {
     UIFont *font = [self fontForDolbyAtmos:dolbyAtmos];
+    if (dolbyAtmos) {
+        CGFloat textWidth = [atmosAttributedText(text, font, nil) size].width;
+        return ceil(2 * kAtmosPadX + atmosMark(font, self.pixelScale).width + font.capHeight * kAtmosGapShare + textWidth);
+    }
     CGFloat textWidth = [text ?: @"" sizeWithAttributes:@{NSFontAttributeName: font}].width;
-    if (dolbyAtmos) return ceil(2 * kAtmosPadX + atmosMark(font, self.pixelScale).width + font.capHeight * kAtmosGapShare + textWidth);
     UIImage *glyph = [self glyphIn:font];
     CGFloat glyphWidth = glyph ? glyph.size.width + kGlyphGap : 0;
     return ceil(2 * kPadX + glyphWidth + textWidth);
 }
 
 - (UIFont *)fontForDolbyAtmos:(BOOL)dolbyAtmos {
-    UIFont *font = dolbyAtmos ? [UIFont systemFontOfSize:kAtmosFontSize weight:UIFontWeightMedium]
-                              : [UIFont systemFontOfSize:kFontSize weight:UIFontWeightSemibold];
+    UIFont *font = dolbyAtmos
+        ? ([UIFont fontWithName:kAtmosFontName size:kAtmosFontSize] ?: [UIFont systemFontOfSize:kAtmosFontSize weight:UIFontWeightMedium])
+        : [UIFont systemFontOfSize:kFontSize weight:UIFontWeightSemibold];
     return [[UIFontMetrics metricsForTextStyle:dolbyAtmos ? UIFontTextStyleCaption1 : UIFontTextStyleCaption2]
         scaledFontForFont:font maximumPointSize:dolbyAtmos ? kAtmosFontMax : kFontMax compatibleWithTraitCollection:self.traitCollection];
 }
@@ -681,16 +707,15 @@ static void addAtmosMark(CGContextRef context, SGAtmosMark mark, CGPoint origin)
 // The brand's lockup, left to right in every language.
 - (void)drawDolbyAtmosIn:(CGContextRef)context ink:(UIColor *)ink {
     UIFont *font = self.badgeFont;
-    NSDictionary *attributes = @{NSFontAttributeName: font, NSForegroundColorAttributeName: ink};
-    NSString *text = self.text ?: @"";
+    NSAttributedString *attributed = atmosAttributedText(self.text, font, ink);
     CGFloat scale = self.pixelScale, baseline = self.textBaseline;
     SGAtmosMark mark = atmosMark(font, scale);
     CGFloat lead = mark.width + font.capHeight * kAtmosGapShare;
-    CGFloat x = onPixels(CGRectGetMidX(self.bounds) - (lead + [text sizeWithAttributes:attributes].width) / 2, scale);
+    CGFloat x = onPixels(CGRectGetMidX(self.bounds) - (lead + attributed.size.width) / 2, scale);
     addAtmosMark(context, mark, CGPointMake(x, baseline - mark.height));
     [ink setFill];
     CGContextFillPath(context);
-    [text drawAtPoint:CGPointMake(x + lead, baseline - font.ascender) withAttributes:attributes];
+    [attributed drawAtPoint:CGPointMake(x + lead, baseline - font.ascender)];
 }
 
 - (void)drawRect:(CGRect)rect {
