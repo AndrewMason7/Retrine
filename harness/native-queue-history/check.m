@@ -377,7 +377,10 @@ static Method gStockHidden;
 }
 @end
 
-// Exact class name hooked by QueueHistory.x %ctor.
+typedef NS_ENUM(NSUInteger, ScrollPhase) {
+    ScrollIdle, ScrollTracking, ScrollDragging, ScrollDecelerating
+};
+
 @interface TrackingQueueTableView : UITableView
 @property (nonatomic) NSUInteger tableHeaderViewSetCount;
 @end
@@ -385,6 +388,21 @@ static Method gStockHidden;
 - (void)setTableHeaderView:(UIView *)tableHeaderView {
     self.tableHeaderViewSetCount++;
     [super setTableHeaderView:tableHeaderView];
+}
+@end
+
+@interface MovingQueueTableView : TrackingQueueTableView
+@property (nonatomic) ScrollPhase scrollPhase;
+@property (nonatomic) NSUInteger placements;
+@end
+@implementation MovingQueueTableView
+- (BOOL)isTracking { return self.scrollPhase == ScrollTracking || super.isTracking; }
+- (BOOL)isDragging { return self.scrollPhase == ScrollDragging || super.isDragging; }
+- (BOOL)isDecelerating { return self.scrollPhase == ScrollDecelerating || super.isDecelerating; }
+- (void)setContentOffset:(CGPoint)offset animated:(BOOL)animated {
+    // UIKit itself can compensate a deletion through the one-argument setter.
+    self.placements++;
+    [super setContentOffset:offset animated:animated];
 }
 @end
 
@@ -399,6 +417,7 @@ static Method gStockHidden;
 @property (nonatomic, copy) NSArray<FakeTrack *> *upcoming;
 @property (nonatomic) NSInteger sectionCount;
 @property (nonatomic) BOOL skipTopConstraintOnLoad;
+@property (nonatomic) BOOL watchPlacements;
 @property (nonatomic, copy) dispatch_block_t onSelect;
 @end
 
@@ -426,7 +445,8 @@ static Method gStockHidden;
     self.queueHeaderStackView.translatesAutoresizingMaskIntoConstraints = NO;
     [self.contentContainerView addSubview:self.queueHeaderStackView];
 
-    self.tableView = [[TrackingQueueTableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
+    Class tableClass = self.watchPlacements ? MovingQueueTableView.class : TrackingQueueTableView.class;
+    self.tableView = [[tableClass alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
     self.tableView.dataSource = self;
     self.tableView.delegate = self;
     self.tableView.allowsSelectionDuringEditing = YES;
@@ -502,6 +522,15 @@ static Method gStockHidden;
 }
 @end
 
+@interface SGDJRowBridge : NSObject
+@end
+@implementation SGDJRowBridge
++ (NSString *)rowIDInTable:(UITableView *)table atIndexPath:(NSIndexPath *)path {
+    _TtC14Queue_ViewImpl19QueueViewController *vc = (id)table.dataSource;
+    return (NSUInteger)path.row < vc.upcoming.count ? vc.upcoming[path.row].UID : nil;
+}
+@end
+
 static NSArray<FakeTrack *> *makeHistoryTracks(NSUInteger count) {
     NSMutableArray<FakeTrack *> *list = [NSMutableArray arrayWithCapacity:count];
     for (NSUInteger i = 1; i <= count; i++) {
@@ -568,6 +597,155 @@ static void checkRejectedClass(Class cls) {
 typedef NS_ENUM(NSUInteger, ReturnOrder) {
     ReturnBeforeReload, ReloadBeforeReport, ReloadDuringReturn, ReloadAfterReturn, ReplayBeforeReload, InterruptReturn, NaturalChange
 };
+
+typedef NS_ENUM(NSUInteger, AdvanceOrder) {
+    BeforeDelete, DuringDelete, AfterDelete, AfterCompletion, BeforeReload, AfterReload
+};
+
+static CGFloat upcomingRowY(_TtC14Queue_ViewImpl19QueueViewController *vc, FakeTrack *track) {
+    NSUInteger index = [vc.upcoming indexOfObjectIdenticalTo:track];
+    check(index != NSNotFound, @"the reference song remains in Upcoming");
+    CGRect row = [vc.tableView rectForRowAtIndexPath:[NSIndexPath indexPathForRow:index inSection:0]];
+    return [vc.tableView convertRect:row toView:vc.view].origin.y;
+}
+
+static void checkAdvance(UIViewController *host, AdvanceOrder order, BOOL compact, CGFloat initial) {
+    SGNativeQueueHistoryResetForTesting();
+    NSArray *future = makeHistoryTracks(20);
+    FakeTrack *first = makeTrack(@"first", @"First", @"Artist", nil);
+    FakeState *state = [FakeState new];
+    state.contextURI = [NSURL URLWithString:[@"spotify:album:" stringByAppendingString:pad22(@"album")]];
+    FakeQueueSnapshot *snap = [FakeQueueSnapshot new];
+    state.track = snap.track = first;
+    state.reverse = snap.prevTracks = @[];
+    state.future = snap.nextTracks = future;
+    FakePlayer *player = [FakePlayer new];
+    player.syncFetch = YES;
+    player.snapshot = snap;
+    gActivePlayer = player;
+    gActiveState = state;
+    _TtC14Queue_ViewImpl19QueueViewController *vc = [_TtC14Queue_ViewImpl19QueueViewController new];
+    vc.upcoming = future;
+    vc.watchPlacements = YES;
+    [host addChildViewController:vc];
+    vc.view.frame = compact ? CGRectMake(0, 0, 374, 458) : CGRectMake(0, 0, 390, 730);
+    MovingQueueTableView *table = (id)vc.tableView;
+    table.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+    table.contentInset = UIEdgeInsetsZero;
+    table.estimatedRowHeight = 0;
+    [host.view addSubview:vc.view];
+    [vc didMoveToParentViewController:host];
+    [vc.view layoutIfNeeded];
+    [table layoutIfNeeded];
+    SGNativeQueueHistorySession *session = SGNativeQueueHistorySessionForController(vc, NO);
+    check(!session.active && table.bounds.size.height == (compact ? 286 : 558), @"empty history occupies no space");
+    table.contentOffset = CGPointMake(0, initial);
+    [table layoutIfNeeded];
+    FakeTrack *reference = future[6];
+    CGFloat referenceY = upcomingRowY(vc, reference);
+    void (^verify)(NSString *, CGFloat, CGFloat) = ^(NSString *phase, CGFloat history, CGFloat depth) {
+        [vc.view layoutIfNeeded];
+        [table layoutIfNeeded];
+        CGFloat y = table.contentOffset.y;
+        UIView *current = vc.currentTrackContainerView;
+        BOOL visible = !current.hidden && current.alpha > 0 && current.userInteractionEnabled &&
+                       !current.accessibilityElementsHidden && !current.layer.mask && CGAffineTransformIsIdentity(current.transform);
+        CGFloat rowY = upcomingRowY(vc, reference);
+        check(session.active == (history > 0) && fabs(session.restOffset - history) < 0.5 &&
+              fabs(y - history - depth) < 0.5 && visible == (!history || !depth) &&
+              (!depth || fabs(rowY - referenceY) < 0.5),
+              [NSString stringWithFormat:@"%@ order=%lu compact=%d initial=%.0f: offset %.1f expected %.1f, rest %.1f, visible %d, row %.1f (was %.1f)",
+                  phase, (unsigned long)order, compact, initial, y, history + depth, session.restOffset, visible, rowY, referenceY]);
+    };
+    void (^advance)(NSArray *) = ^(NSArray *history) {
+        NSArray *upcoming = vc.upcoming;
+        NSArray *remaining = [upcoming subarrayWithRange:NSMakeRange(1, upcoming.count - 1)];
+        void (^show)(void) = ^{
+            state.track = snap.track = upcoming.firstObject;
+            state.reverse = snap.prevTracks = history;
+            state.future = snap.nextTracks = remaining;
+            dispatchStateReport(state, NO);
+            dispatchStateReport(state, YES);
+        };
+        if (order == BeforeDelete || order == BeforeReload) show();
+        if (order == BeforeReload || order == AfterReload) {
+            vc.upcoming = remaining;
+            [table reloadData];
+            if (order == AfterReload) show();
+        } else {
+            __block BOOL finished = NO;
+            [table performBatchUpdates:^{
+                vc.upcoming = remaining;
+                [table deleteRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:0 inSection:0]] withRowAnimation:UITableViewRowAnimationFade];
+                if (order == DuringDelete) show();
+            } completion:^(BOOL done) { finished = YES; }];
+            if (order == AfterDelete) show();
+            check(waitForCondition(^BOOL{ return finished; }, 2), @"upcoming deletion finishes");
+            if (order == AfterCompletion) show();
+        }
+    };
+    advance(@[first]);
+    if (compact) vc.view.frame = CGRectMake(0, 0, 374, 455);
+    [vc.view layoutIfNeeded];
+    [table layoutIfNeeded];
+    check(table.bounds.size.height == (compact ? 355 : 630), @"first history row geometry");
+    CGFloat depth = initial ? initial - 64 : 0;
+    verify(@"empty to first row", 124, depth);
+    vc.view.frame = compact ? CGRectMake(0, 0, 390, 730) : CGRectMake(0, 0, 374, 455);
+    verify(@"sheet resize", 124, depth);
+    UIView *close = [UIView new];
+    close.accessibilityIdentifier = @"queue-close-edit-button";
+    [vc.queueHeaderView addSubview:close];
+    [table layoutSubviews];
+    verify(@"edit", 0, depth);
+    [close removeFromSuperview];
+    [table layoutSubviews];
+    verify(@"edit exit", 124, depth);
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    [defaults setBool:NO forKey:SGKeyPlayerQueueHistory];
+    firePrefChange();
+    verify(@"disabled", 0, depth);
+    [defaults setBool:YES forKey:SGKeyPlayerQueueHistory];
+    firePrefChange();
+    verify(@"enabled", 124, depth);
+    state.reverse = snap.prevTracks = @[makeTrack(@"older", @"Older", @"Artist", nil), first];
+    dispatchStateReport(state, YES);
+    verify(@"history grows", 188, depth);
+    state.reverse = snap.prevTracks = @[first];
+    dispatchStateReport(state, YES);
+    verify(@"history shrinks", 124, depth);
+    [session clearHistory];
+    verify(@"clear", 0, depth);
+    advance(@[future[0]]);
+    verify(@"advance after Clear", 124, initial ? initial - 128 : 0);
+    advance(@[future[0], future[1]]);
+    verify(@"advance while active", 188, initial ? initial - 192 : 0);
+    advance(@[]);
+    verify(@"advance to empty history", 0, initial ? initial - 256 : 0);
+    if (order == AfterReload && initial) {
+        NSArray *history = compact ? @[future[0]] : @[];
+        state.reverse = snap.prevTracks = history;
+        dispatchStateReport(state, YES);
+        check(session.active == compact, @"exercise moving deletions with both active and empty history");
+        for (ScrollPhase phase = ScrollTracking; phase <= ScrollDecelerating; ++phase) {
+            table.contentOffset = CGPointMake(0, session.restOffset + 128);
+            [table layoutIfNeeded];
+            table.scrollPhase = phase;
+            table.contentOffset = CGPointMake(0, session.restOffset + 145);
+            NSUInteger prior = table.placements;
+            advance(history);
+            [table layoutIfNeeded];
+            check(table.placements == prior, [NSString stringWithFormat:@"deletion never commands a scroll during phase %lu", (unsigned long)phase]);
+            CGFloat moving = table.contentOffset.y;
+            table.scrollPhase = ScrollIdle;
+            [table layoutSubviews];
+            check(table.contentOffset.y == moving && table.placements == prior, @"ending motion never replays a stale row anchor");
+        }
+    }
+    [vc willMoveToParentViewController:nil];
+    [vc.view removeFromSuperview];
+    [vc removeFromParentViewController];
+}
 
 static void checkShortQueueReturn(UIViewController *host, ReturnOrder order) {
     SGNativeQueueHistoryResetForTesting();
@@ -1211,7 +1389,7 @@ static void runChecks(UIWindow *window) {
     check(pinnedBeforeOff.superview == vc.tableView, @"pinned header attached before deactivate");
 
     CGFloat offsetBeforeDeactivate = session.restOffset + 200.0;
-    CGFloat totalHeaderBeforeDeactivate = session.historyHeight + session.nowPlayingSlotHeight;
+    CGFloat historyBeforeDeactivate = session.historyHeight;
     vc.tableView.contentOffset = CGPointMake(0, offsetBeforeDeactivate);
     [vc scrollViewDidScroll:vc.tableView];
     vc.sawHeaderChange = NO;
@@ -1230,8 +1408,8 @@ static void runChecks(UIWindow *window) {
     check(vc.currentTrackContainerView.userInteractionEnabled, @"restores _originalCurrentTrackInteraction on deactivate");
     check(fabs(vc.tableTopConstraint.constant) < 0.5, @"restores tableTopConstraint when toggled OFF");
     check(fabs(vc.tableView.contentInset.bottom - 20.0) < 0.5, @"restores baseline bottom contentInset (not zeroed) when toggled OFF");
-    check(fabs(vc.tableView.contentOffset.y - MAX(0.0, offsetBeforeDeactivate - totalHeaderBeforeDeactivate)) < 1.0,
-          @"subtracts full totalHeader (history + slot) when deactivating from Upcoming");
+    check(fabs(vc.tableView.contentOffset.y - MAX(0.0, offsetBeforeDeactivate - historyBeforeDeactivate)) < 1.0,
+          @"deactivating subtracts only history because the table moves down by the slot");
 
     // Feature OFF ignores upcoming selection & SGDJQueueDidSelectTrackNotification & performs ZERO fetchQueue calls.
     [SGNativeQueueHistorySharedTracker() resetCarry];
@@ -1815,6 +1993,12 @@ static void runChecks(UIWindow *window) {
         }
     }
 
+    for (AdvanceOrder order = BeforeDelete; order <= AfterReload; ++order) {
+        for (NSNumber *compact in @[@NO, @YES]) {
+            @autoreleasepool { checkAdvance(window.rootViewController, order, compact.boolValue, 0); }
+            @autoreleasepool { checkAdvance(window.rootViewController, order, compact.boolValue, compact.boolValue ? 291 : 320); }
+        }
+    }
     fprintf(stdout, "native queue history checks: %lu of %lu right -- %s\n",
             (unsigned long)gPassed, (unsigned long)gTotal, gPassed == gTotal ? "PASS" : "FAIL");
     fflush(stdout);

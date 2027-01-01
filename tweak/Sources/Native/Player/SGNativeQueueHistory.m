@@ -19,6 +19,10 @@
 #import "Shared/SpotifyMetadata/SGSpotifyAlbumIdentity.h"
 #import "Shared/WireGuard/SGWGABI.h"
 
+@interface SGDJRowBridge : NSObject
++ (NSString *)rowIDInTable:(UITableView *)table atIndexPath:(NSIndexPath *)path;
+@end
+
 @protocol SGNativeQueueSnapshot <NSObject>
 @optional
 @property (nonatomic, readonly) SPTPlayerTrack *track;
@@ -70,6 +74,10 @@ static id<SGNativeQueueFetchingPlayer> activePlayer(void) {
 
 static BOOL historyFeatureEnabled(void) {
     return SGFlag(SGKeyPlayerQueueHistory, YES);
+}
+
+static BOOL userOwnsScroll(UIScrollView *view) {
+    return view.tracking || view.dragging || view.decelerating;
 }
 
 static NSString *queueRevision(id state) {
@@ -510,6 +518,9 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     CGFloat _lastSettledOffset;
     BOOL _wasAtRestBeforeResize;
     BOOL _hasResizeState;
+    NSString *_upcomingAnchorUID;
+    NSIndexPath *_upcomingAnchorPath;
+    CGFloat _upcomingAnchorY;
     NSUInteger _returnGeneration;
     NSUInteger _fetchGeneration;
     CGFloat _dragStart;
@@ -547,6 +558,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     ++_fetchGeneration;
     _reordering = NO;
     _deferredApply = NO;
+    _upcomingAnchorUID = nil;
     if (_tableView && SGNativeQueueHistorySessionForTable(_tableView) == self) [sAttachedViews removeObjectForKey:_tableView];
     if (_stackView && SGNativeQueueHistorySessionForStack(_stackView) == self) [sAttachedViews removeObjectForKey:_stackView];
     _tableView = nil;
@@ -871,6 +883,38 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
 
 #pragma mark - Resize handling (sheet expansion & rotation)
 
+- (void)reconcileUpcomingRows {
+    UITableView *table = _tableView;
+    CGFloat rest = [self restOffset];
+    if (_returning || _reordering || !table || table.hidden || userOwnsScroll(table) || table.contentOffset.y < rest - 1.5) {
+        _upcomingAnchorUID = nil;
+        return;
+    }
+    CGFloat origin = table.adjustedContentInset.top + self.nowPlayingSlotHeight;
+    // UIKit can move a surviving song just outside the visible cells while deleting its predecessor.
+    if (_upcomingAnchorUID && _upcomingAnchorPath.section < table.numberOfSections &&
+        _upcomingAnchorPath.row < [table numberOfRowsInSection:_upcomingAnchorPath.section] &&
+        [_upcomingAnchorUID isEqual:[SGDJRowBridge rowIDInTable:table atIndexPath:_upcomingAnchorPath]]) {
+        CGFloat target = MAX(rest, CGRectGetMinY([table rectForRowAtIndexPath:_upcomingAnchorPath]) - _upcomingAnchorY - origin);
+        if (fabs(target - table.contentOffset.y) > 0.5) {
+            _dragStart += target - table.contentOffset.y;
+            [self setTableOffsetY:target animated:NO];
+        }
+    }
+    _upcomingAnchorUID = nil;
+    if (table.contentOffset.y <= rest + 1.5) return;
+    CGFloat top = table.contentOffset.y + origin;
+    NSIndexPath *path = [table indexPathForRowAtPoint:CGPointMake(CGRectGetMidX(table.bounds), top)];
+    if (!path) return;
+    if (!path.row) {
+        if ([table numberOfRowsInSection:path.section] < 2) return;
+        path = [NSIndexPath indexPathForRow:1 inSection:path.section];
+    }
+    _upcomingAnchorUID = [SGDJRowBridge rowIDInTable:table atIndexPath:path];
+    _upcomingAnchorPath = [NSIndexPath indexPathForRow:path.row - 1 inSection:path.section];
+    _upcomingAnchorY = CGRectGetMinY([table rectForRowAtIndexPath:path]) - top;
+}
+
 - (void)recordSettledScrollState {
     UITableView *table = _tableView;
     if (!_active || !table) return;
@@ -879,13 +923,12 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     _lastBoundsHeight = table.bounds.size.height;
     _lastSettledOffset = offsetY;
     _wasAtRestBeforeResize = fabs(offsetY - rest) < 1.5;
-    _hasResizeState = YES;
+    _hasResizeState = !userOwnsScroll(table);
 }
 
 - (BOOL)restClampedByContentShrink {
     UITableView *table = _tableView;
-    if (!_hasResizeState || !_wasAtRestBeforeResize || _returning || _reordering ||
-        table.dragging || table.decelerating) return NO;
+    if (!_hasResizeState || !_wasAtRestBeforeResize || _returning || _reordering || userOwnsScroll(table)) return NO;
     CGFloat lastReachable = MAX([self leastOffset], table.contentSize.height + table.adjustedContentInset.bottom - table.bounds.size.height);
     return lastReachable < [self restOffset] - 0.5 && fabs(table.contentOffset.y - lastReachable) < 0.5;
 }
@@ -894,7 +937,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     UITableView *table = _tableView;
     if (!_active || !table) return;
     BOOL heightChanged = _hasResizeState && fabs(newHeight - prevHeight) > 0.5;
-    BOOL idle = !table.tracking && !table.dragging && !table.decelerating;
+    BOOL idle = !userOwnsScroll(table);
     BOOL wasAtRest = _wasAtRestBeforeResize;
     CGFloat prevOffset = _lastSettledOffset;
     CGFloat rest = [self restOffset];
@@ -1074,6 +1117,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     CGFloat prevRest = wasActive ? [self restOffset] : 0.0;
     CGFloat prevOffset = _tableView ? _tableView.contentOffset.y : 0.0;
     BOOL clampedAtRest = wasActive && [self restClampedByContentShrink];
+    anchor = anchor && !userOwnsScroll(_tableView);
     BOOL wasReadingHistory = anchor && wasActive && !clampedAtRest && prevOffset < prevRest - 1.5;
     BOOL wasInUpcoming = anchor && wasActive && prevOffset > prevRest + 1.5;
     NSString *anchorKey = wasReadingHistory ? [self topVisibleHistoryTrackKey] : nil;
@@ -1201,6 +1245,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
         }
 
         CGFloat prevRest = [self restOffset];
+        CGFloat stockDepth = _placed ? 0 : MAX(0, table.contentOffset.y - [self leastOffset]);
         BOOL wasAtRest = _placed && !forcePlace && fabs(table.contentOffset.y - prevRest) < 1.5;
 
         CGFloat width = table.bounds.size.width;
@@ -1233,7 +1278,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
 
         if (forcePlace || !_placed) {
             _placed = YES;
-            [self setTableOffsetY:[self restOffset] animated:NO];
+            if (!userOwnsScroll(table)) [self setTableOffsetY:[self restOffset] + stockDepth animated:NO];
             [self updateBottomInsetPadding];
         }
         _hasVisualStateMemo = NO;
@@ -1271,7 +1316,8 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     @try {
         UITableView *table = _tableView;
         CGFloat oldOffset = table ? table.contentOffset.y : 0.0;
-        CGFloat oldTotalHeader = _containerView ? _containerView.totalHeight : 0.0;
+        // The table moves down by the Now Playing slot as its header is removed.
+        CGFloat oldHistory = self.historyHeight;
         BOOL wasPlaced = _active;
         _active = NO;
         _placed = NO;
@@ -1286,8 +1332,8 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
         _displayedTracks = nil;
         [[SGNativeQueueHistoryMediaStore sharedStore] cancelLoadsForToken:self];
         [self restoreLayoutState];
-        if (restoreOffset && wasPlaced && table) {
-            CGFloat adjusted = MAX([self leastOffset], oldOffset - oldTotalHeader);
+        if (restoreOffset && wasPlaced && table && !userOwnsScroll(table)) {
+            CGFloat adjusted = MAX([self leastOffset], oldOffset - oldHistory);
             [self setTableOffsetY:adjusted animated:NO];
         }
         if (wasPlaced) {
@@ -1718,12 +1764,17 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     if (!animated) {
         // Never intercept live user dragging, tracking, or deceleration frames (including reaching
         // historyOpenOffset == 0 or rubber-band bouncing past the top of History).
-        if (tableView.tracking || tableView.dragging || tableView.decelerating) {
+        if (userOwnsScroll(tableView)) {
             return offset;
         }
         // Only remap idle programmatic reset-to-top from at/below rest; never yank a user reading History.
         if (tableView.contentOffset.y < rest - 1.5) {
             return offset;
+        }
+        // During a deletion UIKit aligns the first row with the table top, past the Now Playing slot.
+        if (tableView.contentOffset.y < rest + _nowPlayingSlotHeight &&
+            fabs(offset.y - rest - _nowPlayingSlotHeight) < 0.5) {
+            return CGPointMake(offset.x, MAX(rest, tableView.contentOffset.y));
         }
     } else {
         // Allow intentional status-bar scrollsToTop while reading History (unless returning to rest).
@@ -1766,10 +1817,12 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
         if (_reordering && _tableView && _tableView.contentOffset.y < [self restOffset] - 0.5) {
             [self setTableOffsetY:[self restOffset] animated:NO];
         }
+        [self reconcileUpcomingRows];
         [self reconcileResizeFromHeight:_lastBoundsHeight toHeight:_tableView.bounds.size.height];
         [self updateVisualState];
     } else if (_isVisible && ![self isInEditMode]) {
         [self refreshNow];
+        if (!_active) [self reconcileUpcomingRows];
     }
 }
 
@@ -1809,7 +1862,9 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
 }
 
 - (void)scrollViewWillBeginDragging:(UIScrollView *)scrollView {
-    if (!_active || scrollView != _tableView) return;
+    if (scrollView != _tableView) return;
+    _upcomingAnchorUID = nil;
+    if (!_active) return;
     _hasResizeState = NO;
     [self finishReturningAtRest:NO];
     _dragStart = scrollView.contentOffset.y;
