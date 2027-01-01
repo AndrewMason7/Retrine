@@ -468,7 +468,11 @@ static BOOL finerTiming(NSArray<SGKaraokeLine *> *shown, NSArray<SGKaraokeLine *
     }
     NSArray<SGKaraokeLine *> *kept = track ? [self linesFor:track] : nil;
     if (kept && !kept.count && _lines) [self dropLines];
-    BOOL looked = kept == _reconciled || (kept == _waiting && ([self isHeld] || [self isTranslating])) ||
+    // Plain pages never resume following on their own. A timed replacement ends browsing once scrolling stops.
+    BOOL replacePlain = _plain && _browsing && kept != _lines && kept.count &&
+        !_scroll.isTracking && !_scroll.isDragging && !_scroll.isDecelerating && !_seekAt &&
+        SGKaraokeLinesTiming(kept) != SGKaraokeTimingNone;
+    BOOL looked = kept == _reconciled || (kept == _waiting && ((!replacePlain && [self isHeld]) || [self isTranslating])) ||
         (kept == _coming && _build == _comingBuild);
     if (_lines && kept && kept != _lines && !looked) {
         _reconciled = nil;
@@ -492,7 +496,7 @@ static BOOL finerTiming(NSArray<SGKaraokeLine *> *shown, NSArray<SGKaraokeLine *
                 _builtWidth = 0;
                 [self dropMeasuredLines];
             }
-        } else if (_tops && ([self isHeld] || translating)) {
+        } else if (_tops && ((!replacePlain && [self isHeld]) || translating)) {
             _waiting = kept;
         } else if (finer) {
             SGLog(@"karaoke: timing of %@ changed", track);
@@ -508,7 +512,7 @@ static BOOL finerTiming(NSArray<SGKaraokeLine *> *shown, NSArray<SGKaraokeLine *
                 _builtWidth = 0;
                 [self dropMeasuredLines];
             }
-        } else if (_tops && !translating && _languageReady && self.bounds.size.width == _builtWidth) {
+        } else if (_tops && !translating && !replacePlain && _languageReady && self.bounds.size.width == _builtWidth) {
             // Better or authoritative lines of the song came in: measure while current lines stay, then crossfade.
             SGLog(@"karaoke: authoritative lines of %@ replacing %lu with %lu", track, (unsigned long)_lines.count, (unsigned long)kept.count);
             [self replaceWith:kept];
