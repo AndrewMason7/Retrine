@@ -353,7 +353,7 @@ static void checkCrowded(UIView *page) {
         HARNESS_CHECK(!CGRectIntersectsRect(plays, saved) && !CGRectIntersectsRect(plays, more));
         if (!download.hidden) {
             CGRect arrow = [download convertRect:download.bounds toView:cell];
-            HARNESS_CHECK(CGRectGetWidth(arrow) == 16 && CGRectGetMidX(more) - CGRectGetMidX(arrow) == 80);
+            HARNESS_CHECK(CGRectGetWidth(arrow) == 16 && CGRectGetMidX(more) - CGRectGetMidX(arrow) == 64);
             HARNESS_CHECK(CGRectGetMaxX(heading) <= CGRectGetMinX(arrow) && CGRectGetMaxX(credit) <= CGRectGetMinX(arrow));
             HARNESS_CHECK(CGRectGetMaxX(plays) <= CGRectGetMinX(arrow) - 8 && fabs(CGRectGetMidY(arrow) - CGRectGetMidY(cell.bounds)) < 1);
             UIImageView *picture = find(heart.superview, UIImageView.class);

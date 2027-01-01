@@ -10,6 +10,7 @@ APP=$OUT/Check.app
 mkdir -p "$APP/Contents/MacOS"
 printf '#import "landscape-lifecycle.h"\n#define UIDevice LandscapeDevice\n' > "$OUT/PlayerLandscape.m"
 "$LOGOS" -c generator=internal "$SRC/Redesigned/Player/PlayerLandscape.x" >> "$OUT/PlayerLandscape.m"
+sed -n '/^SGRAddGlyph SGRPlayerAddGlyph(/,/^}/p' "$SRC/Redesigned/Kit/SGRPlainCheck.x" >> "$OUT/PlayerLandscape.m"
 "$LOGOS" -c generator=internal "$SRC/Redesigned/Pages/AppLandscape.x" > "$OUT/AppLandscape.m"
 "$LOGOS" -c generator=internal "$SRC/Redesigned/Player/PlayerTitle.x" > "$OUT/PlayerTitle.m"
 "$LOGOS" -c generator=internal "$SRC/Shared/Player/PlayerVoiceViews.x" > "$OUT/PlayerVoiceViews.m"
@@ -24,7 +25,7 @@ SDK=$(xcrun --sdk macosx --show-sdk-path)
 xcrun clang -target $(uname -m)-apple-ios17.0-macabi -fobjc-arc -DSG_CLOVER=1 -g -O0 -isysroot "$SDK" \
     -iframework "$SDK/System/iOSSupport/System/Library/Frameworks" \
     -I"$SRC" -I"$SRC/Redesigned/Player" -I"$SRC/Redesigned/Theme" -I"$HERE" -I"$OUT" -Wall -Wextra -Wno-unused-parameter -Wno-deprecated-declarations \
-    "$SRC/Core/SGVisualMode.m" "$SRC/Redesigned/Kit/SGRModeCover.m" "$SRC/Redesigned/Kit/SGRModeThumb.m" \
+    "$SRC/Core/SGVisualMode.m" "$SRC/Redesigned/Kit/SGRModeCover.m" "$SRC/Redesigned/Kit/SGRModeThumb.m" "$SRC/Redesigned/Kit/SGRRefinements.m" \
     "$OUT/PlayerLandscape.m" "$SRC/Redesigned/Player/PlayerCoverCD.m" "$OUT/PlayerTitle.m" "$HERE/title-notification-check.m" "$HERE/title-notification-stubs.m" \
     -I"$SRC/Shared/Player" "$OUT/PlayerVoiceViews.m" "$SRC/Shared/Player/PlayerVoice.m" -framework MediaPlayer \
     "$SRC/Diagnostics/SGPlayerLayout.m" "$SRC/Core/SGDataRoot.m" \

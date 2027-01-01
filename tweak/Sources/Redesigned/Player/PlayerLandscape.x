@@ -46,7 +46,7 @@
 #import "Redesigned/ContextMenu/ContextMenu.h"
 #import "Redesigned/Kit/SGROrientation.h"
 #import "Redesigned/Kit/SGRSideways.h"
-#import "Redesigned/Kit/SGRRefinements.h"
+#import "Redesigned/Kit/SGRAddSymbol.h"
 #import "Shared/SpotifyControls/SGControlActivation.h"
 #import "Shared/ContextMenu/SGMenuPageURI.h"
 #import "Shared/Navigation/Links.h"
@@ -75,7 +75,7 @@ static const CGFloat kArtworkShadePadding = 12;
 static const CGFloat kArtworkShadeOpacity = 0.62;
 static const CGFloat kButton = 44, kBarTouch = 52, kVolumeHeight = 32, kHeadGap = 46, kCloseDrag = 60;
 static const CGFloat kFooterGap = 4;
-static const CGFloat kPlaySize = 38, kSkipSize = 28, kJumpSize = 26, kModeSize = 18, kFootSize = 20, kMoreSize = 20, kAddSize = 22;
+static const CGFloat kPlaySize = 38, kSkipSize = 28, kJumpSize = 26, kModeSize = 18, kFootSize = 20, kMoreSize = 20, kActionSize = 18;
 static const NSTimeInterval kLandscapeRest = 4, kProgressTick = 0.5;
 static const double kJump = 15;   // seconds, an episode's two buttons
 static const CGFloat kSkipDrag = 56, kSkipSpeed = 500, kSkipSlide = 40;   // the title's swipe: what skips, and how far the text slides
@@ -210,9 +210,6 @@ static UIControl *spotifyControl(NSString *identifier, const void *key) {
 }
 
 static UIControl *addControl(void) { return spotifyControl(@"Components.UI.AddToButton", &kAddKey); }
-static NSString *addSymbol(BOOL saved) {
-    return SGRPlainCheckOn() ? SGRSaveSymbol(saved) : (saved ? @"checkmark.circle.fill" : @"plus.circle");
-}
 static UIControl *shuffleControl(void) { return spotifyControl(@"Components.UI.ShuffleButton", &kShuffleKey); }
 static UIControl *closeControl(void) { return spotifyControl(@"now-playing-minimize-button", &kCloseKey); }
 static UIControl *repeatControl(void) { return spotifyControl(@"Nowplaying-RepeatButton", &kRepeatKey); }
@@ -397,13 +394,13 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     _title.partner = _artist;
     _artist.partner = _title;
     [self makeHead];
-    _add = [self button:addSymbol(NO) size:kAddSize label:SGL(@"settings.player.hide.add_to_playlist.title", @"Add to playlist") in:view tap:^(SGRLandscapeLyricsController *screen) {
+    _add = [self button:SGRAddSymbol(SGRPlayerAddGlyph(NO, YES), NO) size:SGRPlayerAddSize label:SGL(@"settings.player.hide.add_to_playlist.title", @"Add to playlist") in:view tap:^(SGRLandscapeLyricsController *screen) {
         UIControl *add = addControl();
         screen.sheetDeadline = CACurrentMediaTime() + kPlayerSheetWait;
         if (!SGRActivate(add)) screen.sheetDeadline = 0;
         [screen readButtonsLater];
     }];
-    _refuse = [self button:@"xmark" size:kAddSize label:SGL(@"settings.dj.retrine.refuse", @"Not this song") in:view tap:^(SGRLandscapeLyricsController *screen) {
+    _refuse = [self button:@"xmark" size:SGRPlayerAddSize label:SGL(@"settings.dj.retrine.refuse", @"Not this song") in:view tap:^(SGRLandscapeLyricsController *screen) {
         SGVitrineDJRefuse();
     }];
     _refuse.hidden = YES;
@@ -578,12 +575,14 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
 - (void)updateActions:(SPTPlayerState *)state {
     for (UIButton *button in _actions) {
         NSString *symbol = nil;
+        SGRAddGlyph glyph = SGRAddGlyphSpotify;
         BOOL on = NO;
         if (button.tag == SGRLandscapeSave) {
             UIControl *save = SGRPlayerSaveControl();
             button.enabled = state.track && save.enabled;
             on = save.selected;
-            symbol = addSymbol(on);
+            glyph = SGRPlayerAddGlyph(on, button.enabled);
+            symbol = SGRAddSymbol(glyph, on);
             button.accessibilityLabel = on ? SGL(@"player.menu.add.saved", @"Change Where It's Saved") : SGL(@"player.menu.add.save", @"Save to Your Library");
         } else if (button.tag == SGRLandscapeShuffle) {
             button.enabled = SGRPlayerCanShuffle(state);
@@ -599,8 +598,10 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
         }
         if (symbol && ![button.accessibilityIdentifier isEqual:symbol]) {
             button.accessibilityIdentifier = symbol;
-            [button setImage:[UIImage systemImageNamed:symbol withConfiguration:
-                [UIImageSymbolConfiguration configurationWithPointSize:18 weight:UIImageSymbolWeightBold]] forState:UIControlStateNormal];
+            UIImageSymbolConfiguration *config = button.tag == SGRLandscapeSave
+                ? SGRAddConfiguration(glyph, kActionSize, SGRPlayerAddStyleChosen() != SGRPlayerAddStyleOff)
+                : [UIImageSymbolConfiguration configurationWithPointSize:kActionSize weight:UIImageSymbolWeightBold];
+            [button setImage:[UIImage systemImageNamed:symbol withConfiguration:config] forState:UIControlStateNormal];
         }
         button.tintColor = on ? SGRPlayerLitColor() : UIColor.whiteColor;
         button.accessibilityTraits = on ? button.accessibilityTraits | UIAccessibilityTraitSelected :
@@ -616,11 +617,11 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     }
     if ([choices isEqual:[_actions valueForKey:@"tag"]]) return;
     for (UIButton *button in _actions) [button removeFromSuperview];
-    NSArray *symbols = @[@"", @"list.bullet", addSymbol(NO), @"shuffle", @"repeat"];
+    NSArray *symbols = @[@"", @"list.bullet", SGRAddSymbol(SGRPlayerAddGlyph(NO, YES), NO), @"shuffle", @"repeat"];
     NSMutableArray *buttons = [NSMutableArray array];
     for (NSNumber *choice in choices) {
         NSInteger pick = choice.integerValue;
-        UIButton *button = controlButton(symbols[pick], 18, SGRLandscapeActionNames()[pick], @selector(performAction:), self);
+        UIButton *button = controlButton(symbols[pick], kActionSize, SGRLandscapeActionNames()[pick], @selector(performAction:), self);
         button.tag = pick;
         button.alpha = _alone ? 0 : 1;
         [self.view addSubview:button];
@@ -1206,8 +1207,15 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     }
     if (!add) return;
     BOOL saved = add.selected;
+    if (_add.enabled != add.enabled) {
+        BOOL faded = _add.alpha == 0;
+        _add.enabled = add.enabled;
+        if (faded) _add.alpha = 0;
+    }
     _add.selected = saved;
-    [_add.glyph setSymbol:addSymbol(saved) animated:YES];
+    SGRAddGlyph glyph = SGRPlayerAddGlyph(saved, add.enabled);
+    _add.glyph.preferredSymbolConfiguration = SGRAddConfiguration(glyph, SGRPlayerAddSize, SGRPlayerAddStyleChosen() != SGRPlayerAddStyleOff);
+    [_add.glyph setSymbol:SGRAddSymbol(glyph, saved) animated:YES];
     _add.glyph.tintColor = saved ? SGRPlayerLitColor() : SGRPrimary();
     if (add.accessibilityLabel.length) _add.accessibilityLabel = add.accessibilityLabel;
 }
@@ -1556,7 +1564,8 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     _volume.alpha = _controls.alpha;
     if (SGRLyricsHideMode() != SGRLyricsHideControls) [fading addObject:_head];
     for (UIView *view in fading) view.alpha = shown ? 1 : 0;
-    // Its own mark of whether there are lyrics to open, over the alpha just written.
+    // SGRGlyphButton owns the disabled dimming, not the controls' fade.
+    if (shown && !_add.enabled) _add.enabled = NO;
     if (shown && !_lyricsButton.enabled) _lyricsButton.enabled = NO;
     _lyrics.extrasHidden = !shown;
 }

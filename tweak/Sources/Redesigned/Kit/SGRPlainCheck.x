@@ -19,12 +19,12 @@
 #import "Settings/SGSavedBadge.h"
 #import "SGRKit.h"
 #import "SGRAddChoice.h"
+#import "SGRAddSymbol.h"
 #import "Redesigned/Theme/SGRTheme.h"
 #import "Shared/AppBackground/SGBackgroundContrast.h"
 
-static const CGFloat kRowSize = 16, kCardSize = 22, kPlayerSize = 24, kGlassSize = 18;
-static const CGFloat kStarScale = 0.92;
-static const CGFloat kDotSize = 10, kSavedHeartSize = 18, kStarSize = 22, kSavedInCircleSize = 22;
+static const CGFloat kRowSize = SGStatusBadgeSize, kCardSize = 22, kPlayerSize = 24, kGlassSize = 18;
+static const CGFloat kSavedInCircleSize = 22;
 static const CGFloat kSavedInDisabledAlpha = 0.4;
 static const CGFloat kSearchHeartOpticalDrop = 1;
 static char kGlyphKey, kAnimationKey, kIconKey, kSavedKey, kSymbolKey, kSizeKey, kWeightKey, kTouchedKey, kOnGlassKey;
@@ -44,9 +44,9 @@ BOOL SGRPlainCheckOn(void) {
 }
 
 NSString *SGRSaveSymbol(BOOL saved) {
-    if (saved && SGRSavedMarkChosen() == SGRSavedMarkHeart) return @"heart.fill";
-    if (SGRSavedMarkChosen() == SGRSavedMarkStar) return saved ? @"star.fill" : @"star";
-    return saved ? @"checkmark" : @"plus";
+    SGRAddGlyph glyph = SGRAddGlyphFor(saved, YES, NO, SGRPlayerAddStyleOff, SGRSavedMarkChosen());
+    if (glyph == SGRAddGlyphSpotify) return saved ? @"checkmark" : @"plus";
+    return SGRAddSymbol(glyph, saved);
 }
 
 SGRPlayerAddStyle SGRPlayerAddStyleChosen(void) {
@@ -58,6 +58,10 @@ SGRPlayerAddStyle SGRPlayerAddStyleChosen(void) {
 
 BOOL SGRStarAddOn(void) {
     return SGRPlayerAddStyleChosen() != SGRPlayerAddStyleOff;
+}
+
+SGRAddGlyph SGRPlayerAddGlyph(BOOL saved, BOOL enabled) {
+    return SGRAddGlyphFor(saved, enabled, YES, SGRPlayerAddStyleChosen(), SGRSavedMarkChosen());
 }
 
 static BOOL inPlayer(UIView *button) {
@@ -86,14 +90,7 @@ static BOOL inSavedInSheet(UIView *view) {
 }
 
 static UIImage *imageOf(SGRAddGlyph glyph) {
-    BOOL dot = glyph == SGRAddGlyphDot;
-    BOOL savedHeart = glyph == SGRAddGlyphSavedHeart;
-    UIImageSymbolConfiguration *configuration = [UIImageSymbolConfiguration configurationWithPointSize:dot ? kDotSize : savedHeart ? kSavedHeartSize : kStarSize
-                                                                                                 weight:UIImageSymbolWeightMedium];
-    NSString *name = dot ? @"circle.fill"
-                   : glyph == SGRAddGlyphStarFilled ? @"star.fill" : glyph == SGRAddGlyphStarOutline ? @"star"
-                   : (savedHeart || glyph == SGRAddGlyphHeartFilled) ? @"heart.fill" : @"heart";
-    return [UIImage systemImageNamed:name withConfiguration:configuration];
+    return [UIImage systemImageNamed:SGRAddSymbol(glyph, YES) withConfiguration:SGRAddConfiguration(glyph, SGRPlayerAddSize, YES)];
 }
 
 static UIView *animationIn(UIView *button) {
@@ -143,7 +140,7 @@ static UIImageView *glyphOver(UIView *button, NSString *symbol, CGFloat size) {
     UIImageView *glyph = glyphViewFor(button);
     if (created) glyph.tintColor = restColor(size);
     BOOL star = [symbol hasPrefix:@"star"];
-    setGlyphImage(glyph, symbol, star ? size * kStarScale : size, star ? UIImageSymbolWeightSemibold : UIImageSymbolWeightBold);
+    setGlyphImage(glyph, symbol, star ? size * SGRStarScale : size, star ? UIImageSymbolWeightSemibold : UIImageSymbolWeightBold);
     if (glyph.superview != button) [button addSubview:glyph];
     if (!CGRectEqualToRect(glyph.frame, button.bounds)) glyph.frame = button.bounds;
     glyph.alpha = 1;
@@ -246,17 +243,17 @@ static UIImageView *showSavedInMark(UIControl *button, UIView *host, BOOL saved,
         tint = saved ? accent : secondary;
     } else if (mark == SGRSavedMarkDot) {
         symbol = saved ? @"circle.fill" : @"circle";
-        size = saved ? kDotSize : kSavedInCircleSize;
+        size = saved ? SGRDotSize : kSavedInCircleSize;
         weight = saved ? UIImageSymbolWeightMedium : UIImageSymbolWeightRegular;
         tint = saved ? accent : tertiary;
     } else if (mark == SGRSavedMarkHeart) {
         symbol = saved ? @"heart.fill" : @"heart";
-        size = kSavedHeartSize;
+        size = SGRSavedHeartSize;
         weight = UIImageSymbolWeightMedium;
         tint = saved ? accent : secondary;
     } else if (mark == SGRSavedMarkStar) {
         symbol = saved ? @"star.fill" : @"star";
-        size = plainSize * kStarScale;
+        size = plainSize * SGRStarScale;
         weight = UIImageSymbolWeightSemibold;
         tint = saved ? accent : secondary;
     } else {
@@ -601,16 +598,6 @@ void SGRPlainCheckRefreshCurationIcon(UIView *view) {
 
 %ctor {
     if (!SGRedesignedUI()) return;
-    if (SGRSavedMarkChosen() != SGRSavedMarkSpotify) {
-        [NSNotificationCenter.defaultCenter addObserverForName:SGSavedBadgeRequested object:nil queue:nil usingBlock:^(NSNotification *note) {
-            UIImageView *badge = note.object;
-            SGRSavedMark mark = SGRSavedMarkChosen();
-            badge.image = [UIImage systemImageNamed:mark == SGRSavedMarkDot ? @"circle.fill" : SGRSaveSymbol(YES)];
-            CGFloat size = mark == SGRSavedMarkDot ? kDotSize : kRowSize;
-            UIImageSymbolWeight weight = mark == SGRSavedMarkPlainCheck ? UIImageSymbolWeightBold : UIImageSymbolWeightMedium;
-            badge.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:size weight:weight];
-        }];
-    }
     SGRPlayerAddStyle style = SGRPlayerAddStyleChosen();
     sPlainCheckHooksActive = SGRSavedMarkChosen() != SGRSavedMarkSpotify || style == SGRPlayerAddStyleStar || style == SGRPlayerAddStyleHeart;
     %init;

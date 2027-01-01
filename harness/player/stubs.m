@@ -56,7 +56,7 @@ NSNotificationName const SGPixieLyricsProgress = @"SGPixieLyricsProgress";
 #pragma mark - SGRAccent.x, SGRRepaint.x
 
 UIColor *SGRAccentColor(void) { return nil; }
-BOOL SGRPlainCheckOn(void) { return NO; }
+SGRPlayerAddStyle SGRPlayerAddStyleChosen(void) { return SGRPlayerAddStyleOff; }
 // Spotify's own green is kept, so no color is swapped (PlayerCoverAccent.x asks).
 NSInteger SGRAccentRGB(void) { return 0x1ED760; }
 BOOL SGRAccentSwap(CGFloat *r, CGFloat *g, CGFloat *b) { return NO; }
@@ -231,13 +231,7 @@ NSNotificationName const SGTrackColorsChanged = @"harness.ink";
 NSNumber *SGTrackColorRGB(NSString *field, NSString *track, NSString *album) { return nil; }
 NSString *const SGDJMark = @"fixture.dj:";
 void SGGestureAttach(UIView *host) {}
-SGRSavedMark SGRSavedMarkChosen(void) { return SGRSavedMarkSpotify; }
-NSString *SGRSaveSymbol(BOOL saved) {
-    SGRSavedMark mark = SGRSavedMarkChosen();
-    if (mark == SGRSavedMarkStar) return saved ? @"star.fill" : @"star";
-    if (mark == SGRSavedMarkPlainCheck) return saved ? @"checkmark" : @"plus";
-    return saved ? @"checkmark.circle.fill" : @"plus.circle";
-}
+SGRAddGlyph SGRPlayerAddGlyph(BOOL saved, BOOL enabled) { return SGRAddGlyphSpotify; }
 void SGListeningReplayPending(BOOL pending) {}
 void SGListeningReplayed(int64_t at) {}
 NSString *SGAccountAttribute(NSString *key) { return nil; }

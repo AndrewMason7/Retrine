@@ -23,6 +23,7 @@
 #import "Shared/LyricsTranslation/LyricsTranslation.h"
 #import "Shared/Sing/Sing.h"
 #import "Redesigned/Kit/SGRKit.h"
+#import "Redesigned/Kit/SGRAddSymbol.h"
 #import "Redesigned/ContextMenu/ContextMenu.h"
 #import "Shared/ContextMenu/MenuLayout.h"
 #import "Shared/ContextMenu/MenuSettings.h"
@@ -64,6 +65,7 @@ BOOL SGRedesignAvailable(void) { return !dropdown; }
 SGPaneKind SGGlassPaneKind(void) { return SGPaneSystem; }
 static BOOL starAdd = YES;
 BOOL SGRStarAddOn(void) { return starAdd; }
+SGRAddGlyph SGRPlayerAddGlyph(BOOL saved, BOOL enabled) { return SGRAddGlyphSpotify; }
 BOOL SGRPlayerPageOpen(void) { return NO; }
 NSNotificationName const SGRPlayerVisibilityDidChangeNotification = @"harness.visibility";
 BOOL SGRPlayerLandscapeCovers(UIWindow *window) { return NO; }

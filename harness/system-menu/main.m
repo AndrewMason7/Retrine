@@ -16,6 +16,7 @@
 #import <objc/message.h>
 #import <objc/runtime.h>
 #import "Redesigned/ContextMenu/ContextMenu.h"
+#import "Redesigned/Kit/SGRAddSymbol.h"
 BOOL SGJamDisabledAtLaunch(void) { return NO; }
 UIAction *SGRPlayerSkinDeviceItem(void) { return nil; }
 BOOL SGRIsLandscapePlayer(UIWindow *window) { return NO; }
@@ -119,6 +120,7 @@ static dispatch_block_t holdInactive(void) {
 }
 
 BOOL SGRStarAddOn(void) { return is(@"star"); }
+SGRAddGlyph SGRPlayerAddGlyph(BOOL saved, BOOL enabled) { return SGRAddGlyphSpotify; }
 static BOOL lyricsOff;
 BOOL SGRPlayerLyricLineOn(void) { return is(@"lyrics-switch") || is(@"lyrics-missing"); }
 BOOL SGRPlayerLyricsSwitchedOff(void) { return lyricsOff; }

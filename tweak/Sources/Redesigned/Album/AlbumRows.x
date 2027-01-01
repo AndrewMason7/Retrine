@@ -62,6 +62,7 @@
 #import "Redesigned/Kit/SGRPlayingBarsView.h"
 #import "Shared/Player/PlayerState.h"
 #import "Settings/SGPageStyle.h"
+#import "Settings/SGSavedBadge.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Kit/SGRRefit.h"
 #import "Redesigned/Kit/SGRCoverRead.h"
@@ -84,9 +85,9 @@ static const CGFloat kBadgeGap = 4;
 // between the text and the count.
 static const CGFloat kCountGap = 2, kCountTextGap = 8;
 static const CGFloat kTrackControlWidth = 48, kTrackControlInset = 8;
-static const CGFloat kDownloadSide = 16, kExplicitSide = 12;
-// Slot two starts just outside the two adjacent 48pt tap targets.
-static const CGFloat kStatusPitch = (3 * kTrackControlWidth + kDownloadSide) / 4;
+static const CGFloat kExplicitSide = 12;
+// The first status stays over the native save target. Only the second is a passive badge.
+static const CGFloat kMenuPitch = kTrackControlWidth - SGStatusBadgeSize / 2;
 
 static char kRowKey, kSubtitleKey, kLineKey, kTitleKey, kBadgeKey, kAgeBadgeKey, kArtistKey, kChangeKey, kRowSizeKey;
 static char kAlbumKey, kMenuKey, kCountKey, kCountChangeKey;
@@ -247,6 +248,8 @@ static NSString *const kDownloadID = @"Components.UI.DownloadIcon";
 
 @interface SGRAlbumDownload : NSObject
 @property (nonatomic, weak) UIView *saved;
+@property (nonatomic, strong) UIView *passiveHit;
+@property (nonatomic) CGRect passiveFrame;
 @property (nonatomic) CATransform3D nativeContents, placedContents;
 @property (nonatomic) CGRect savedBox, menuBox;
 @property (nonatomic, weak) UIView *icon;
@@ -335,6 +338,14 @@ static void silenceBadge(UIView *cell, UIView *source, SGRCreditChange *change) 
 
 static void updateRowObservers(UIView *cell, SGRAlbumDownload *old, SGRCreditChange *previous) {
     SGRAlbumDownload *download = objc_getAssociatedObject(cell, &kDownloadKey);
+    // A plain sibling leaves row gestures intact where the compact badge overlaps Spotify's save button.
+    if (download && !CGRectIsEmpty(download.passiveFrame)) {
+        UIView *host = download.saved.superview;
+        UIView *hit = download.passiveHit = old.passiveHit ?: [UIView new];
+        hit.frame = download.passiveFrame;
+        if (hit.superview != host || [host.subviews indexOfObject:hit] < [host.subviews indexOfObject:download.saved])
+            [host insertSubview:hit aboveSubview:download.saved];
+    } else [old.passiveHit removeFromSuperview];
     __weak UIView *weakCell = cell;
     dispatch_block_t changed = ^{
         if (objc_getAssociatedObject(weakCell, &kDownloadKey)) [weakCell setNeedsLayout];
@@ -962,7 +973,7 @@ static CGRect controlBox(UIView *control, UIView *row) {
 }
 
 static CGPoint beforeControl(CGRect control, BOOL rtl) {
-    return CGPointMake(CGRectGetMidX(control) + (rtl ? kStatusPitch : -kStatusPitch), CGRectGetMidY(control));
+    return CGPointMake(CGRectGetMidX(control) + (rtl ? kMenuPitch : -kMenuPitch), CGRectGetMidY(control));
 }
 
 static CGRect downloadSlot(UIView *row, UIView *icon, CGRect menu, CGRect saved, BOOL rtl) {
@@ -971,13 +982,13 @@ static CGRect downloadSlot(UIView *row, UIView *icon, CGRect menu, CGRect saved,
     CGRect anchor = CGRectIsNull(menu) ? saved : menu;
     CGPoint center;
     if (CGRectIsNull(anchor)) {
-        CGFloat inset = kTrackControlInset + kBadgeGap + kDownloadSide / 2;
+        CGFloat inset = kTrackControlInset + kBadgeGap + SGStatusBadgeSize / 2;
         center = CGPointMake(rtl ? CGRectGetMinX(row.bounds) + inset : CGRectGetMaxX(row.bounds) - inset, CGRectGetMidY(row.bounds));
     } else {
-        center = beforeControl(anchor, rtl);
-        if (!CGRectIsNull(menu) && !CGRectIsNull(saved)) center.x += rtl ? kStatusPitch : -kStatusPitch;
+        center = CGRectIsNull(menu) ? CGPointMake(CGRectGetMidX(saved), CGRectGetMidY(saved)) : beforeControl(menu, rtl);
+        if (!CGRectIsNull(saved)) center.x += rtl ? SGStatusBadgePitch : -SGStatusBadgePitch;
     }
-    return CGRectMake(center.x - kDownloadSide / 2, center.y - kDownloadSide / 2, kDownloadSide, kDownloadSide);
+    return CGRectMake(center.x - SGStatusBadgeSize / 2, center.y - SGStatusBadgeSize / 2, SGStatusBadgeSize, SGStatusBadgeSize);
 }
 
 static BOOL narrowLabel(SGRAlbumFrames *frames, UILabel *label, UIView *row, CGFloat limit, BOOL rtl) {
@@ -1016,6 +1027,8 @@ static SGRAlbumDownload *reserveDownload(UIView *cell, UIView *row, UIView *menu
     download.saved = saved;
     download.icon = icon;
     download.slot = downloadSlot(row, icon, more, target, rtl);
+    if (CGRectIntersectsRect(download.slot, target))
+        download.passiveFrame = [row convertRect:download.slot toView:saved.superview];
     objc_setAssociatedObject(cell, &kDownloadKey, download, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (!CGRectIsNull(target) && !CGRectIsNull(more)) {
         // Move both Spotify's animation and any replacement glyph, not the button or its children's layout.
@@ -1179,7 +1192,7 @@ static UIView *applyCount(UIView *cell, UIView *row, UIView *page, UIView *menu,
         CGFloat inset = kTrackControlInset + kTrackControlWidth / 2;
         CGFloat center = unplaced ? (rtl ? CGRectGetMinX(row.bounds) + inset : CGRectGetMaxX(row.bounds) - inset)
                                   : CGRectGetMidX([menu convertRect:menu.bounds toView:row]);
-        CGFloat clearance = 2 * kStatusPitch + kDownloadSide / 2 + kCountTextGap - kCountGap;
+        CGFloat clearance = kMenuPitch + SGStatusBadgePitch + SGStatusBadgeSize / 2 + kCountTextGap - kCountGap;
         trailing = CGRectUnion(trailing, CGRectMake(center - (rtl ? 0 : clearance), CGRectGetMinY(row.bounds),
                                                     clearance, CGRectGetHeight(row.bounds)));
     }

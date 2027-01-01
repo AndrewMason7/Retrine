@@ -43,6 +43,7 @@ UIView *SGRFindByIdentifier(UIView *root, NSString *identifier, const void *key)
 SGRThemePalette *SGRThemeForPage(NSString *page) { return nil; }
 void (*SGRThemeStyle)(UIView *, UIColor *, UIColor *);
 BOOL SGRStarAddOn(void) { return NO; }
+SGRAddGlyph SGRPlayerAddGlyph(BOOL saved, BOOL enabled) { return SGRAddGlyphSpotify; }
 UIAction *SGRLyricsSearchAction(NSString *track) {
     return [UIAction actionWithTitle:@"Search Lyrics" image:nil identifier:nil handler:^(UIAction *action) {}];
 }

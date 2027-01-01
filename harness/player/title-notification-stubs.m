@@ -91,7 +91,7 @@ SGAppFont SGAppFontDrawn(void) { return SGAppFontSystem; }
 BOOL SGTitleHarnessTwoColumns;
 BOOL SGRPlayerTwoColumns(void) { return SGTitleHarnessTwoColumns; }
 BOOL SGRStarAddOn(void) { return NO; }
-BOOL SGRPlainCheckOn(void) { return SGRSavedMarkChosen() == SGRSavedMarkPlainCheck; }
+SGRPlayerAddStyle SGRPlayerAddStyleChosen(void) { return SGInt(SGRKeyPlayerAddStyle, SGRPlayerAddStyleOff); }
 UIView *SGRFindByIdentifier(UIView *root, NSString *identifier, const void *key) { return SGFindIdentifier(root, identifier, key); }
 NSNotificationName const SGSimplifyTitlesDidChangeNotification = @"harness.simplify";
 // The names are test-local; every subscriber/poster uses the production extern symbols.
@@ -221,12 +221,6 @@ CGFloat SGRPlayerCoverRadius(void) {
     return [NSUserDefaults.standardUserDefaults integerForKey:SGRKeyPlayerCoverShape] ? 0 : SGRRadiusArtwork;
 }
 SGRSavedMark SGRSavedMarkChosen(void) { return SGInt(SGRKeySavedMark, SGRSavedMarkSpotify); }
-NSString *SGRSaveSymbol(BOOL saved) {
-    SGRSavedMark mark = SGRSavedMarkChosen();
-    if (mark == SGRSavedMarkStar) return saved ? @"star.fill" : @"star";
-    if (mark == SGRSavedMarkPlainCheck) return saved ? @"checkmark" : @"plus";
-    return saved ? @"checkmark.circle.fill" : @"plus.circle";
-}
 #import "Redesigned/Theme/PlayerSkin.h"
 BOOL SGRFilterHitTest(UIView *view, UIView *(^filter)(UIView *hit, CGPoint point)) { return NO; }
 BOOL SGPlayerPlaybackIsLocal(void) { return YES; }

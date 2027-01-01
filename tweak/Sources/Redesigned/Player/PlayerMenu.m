@@ -54,7 +54,7 @@
 #import "Shared/AudioEffects/AudioEffectsPage.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Kit/SGROrientation.h"
-#import "Redesigned/Kit/SGRRefinements.h"
+#import "Redesigned/Kit/SGRAddSymbol.h"
 #import "PlayerBackgroundSheet.h"
 #import "PlayerSingStagePanel.h"
 #import "Shared/Sing/Sing.h"
@@ -535,7 +535,7 @@ static UIAction *titleRowAction(UIControl *button, NSString *title, NSString *sy
 // The add button, named for what its tap does: an unsaved song's saves it (where, Spotify decides), a saved one's
 // opens Spotify's Saved in sheet to change where it is saved. Spotify marks a saved song by selecting the button, in
 // any playlist, so the selection is not read as Liked Songs (Spotify's Like row in the menu is its own). Its glyph is
-// Spotify's plus or circled tick. Left out with Star add button on, the button then on the row itself. Then
+// the chosen Saved mark or Spotify's own. Left out with the add button on the row itself. Then
 // Spotify's X, in Spotify's words, while Spotify shows it. Each fires its button, and stands aside for Spotify's row
 // that does the same.
 static NSArray<UIMenuElement *> *titleRowItems(UIButton *button) {
@@ -546,7 +546,8 @@ static NSArray<UIMenuElement *> *titleRowItems(UIButton *button) {
     if (add && !SGRStarAddOn() && shownBySpotify(add, row)) {
         BOOL saved = add.isSelected;
         NSString *title = saved ? SGL(@"player.menu.add.saved", @"Change Where It's Saved") : SGL(@"player.menu.add.save", @"Save to Your Library");
-        [items addObject:titleRowAction(add, title, saved ? @"checkmark.circle.fill" : @"plus.circle", @"save")];
+        NSString *symbol = SGRAddSymbol(SGRPlayerAddGlyph(saved, add.enabled), saved);
+        [items addObject:titleRowAction(add, title, symbol, @"save")];
     }
     if (ban && shownBySpotify(ban, row) && ban.accessibilityLabel.length)
         [items addObject:titleRowAction(ban, ban.accessibilityLabel, @"xmark.circle", @"hide")];
