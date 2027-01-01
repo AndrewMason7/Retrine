@@ -45,10 +45,18 @@ static NSArray<NSNumber *> *buttonPositions(UINavigationBar *bar) {
     UIViewController *_album;
     NSArray<NSNumber *> *_positions;
     CALayer *_fixtureParent;
+    dispatch_block_t _pendingInset;
     CATransform3D _original;
     CGFloat _leading, _top;
     NSInteger _trial;
     BOOL _popReturned, _updated, _released, _observed, _completed;
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    dispatch_block_t apply = _pendingInset;
+    _pendingInset = nil;
+    if (apply) apply();
 }
 
 - (void)viewDidAppear:(BOOL)animated {
@@ -71,10 +79,16 @@ static NSArray<NSNumber *> *buttonPositions(UINavigationBar *bar) {
             HARNESS_CHECK(container.superview);
             self->_fixtureParent = container.superview.layer;
             self->_original = self->_fixtureParent.sublayerTransform;
-            [UIView performWithoutAnimation:^{
-                self->_fixtureParent.sublayerTransform = CATransform3DTranslate(self->_original, -self->_leading, 0, 0);
-            }];
-            HARNESS_CHECK(buttonPositions(bar).firstObject.doubleValue == self->_positions.firstObject.doubleValue - self->_leading);
+            dispatch_block_t loseInset = ^{
+                [UIView performWithoutAnimation:^{
+                    self->_fixtureParent.sublayerTransform = CATransform3DTranslate(self->_original, -self->_leading, 0, 0);
+                }];
+                HARNESS_CHECK(buttonPositions(bar).firstObject.doubleValue == self->_positions.firstObject.doubleValue - self->_leading);
+            };
+            if (((BarRoot *)page).synchronous) {
+                self->_pendingInset = loseInset;
+                [nav.view setNeedsLayout];
+            } else loseInset();
         } completion:nil];
         HARNESS_CHECK(registered);
     }
@@ -89,6 +103,7 @@ static NSArray<NSNumber *> *buttonPositions(UINavigationBar *bar) {
     id<UIViewControllerTransitionCoordinator> transition = nav.transitionCoordinator;
     BOOL registered = [transition animateAlongsideTransition:^(id<UIViewControllerTransitionCoordinatorContext> context) {
         [nav.view layoutIfNeeded];
+        HARNESS_CHECK(!self->_pendingInset);
         CGRect frame = nav.navigationBar.frame;
         fprintf(stderr, "bar trial %ld alongside: interactive=%d bar=%s leading=%g top=%g\n",
                 (long)self->_trial, context.isInteractive, NSStringFromCGRect(frame).UTF8String,

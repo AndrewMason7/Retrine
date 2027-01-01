@@ -57,14 +57,36 @@ static CGFloat buttonCenter(UIView *button, UINavigationBar *bar) {
     return CGRectGetMidX([button convertRect:button.bounds toView:bar]);
 }
 
-static void preservePlatters(UINavigationController *nav, UIView *button, CGFloat center) {
+static UIView *leadingPlatterButton(UINavigationBar *bar, UIView **container) {
+    Class buttonClass = NSClassFromString(@"_UIButtonBarButton");
+    BOOL rtl = bar.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+    __block UIView *leading = nil;
+    __block UIView *host = nil;
+    SGForEachView(bar, ^(UIView *view) {
+        if (![view isKindOfClass:buttonClass] || CGRectIsEmpty(view.bounds)) return;
+        UIView *platter = nil;
+        for (UIView *v = view; v != bar; v = v.superview) {
+            if (v.hidden || v.alpha == 0) return;
+            if ([NSStringFromClass(v.class) isEqual:@"UIKit.NavigationBarPlatterContainer"]) platter = v;
+        }
+        if (!platter) return;
+        CGFloat x = buttonCenter(view, bar);
+        if (!leading || (rtl ? x > buttonCenter(leading, bar) : x < buttonCenter(leading, bar))) {
+            leading = view;
+            host = platter;
+        }
+    });
+    *container = host;
+    return leading;
+}
+
+static void preservePlatters(UINavigationController *nav, UIView *host, UIView *button, CGFloat center) {
     static char restoreKey;
     UINavigationBar *bar = nav.navigationBar;
-    UIView *host = button;
-    while (host && ![NSStringFromClass(host.class) isEqual:@"UIKit.NavigationBarPlatterContainer"]) host = host.superview;
-    if (!host) return;
     __block NSValue *restore;
     [nav.transitionCoordinator animateAlongsideTransition:^(id<UIViewControllerTransitionCoordinatorContext> context) {
+        // Hiding can defer the inset change until the transition's layout pass.
+        [nav.view layoutIfNeeded];
         if (![button isDescendantOfView:host] || ![host isDescendantOfView:bar]) return;
         CGFloat delta = center - buttonCenter(button, bar);
         if (!delta) return;
@@ -88,12 +110,11 @@ static void preservePlatters(UINavigationController *nav, UIView *button, CGFloa
 
 - (void)navigationController:(UINavigationController *)controller willShowViewController:(UIViewController *)page animated:(BOOL)animated {
     UINavigationController *nav = (UINavigationController *)self;
-    UIView *button = nil;
+    UIView *button = nil, *host = nil;
     CGFloat center = 0;
     if (@available(iOS 26.0, *)) {
         if (animated && !nav.navigationBarHidden) {
-            Class buttonClass = NSClassFromString(@"_UIButtonBarButton");
-            button = SGFirstView(nav.navigationBar, ^BOOL(UIView *v) { return [v isKindOfClass:buttonClass]; });
+            button = leadingPlatterButton(nav.navigationBar, &host);
             if (button) center = buttonCenter(button, nav.navigationBar);
         }
     }
@@ -103,7 +124,7 @@ static void preservePlatters(UINavigationController *nav, UIView *button, CGFloa
         SGLog(@"page transition: %@ wants no bar, taking it now rather than at the end", NSStringFromClass(page.class));
         [nav setNavigationBarHidden:YES animated:animated];
     }
-    if (button) preservePlatters(nav, button, center);
+    if (button) preservePlatters(nav, host, button, center);
 }
 
 %end
