@@ -162,6 +162,7 @@ static void hideBadge(UIView *badge);
 
 #import "Shared/AutoMix/SGTransitionActivity.h"
 #import "Shared/Sing/Sing.h"
+#import "Shared/Sing/SGStageReady.h"
 static SGAudioQualityTransitionStatus sg_status;
 
 void SGAudioQualitySettingChanged(void) {
@@ -896,7 +897,7 @@ static void placeBadge(UIView *unit, BOOL redesigned, CGFloat timesDrop) {
         // Under the middle of the bar, whose ends the two times line up with.
         CGFloat middle = (CGRectGetMinX(leading) + CGRectGetMaxX(trailing)) / 2;
         CGFloat room = 2 * MIN(middle - CGRectGetMaxX(leading), CGRectGetMinX(trailing) - middle) - 2 * kTimeGap;
-        NSString *overrideText = SGAudioStageBadgeOverride(tier, !sg_status && SGFlag(SGKeyPlayerStageAtmos, NO) && SGStageSounds());
+        NSString *overrideText = SGAudioStageBadgeOverride(tier, !sg_status && SGFlag(SGKeyPlayerStageAtmos, NO) && SGStageReady());
         BOOL dolbyAtmos = overrideText != nil;
         if (redesigned && !sg_status && sg_nextText) {
             NSString *next = sg_nextText();

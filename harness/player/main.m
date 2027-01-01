@@ -8399,10 +8399,10 @@ static id recordGlassStyle(id self, SEL _cmd, NSInteger style) {
         [s setMinimumTrackImage:preset forState:combined];
         [s setMaximumTrackImage:preset forState:combined];
     }
-    extern void SGRHarnessStageSounds(BOOL active);
+    extern void SGRHarnessStage(BOOL ready, BOOL plays);
     [NSUserDefaults.standardUserDefaults removeObjectForKey:SGKeyPlayerStageAtmos];
     SGPrefsChanged();
-    SGRHarnessStageSounds(YES);
+    SGRHarnessStage(YES, YES);
     SGSetEnabled(SGKeyPlayerAudioQuality, YES);
     SGAudioQualitySettingChanged();
     SPTPlayerState *state = SGPlayerState();
@@ -8483,12 +8483,17 @@ static id recordGlassStyle(id self, SEL _cmd, NSInteger style) {
         HARNESS_CHECK([[badge valueForKey:@"dolbyAtmos"] boolValue]);
         HARNESS_CHECK(fabs(CGRectGetMinY(badge.frame) + checkAtmosLockup(badge) - baseline) <= 0.5);
         HARNESS_CHECK(CGRectGetMinY(badge.frame) - track >= 8);
-        SGRHarnessStageSounds(NO);
+        // Issue #539: a pause keeps it, and Stage standing down meanwhile takes it away.
+        SGRHarnessStage(YES, NO);
+        [unit layoutIfNeeded];
+        HARNESS_CHECK(!SGStageSounds() && [badge.accessibilityLabel isEqual:@"Audio quality, Dolby Atmos"] && [[badge valueForKey:@"dolbyAtmos"] boolValue]);
+        checkAtmosLockup(badge);
+        SGRHarnessStage(NO, NO);
         [unit layoutIfNeeded];
         HARNESS_CHECK([badge.accessibilityLabel isEqual:@"Audio quality, High Quality"] && ![[badge valueForKey:@"dolbyAtmos"] boolValue]);
         HARNESS_CHECK(fabs(badge.bounds.size.height - 55 / 3.0) < 0.2 && fabs(badgeBaseline() - baseline) <= 0.5);
         HARNESS_CHECK(abs(drawnAlphas(badge, @[[NSValue valueWithCGPoint:CGPointMake(30, 4)]]).firstObject.intValue - 17) <= 2);
-        SGRHarnessStageSounds(YES);
+        SGRHarnessStage(YES, YES);
         [unit layoutIfNeeded];
         HARNESS_CHECK([badge.accessibilityLabel isEqual:@"Audio quality, Dolby Atmos"]);
         checkAtmosLockup(badge);
@@ -8757,7 +8762,7 @@ static id recordGlassStyle(id self, SEL _cmd, NSInteger style) {
         NSArray *rows = [(UIStackView *)panel.view arrangedSubviews];
         HARNESS_CHECK([[rows valueForKey:@"accessibilityLabel"] containsObject:@"Quality, High"]);
         [panel dismissViewControllerAnimated:NO completion:nil];
-        SGRHarnessStageSounds(NO);
+        SGRHarnessStage(NO, NO);
         [NSUserDefaults.standardUserDefaults removeObjectForKey:SGKeyPlayerStageAtmos];
         [native removeFromSuperview];
         [NSUserDefaults.standardUserDefaults removeObjectForKey:SGKeyPlayerAudioQuality];
