@@ -450,6 +450,34 @@ static void checkPresetBackups(NSUserDefaults *store, NSString *suite) {
     [store removePersistentDomainForName:suite];
     importSettings(exportSettings(mix), store, @{});
     HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:mix]);
+    NSDictionary *looks = @{SGRKeyPlayerFooterShowStage:@YES, SGKeySingGuitar:@0.5, SGKeySingPiano:@0,
+                            SGKeyEpisodeStep:@NO, SGKeyHomeGradientCustom:@0x336699, SGKeyMotionTitles:@YES,
+                            SGKeyMotionLowPower:@NO, SGKeyMotionRainbow:@1, SGRKeyHomeFridayRing:@1,
+                            SGRKeyBarCompact:@YES, SGRKeyBarMotion:@NO, SGRKeyBarTrackDepth:@YES,
+                            SGRKeyPlayerCoverShape:@2, SGRKeyPlayerCoverSize:@90, SGRKeyPlayerDeviceName:@1,
+                            SGKeyPlayerMarqueeLoop:@0, @"spotifyglass.redesign.player.pullUp":@YES,
+                            SGRKeyFlowSmooth:@NO, SGRKeyPlayerTrackDepth:@YES, SGRKeySystemTabBar:@0,
+                            SGKeyStatsMenu:@YES, SGKeyOtherPlays:@NO};
+    [store removePersistentDomainForName:suite];
+    importSettings(exportSettings(looks), store, @{});
+    HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:looks]);
+    NSMutableDictionary *badLooks = [NSMutableDictionary dictionary];
+    for (NSString *key in looks) badLooks[key] = @2;
+    badLooks[SGKeySingGuitar] = @YES;
+    badLooks[SGKeySingPiano] = @1.01;
+    badLooks[SGKeyHomeGradientCustom] = @0x1000000;
+    badLooks[SGRKeyPlayerCoverShape] = @3;
+    badLooks[SGRKeyPlayerCoverSize] = @YES;
+    HARNESS_CHECK(!exportSettings(badLooks).count);
+    importSettings(badLooks, store, looks);
+    HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:looks]);
+    NSDictionary *badRanges = @{SGKeySingGuitar:@(-0.1), SGKeySingPiano:@NO, SGKeyHomeGradientCustom:@YES,
+                                SGRKeyPlayerCoverShape:@0.5, SGRKeyPlayerCoverSize:@69};
+    HARNESS_CHECK(!exportSettings(badRanges).count);
+    HARNESS_CHECK(!exportSettings(@{SGRKeyPlayerCoverSize:@90.5}).count);
+    HARNESS_CHECK(!exportSettings(@{SGRKeyPlayerCoverSize:@101}).count);
+    HARNESS_CHECK(!exportSettings(@{@"spotifyglass.vitrineDJ.name": @"Name"}).count);
+    [store setPersistentDomain:mix forName:suite];
     NSDictionary *spatial = @{@"spotifyglass.sing": @YES, @"spotifyglass.sing.spatial": @YES,
                               @"spotifyglass.sing.spatial.distance": @3.5, @"spotifyglass.sing.spatial.room": @20};
     importSettings(spatial, store, mix);
