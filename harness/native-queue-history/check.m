@@ -4,6 +4,7 @@
 #import <UIKit/UIKit.h>
 #import <ImageIO/ImageIO.h>
 #import <objc/runtime.h>
+#import "../harness-fail.h"
 #import "Core/SGCore.h"
 #import "Native/Appearance/Appearance.h"
 #import "Native/Appearance/NativePreferences.h"
@@ -33,7 +34,7 @@ static void check(BOOL ok, NSString *label) {
     if (ok) {
         gPassed++;
     } else {
-        fprintf(stderr, "FAIL: %s\n", label.UTF8String);
+        HARNESS_FAIL(@"%@", label);
     }
 }
 
@@ -146,8 +147,11 @@ static void dispatchStateReport(SPTPlayerState *state, BOOL authoritative) {
 SPTPlayerState *SGPlayerState(void) { return gActiveState; }
 id SGPlayerInstance(void) { return gActivePlayer; }
 id<SPTPlayer> SGPublishedPlayer(void) { return gActivePlayer; }
+static BOOL gDJActive;
+BOOL SGDJQueueHandlesSelection(void) { return gDJActive; }
 SGDJPlayableSnapshot *SGDJQueuePlayableSnapshot(void) { return nil; }
-BOOL SGDJQueueSelectOccurrence(SGDJPlayableSnapshot *snapshot, NSUInteger index) {
+BOOL SGDJQueueSelectOccurrenceTracking(SGDJPlayableSnapshot *snapshot, NSUInteger index,
+                                       void (^landed)(SPTPlayerTrack *), id *physicalCommand) {
     (void)snapshot;
     (void)index;
     return NO;
@@ -156,6 +160,8 @@ NSNotificationName const SGDJQueueDidChangeNotification = @"SGDJQueueDidChange";
 NSNotificationName const SGDJQueueDidSelectTrackNotification = @"SGDJQueueDidSelectTrack";
 NSString *const SGDJQueueSelectedTrackKey = @"track";
 NSString *const SGDJQueueSkippedTracksKey = @"skipped";
+NSString *const SGDJQueuePhysicalSelectionKey = @"physical";
+NSString *const SGDJQueuePreviousTrackKey = @"from";
 
 @implementation SGGlassNotice
 + (void)showIn:(UIWindow *)window title:(NSString *)title detail:(NSString *)detail symbol:(NSString *)symbol {
@@ -198,6 +204,7 @@ NSString *const SGDJQueueSkippedTracksKey = @"skipped";
 @end
 
 @interface FakeState : SPTPlayerState
+@property (nonatomic, copy) NSString *queueRevision;
 @property (nonatomic, strong) SPTPlayerTrack *track;
 @property (nonatomic, strong) NSArray *reverse;
 @property (nonatomic, strong) NSArray *future;
@@ -214,13 +221,19 @@ NSString *const SGDJQueueSkippedTracksKey = @"skipped";
 @end
 
 @interface FakeTask : NSObject
+@property (nonatomic, copy) void (^rejection)(NSError *);
 @end
 @implementation FakeTask
 - (id)addCallback:(void (^)(id))ok { if (ok) ok(@YES); return self; }
-- (id)addErrorCallback:(void (^)(NSError *))err { (void)err; return self; }
+- (id)addErrorCallback:(void (^)(NSError *))err { self.rejection = err; return self; }
+- (id)addErrorCallback:(void (^)(NSError *))err on:(dispatch_queue_t)queue {
+    self.rejection = ^(NSError *error) { dispatch_async(queue, ^{ err(error); }); };
+    return self;
+}
 @end
 
 @interface FakeQueueSnapshot : NSObject
+@property (nonatomic, copy) NSString *revision;
 @property (nonatomic, strong) SPTPlayerTrack *track;
 @property (nonatomic, copy) NSArray *prevTracks;
 @property (nonatomic, copy) NSArray *nextTracks;
@@ -229,6 +242,7 @@ NSString *const SGDJQueueSkippedTracksKey = @"skipped";
 @end
 
 @interface FakePlayer : NSObject
+@property (nonatomic, strong) FakeTask *lastCommand;
 @property (nonatomic, strong) SPTPlayerTrack *rewoundTo;
 @property (nonatomic, strong) SPTPlayerTrack *skippedTo;
 @property (nonatomic, strong) SPTPlayerTrack *queuedTrack;
@@ -236,18 +250,20 @@ NSString *const SGDJQueueSkippedTracksKey = @"skipped";
 @property (nonatomic) NSInteger fetchCount;
 @property (nonatomic) BOOL syncFetch;
 @property (nonatomic) BOOL deferFetch;
+@property (nonatomic) BOOL rejectNext;
 @property (nonatomic, strong) NSMutableArray<void (^)(void)> *pendingFetches;
 @end
 @implementation FakePlayer
 - (id)skipToPreviousTrackWithOptions:(id)options track:(SPTPlayerTrack *)track {
     (void)options;
     self.rewoundTo = track;
-    return [FakeTask new];
+    return self.lastCommand = [FakeTask new];
 }
 - (id)skipToNextTrackWithOptions:(id)options track:(SPTPlayerTrack *)track {
     (void)options;
+    if (self.rejectNext) return nil;
     self.skippedTo = track;
-    return [FakeTask new];
+    return self.lastCommand = [FakeTask new];
 }
 - (id)addToQueue:(SPTPlayerTrack *)track {
     self.queuedTrack = track;
@@ -317,6 +333,7 @@ static NSInteger gBaseWillBeginReorderCalls = 0;
 static NSInteger gQueueDidSelectCalls = 0;
 static NSInteger gQueueWillBeginDragCalls = 0;
 static NSInteger gQueueDidScrollCalls = 0;
+static IMP gStockOffset, gStockAnimatedOffset, gStockHidden, gStockLayout, gStockHit;
 
 @interface FakeQueueBaseVC : UIViewController <UIScrollViewDelegate, UITableViewDelegate>
 @property (nonatomic) BOOL superReordering;
@@ -324,6 +341,14 @@ static NSInteger gQueueDidScrollCalls = 0;
 @end
 
 @implementation FakeQueueBaseVC
++ (void)load {
+    Class table = objc_getClass("UITableView");
+    gStockOffset = class_getMethodImplementation(table, @selector(setContentOffset:));
+    gStockAnimatedOffset = class_getMethodImplementation(table, @selector(setContentOffset:animated:));
+    gStockHidden = class_getMethodImplementation(table, @selector(setHidden:));
+    gStockLayout = class_getMethodImplementation(table, @selector(layoutSubviews));
+    gStockHit = class_getMethodImplementation(objc_getClass("UIStackView"), @selector(hitTest:withEvent:));
+}
 - (void)scrollViewWillEndDragging:(UIScrollView *)scrollView
                      withVelocity:(CGPoint)velocity
               targetContentOffset:(inout CGPoint *)targetContentOffset {
@@ -482,6 +507,27 @@ static NSString *actionTitlesJoined(NSArray<NSArray<UIAction *> *> *groups) {
 
 #pragma mark - Checks
 
+static BOOL stockViews(UITableView *table, UIStackView *stack) {
+    return [table methodForSelector:@selector(setContentOffset:)] == gStockOffset &&
+           [table methodForSelector:@selector(setContentOffset:animated:)] == gStockAnimatedOffset &&
+           [table methodForSelector:@selector(setHidden:)] == gStockHidden &&
+           [table methodForSelector:@selector(layoutSubviews)] == gStockLayout &&
+           [stack methodForSelector:@selector(hitTest:withEvent:)] == gStockHit;
+}
+
+static void checkRejectedClass(Class cls) {
+    unsigned before = 0, after = 0;
+    Method *methods = class_copyMethodList(cls, &before);
+    BOOL installed = SGNativeQueueHistoryInstall(cls);
+    free(class_copyMethodList(cls, &after));
+    check(!installed && before == after, @"bad queue ABI installs no inherited or optional methods");
+    for (unsigned i = 0; i < before; ++i) {
+        check(method_getImplementation(methods[i]) == (IMP)class_getMethodImplementation(FakeQueueBaseVC.class, @selector(viewDidLoad)),
+              @"incompatible selector was not replaced");
+    }
+    free(methods);
+}
+
 static void runChecks(UIWindow *window) {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     [defaults removeObjectForKey:SGKeyPlayerQueueHistory];
@@ -497,6 +543,21 @@ static void runChecks(UIWindow *window) {
     SEL didEndReorderSel = NSSelectorFromString(@"tableView:didEndReorderingRowAtIndexPath:");
     SEL didCancelReorderSel = NSSelectorFromString(@"tableView:didCancelReorderingRowAtIndexPath:");
     check(queueCls != Nil, @"defines real _TtC14Queue_ViewImpl19QueueViewController class");
+    Class missing = objc_allocateClassPair(FakeQueueBaseVC.class, "SGNQMissingRequired", 0);
+    check(missing != Nil, @"create missing delegate class");
+    objc_registerClassPair(missing);
+    checkRejectedClass(missing);
+    for (NSString *name in @[@"scrollViewDidScroll:", @"scrollViewWillEndDragging:withVelocity:targetContentOffset:",
+                             @"tableView:didCancelReorderingRowAtIndexPath:"]) {
+        NSString *className = [@"SGNQWrong_" stringByAppendingString:[name stringByReplacingOccurrencesOfString:@":" withString:@"_"]];
+        Class bad = objc_allocateClassPair(queueCls, className.UTF8String, 0);
+        check(bad && class_addMethod(bad, NSSelectorFromString(name),
+              class_getMethodImplementation(FakeQueueBaseVC.class, @selector(viewDidLoad)),
+              [name hasPrefix:@"table"] ? "v@:@q" : [name hasPrefix:@"scrollViewWill"] ? "v@:@{CGPoint=dd}^d" : "q@:@"),
+              @"create bad ABI fixture");
+        objc_registerClassPair(bad);
+        checkRejectedClass(bad);
+    }
     check([queueCls instancesRespondToSelector:didEndReorderSel], @"sg_installOptionalDelegates installs didEndReordering");
     check([queueCls instancesRespondToSelector:didCancelReorderSel], @"sg_installOptionalDelegates installs didCancelReordering");
     check(class_getMethodImplementation(queueCls, willBeginReorderSel) !=
@@ -535,7 +596,10 @@ static void runChecks(UIWindow *window) {
     snap.nextTracks = @[u1, u2];
     player.snapshot = snap;
 
-    // 1. Real Logos lifecycle hooks (NO manual controllerDidLoad / WillAppear / DidLayout calls)
+    [defaults setBool:NO forKey:SGKeyPlayerQueueHistory];
+    firePrefChange();
+    UITableView *unrelated = [UITableView new];
+    UIStackView *otherStack = [UIStackView new];
     _TtC14Queue_ViewImpl19QueueViewController *vc = [_TtC14Queue_ViewImpl19QueueViewController new];
     vc.upcoming = @[u1, u2];
     window.rootViewController = vc;
@@ -548,6 +612,14 @@ static void runChecks(UIWindow *window) {
     [vc viewDidAppear:NO];
     [vc.view layoutIfNeeded];
 
+    check(player.fetchCount == 0 && stockViews(vc.tableView, vc.queueHeaderStackView) &&
+          stockViews(unrelated, otherStack) && !SGNativeQueueHistorySessionForTable(vc.tableView),
+          @"opening a disabled queue intercepts no table or stack and makes no fetch");
+    [defaults setBool:YES forKey:SGKeyPlayerQueueHistory];
+    firePrefChange();
+    check(stockViews(unrelated, otherStack) && !stockViews(vc.tableView, vc.queueHeaderStackView) &&
+          [vc.tableView isKindOfClass:TrackingQueueTableView.class],
+          @"only the queue instances are intercepted and the Spotify table subclass survives");
     SGNativeQueueHistorySession *session = SGNativeQueueHistorySessionForController(vc, NO);
     check(session != nil, @"real Logos viewDidLoad attaches session lazily");
     check(session.isActive, @"activates via real Logos hooks when pref ON and history non-empty");
@@ -768,24 +840,56 @@ static void runChecks(UIWindow *window) {
     vc.tableView.contentOffset = CGPointMake(0, session.historyOpenOffset);
     [session handleTapTrack:h2];
     check(player.rewoundTo == h2, @"tapping History track replays it via skipToPreviousTrackWithOptions:track:");
-    check(SGNativeQueueHistorySharedTracker().isCarrying, @"marks tracker carrying after replay tap");
+    SGQueueHistoryTracker *tracker = SGNativeQueueHistorySharedTracker();
+    check(!tracker.carrying && !session.returning, @"dispatch alone does not move or carry History");
+    FakeTask *failed = player.lastCommand;
+    check(failed.rejection != nil, @"replay listens for SPTask failures");
+    failed.rejection([NSError errorWithDomain:@"queue" code:1 userInfo:nil]);
+    __block BOOL delivered = NO;
+    dispatch_async(dispatch_get_main_queue(), ^{ delivered = YES; });
+    check(waitForCondition(^BOOL{ return delivered; }, 2), @"receive queued playback rejection");
+    state.track = h2;
+    dispatchStateReport(state, NO);
+    check(!tracker.carrying && !session.returning, @"unrelated Previous after an asynchronous rejection cannot commit the replay");
+    state.track = now;
+    [session handleTapTrack:h2];
+    dispatchStateReport(state, NO);
+    state.track = h2;
+    dispatchStateReport(state, NO);
+    check([tracker.carry isEqual:@[h1, h3, now]], @"replay carries the old history only when its target plays");
+    [vc scrollViewDidEndScrollingAnimation:vc.tableView];
+    state.track = now;
 
     gQueueDidSelectCalls = 0;
     [SGNativeQueueHistorySharedTracker() resetCarry];
     check(!SGNativeQueueHistorySharedTracker().isCarrying, @"carry reset cleanly before upcoming selection hook check");
     vc.tableView.contentOffset = CGPointMake(0, session.restOffset - 50.0);
     [vc tableView:vc.tableView didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:1 inSection:0]];
-    check(gQueueDidSelectCalls == 1 && SGNativeQueueHistorySharedTracker().isCarrying,
-          @"real didSelectRowAtIndexPath hook calls orig and establishes fresh carry state");
-    [SGNativeQueueHistorySharedTracker() notePast:@[h1, h2, h3, now, u1] current:u2 authoritative:YES];
-    NSArray<SPTPlayerTrack *> *postSelectHistory = [SGNativeQueueHistorySharedTracker() updateWithPast:@[h1, h2, h3, now, u1] current:u2 holdEmpty:NO];
-    check(![postSelectHistory containsObject:u1],
-          @"upcoming selection hook hides skipped track u1 from History");
-    [SGNativeQueueHistorySharedTracker() resetCarry];
-    [SGNativeQueueHistorySharedTracker() updateWithPast:@[h1, h2, h3] current:now holdEmpty:NO];
+    check(gQueueDidSelectCalls == 1 && !tracker.carrying && !session.returning, @"unconfirmed selection calls Spotify without committing");
+    state.track = h1;
+    dispatchStateReport(state, NO);
+    state.track = u2;
+    dispatchStateReport(state, NO);
+    check(!tracker.carrying && [[tracker updateWithPast:@[u1] current:u2 holdEmpty:NO] isEqual:@[u1]],
+          @"another song invalidates the pick even if the target plays later");
+    state.track = now;
+    [tracker updateWithPast:state.reverse current:now holdEmpty:NO];
+    [vc tableView:vc.tableView didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:1 inSection:0]];
+    state.track = u2;
+    dispatchStateReport(state, NO);
+    check([tracker.carry isEqual:@[h1,h2,h3,now]], @"an actual landing carries exactly the displayed history");
+    [vc scrollViewDidEndScrollingAnimation:vc.tableView];
+    [tracker resetCarry];
+    check([[tracker updateWithPast:@[now,u1] current:u2 holdEmpty:NO] isEqual:@[now]],
+          @"confirmed upcoming pick hides skipped songs even after carry ends");
+    state.track = now;
+    [tracker reset];
+    [tracker updateWithPast:state.reverse current:now holdEmpty:NO];
 
     // 9. _lastFetchedUpcoming delimiter filter, context switch clear, OOB/negative bounds, SGDJQueueDidSelectTrackNotification
     snap.nextTracks = @[makeDelimiter(), u1, makeDelimiter(), u2];
+    snap.revision = state.queueRevision = @"queue-2";
+    state.future = @[u1];
     state.contextURI = [NSURL URLWithString:[@"spotify:playlist:" stringByAppendingString:pad22(@"pl2")]];
     [session refreshNow];
     NSArray<SPTPlayerTrack *> *filteredUpcoming = [session currentUpcomingTracks];
@@ -794,6 +898,7 @@ static void runChecks(UIWindow *window) {
 
     // Context switch clears cached upcoming when fetch is deferred.
     player.deferFetch = YES;
+    state.queueRevision = nil;
     state.contextURI = [NSURL URLWithString:[@"spotify:playlist:" stringByAppendingString:pad22(@"pl3")]];
     state.future = @[u2];
     [session refreshNow];
@@ -807,20 +912,82 @@ static void runChecks(UIWindow *window) {
     [session refreshNow];
 
     // OOB section & negative row bounds safety.
-    dispatch_block_t oobSec = [session prepareUpcomingSelectionInTable:vc.tableView atIndexPath:[NSIndexPath indexPathForRow:0 inSection:5]];
-    dispatch_block_t negRow = [session prepareUpcomingSelectionInTable:vc.tableView atIndexPath:[NSIndexPath indexPathForRow:-1 inSection:0]];
-    check(oobSec == nil && negRow == nil, @"bounds-checks OOB section and negative row without crashing");
+    [session prepareUpcomingSelectionInTable:vc.tableView atIndexPath:[NSIndexPath indexPathForRow:0 inSection:5]];
+    [session prepareUpcomingSelectionInTable:vc.tableView atIndexPath:[NSIndexPath indexPathForRow:-1 inSection:0]];
+    check(!tracker.carrying && !session.returning, @"invalid indices do not commit a selection");
 
-    // SGDJQueueDidSelectTrackNotification carries & hides tracks.
-    [SGNativeQueueHistorySharedTracker() resetCarry];
+    FakeTrack *midA = makeTrack(@"midA", @"Middle A", @"Artist", nil);
+    FakeTrack *midB = makeTrack(@"midB", @"Middle B", @"Artist", nil);
+    state.future = snap.nextTracks = @[u1, midA, midB, u2];
+    [session refreshNow];
+    vc.upcoming = state.future = @[u1, midB, midA, u2];
+    [vc.tableView reloadData];
+    check([[session currentUpcomingTracks] isEqual:state.future], @"nil revision never reuses a changed middle order");
+    [vc tableView:vc.tableView didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:2 inSection:0]];
+    state.track = midA;
+    dispatchStateReport(state, NO);
+    check(tracker.carrying, @"upcoming tap uses the live middle occurrence");
+    [tracker resetCarry];
+    check([[tracker updateWithPast:@[u1,midB,u2] current:midA holdEmpty:NO] isEqual:@[u2]],
+          @"only the live prefix was skipped");
+    [vc scrollViewDidEndScrollingAnimation:vc.tableView];
+    state.track = now;
+    [tracker reset];
+    [tracker updateWithPast:state.reverse current:now holdEmpty:NO];
+    player.rejectNext = YES;
+    [session handleTapTrack:midA];
+    player.rejectNext = NO;
+    state.track = midA;
+    dispatchStateReport(state, NO);
+    check(!tracker.carrying && !session.returning && [[tracker updateWithPast:@[u1,midB] current:midA holdEmpty:NO] isEqual:@[u1,midB]],
+          @"failed forward command leaves no hidden keys or pending replay");
+    state.track = now;
+    [tracker updateWithPast:state.reverse current:now holdEmpty:NO];
+    [session handleTapTrack:midA];
+    check(player.skippedTo == midA && !tracker.carrying, @"replay skips to the live occurrence without committing early");
+    state.track = midB;
+    dispatchStateReport(state, NO);
+    check(!tracker.carrying && [[tracker updateWithPast:@[u1] current:midB holdEmpty:NO] isEqual:@[u1]],
+          @"forward replay that never lands does not hide its prefix");
+    state.track = now;
+    [tracker updateWithPast:state.reverse current:now holdEmpty:NO];
+    [session handleTapTrack:midA];
+    state.track = midA;
+    dispatchStateReport(state, NO);
+    check(tracker.carrying, @"a landed forward replay is accepted");
+    [vc scrollViewDidEndScrollingAnimation:vc.tableView];
+    [tracker resetCarry];
+    check([[tracker updateWithPast:@[u1,midB,u2] current:midA holdEmpty:NO] isEqual:@[u2]],
+          @"replaying from History hides the live middle prefix, not the fetched prefix");
+    [tracker reset];
+    state.track = now;
+    vc.upcoming = state.future = snap.nextTracks = @[u1,u2];
+    [vc.tableView reloadData];
+    [session refreshNow];
+
+    gDJActive = YES;
+    NSArray *beforeDJ = tracker.tracks, *pastBeforeDJ = tracker.rawPast;
+    [vc tableView:vc.tableView didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:1 inSection:0]];
+    check(tracker.tracks == beforeDJ && tracker.rawPast == pastBeforeDJ && !tracker.carry && !session.returning,
+          @"a rejected DJ tap leaves the tracker and scroll state untouched");
+    state.track = u2;
+    dispatchStateReport(state, NO);
+    check(!tracker.carrying && [[tracker updateWithPast:@[u1] current:u2 holdEmpty:NO] isEqual:@[u1]],
+          @"rejected DJ tap did not arm a physical selection");
+    state.track = now;
+    [tracker updateWithPast:state.reverse current:now holdEmpty:NO];
+    state.track = u2;
     [NSNotificationCenter.defaultCenter postNotificationName:SGDJQueueDidSelectTrackNotification
-                                                      object:nil
+                                                      object:vc
                                                     userInfo:@{
         SGDJQueueSelectedTrackKey: u2,
         SGDJQueueSkippedTracksKey: @[u1],
+        SGDJQueuePreviousTrackKey: now,
     }];
-    pumpMainRunLoop(0.03);
-    check(SGNativeQueueHistorySharedTracker().isCarrying, @"handles SGDJQueueDidSelectTrackNotification");
+    state.track = now;
+    gDJActive = NO;
+    check([tracker.carry isEqual:@[h1,h2,h3,now]], @"accepted DJ pick carries the selected queue's history");
+    [vc scrollViewDidEndScrollingAnimation:vc.tableView];
 
     // 10. Edit mode via REAL tableView layoutSubviews hook + hidden hook
     check(vc.tableView.isEditing, @"Spotify queue table keeps tableView.editing = YES for reorder grips");
@@ -892,6 +1059,8 @@ static void runChecks(UIWindow *window) {
     [defaults setBool:NO forKey:SGKeyPlayerQueueHistory];
     firePrefChange();
     check(!session.isActive, @"deactivates live when SGKeyPlayerQueueHistory toggles OFF");
+    check(stockViews(vc.tableView, vc.queueHeaderStackView) && !SGNativeQueueHistorySessionForTable(vc.tableView) &&
+          !SGNativeQueueHistorySessionForStack(vc.queueHeaderStackView), @"OFF detaches both instance hooks");
     check(vc.tableView.tableHeaderView == nil, @"clears tableHeaderView when toggled OFF");
     check(pinnedBeforeOff.superview == nil, @"removes _pinnedHeaderView from tableView.subviews on deactivate");
     check(vc.tableView.decelerationRate == UIScrollViewDecelerationRateNormal, @"restores decelerationRate to Normal on deactivate");
@@ -903,10 +1072,9 @@ static void runChecks(UIWindow *window) {
 
     // Feature OFF ignores upcoming selection & SGDJQueueDidSelectTrackNotification & performs ZERO fetchQueue calls.
     [SGNativeQueueHistorySharedTracker() resetCarry];
-    dispatch_block_t offSel = [session prepareUpcomingSelectionInTable:vc.tableView atIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]];
-    check(offSel == nil, @"ignores upcoming selection when feature OFF");
+    [vc tableView:vc.tableView didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]];
     [NSNotificationCenter.defaultCenter postNotificationName:SGDJQueueDidSelectTrackNotification
-                                                      object:nil
+                                                      object:vc
                                                     userInfo:@{SGDJQueueSelectedTrackKey: u2}];
     pumpMainRunLoop(0.02);
     check(!SGNativeQueueHistorySharedTracker().isCarrying, @"ignores SGDJQueueDidSelectTrackNotification when feature OFF");
@@ -919,7 +1087,22 @@ static void runChecks(UIWindow *window) {
 
     [defaults setBool:YES forKey:SGKeyPlayerQueueHistory];
     firePrefChange();
-    check(session.isActive, @"re-activates live when SGKeyPlayerQueueHistory toggles ON");
+    check(session.isActive && !stockViews(vc.tableView, vc.queueHeaderStackView) && stockViews(unrelated, otherStack),
+          @"ON re-attaches to the open queue only");
+    Class observedBase = object_getClass(vc.tableView);
+    Class observed = objc_allocateClassPair(observedBase, "SGNQObservationLayer", 0);
+    check(observed != Nil, @"create observation layer");
+    objc_registerClassPair(observed);
+    object_setClass(vc.tableView, observed);
+    [vc.tableView layoutSubviews];
+    [defaults setBool:NO forKey:SGKeyPlayerQueueHistory];
+    firePrefChange();
+    check(object_getClass(vc.tableView) == observed && !SGNativeQueueHistorySessionForTable(vc.tableView),
+          @"OFF does not unwind an observation layer owned by another framework");
+    object_setClass(vc.tableView, observedBase);
+    [defaults setBool:YES forKey:SGKeyPlayerQueueHistory];
+    firePrefChange();
+    check(object_getClass(vc.tableView) == observedBase && session.isActive, @"ON never stacks duplicate hooks");
 
     // 14. 10-track sheet expansion (460 -> 844), 1- & 2-track slow drag snap, 10-track gentle upward flick
     NSArray<FakeTrack *> *tenTracks = makeHistoryTracks(10);
@@ -992,6 +1175,29 @@ static void runChecks(UIWindow *window) {
     [vc viewDidLayoutSubviews];
     [session refreshNow];
     check(player.fetchCount == 1, @"empty History performs single fetchQueue:on: across repeated layouts");
+
+    snap.track = u2;
+    state.queueRevision = @"mismatch";
+    [session refreshNow];
+    [vc.tableView layoutSubviews];
+    [vc viewDidLayoutSubviews];
+    [session refreshNow];
+    check(player.fetchCount == 2 && !session.isActive, @"mismatched snapshot completes one read for an empty report");
+    snap.track = now;
+    state.queueRevision = nil;
+    dispatchStateReport(state, NO);
+    [vc.tableView layoutSubviews];
+    check(player.fetchCount == 3, @"a new report after a mismatched snapshot gets one fresh read");
+
+    FakeTrack *malformed = makeTrack(@"malformed", @"", @"", @{@"album_title": @"Fallback Show"});
+    malformed.URI = [NSURL URLWithString:[@"spotify:episode:" stringByAppendingString:pad22(@"malformed")]];
+    malformed.trackTitle = (id)NSNull.null;
+    malformed.artistName = (id)@42;
+    state.reverse = snap.prevTracks = @[malformed];
+    [session refreshNow];
+    SGNativeQueueHistoryRowView *fallbackRow = [(SGNativeQueueHistoryContainerView *)vc.tableView.tableHeaderView rowViews].firstObject;
+    check(fallbackRow.track == malformed && !fallbackRow.titleLabel.text.length &&
+          [fallbackRow.artistLabel.text isEqual:@"Fallback Show"], @"non-string title and artist render the empty title and show-name fallback");
 
     // Restore 3 tracks.
     state.reverse = @[h1, h2, h3];
@@ -1346,7 +1552,6 @@ static void runChecks(UIWindow *window) {
         player.deferFetch = NO;
         [player flushPendingFetches];
 
-        // Review regression #5: external bottom inset increase above padded inset resets _appliedBottomPad so deactivation preserves it
         rvc.upcoming = @[qB];
         [rvc.tableView reloadData];
         [rvc.view layoutIfNeeded];

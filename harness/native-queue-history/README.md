@@ -16,13 +16,16 @@ It defines a minimal `_TtC14Queue_ViewImpl19QueueViewController` (inheriting fro
 
 Coverage includes:
 
-- Real Logos hooks on `_TtC14Queue_ViewImpl19QueueViewController`, `UITableView` (`setContentOffset:`, `setContentOffset:animated:`, `setHidden:`, `layoutSubviews`), `UIStackView` (`hitTest:withEvent:`), reorder delegate callbacks, and superclass-preserving `sg_installDelegateHook`
+- All-or-nothing ABI checks on `_TtC14Queue_ViewImpl19QueueViewController` and its optional delegates, real Logos hooks, and superclass forwarding
+- Instance overrides only on the queue table (`setContentOffset:`, `setContentOffset:animated:`, `setHidden:`, `layoutSubviews`) and header stack (`hitTest:withEvent:`); stock implementations on unrelated views and on live OFF, reattachment on live ON
 - Activation/deactivation gates, zero nested `UITableView`, `tableTopConstraint` fail-closed & non-clobbering inactive restoration, and `_baseBottomInset` preservation when Spotify resets `contentInset.bottom`
 - `CGPointZero` offset remapping vs animated status-bar `scrollsToTop`, sheet expansion (`460pt` -> `844pt`), 1-/2-track slow drag snap, Upcoming downward flick clamp, and 10-track gentle upward flick
 - Reorder drag autoscroll clamping (`>= restOffset`) and Edit mode detection via `tableDidLayoutSubviews`
 - Zero permanent GPU mask on Now Playing at rest, fully cut-masked row cleanup (`layer.mask == nil`, `alpha == 0`, `accessibilityElementsHidden == YES`), and deactivate cleanup (`_pinnedHeaderView` removed, `decelerationRate == Normal`, original interaction restored)
 - RTL Clear button alignment, VoiceOver visibility/labels/actions (Explicit, 19+, empty title formatting), and Increase Contrast colors
-- Fetch loop prevention (feature OFF = 0 fetches, empty History = single fetch), `_lastFetchedUpcoming` delimiter filtering, context-switch clearing, OOB/negative selection bounds checks, and `SGDJQueueDidSelectTrackNotification` handling
+- Fetch loop prevention (feature OFF = 0 fetches, empty History or a mismatched snapshot = one fetch per report), revision-matched delimiter filtering, context-switch clearing, live middle-order changes without a revision, and out-of-bounds selection handling
+- Playback-confirmed native picks and replays, asynchronous command rejection followed by an unrelated play, and controller-scoped DJ acceptance (the `DJ queue` harness checks failed commands, expired preparations and confirmed arrivals)
+- Non-string titles and artists through real row binding, including the episode show-name fallback
 - Multi-session `holdEmpty`, `clearHistory` from pulled-down offset (including mid-glide refresh survival), per-session media cancel isolation, reappear placeholder cover reload, `SGAccountDidChange` reset, `playerStateDidReport:` observer dispatch
 - Strict URI allowlists rejecting malformed/traversal/query URIs and untrusted cover hosts (e.g. `https://127.0.0.1`), plus real `SGImageFraming` rendering and `SGShowCover` protobuf parsing
 

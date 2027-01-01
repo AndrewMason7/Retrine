@@ -66,9 +66,8 @@ SGNativeQueueHistorySession * _Nullable SGNativeQueueHistorySessionForStack(UISt
 - (void)tableDidEndReorderingRowAtIndexPath:(nullable NSIndexPath *)indexPath;
 - (void)tableDidCancelReorderingRowAtIndexPath:(nullable NSIndexPath *)indexPath;
 
-// Called around Spotify's tableView:didSelectRowAtIndexPath:.
-// Captures skipped upcoming rows before Spotify mutates state and returns a commit closure to invoke after %orig.
-- (nullable dispatch_block_t)prepareUpcomingSelectionInTable:(UITableView *)tableView atIndexPath:(NSIndexPath *)indexPath;
+// Capture the displayed selection before Spotify can synchronously publish its landing.
+- (void)prepareUpcomingSelectionInTable:(UITableView *)tableView atIndexPath:(NSIndexPath *)indexPath;
 
 // Called from scoped UITableView hooks.
 - (CGPoint)remappedContentOffsetForTable:(UITableView *)tableView

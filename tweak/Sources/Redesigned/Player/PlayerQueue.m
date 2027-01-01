@@ -43,7 +43,6 @@
 #import <objc/message.h>
 
 static const NSUInteger kMaxRows = 50;
-static const NSUInteger kMaxMetaCache = 64;
 @interface SGRQueueArtwork : NSObject
 @property(nonatomic, strong) SPTPlayerTrack *occurrence;
 @property(nonatomic, copy) NSIndexPath *path;
@@ -432,9 +431,6 @@ typedef NS_ENUM(NSUInteger, SGRQueueDragFinish) {
 
     NSDictionary<NSIndexPath *, SGRQueueArtwork *> *_descriptors;
     BOOL _hasAlbumFrames;
-    BOOL _artworkDigestValid;
-    uint64_t _artworkDigest;
-    NSUInteger _artworkCount;
     // Share pixels by source and size, never by the URI of the song that requested them.
     NSCache<NSArray *, UIImage *> *_covers;
     NSMutableDictionary<NSArray *, SGRQueueCoverRequest *> *_coming;
@@ -472,7 +468,6 @@ typedef NS_ENUM(NSUInteger, SGRQueueDragFinish) {
     BOOL _autoplayWasOff, _observingAutoplay;
     __weak UISwitch *_autoplaySwitch;
     NSMutableDictionary<NSString *, SGRQueueMeta *> *_meta;
-    NSMutableOrderedSet<NSString *> *_metaOrder;
     NSMutableSet<NSString *> *_askedMeta;
     NSMutableSet<NSString *> *_pendingMeta;
     SGQueueEditor *_editor;
@@ -487,10 +482,9 @@ typedef NS_ENUM(NSUInteger, SGRQueueDragFinish) {
 - (instancetype)init {
     if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
     self.title = SGL(@"settings.player.queue.title", @"Playing Next");
-    _historyTracker = [SGQueueHistoryTracker new];
+    _historyTracker = [[SGQueueHistoryTracker alloc] initForRedesignedQueue];
     _groups = @[];
     _meta = [NSMutableDictionary dictionary];
-    _metaOrder = [NSMutableOrderedSet orderedSet];
     _askedMeta = [NSMutableSet set];
     return self;
 }
@@ -499,12 +493,11 @@ typedef NS_ENUM(NSUInteger, SGRQueueDragFinish) {
     if (!(self = [super initWithStyle:UITableViewStyleGrouped])) return nil;
     self.title = SGL(@"settings.player.queue.title", @"Playing Next");
     _musicStyle = YES;
-    _historyTracker = [SGQueueHistoryTracker new];
+    _historyTracker = [[SGQueueHistoryTracker alloc] initForRedesignedQueue];
     _embedded = YES;
     _groups = @[];
     _pinnedSection = _heldSection = NSNotFound;
     _meta = [NSMutableDictionary dictionary];
-    _metaOrder = [NSMutableOrderedSet orderedSet];
     _askedMeta = [NSMutableSet set];
     return self;
 }
@@ -587,8 +580,6 @@ typedef NS_ENUM(NSUInteger, SGRQueueDragFinish) {
     [center addObserver:self selector:@selector(suspendQueue) name:UIApplicationWillResignActiveNotification object:nil];
     [center addObserver:self selector:@selector(trimCovers) name:UIApplicationDidEnterBackgroundNotification object:nil];
     [center addObserver:self selector:@selector(trimCovers) name:UIApplicationDidReceiveMemoryWarningNotification object:nil];
-    [center addObserver:self selector:@selector(trimMetaCache) name:UIApplicationDidEnterBackgroundNotification object:nil];
-    [center addObserver:self selector:@selector(trimMetaCache) name:UIApplicationDidReceiveMemoryWarningNotification object:nil];
     [center addObserver:self selector:@selector(syncVisibleQueue) name:UIApplicationDidBecomeActiveNotification object:nil];
 }
 
@@ -899,54 +890,17 @@ static char kCellBadgeKey;
     }
 }
 
-- (SGRQueueMeta *)metaForURI:(NSString *)uri {
-    if (!uri.length) return nil;
-    SGRQueueMeta *meta = _meta[uri];
-    if (meta) {
-        [_metaOrder removeObject:uri];
-        [_metaOrder addObject:uri];
-    }
-    return meta;
-}
-
-- (void)storeMeta:(SGRQueueMeta *)meta forURI:(NSString *)uri {
-    if (!meta || !uri.length) return;
-    _meta[uri] = meta;
-    [_metaOrder removeObject:uri];
-    [_metaOrder addObject:uri];
-    while (_metaOrder.count > kMaxMetaCache) {
-        NSString *oldest = _metaOrder.firstObject;
-        [_metaOrder removeObjectAtIndex:0];
-        if (oldest) [_meta removeObjectForKey:oldest];
-    }
-}
-
-- (void)trimMetaCache {
-    NSMutableSet<NSString *> *active = [NSMutableSet set];
-    void (^keep)(SPTPlayerTrack *) = ^(SPTPlayerTrack *track) {
-        NSString *uri = SGURIString(track.URI);
-        if (uri.length) [active addObject:uri];
-    };
-    keep(_current);
-    for (SPTPlayerTrack *track in _tracks) keep(track);
-    for (SPTPlayerTrack *track in _historyTracker.tracks) keep(track);
-    for (SPTPlayerTrack *track in _historyTracker.rawPast) keep(track);
-    for (NSString *uri in _meta.allKeys) {
-        if (![active containsObject:uri]) [_meta removeObjectForKey:uri];
-    }
-    [_metaOrder intersectSet:active];
-}
-
 - (NSString *)titleForTrack:(SPTPlayerTrack *)track {
     if (track.trackTitle.length) return track.trackTitle;
-    return [self metaForURI:SGURIString(track.URI)].title;
+    NSString *uri = SGURIString(track.URI);
+    return uri.length ? _meta[uri].title : nil;
 }
 
 - (NSString *)artistForTrack:(SPTPlayerTrack *)track {
     if (track.artistName.length) return track.artistName;
     NSString *uri = SGURIString(track.URI);
     NSString *show = isEpisodeURI(uri) ? episodeShowName(track) : nil;
-    return show ?: [self metaForURI:uri].artist;
+    return show ?: (uri.length ? _meta[uri].artist : nil);
 }
 
 - (void)setTitleIn:(UIListContentConfiguration *)content cell:(UITableViewCell *)cell track:(SPTPlayerTrack *)track shown:(SGRExplicitBadgeStyle)shown {
@@ -1306,7 +1260,7 @@ static UIViewController *topIn(UIView *from);
             if (!strongSelf) return;
             [strongSelf->_askedMeta removeObject:uri];
             if (!found) return;
-            [strongSelf storeMeta:found forURI:uri];
+            strongSelf->_meta[uri] = found;
             if (!strongSelf->_pendingMeta) strongSelf->_pendingMeta = [NSMutableSet set];
             [strongSelf->_pendingMeta addObject:uri];
             [strongSelf presentPendingMetadata];
@@ -1467,7 +1421,7 @@ static UIViewController *topIn(UIView *from);
     NSString *uri = SGURIString(track.URI);
     BOOL song = [uri hasPrefix:@"spotify:track:"], episode = isEpisodeURI(uri);
     NSDictionary *metadata = [track respondsToSelector:@selector(metadata)] && [track.metadata isKindOfClass:NSDictionary.class] ? track.metadata : nil;
-    SGRQueueMeta *meta = [self metaForURI:uri];
+    SGRQueueMeta *meta = uri.length ? _meta[uri] : nil;
     BOOL editable = _musicStyle && !_displayedDJ && queueEditable(_snapshot, _reportPlayer);
     __weak typeof(self) weakSelf = self;
     __weak UIView *weakSource = source;
@@ -1545,19 +1499,16 @@ static UIViewController *topIn(UIView *from);
         NSUInteger at = back ? NSNotFound : [_tracks indexOfObjectIdenticalTo:spotify];
         BOOL djPick = !back && _displayedDJ;
         if (djPick && (at == NSNotFound || at >= _tracks.count || !SGDJQueueSelectOccurrence(_displayedDJ, at))) return;
+        [_historyTracker carryTo:spotify replaying:track current:_current];
+        [self returnToRest];
         if (back) {
-            if (!SGQueueHistoryReplayTrack(SGPlayerInstance(), spotify)) return;
-            [_historyTracker carryTo:spotify replaying:track current:_current];
-            [self returnToRest];
+            SGQueueHistoryReplayTrack(SGPlayerInstance(), spotify, NULL);
         } else {
-            if (!djPick && ![SGPlayerInstance() respondsToSelector:@selector(skipToNextTrackWithOptions:track:)]) return;
             // Kept by the page only, the song is among the songs to come (gone back there when Spotify rewound): played
             // as a pick of it, the songs before it left out of History.
             if (at != NSNotFound && at > 0) {
                 [_historyTracker hideTracks:[_tracks subarrayWithRange:NSMakeRange(0, MIN(at, _tracks.count))]];
             }
-            [_historyTracker carryTo:spotify replaying:track current:_current];
-            [self returnToRest];
             if (!djPick) [SGPlayerInstance() skipToNextTrackWithOptions:nil track:spotify];
         }
         return;

@@ -3,6 +3,12 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+BOOL SGNativeQueueHistoryInstall(Class _Nullable controller);
+BOOL SGNativeQueueHistoryAttachViews(UITableView *table, UIStackView *stack);
+void SGNativeQueueHistoryDetachView(UIView * _Nullable view);
+NSString * _Nullable SGNativeQueueHistoryRawTitle(SPTPlayerTrack *track);
+NSString * _Nullable SGNativeQueueHistoryRawArtist(SPTPlayerTrack *track);
+
 typedef NS_ENUM(NSInteger, SGNativeQueueExplicitKind) {
     SGNativeQueueExplicitNone = 0,
     SGNativeQueueExplicitE = 1,

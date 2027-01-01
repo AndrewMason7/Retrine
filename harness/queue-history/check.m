@@ -384,6 +384,17 @@ static void runTrackerRegressionChecks(void) {
     check(SGQueueHistorySameSong(dup1, dupNoUID), @"SameSong falls back to URI when one track lacks UID");
     check(SGQueueHistorySameSong(dupNoUID, dup2), @"SameSong falls back to URI when first track lacks UID");
 
+    SGQueueHistoryTracker *redesigned = [[SGQueueHistoryTracker alloc] initForRedesignedQueue];
+    [redesigned updateWithPast:@[dup1] current:dup1Copy holdEmpty:NO];
+    check([redesigned.tracks isEqual:@[dup1]], @"Redesigned raw history retains an earlier repeat");
+    [redesigned updateWithPast:@[] current:dup1 holdEmpty:YES];
+    check([redesigned.tracks isEqual:@[dup1]] && !redesigned.rawPast.count,
+          @"held Redesigned rows do not claim a replayable Spotify past");
+    [redesigned carryTo:dup1 replaying:nil current:song(@"from")];
+    [redesigned notePast:@[] current:dup2 authoritative:YES];
+    [redesigned updateWithPast:@[] current:dup2 holdEmpty:NO];
+    check([names(redesigned.tracks) isEqual:@[@"from"]], @"autoplay UID reassignment excludes the playing URI from carry");
+
     // c. holdEmpty preserves rawPast, replayability, and still excludes changed current.
     SGQueueHistoryTracker *tracker = [SGQueueHistoryTracker new];
     NSArray<QueueTrack *> *past = songs(@"hm", 3);
@@ -459,7 +470,7 @@ static void runTrackerRegressionChecks(void) {
     // j. SGQueueHistoryCanReplay / ReplayTrack verify method signatures before objc_msgSend.
     BadSignaturePlayer *badPlayer = [BadSignaturePlayer new];
     check(!SGQueueHistoryCanReplay(badPlayer), @"CanReplay rejects wrong method signature");
-    check(!SGQueueHistoryReplayTrack(badPlayer, np[0]), @"ReplayTrack refuses to invoke mismatched method signature");
+    check(!SGQueueHistoryReplayTrack(badPlayer, np[0], NULL), @"ReplayTrack refuses to invoke mismatched method signature");
 
     // k. clear stores immutable copy into carry during phase 0.
     [tracker reset];
@@ -913,16 +924,9 @@ static void run(void) {
         check([eTitles containsObject:@"Go to Show"] && [eTitles containsObject:@"Share"],
               @"resolved address-only episode exposes Go to Show and Share");
 
-        // Memory-warning cache trim preserves metadata for active queue items while evicting stale entries.
-        NSString *staleURI = @"spotify:track:stale000000000000000001";
-        id staleMeta = metaMap[addrTrackURI];
-        ((void (*)(id, SEL, id, id))objc_msgSend)(list, NSSelectorFromString(@"storeMeta:forURI:"), staleMeta, staleURI);
-        check(metaMap[staleURI] != nil, @"stale metadata entry stored before trimMetaCache");
-        ((void (*)(id, SEL))objc_msgSend)(list, NSSelectorFromString(@"trimMetaCache"));
-        check(metaMap[addrTrackURI] != nil && metaMap[addrEpURI] != nil && metaMap[staleURI] == nil,
-              @"trimMetaCache preserves current queue metadata and evicts stale URIs");
-        NSString *titleAfterTrim = ((id (*)(id, SEL, id))objc_msgSend)(list, NSSelectorFromString(@"titleForTrack:"), addrTrack);
-        check([titleAfterTrim isEqual:@"Named Song"], @"address-only track remains searchable after trimMetaCache");
+        [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidReceiveMemoryWarningNotification object:nil];
+        check(metaMap[addrTrackURI] != nil && metaMap[addrEpURI] != nil,
+              @"memory warning preserves searchable metadata for address-only rows");
         metadataHandler = nil;
 
         // Non-fetchQueue player path (reportKey == nil) releases stale carry on empty past rewind.

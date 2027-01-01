@@ -129,13 +129,13 @@ static BOOL isAllowedRemoteCoverURL(NSURL * _Nullable url) {
     return isAllowedCoverHost(url.host);
 }
 
-static NSString * _Nullable safeTrackTitle(SPTPlayerTrack *track) {
+NSString * _Nullable SGNativeQueueHistoryRawTitle(SPTPlayerTrack *track) {
     if (![track respondsToSelector:@selector(trackTitle)]) return nil;
     id value = track.trackTitle;
     return [value isKindOfClass:NSString.class] && [(NSString *)value length] ? value : nil;
 }
 
-static NSString * _Nullable safeArtistName(SPTPlayerTrack *track) {
+NSString * _Nullable SGNativeQueueHistoryRawArtist(SPTPlayerTrack *track) {
     if (![track respondsToSelector:@selector(artistName)]) return nil;
     id value = track.artistName;
     return [value isKindOfClass:NSString.class] && [(NSString *)value length] ? value : nil;
@@ -717,8 +717,8 @@ didCompleteWithError:(nullable NSError *)error {
         NSDictionary *metadata = [track respondsToSelector:@selector(metadata)] && [track.metadata isKindOfClass:NSDictionary.class]
             ? track.metadata : nil;
         NSURL *existingCover = [self coverURLForTrack:track isStoredCover:NULL];
-        NSString *title = safeTrackTitle(track);
-        NSString *artist = safeArtistName(track);
+        NSString *title = SGNativeQueueHistoryRawTitle(track);
+        NSString *artist = SGNativeQueueHistoryRawArtist(track);
 
         BOOL needs = !title.length || !existingCover;
         if (isSong) {

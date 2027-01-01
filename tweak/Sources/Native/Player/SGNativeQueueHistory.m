@@ -17,12 +17,14 @@
 #import "Shared/Player/DJQueue.h"
 #import "Shared/Player/PlayerState.h"
 #import "Shared/SpotifyMetadata/SGSpotifyAlbumIdentity.h"
+#import "Shared/WireGuard/SGWGABI.h"
 
 @protocol SGNativeQueueSnapshot <NSObject>
 @optional
 @property (nonatomic, readonly) SPTPlayerTrack *track;
 @property (nonatomic, readonly) NSArray<SPTPlayerTrack *> *prevTracks;
 @property (nonatomic, readonly) NSArray<SPTPlayerTrack *> *nextTracks;
+@property (nonatomic, readonly) NSString *revision;
 @end
 
 @protocol SGNativeQueueFetchingPlayer <NSObject>
@@ -44,8 +46,8 @@ static NSString *const kAccountDidChangeNotification = @"SGAccountDidChange";
 static NSString *const kEditCloseButtonIdentifier = @"queue-close-edit-button";
 
 static SGQueueHistoryTracker *sSharedTracker;
+static BOOL (^sPendingPick)(SPTPlayerState *);
 static NSHashTable<SGNativeQueueHistorySession *> *sSessions;
-static NSUInteger sTrackedSessionCount = 0;
 static BOOL sStarted;
 static BOOL sLastHistoryEnabled;
 static BOOL sLastHideExplicit;
@@ -69,6 +71,26 @@ static id<SGNativeQueueFetchingPlayer> activePlayer(void) {
 
 static BOOL historyFeatureEnabled(void) {
     return SGFlag(SGKeyPlayerQueueHistory, YES);
+}
+
+static NSString *queueRevision(id state) {
+    id revision = [state respondsToSelector:NSSelectorFromString(@"queueRevision")] ? [state valueForKey:@"queueRevision"] : nil;
+    return [revision isKindOfClass:NSString.class] && [revision length] ? revision : nil;
+}
+
+static NSArray *liveUpcoming(SPTPlayerState *state) {
+    return SGQueueHistoryFilterTracks([state respondsToSelector:@selector(future)] ? state.future : nil, NSUIntegerMax, NO);
+}
+
+static NSArray *upcomingKey(SPTPlayerState *state) {
+    NSString *ctx = [state respondsToSelector:@selector(contextURI)] ? SGURIString(state.contextURI) : nil;
+    id playbackId = [state respondsToSelector:NSSelectorFromString(@"playbackId")] ? [state valueForKey:@"playbackId"] : nil;
+    BOOL shuffle = [state respondsToSelector:@selector(options)] &&
+        [state.options respondsToSelector:@selector(shufflingContext)] && state.options.shufflingContext;
+    NSMutableArray *order = [NSMutableArray array];
+    for (SPTPlayerTrack *track in liveUpcoming(state)) [order addObject:SGQueueHistoryTrackKey(track)];
+    return @[SGQueueHistoryTrackKey(state.track) ?: @"", ctx ?: @"", [queueRevision(state) copy] ?: @"",
+             [playbackId description] ?: @"", @(shuffle), order];
 }
 
 static BOOL hideExplicitEnabled(void) {
@@ -114,17 +136,15 @@ static NSURL * _Nullable shareURLForSpotifyURI(NSString * _Nullable uri, BOOL so
 }
 
 static NSString * _Nullable trackTitle(SPTPlayerTrack *track) {
-    if ([track respondsToSelector:@selector(trackTitle)] && track.trackTitle.length) {
-        return track.trackTitle;
-    }
+    NSString *title = SGNativeQueueHistoryRawTitle(track);
+    if (title) return title;
     NSString *uri = [track respondsToSelector:@selector(URI)] ? nonEmptyURIString(track.URI) : nil;
     return uri ? [SGNativeQueueHistoryMediaStore.sharedStore cachedMetadataForURI:uri].title : nil;
 }
 
 static NSString * _Nullable trackArtist(SPTPlayerTrack *track) {
-    if ([track respondsToSelector:@selector(artistName)] && track.artistName.length) {
-        return track.artistName;
-    }
+    NSString *artist = SGNativeQueueHistoryRawArtist(track);
+    if (artist) return artist;
     NSString *uri = [track respondsToSelector:@selector(URI)] ? nonEmptyURIString(track.URI) : nil;
     NSString *show = SGNativeQueueHistoryIsEpisodeURI(uri) ? SGNativeQueueHistoryEpisodeShowName(track) : nil;
     return show ?: (uri ? [SGNativeQueueHistoryMediaStore.sharedStore cachedMetadataForURI:uri].artist : nil);
@@ -147,33 +167,16 @@ static UIView * _Nullable findVisibleViewWithIdentifier(UIView * _Nullable root,
     return nil;
 }
 
-static UITableView * _Nullable firstTableViewIn(UIView * _Nullable root, UIView * _Nullable excludedSubtree) {
-    if (!root || root == excludedSubtree) return nil;
-    if ([root isKindOfClass:UITableView.class]) return (UITableView *)root;
+static UITableView * _Nullable queueTableIn(UIView *root, UIViewController *controller) {
+    if ([root isKindOfClass:UITableView.class]) {
+        UITableView *table = (UITableView *)root;
+        return table.delegate == (id)controller ? table : nil;
+    }
     for (UIView *subview in root.subviews) {
-        UITableView *found = firstTableViewIn(subview, excludedSubtree);
+        UITableView *found = queueTableIn(subview, controller);
         if (found) return found;
     }
     return nil;
-}
-
-static UIStackView * _Nullable headerStackForTable(UITableView *tableView, UIView *root) {
-    UIView *container = tableView.superview ?: root;
-    UIStackView *best = nil;
-    CGFloat tableTop = CGRectGetMinY([container convertRect:tableView.bounds fromView:tableView]);
-    CGFloat bestGap = CGFLOAT_MAX;
-    for (UIView *sibling in container.subviews) {
-        if (![sibling isKindOfClass:UIStackView.class]) continue;
-        UIStackView *stack = (UIStackView *)sibling;
-        if (stack.axis != UILayoutConstraintAxisVertical || stack.arrangedSubviews.count < 2) continue;
-        CGFloat stackBottom = CGRectGetMaxY([container convertRect:stack.bounds fromView:stack]);
-        CGFloat gap = fabs(tableTop - stackBottom);
-        if (gap < bestGap) {
-            bestGap = gap;
-            best = stack;
-        }
-    }
-    return best;
 }
 
 static NSLayoutConstraint * _Nullable findTopConstraint(UITableView *tableView,
@@ -231,10 +234,12 @@ SGQueueHistoryTracker *SGNativeQueueHistorySharedTracker(void) {
 - (BOOL)isHoldingEmptyHistory;
 - (BOOL)isVisibleInHierarchy;
 - (void)clearUpcomingCache;
+- (void)disableHistory;
 - (void)invalidateUpcomingCacheIfNeededForState:(nullable SPTPlayerState *)state;
 - (void)markNeedsRefresh;
 - (void)handleDJQueueDidChange;
-- (void)handleDJQueueDidSelectTrack:(nullable SPTPlayerTrack *)track skipped:(nullable NSArray<SPTPlayerTrack *> *)skipped;
+- (void)acceptTrack:(SPTPlayerTrack *)track replaying:(nullable SPTPlayerTrack *)replay current:(SPTPlayerTrack *)current skipped:(NSArray *)skipped;
+- (void)awaitTrack:(SPTPlayerTrack *)track replaying:(nullable SPTPlayerTrack *)replay skipped:(NSArray *)skipped;
 - (void)handleAccountDidChange;
 - (void)handleDidBecomeActive;
 - (void)handleArtworkOrFramingChanged:(nullable NSNotification *)note;
@@ -250,6 +255,8 @@ static BOOL anyVisibleSessionHoldingEmpty(void) {
 }
 
 static void broadcastStateChange(SPTPlayerState *state, BOOL authoritative) {
+    BOOL (^pending)(SPTPlayerState *) = sPendingPick;
+    if (pending && pending(state) && sPendingPick == pending) sPendingPick = nil;
     SGQueueHistoryTracker *tracker = SGNativeQueueHistorySharedTracker();
     NSArray *notePast = tracker.carrying ? SGQueueHistoryStatePast(state) : nil;
     BOOL canFetch = [activePlayer() respondsToSelector:@selector(fetchQueue:on:)];
@@ -293,11 +300,11 @@ static void broadcastPreferencesChanged(void) {
     sLastHistoryEnabled = enabled;
     sLastHideExplicit = hideExplicit;
     if (!enabledChanged && !explicitChanged) return;
+    if (!enabled) sPendingPick = nil;
 
     for (SGNativeQueueHistorySession *session in sSessions.allObjects) {
         if (enabledChanged && !enabled) {
-            if (session.isActive) [session deactivateRestoringOffset:YES];
-            [session clearUpcomingCache];
+            [session disableHistory];
             continue;
         }
         if (![session isVisibleInHierarchy]) {
@@ -359,14 +366,22 @@ void SGNativeQueueHistoryStart(void) {
         NSArray<SPTPlayerTrack *> *skipped = rawSkipped ? SGQueueHistoryFilterTracks(rawSkipped, NSUIntegerMax, NO) : nil;
         onMain(^{
             if (!historyFeatureEnabled() || !track) return;
-            for (SGNativeQueueHistorySession *session in sSessions.allObjects) {
-                [session handleDJQueueDidSelectTrack:track skipped:skipped];
+            SGNativeQueueHistorySession *session = SGNativeQueueHistorySessionForController(note.object, NO);
+            if (!session.tableView) return;
+            if ([info[SGDJQueuePhysicalSelectionKey] boolValue]) {
+                [session awaitTrack:track replaying:nil skipped:skipped];
+            } else {
+                SPTPlayerTrack *from = info[SGDJQueuePreviousTrackKey];
+                if (!isValidPlayerTrackObject(from) || !SGQueueHistorySameSong(track, SGPlayerState().track)) return;
+                sPendingPick = nil;
+                [session acceptTrack:track replaying:nil current:from skipped:skipped];
             }
         });
     }];
     sAccountToken = [center addObserverForName:kAccountDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
         (void)note;
         onMain(^{
+            sPendingPick = nil;
             [SGNativeQueueHistorySharedTracker() reset];
             for (SGNativeQueueHistorySession *session in sSessions.allObjects) {
                 [session handleAccountDidChange];
@@ -409,6 +424,7 @@ void SGNativeQueueHistoryStart(void) {
 }
 
 void SGNativeQueueHistoryResetForTesting(void) {
+    sPendingPick = nil;
     for (SGNativeQueueHistorySession *session in sSessions.allObjects) {
         [session deactivateRestoringOffset:YES];
         [session clearUpcomingCache];
@@ -428,7 +444,6 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForController(UIViewCont
         objc_setAssociatedObject(controller, kSessionForControllerKey, session, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         if (!sSessions) sSessions = [NSHashTable weakObjectsHashTable];
         [sSessions addObject:session];
-        ++sTrackedSessionCount;
     }
     return session;
 }
@@ -447,13 +462,13 @@ static SGNativeQueueHistorySessionBox *boxForSession(SGNativeQueueHistorySession
 }
 
 SGNativeQueueHistorySession *SGNativeQueueHistorySessionForTable(UITableView *tableView) {
-    if (!tableView || sTrackedSessionCount == 0) return nil;
+    if (!tableView) return nil;
     SGNativeQueueHistorySessionBox *box = objc_getAssociatedObject(tableView, kSessionForTableKey);
     return box.session;
 }
 
 SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *stackView) {
-    if (!stackView || sTrackedSessionCount == 0) return nil;
+    if (!stackView) return nil;
     SGNativeQueueHistorySessionBox *box = objc_getAssociatedObject(stackView, kSessionForStackKey);
     return box.session;
 }
@@ -472,6 +487,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     BOOL _originalStackClipsToBounds;
     BOOL _hasSavedStackClips;
     BOOL _originalCurrentTrackInteraction;
+    CGAffineTransform _originalCurrentTrackTransform;
     BOOL _hasSavedCurrentTrackInteraction;
     BOOL _originalCurrentTrackA11yHidden;
     BOOL _hasSavedCurrentTrackA11yHidden;
@@ -481,11 +497,11 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     BOOL _hasSavedDecelerationRate;
     CGFloat _baseBottomInset;
     CGFloat _lastWrittenBottomInset;
-    CGFloat _appliedBottomPad;
     BOOL _hasSavedBottomInset;
     NSInteger _originalStackSubviewIndex;
     BOOL _hasSavedStackSubviewIndex;
     BOOL _active;
+    BOOL _unsupportedViews;
     BOOL _placed;
     BOOL _applyingLayout;
     NSUInteger _internalOffsetDepth;
@@ -518,13 +534,13 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     BOOL _artworkNeedsForceReload;
     NSArray<SPTPlayerTrack *> *_displayedTracks;
     NSArray<SPTPlayerTrack *> *_lastFetchedUpcoming;
-    NSString *_lastFetchedUpcomingKey;
+    NSArray *_lastFetchedUpcomingKey;
     SGNativeQueueHistoryContainerView *_containerView;
     SGNativeQueueHistoryHeaderView *_pinnedHeaderView;
     CALayer *_currentTrackMask;
-    NSString *_reportedStateKey;
-    NSString *_fetchingStateKey;
-    NSString *_completedFetchStateKey;
+    NSArray *_reportedStateKey;
+    NSArray *_fetchingStateKey;
+    NSArray *_completedFetchStateKey;
     NSString *_lastDiagSummary;
 }
 
@@ -538,8 +554,29 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
 }
 
 - (void)dealloc {
-    if (sTrackedSessionCount > 0) --sTrackedSessionCount;
-    // Never run synchronous UIKit layout or view hierarchy mutations inside -dealloc.
+    SGNativeQueueHistoryDetachView(_tableView);
+    SGNativeQueueHistoryDetachView(_stackView);
+}
+
+- (void)disableHistory {
+    [self deactivateRestoringOffset:YES];
+    [self clearUpcomingCache];
+    _reportedStateKey = nil;
+    _fetching = NO;
+    _fetchingStateKey = nil;
+    ++_fetchGeneration;
+    _reordering = NO;
+    _deferredApply = NO;
+    if (_tableView) objc_setAssociatedObject(_tableView, kSessionForTableKey, nil, OBJC_ASSOCIATION_ASSIGN);
+    if (_stackView) objc_setAssociatedObject(_stackView, kSessionForStackKey, nil, OBJC_ASSOCIATION_ASSIGN);
+    SGNativeQueueHistoryDetachView(_tableView);
+    SGNativeQueueHistoryDetachView(_stackView);
+    _tableView = nil;
+    _stackView = nil;
+    _currentTrackContainerView = nil;
+    _queueHeaderView = nil;
+    _tableTopConstraint = nil;
+    _unsupportedViews = NO;
 }
 
 - (BOOL)isActive { return _active; }
@@ -556,12 +593,9 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     _completedFetchStateKey = nil;
 }
 - (void)invalidateUpcomingCacheIfNeededForState:(nullable SPTPlayerState *)state {
-    NSString *upcomingKey = [self upcomingCacheKeyFor:state];
-    BOOL cacheStale = _lastFetchedUpcoming.count && ![_lastFetchedUpcomingKey isEqualToString:upcomingKey];
-    if (cacheStale) {
-        _lastFetchedUpcoming = nil;
-        _lastFetchedUpcomingKey = nil;
-        _completedFetchStateKey = nil;
+    BOOL cacheStale = _lastFetchedUpcoming.count && ![_lastFetchedUpcomingKey isEqual:upcomingKey(state)];
+    if (cacheStale || (_completedFetchStateKey && ![_completedFetchStateKey isEqual:[self stateSignatureFor:state]])) {
+        [self clearUpcomingCache];
         if (_isVisible && historyFeatureEnabled()) {
             [self refreshNow];
         }
@@ -599,7 +633,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
 
 - (void)restoreCurrentTrackViewState:(UIView *)currentTrack {
     if (!currentTrack) return;
-    currentTrack.transform = CGAffineTransformIdentity;
+    if (_hasSavedCurrentTrackInteraction) currentTrack.transform = _originalCurrentTrackTransform;
     if (_hasSavedCurrentTrackMask) {
         if (currentTrack.layer.mask == _currentTrackMask) {
             currentTrack.layer.mask = _originalCurrentTrackMask;
@@ -633,6 +667,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
         }
         _currentTrackContainerView = nextCurrent;
         if (_active && nextCurrent) {
+            _originalCurrentTrackTransform = nextCurrent.transform;
             _originalCurrentTrackInteraction = nextCurrent.userInteractionEnabled;
             _hasSavedCurrentTrackInteraction = YES;
             _originalCurrentTrackA11yHidden = nextCurrent.accessibilityElementsHidden;
@@ -647,23 +682,32 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
 
 - (void)discoverViewsIfNeeded {
     UIViewController *controller = _controller;
-    if (!controller.isViewLoaded) return;
+    if (!controller.isViewLoaded || _unsupportedViews || !historyFeatureEnabled()) return;
     UIView *root = controller.view;
-    if (!_tableView) {
-        UITableView *table = firstTableViewIn(root, _containerView);
-        if (table) {
-            _tableView = table;
-            objc_setAssociatedObject(table, kSessionForTableKey, boxForSession(self), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        }
+    if ((_tableView || _stackView) &&
+        (![_tableView isDescendantOfView:root] || _tableView.delegate != (id)controller ||
+         !_stackView || _stackView.superview != _tableView.superview)) {
+        [self disableHistory];
     }
-    UITableView *table = _tableView;
+    UITableView *table = _tableView ?: queueTableIn(root, controller);
     if (!table) return;
-
     if (!_stackView) {
-        UIStackView *stack = headerStackForTable(table, root);
-        if (stack) {
+        for (UIView *sibling in table.superview.subviews) {
+            if (![sibling isKindOfClass:UIStackView.class]) continue;
+            UIStackView *stack = (UIStackView *)sibling;
+            if (stack.axis != UILayoutConstraintAxisVertical || stack.arrangedSubviews.count < 2) continue;
+            NSLayoutConstraint *top = findTopConstraint(table, stack, root, &_tableTopIsFirstItem);
+            if (!top) continue;
+            if (!SGNativeQueueHistoryAttachViews(table, stack)) {
+                _unsupportedViews = YES;
+                return;
+            }
+            _tableTopConstraint = top;
+            _tableView = table;
             _stackView = stack;
+            objc_setAssociatedObject(table, kSessionForTableKey, boxForSession(self), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             objc_setAssociatedObject(stack, kSessionForStackKey, boxForSession(self), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            break;
         }
     }
     if (_stackView) {
@@ -761,7 +805,6 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
 #pragma mark - Controller lifecycle
 
 - (void)controllerDidLoad {
-    [self discoverViewsIfNeeded];
     [self refreshNow];
 }
 
@@ -890,28 +933,10 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
 
 #pragma mark - State & queue sync
 
-- (NSString *)upcomingCacheKeyFor:(nullable SPTPlayerState *)state {
-    if (!state) return @"";
-    NSString *current = SGQueueHistoryTrackKey(state.track) ?: @"";
-    NSString *ctx = [state respondsToSelector:@selector(contextURI)] ? (nonEmptyURIString(state.contextURI) ?: @"") : @"";
-    SEL revSel = NSSelectorFromString(@"queueRevision");
-    id queueRev = [state respondsToSelector:revSel] ? [state valueForKey:@"queueRevision"] : nil;
-    SEL pidSel = NSSelectorFromString(@"playbackId");
-    id playbackId = [state respondsToSelector:pidSel] ? [state valueForKey:@"playbackId"] : nil;
-    BOOL shuffle = ([state respondsToSelector:@selector(options)] &&
-                    [state.options respondsToSelector:@selector(shufflingContext)]) ? state.options.shufflingContext : NO;
-    NSArray<SPTPlayerTrack *> *future = SGPlayerUpcomingTracks(state, NSUIntegerMax);
-    NSString *firstUp = future.count ? (SGQueueHistoryTrackKey(future.firstObject) ?: @"") : @"";
-    NSString *lastUp = future.count > 1 ? (SGQueueHistoryTrackKey(future.lastObject) ?: @"") : @"";
-    return [NSString stringWithFormat:@"%@|%@|%@|%@|%d|%lu|%@|%@",
-            current, ctx, queueRev ?: @"", playbackId ?: @"", shuffle,
-            (unsigned long)future.count, firstUp, lastUp];
-}
-
-- (NSString *)stateSignatureFor:(SPTPlayerState *)state {
+- (NSArray *)stateSignatureFor:(SPTPlayerState *)state {
     NSUInteger reverseCount = [state respondsToSelector:@selector(reverse)] && [state.reverse isKindOfClass:NSArray.class]
         ? state.reverse.count : 0;
-    return [NSString stringWithFormat:@"%@|%lu", [self upcomingCacheKeyFor:state], (unsigned long)reverseCount];
+    return @[upcomingKey(state), @(reverseCount)];
 }
 
 - (void)syncQueueFromPlayer {
@@ -919,10 +944,9 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     id<SGNativeQueueFetchingPlayer> player = activePlayer();
     if (!player || ![player respondsToSelector:@selector(fetchQueue:on:)]) return;
     SPTPlayerState *startState = SGPlayerState();
-    NSString *sig = [self stateSignatureFor:startState];
-    NSString *upcomingKey = [self upcomingCacheKeyFor:startState];
-    if (_fetching && [_fetchingStateKey isEqualToString:sig]) return;
-    if (_completedFetchStateKey && [_completedFetchStateKey isEqualToString:sig]) return;
+    NSArray *sig = [self stateSignatureFor:startState];
+    if (_fetching && [_fetchingStateKey isEqual:sig]) return;
+    if ([_completedFetchStateKey isEqual:sig]) return;
 
     _fetching = YES;
     _fetchingStateKey = sig;
@@ -940,7 +964,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
         if (!strongSelf || strongSelf->_fetchGeneration != generation) return;
         strongSelf->_fetching = NO;
         strongSelf->_fetchingStateKey = nil;
-        if (player != activePlayer()) return;
+        if (player != activePlayer() || !historyFeatureEnabled()) return;
 
         SPTPlayerTrack *rawTrack = [queue respondsToSelector:@selector(track)] ? queue.track : nil;
         SPTPlayerTrack *queueTrack = isValidPlayerTrackObject(rawTrack) ? rawTrack : nil;
@@ -950,15 +974,17 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
             ? queue.nextTracks : nil;
         NSArray<SPTPlayerTrack *> *next = rawNext ? SGQueueHistoryFilterTracks(rawNext, NSUIntegerMax, NO) : nil;
         SPTPlayerState *state = SGPlayerState();
-        BOOL matchesCurrentState = [upcomingKey isEqualToString:[strongSelf upcomingCacheKeyFor:state]] &&
-            (!queueTrack || !state.track || SGQueueHistorySameSong(queueTrack, state.track));
-        if (!matchesCurrentState) {
+        if (![sig isEqual:[strongSelf stateSignatureFor:state]]) return;
+        if (queueTrack && state.track && !SGQueueHistorySameSong(queueTrack, state.track)) {
+            strongSelf->_completedFetchStateKey = sig;
             strongSelf->_lastFetchedUpcoming = nil;
             strongSelf->_lastFetchedUpcomingKey = nil;
             return;
         }
-        strongSelf->_lastFetchedUpcoming = next.count ? [next copy] : nil;
-        strongSelf->_lastFetchedUpcomingKey = next.count ? upcomingKey : nil;
+        // Without a revision the fetched order may already predate the current player report.
+        BOOL cache = next.count && [queue respondsToSelector:@selector(revision)] && [queueRevision(state) isEqual:queue.revision];
+        strongSelf->_lastFetchedUpcoming = cache ? [next copy] : nil;
+        strongSelf->_lastFetchedUpcomingKey = cache ? sig.firstObject : nil;
 
         SPTPlayerTrack *current = queueTrack ?: state.track;
         SGQueueHistoryTracker *tracker = SGNativeQueueHistorySharedTracker();
@@ -985,8 +1011,8 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     [self discoverViewsIfNeeded];
     SPTPlayerState *state = SGPlayerState();
     SGQueueHistoryTracker *tracker = SGNativeQueueHistorySharedTracker();
-    NSString *sig = [self stateSignatureFor:state];
-    BOOL stateChanged = !_reportedStateKey || ![_reportedStateKey isEqualToString:sig];
+    NSArray *sig = [self stateSignatureFor:state];
+    BOOL stateChanged = ![_reportedStateKey isEqual:sig];
     if (stateChanged) {
         _reportedStateKey = sig;
         _lastFetchedUpcoming = nil;
@@ -999,7 +1025,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
         }
         if (_isVisible) [self syncQueueFromPlayer];
     } else if (_isVisible && !tracker.tracks.count && !_fetching &&
-               !(_completedFetchStateKey && [_completedFetchStateKey isEqualToString:sig])) {
+               ![_completedFetchStateKey isEqual:sig]) {
         [self syncQueueFromPlayer];
     }
     [self applyTracksFromTracker];
@@ -1156,6 +1182,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
             }
         }
         if (!_hasSavedCurrentTrackInteraction && _currentTrackContainerView) {
+            _originalCurrentTrackTransform = _currentTrackContainerView.transform;
             _originalCurrentTrackInteraction = _currentTrackContainerView.userInteractionEnabled;
             _hasSavedCurrentTrackInteraction = YES;
         }
@@ -1174,7 +1201,6 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
         if (!_hasSavedBottomInset) {
             _baseBottomInset = table.contentInset.bottom;
             _lastWrittenBottomInset = table.contentInset.bottom;
-            _appliedBottomPad = 0.0;
             _hasSavedBottomInset = YES;
         }
         if (_tableTopConstraint && !_hasSavedTableTopConstant) {
@@ -1233,7 +1259,6 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     if (fabs(currentBottom - _lastWrittenBottomInset) > 0.5) {
         // An external owner updated contentInset.bottom; treat it as the new baseline.
         _baseBottomInset = currentBottom;
-        _appliedBottomPad = 0.0;
         _lastWrittenBottomInset = currentBottom;
     }
     CGFloat safeAreaBottom = MAX(0.0, table.adjustedContentInset.bottom - table.contentInset.bottom);
@@ -1241,7 +1266,6 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     CGFloat needed = MAX(0.0, table.bounds.size.height - table.adjustedContentInset.top - safeAreaBottom - belowHistory);
     CGFloat target = MAX(_baseBottomInset, needed);
     if (fabs(currentBottom - target) > 0.5) {
-        _appliedBottomPad = MAX(0.0, target - _baseBottomInset);
         _lastWrittenBottomInset = target;
         UIEdgeInsets inset = table.contentInset;
         inset.bottom = target;
@@ -1322,10 +1346,10 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     }
     if (table && _hasSavedBottomInset) {
         UIEdgeInsets inset = table.contentInset;
-        inset.bottom = MAX(0.0, table.contentInset.bottom - _appliedBottomPad);
-        table.contentInset = inset;
-        _appliedBottomPad = 0.0;
-        _lastWrittenBottomInset = inset.bottom;
+        if (inset.bottom == _lastWrittenBottomInset) {
+            inset.bottom = _baseBottomInset;
+            table.contentInset = inset;
+        }
         _hasSavedBottomInset = NO;
     }
     _headerHiddenForPin = NO;
@@ -1759,7 +1783,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
 
 - (void)tableWillBeginReorderingRowAtIndexPath:(nullable NSIndexPath *)indexPath {
     (void)indexPath;
-    _reordering = YES;
+    _reordering = _tableView != nil;
 }
 
 - (void)tableDidEndReorderingRowAtIndexPath:(nullable NSIndexPath *)indexPath {
@@ -1924,14 +1948,35 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     }
 }
 
-- (void)handleDJQueueDidSelectTrack:(nullable SPTPlayerTrack *)track skipped:(nullable NSArray<SPTPlayerTrack *> *)skipped {
-    if (!historyFeatureEnabled() || !track) return;
+- (void)acceptTrack:(SPTPlayerTrack *)track replaying:(SPTPlayerTrack *)replay current:(SPTPlayerTrack *)current skipped:(NSArray *)skipped {
     SGQueueHistoryTracker *tracker = SGNativeQueueHistorySharedTracker();
     if (skipped.count) [tracker hideTracks:skipped];
-    [tracker carryTo:track replaying:nil current:SGPlayerState().track];
-    if (_active && _tableView && _tableView.contentOffset.y < [self restOffset] - 1.5) {
+    [tracker carryTo:track replaying:replay current:current];
+    if (_isVisible && _active && _tableView && (replay || _tableView.contentOffset.y < [self restOffset] - 1.5)) {
         [self returnToRest];
     }
+}
+
+- (void)awaitTrack:(SPTPlayerTrack *)track replaying:(SPTPlayerTrack *)replay skipped:(NSArray *)skipped {
+    SPTPlayerState *state = SGPlayerState();
+    SPTPlayerTrack *from = state.track;
+    NSString *targetKey = SGQueueHistoryTrackKey(track);
+    NSString *fromKey = SGQueueHistoryTrackKey(from);
+    __weak id source = activePlayer();
+    sPendingPick = nil;
+    if (!targetKey || !fromKey || [fromKey isEqual:targetKey] || !source) return;
+    NSArray *order = upcomingKey(state);
+    // A void delegate can silently refuse a pick. Use the DJ player's landing window, not the shorter fetch deadline.
+    CFTimeInterval deadline = CACurrentMediaTime() + SGQueueLandingSeconds;
+    __weak typeof(self) weakSelf = self;
+    sPendingPick = ^BOOL(SPTPlayerState *report) {
+        if (!historyFeatureEnabled() || !source || source != activePlayer() || CACurrentMediaTime() >= deadline) return YES;
+        NSString *playing = SGQueueHistoryTrackKey(report.track);
+        if ([playing isEqual:fromKey]) return ![order isEqual:upcomingKey(report)];
+        sPendingPick = nil;
+        if ([playing isEqual:targetKey]) [weakSelf acceptTrack:track replaying:replay current:from skipped:skipped];
+        return YES;
+    };
 }
 
 - (void)handleAccountDidChange {
@@ -1980,12 +2025,12 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
 
 - (NSArray<SPTPlayerTrack *> *)currentUpcomingTracks {
     SGDJPlayableSnapshot *dj = SGDJQueuePlayableSnapshot();
-    if (dj) return dj.tracks ?: @[];
-    if (_lastFetchedUpcoming.count &&
-        [_lastFetchedUpcomingKey isEqualToString:[self upcomingCacheKeyFor:SGPlayerState()]]) {
+    if (dj || SGDJQueueHandlesSelection()) return dj.tracks ?: @[];
+    SPTPlayerState *state = SGPlayerState();
+    if (_lastFetchedUpcoming.count && queueRevision(state) && [_lastFetchedUpcomingKey isEqual:upcomingKey(state)]) {
         return _lastFetchedUpcoming;
     }
-    return SGPlayerUpcomingTracks(SGPlayerState(), NSUIntegerMax) ?: @[];
+    return liveUpcoming(state);
 }
 
 - (void)handleTapTrack:(SPTPlayerTrack *)track {
@@ -1999,25 +2044,46 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     SPTPlayerTrack *resolved = [tracker replayableTrackFor:track upcoming:upcoming player:player back:&back];
     if (!resolved) return;
 
-    SGDJPlayableSnapshot *dj = SGDJQueuePlayableSnapshot();
     NSUInteger at = back ? NSNotFound : [upcoming indexOfObjectIdenticalTo:resolved];
-    BOOL djPick = !back && dj && at != NSNotFound;
-    if (djPick && !SGDJQueueSelectOccurrence(dj, at)) return;
-
-    SPTPlayerTrack *current = SGPlayerState().track;
+    if (!back && at == NSNotFound) return;
+    SGDJPlayableSnapshot *dj = SGDJQueuePlayableSnapshot();
+    if (!back && (dj || SGDJQueueHandlesSelection()) && (!dj || dj.tracks != upcoming)) return;
+    SEL next = @selector(skipToNextTrackWithOptions:track:);
+    if (!back && !dj && !SGWGMethodMatches(class_getInstanceMethod(object_getClass(player), next), "@", @[@"@", @"@"])) return;
+    NSArray *skipped = !back && at ? [upcoming subarrayWithRange:NSMakeRange(0, at)] : @[];
+    id command = nil;
+    if (!back && dj) {
+        sPendingPick = nil;
+        SPTPlayerTrack *from = SGPlayerState().track;
+        __weak typeof(self) weakSelf = self;
+        BOOL issued = SGDJQueueSelectOccurrenceTracking(dj, at, ^(SPTPlayerTrack *playing) {
+            typeof(self) session = weakSelf;
+            if (historyFeatureEnabled() && session.tableView) {
+                [session acceptTrack:playing replaying:track current:from skipped:skipped];
+            }
+        }, &command);
+        if (!issued || !command) return;
+        if (SGQueueHistorySameSong(resolved, SGPlayerState().track)) {
+            [self acceptTrack:resolved replaying:track current:from skipped:skipped];
+            return;
+        }
+    }
+    [self awaitTrack:resolved replaying:track skipped:skipped];
+    BOOL (^pending)(SPTPlayerState *) = sPendingPick;
+    BOOL issued = YES;
     if (back) {
-        if (!SGQueueHistoryReplayTrack(player, resolved)) return;
-        [tracker carryTo:resolved replaying:track current:current];
-        [self returnToRest];
-    } else {
-        if (at != NSNotFound && at > 0) {
-            [tracker hideTracks:[upcoming subarrayWithRange:NSMakeRange(0, at)]];
-        }
-        [tracker carryTo:resolved replaying:track current:current];
-        [self returnToRest];
-        if (!djPick && [player respondsToSelector:@selector(skipToNextTrackWithOptions:track:)]) {
-            [player skipToNextTrackWithOptions:nil track:resolved];
-        }
+        issued = SGQueueHistoryReplayTrack(player, resolved, &command);
+    } else if (!dj) {
+        command = [player skipToNextTrackWithOptions:nil track:resolved];
+        issued = command != nil;
+    }
+    if (!pending || sPendingPick != pending) return;
+    if (!issued) sPendingPick = nil;
+    else if (command) {
+        __weak typeof(pending) weakPick = pending;
+        SGQueueHistoryObserveFailure(command, ^{
+            if (sPendingPick == weakPick) sPendingPick = nil;
+        });
     }
 }
 
@@ -2057,13 +2123,16 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
     return defaultHit;
 }
 
-- (nullable dispatch_block_t)prepareUpcomingSelectionInTable:(UITableView *)tableView atIndexPath:(NSIndexPath *)indexPath {
-    if (!historyFeatureEnabled() || !tableView || tableView != _tableView || !indexPath || [self isInEditMode]) {
-        return nil;
+- (void)prepareUpcomingSelectionInTable:(UITableView *)tableView atIndexPath:(NSIndexPath *)indexPath {
+    if (!historyFeatureEnabled() || !tableView || tableView != _tableView || !indexPath ||
+        SGDJQueueHandlesSelection() || [self isInEditMode]) {
+        return;
     }
+    sPendingPick = nil;
     NSInteger sectionCount = [tableView numberOfSections];
-    if (indexPath.section < 0 || indexPath.section >= sectionCount || indexPath.row < 0) {
-        return nil;
+    if (indexPath.section < 0 || indexPath.section >= sectionCount || indexPath.row < 0 ||
+        indexPath.row >= [tableView numberOfRowsInSection:indexPath.section]) {
+        return;
     }
     NSUInteger flat = (NSUInteger)indexPath.row;
     for (NSInteger section = 0; section < indexPath.section; section++) {
@@ -2071,20 +2140,10 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
         if (rowsInSection > 0) flat += (NSUInteger)rowsInSection;
     }
     NSArray<SPTPlayerTrack *> *upcoming = [self currentUpcomingTracks];
-    if (flat >= upcoming.count) return nil;
+    if (flat >= upcoming.count) return;
     SPTPlayerTrack *target = upcoming[flat];
     NSArray<SPTPlayerTrack *> *skipped = flat > 0 ? [upcoming subarrayWithRange:NSMakeRange(0, flat)] : @[];
-    SPTPlayerTrack *current = SGPlayerState().track;
-    BOOL pulled = _active && tableView.contentOffset.y < [self restOffset] - 1.5;
-    __weak typeof(self) weakSelf = self;
-    return ^{
-        typeof(self) strongSelf = weakSelf;
-        if (!strongSelf || !historyFeatureEnabled()) return;
-        SGQueueHistoryTracker *tracker = SGNativeQueueHistorySharedTracker();
-        if (skipped.count) [tracker hideTracks:skipped];
-        [tracker carryTo:target replaying:nil current:current];
-        if (pulled) [strongSelf returnToRest];
-    };
+    [self awaitTrack:target replaying:nil skipped:skipped];
 }
 
 - (void)confirmClearHistoryFrom:(nullable UIView *)sourceView {
@@ -2113,6 +2172,7 @@ SGNativeQueueHistorySession *SGNativeQueueHistorySessionForStack(UIStackView *st
 }
 
 - (void)clearHistory {
+    sPendingPick = nil;
     [[SGNativeQueueHistoryMediaStore sharedStore] clearHistoryCache];
     [SGNativeQueueHistorySharedTracker() clear];
     if (_active && _tableView && _tableView.contentOffset.y < [self restOffset] - 0.5 && _tableView.window && !reduceMotionEnabled()) {

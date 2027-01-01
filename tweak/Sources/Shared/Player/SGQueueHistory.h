@@ -4,11 +4,28 @@
 // Main thread only; no UIKit view dependencies.
 #import <Foundation/Foundation.h>
 #import "Headers/SPTPlayer.h"
+#import "Shared/WireGuard/SGWGABI.h"
+#import <objc/message.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
 // Maximum number of history rows kept in the displayed window (oldest to newest).
 static const NSUInteger SGQueueHistoryMaxRows = 10;
+
+// The player can return an SPTask before rejecting a queue command.
+static inline void SGQueueHistoryObserveFailure(id _Nullable task, dispatch_block_t failed) {
+    SEL queued = NSSelectorFromString(@"addErrorCallback:on:");
+    SEL direct = NSSelectorFromString(@"addErrorCallback:");
+    void (^reject)(NSError *) = ^(NSError *error) {
+        if (NSThread.isMainThread) failed();
+        else dispatch_async(dispatch_get_main_queue(), failed);
+    };
+    if (SGWGMethodMatches(class_getInstanceMethod(object_getClass(task), queued), "@", @[@"@?", @"@"])) {
+        ((id (*)(id, SEL, id, dispatch_queue_t))objc_msgSend)(task, queued, reject, dispatch_get_main_queue());
+    } else if (SGWGMethodMatches(class_getInstanceMethod(object_getClass(task), direct), "@", @[@"@?"])) {
+        ((id (*)(id, SEL, id))objc_msgSend)(task, direct, reject);
+    }
+}
 
 // Returns the track's non-empty URI string, or nil when unavailable.
 NSString * _Nullable SGURIString(id _Nullable uri);
@@ -39,11 +56,14 @@ NSArray *SGQueueHistoryStatePast(SPTPlayerState * _Nullable state);
 BOOL SGQueueHistoryCanReplay(id _Nullable player);
 
 // Replays a past track via `skipToPreviousTrackWithOptions:track:` with `SPTSkipPrevOptions.overrideRestrictions = YES`.
-// Returns YES if the replay command was dispatched.
-BOOL SGQueueHistoryReplayTrack(id _Nullable player, SPTPlayerTrack * _Nullable track);
+// Object-returning players must acknowledge dispatch with a non-nil command.
+BOOL SGQueueHistoryReplayTrack(id _Nullable player, SPTPlayerTrack * _Nullable track, id _Nullable * _Nullable command);
 
 // Stateful queue history window, hidden-track filter, and carry state machine. Main thread only.
 @interface SGQueueHistoryTracker : NSObject
+
+// The Redesigned list displays repeated occurrences in raw history and follows autoplay across UID changes.
+- (instancetype)initForRedesignedQueue;
 
 // Displayed history rows, oldest first, capped at SGQueueHistoryMaxRows.
 @property (nonatomic, copy, readonly) NSArray<SPTPlayerTrack *> *tracks;
@@ -70,8 +90,8 @@ BOOL SGQueueHistoryReplayTrack(id _Nullable player, SPTPlayerTrack * _Nullable t
 - (void)notePast:(nullable NSArray *)past current:(nullable SPTPlayerTrack *)current;
 
 // Updates `rawPast` and recomputes `tracks` (oldest to newest, capped at SGQueueHistoryMaxRows),
-// applying hidden keys and carry deduplication without listing `current`.
-// When `holdEmpty` is YES and `past` is empty, preserves `rawPast` and excludes `current` if changed.
+// applying hidden keys and carry deduplication. Native also excludes `current` outside carry.
+// When `holdEmpty` is YES and `past` is empty, holds displayed rows (Native also retains `rawPast`).
 - (NSArray<SPTPlayerTrack *> *)updateWithPast:(nullable NSArray *)past
                                       current:(nullable SPTPlayerTrack *)current
                                     holdEmpty:(BOOL)holdEmpty;

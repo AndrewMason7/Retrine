@@ -158,7 +158,7 @@ BOOL SGQueueHistoryCanReplay(id player) {
 // the queue sends them (skipToNextTrackWithOptions:track:loggingParams: sets overrideRestrictions), and no seek.
 // Spotify rewinds its History to the song, the songs after it going back to come; the page's History keeps them
 // (carryTo:replaying:current:).
-BOOL SGQueueHistoryReplayTrack(id player, SPTPlayerTrack *track) {
+BOOL SGQueueHistoryReplayTrack(id player, SPTPlayerTrack *track, id *command) {
     if (!track || !player) return NO;
     SEL skip = sgSkipPrevSel();
     SEL overrideSel = sgSetOverrideRestrictionsSel();
@@ -175,12 +175,17 @@ BOOL SGQueueHistoryReplayTrack(id player, SPTPlayerTrack *track) {
     }
     if (overrideArg == 'B') ((void (*)(id, SEL, bool))objc_msgSend)(options, overrideSel, true);
     else ((void (*)(id, SEL, signed char))objc_msgSend)(options, overrideSel, 1);
-    if (skipRet == '@') (void)((id (*)(id, SEL, id, id))objc_msgSend)(player, skip, options, track);
-    else ((void (*)(id, SEL, id, id))objc_msgSend)(player, skip, options, track);
+    if (skipRet == '@') {
+        id task = ((id (*)(id, SEL, id, id))objc_msgSend)(player, skip, options, track);
+        if (command) *command = task;
+        return task != nil;
+    }
+    ((void (*)(id, SEL, id, id))objc_msgSend)(player, skip, options, track);
     return YES;
 }
 
 @implementation SGQueueHistoryTracker {
+    BOOL _redesigned;
     NSArray<SPTPlayerTrack *> *_tracks;
     NSArray *_rawPast;
     NSArray<SPTPlayerTrack *> *_filteredPast;
@@ -202,6 +207,11 @@ BOOL SGQueueHistoryReplayTrack(id player, SPTPlayerTrack *track) {
     _tracks = @[];
     _rawPast = @[];
     _hiddenKeys = [NSMutableOrderedSet orderedSet];
+    return self;
+}
+
+- (instancetype)initForRedesignedQueue {
+    if ((self = [self init])) _redesigned = YES;
     return self;
 }
 
@@ -237,7 +247,7 @@ BOOL SGQueueHistoryReplayTrack(id player, SPTPlayerTrack *track) {
     if (key) [_hiddenKeys removeObject:key];
     if (!_carry) return;
     BOOL hasPast = [past isKindOfClass:NSArray.class] && [past count] > 0;
-    BOOL isTarget = SGQueueHistorySameSong(current, _carryTarget);
+    BOOL isTarget = _redesigned ? sgSameURI(current, _carryTarget) : SGQueueHistorySameSong(current, _carryTarget);
     BOOL isTargetReassigned = !isTarget && _carryPhase == 0 && _carryTarget &&
         !SGQueueHistorySameSong(current, _carryFrom) && sgSameURI(current, _carryTarget);
     if (!authoritative && !hasPast) {
@@ -262,7 +272,7 @@ BOOL SGQueueHistoryReplayTrack(id player, SPTPlayerTrack *track) {
     }
     if (_carryPhase == 0) {
         // Not yet the song picked. Anything but the song that was playing means the pick did not take.
-        if (!SGQueueHistorySameSong(current, _carryFrom)) [self resetCarry];
+        if (!(_redesigned ? sgSameURI(current, _carryFrom) : SGQueueHistorySameSong(current, _carryFrom))) [self resetCarry];
         return;
     }
     _carryPhase = 2;
@@ -286,7 +296,7 @@ BOOL SGQueueHistoryReplayTrack(id player, SPTPlayerTrack *track) {
     NSCAssert(NSThread.isMainThread, @"SGQueueHistoryTracker must be used on the main thread");
     BOOL hasPast = [past isKindOfClass:NSArray.class] && [past count] > 0;
     BOOL hold = holdEmpty && !hasPast;
-    if (!hold) {
+    if (!hold || _redesigned) {
         _rawPast = [past isKindOfClass:NSArray.class] ? [past copy] : @[];
         _filteredPast = nil;
     }
@@ -310,8 +320,9 @@ BOOL SGQueueHistoryReplayTrack(id player, SPTPlayerTrack *track) {
         for (NSUInteger i = source.count; i-- > 0;) {
             SPTPlayerTrack *track = source[i];
             NSString *key = (hasHidden || seen) ? SGQueueHistoryTrackKey(track) : nil;
-            if (key && ((hasHidden && [_hiddenKeys containsObject:key]) || (seen && [seen containsObject:key]))) continue;
-            if (SGQueueHistorySameSong(track, current)) continue;
+            BOOL filterHidden = hasHidden && (!_redesigned || pass == 0);
+            if (key && ((filterHidden && [_hiddenKeys containsObject:key]) || (seen && [seen containsObject:key]))) continue;
+            if (_redesigned ? (carried && sgSameURI(track, current)) : SGQueueHistorySameSong(track, current)) continue;
             if (seen && key) [seen addObject:key];
             [reversed addObject:track];
             if (reversed.count == SGQueueHistoryMaxRows) break;
@@ -400,23 +411,23 @@ BOOL SGQueueHistoryReplayTrack(id player, SPTPlayerTrack *track) {
         }
     }
     BOOL canSkip = [player respondsToSelector:sgSkipNextSel()];
-    if (canSkip) {
+    if (canSkip || _redesigned) {
         NSUInteger byURI = NSNotFound;
         for (NSUInteger i = 0; i < upcoming.count; i++) {
             SPTPlayerTrack *candidate = upcoming[i];
-            if (candidate == track) return candidate;
+            if (candidate == track) return canSkip ? candidate : nil;
             if (!uri.length) continue;
             NSString *candidateURI = SGQueueHistoryTrackURI(candidate);
             if (!sgStringsEqual(candidateURI, uri)) continue;
             NSString *candidateUID = SGTrackUID(candidate);
-            if (sgStringsEqual(candidateUID ?: @"", uid ?: @"")) return candidate;
+            if (sgStringsEqual(candidateUID ?: @"", uid ?: @"")) return canSkip ? candidate : nil;
             if (byURI == NSNotFound) byURI = i;
         }
         if (at != NSNotFound) {
             if (back) *back = YES;
             return past[at];
         }
-        return byURI != NSNotFound ? upcoming[byURI] : nil;
+        return canSkip && byURI != NSNotFound ? upcoming[byURI] : nil;
     }
     if (at != NSNotFound) {
         if (back) *back = YES;
