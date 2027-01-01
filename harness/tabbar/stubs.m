@@ -148,6 +148,7 @@ void SGHarnessSetSquareLook(BOOL square) {
 SGRLook *SGRLookNow(void) { return sgHarnessLook; }
 void SGRLookDressTabBar(UITabBar *bar, UIView *platter, NSArray<UIView *> *buttons) {}
 void SGRLookDressCard(UIView *glass, UIView *bar, CGFloat radius) {}
+void SGRLookDressProgress(UIView *line, BOOL inSheet) {}
 UIFont *SGRLookFont(UIFont *font) { return font; }
 static char visibilityKey;
 void SGRObserveVisibility(UIView *view, dispatch_block_t changed) {

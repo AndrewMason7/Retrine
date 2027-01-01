@@ -578,6 +578,9 @@ static void checkAutomaticBars(UIView *page) {
     mini.frame = host.bounds;
     platter.traitOverrides.displayScale = mini.traitOverrides.displayScale = 2;
     sg_cardGlass = mini;
+    UIView *line = [[UIView alloc] initWithFrame:CGRectMake(20,59,200,1)];
+    line.backgroundColor = UIColor.whiteColor;
+    [host addSubview:line];
     for (NSNumber *hue in @[@0.93, @0.76]) {
         SGRAccentPublishPageColor(page, [UIColor colorWithHue:hue.doubleValue saturation:.90 brightness:.35 alpha:1]);
         HARNESS_CHECK(SGRThemeSelect(@"light"));
@@ -593,11 +596,16 @@ static void checkAutomaticBars(UIView *page) {
         HARNESS_CHECK(brightness(tab) > .7 && brightness(card) > .7);
         HARNESS_CHECK(brightness(tab)/brightness(bar.tintColor) >= 4.5 && brightness(tab)/brightness(bar.unselectedItemTintColor) >= 4.5);
         HARNESS_CHECK(brightness(card)/brightness(SGRBarTextInk(YES)) >= 4.5);
+        SGRLookDressProgress(line, NO);
+        CGColorRef played = (__bridge CGColorRef)[line.layer.filters.firstObject valueForKey:@"inputColor"];
+        HARNESS_CHECK(played && brightness(card)/brightness([UIColor colorWithCGColor:played]) >= 4.5);
         HARNESS_CHECK(SGRThemeSelect(@"dark"));
         SGRStyleTabBar(bar);
         SGRTintTabPane(platter, YES);
         refreshMiniTint();
         HARNESS_CHECK(bar.overrideUserInterfaceStyle == UIUserInterfaceStyleDark && mini.overrideUserInterfaceStyle == UIUserInterfaceStyleDark);
+        SGRLookDressProgress(line, NO);
+        HARNESS_CHECK(!line.layer.filters.count);
         if (@available(iOS 26.0, *)) HARNESS_CHECK(((UIGlassEffect *)mini.effect).isInteractive == SGEnabled(SGRKeyGlassInteractive));
         HARNESS_CHECK(!platter.subviews.count && !mini.contentView.subviews.count);
         HARNESS_CHECK(!mini.contentView.backgroundColor || CGColorGetAlpha(mini.contentView.backgroundColor.CGColor) == 0);
