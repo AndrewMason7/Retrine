@@ -401,6 +401,23 @@ static void checkProbeShapes(void) {
         SGLyricsResetHostRateLimits();
     }
     replyStatus = 200;
+    NSDictionary *other = @{@"result": @{@"id": @1, @"title": @"Another", @"primary_artists": @[@{@"name": @"Singer"}]}};
+    NSDictionary *missing = @{@"result": @{@"id": @2, @"title": @"Fixture"}};
+    NSDictionary *instrumental = @{@"result": @{@"instrumental": @YES}};
+    for (NSArray *row in @[@[@[@{}], @NO], @[@[other, missing], @NO], @[@[other, instrumental], @YES]]) {
+        reply = ^NSData *(NSURLRequest *request) { return json(@{@"response": @{@"sections": @[@{@"hits": row[0]}]}}); };
+        SGLyricsRequestContext *search = SGLyricsRequestContext.new;
+        CHECK(!probeAnswer(SGGeniusAsk, search));
+        CHECK(search.definiteMiss == [row[1] boolValue] && !search.failed && !search.emptyNameSearch);
+    }
+    reply = ^NSData *(NSURLRequest *request) {
+        if ([request.URL.path isEqual:@"/songs/3/embed.js"])
+            return [@"JSON.parse('\"<div class=rg_embed_body>Found</div><div class=rg_embed_footer></div>\"')" dataUsingEncoding:NSUTF8StringEncoding];
+        NSDictionary *match = @{@"result": @{@"id": @3, @"title": @"Fixture", @"primary_artists": @[@{@"name": @"Singer"}]}};
+        return json(@{@"response": @{@"sections": @[@{@"hits": @[missing, match]}]}});
+    };
+    SGLyricsRequestContext *found = SGLyricsRequestContext.new;
+    CHECK([probeAnswer(SGGeniusAsk, found).texts.firstObject isEqual:@"Found"] && !found.failed && !found.definiteMiss);
     for (NSNumber *code in @[@(NSURLErrorNetworkConnectionLost), @(NSURLErrorTimedOut)]) {
         replyError = [NSError errorWithDomain:NSURLErrorDomain code:code.integerValue userInfo:nil];
         reply = ^NSData *(NSURLRequest *request) { return nil; };
