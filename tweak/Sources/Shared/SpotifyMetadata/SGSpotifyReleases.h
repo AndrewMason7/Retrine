@@ -31,7 +31,9 @@ NSArray<NSString *> *SGSpotifyReleaseTrackIDs(NSArray *fields, BOOL *incomplete)
 
 // A partial primary date wins overlaps; a featured release must be provably newer.
 NSArray<SGSpotifyRelease *> *SGSpotifyLatestReleases(NSArray<SGSpotifyRelease *> *records);
-NSArray<SGSpotifyRelease *> *SGSpotifyFollowingReleases(NSArray<SGSpotifyRelease *> *records, NSString *today);
+// Accumulate primary identities across pages; guest deduplication is per merge.
+NSArray<SGSpotifyRelease *> *SGSpotifyFollowingReleases(NSArray<SGSpotifyRelease *> *records, NSString *today,
+    NSSet<NSString *> **primaryEditions, NSSet<NSString *> **primaryUPCs);
 NSArray<SGSpotifyRelease *> *SGSpotifyVisibleFollowing(NSArray<SGSpotifyRelease *> *items, BOOL releasesOnly,
     NSDictionary *hidden, NSDictionary<NSString *, NSDictionary *> *artistHidden);
 static inline BOOL SGSpotifyReleaseDayValid(NSUInteger year, NSUInteger month, NSUInteger day) {

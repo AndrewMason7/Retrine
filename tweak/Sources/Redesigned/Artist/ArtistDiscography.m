@@ -1273,7 +1273,8 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
     BOOL available = _refilling && (_tokens.count || _selection);
     BOOL showLatest = !_tokens.count && !_filter && !SGHidden(SGRKeyArtistHideLatest);
     SGRDiscRecord *nativeLatest = nil;
-    SGRDiscRecord *own = nil, *guest = nil;
+    SGRDiscRecord *own = nil;
+    NSMutableArray<SGRDiscRecord *> *guests = showLatest && _includesFeatured ? [NSMutableArray array] : nil;
     NSMutableIndexSet *primaryShelves = [NSMutableIndexSet indexSet];
     NSSet *hidden = [NSSet setWithArray:_hidden.allKeys];
     for (SGRDiscRecord *item in _display) {
@@ -1284,7 +1285,7 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
         BOOL displayed = item.local || [_albums containsObject:item.uri];
         if (showLatest && _includesFeatured && item.date.length) {
             if (item.featured) {
-                if ((displayed || [_load.overflowGuests containsObject:item.uri]) && (!guest || item.dateRank < guest.dateRank)) guest = item;
+                if (displayed || [_load.overflowGuests containsObject:item.uri]) [guests addObject:item];
             } else if (displayed && (!own || item.dateRank < own.dateRank)) own = item;
         }
         if (!displayed && !_tokens.count) continue;
@@ -1321,11 +1322,20 @@ static NSSet<NSString *> *visibleReleaseURIs(NSDictionary<NSNumber *, NSArray<SG
         if (!sections[key]) sections[key] = [NSMutableArray array];
         [sections[key] addObject:item];
     }
-    _showsLatest = guest && (!own || guest.dateRank < own.dateRank);
+    _showsLatest = NO;
+    NSMutableArray *latest = guests.count ? [NSMutableArray array] : nil;
+    if (own) [latest addObject:own];
+    for (SGRDiscRecord *guest in SGSpotifyLatestReleases(guests)) {
+        if (latest.count == SGReleaseShelfLimit) break;
+        if (own && guest.dateRank > own.dateRank && !(own.date.length == 10 && [guest.date isEqual:own.date])) break;
+        [latest addObject:guest];
+        _showsLatest = YES;
+    }
     if (_showsLatest) {
-        if (!own) sections[@(Latest)] = @[guest];
-        else sections[@(Latest)] = own.manualRank < guest.manualRank ?
-            @[own, guest] : @[guest, own];
+        sections[@(Latest)] = [latest sortedArrayUsingComparator:^NSComparisonResult(SGRDiscRecord *a, SGRDiscRecord *b) {
+            if (a.manualRank != b.manualRank) return a.manualRank < b.manualRank ? NSOrderedAscending : NSOrderedDescending;
+            return [@(a.dateRank) compare:@(b.dateRank)];
+        }];
     } else if (_fullList && nativeLatest) {
         sections[@(Latest)] = @[nativeLatest];
     }

@@ -3027,9 +3027,18 @@ static void verifyGuestCompilationPreview(dispatch_block_t done) {
         [preview layoutIfNeeded];
         UICollectionView *latest = (id)preview.subviews[1], *singles = (id)preview.subviews[5];
         [latest layoutIfNeeded];
-        HARNESS_CHECK([latest numberOfItemsInSection:0] == 2 &&
+        HARNESS_CHECK([latest numberOfItemsInSection:0] == 3 &&
             [[latest cellForItemAtIndexPath:discPath(0)].accessibilityLabel isEqual:@"Newest guest"] &&
-            [[latest cellForItemAtIndexPath:discPath(1)].accessibilityLabel isEqual:@"Shawn"]);
+            [[latest cellForItemAtIndexPath:discPath(1)].accessibilityValue isEqual:@"2025-02-03 · Appears on"]);
+        [latest scrollToItemAtIndexPath:discPath(2) atScrollPosition:UICollectionViewScrollPositionRight animated:NO];
+        [latest layoutIfNeeded];
+        HARNESS_CHECK([[latest cellForItemAtIndexPath:discPath(2)].accessibilityLabel isEqual:@"Shawn"]);
+        [latest setContentOffset:CGPointZero];
+        SGRArtistSetRelease(kHiddenArtist, kAlbumShawn, @"2026-01-01", nil);
+        [latest layoutIfNeeded];
+        HARNESS_CHECK([latest numberOfItemsInSection:0] == 2 &&
+            [[latest cellForItemAtIndexPath:discPath(0)].accessibilityLabel isEqual:@"Shawn"] &&
+            [[latest cellForItemAtIndexPath:discPath(1)].accessibilityLabel isEqual:@"Newest guest"]);
         SGRArtistSetRelease(kHiddenArtist, kAlbumShawn, @"2026", nil);
         HARNESS_CHECK(!preview.showsLatest && [singles numberOfItemsInSection:0] == 12);
         SGRArtistSetRelease(kHiddenArtist, kAlbumShawn, nil, nil);
@@ -3045,17 +3054,17 @@ static void verifyGuestCompilationPreview(dispatch_block_t done) {
         ownHidden[kAlbumShawn] = @[@"Shawn", @""];
         [preview filterHidden:ownHidden latest:nil];
         [albums layoutIfNeeded];
-        HARNESS_CHECK([[albums cellForItemAtIndexPath:discPath(0)].accessibilityValue isEqual:@"2025-02-03"]);
+        HARNESS_CHECK([[albums cellForItemAtIndexPath:discPath(0)].accessibilityValue isEqual:@"2022-02-03"]);
         [preview filterHidden:guestsHidden latest:nil];
         [albums layoutIfNeeded];
         HARNESS_CHECK([[albums cellForItemAtIndexPath:discPath(0)].accessibilityValue hasSuffix:@" · Appears on"]);
-        HARNESS_CHECK([albums numberOfItemsInSection:0] == 11 && [preview.albums containsObject:kAlbumShawn] &&
+        HARNESS_CHECK([albums numberOfItemsInSection:0] == 10 && [preview.albums containsObject:kAlbumShawn] &&
             ![preview.albums containsObject:@"spotify:album:000000000000000000000d"]);
         UICollectionView *rail = (id)preview.subviews[7];
         HARNESS_CHECK([preview.subviews[6].accessibilityLabel isEqual:@"Compilations"] && !rail.hidden &&
             [rail numberOfItemsInSection:0] == 5);
         SGRArtistSetReleaseOrder(kHiddenArtist, @[@"spotify:album:0000000000000000000001", kAlbumShawn]);
-        HARNESS_CHECK([albums numberOfItemsInSection:0] == 11 && [rail numberOfItemsInSection:0] == 5);
+        HARNESS_CHECK([albums numberOfItemsInSection:0] == 10 && [rail numberOfItemsInSection:0] == 5);
         SGRArtistSetReleaseOrder(kHiddenArtist, nil);
         discQuery(discSearch(preview), @"Overflow");
         HARNESS_CHECK(!albums.hidden && [albums numberOfItemsInSection:0] == 1);
